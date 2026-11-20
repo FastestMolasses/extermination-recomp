@@ -558,6 +558,11 @@ block's eye +0x10 and target +0x20 and the player's +A0 / +B0 within
 release), which are checked for what the code does there; the render
 context's D_00275690 / D_00275694 at the last row equal the end snapshot.
 
+**Beyond AREA11** (lane AIMVIEW, 2026-11-20; FINISH_LINE.md section 23): the R1 aim cut in AREA21
+equals the original on a played take (g79 row 643, every field of rows 638..652 within the GS
+reference residual) and on the constructed card x_flame_g76 (the camera block D_008101E0..E7 equal
+on 120 ticks); the radar of D_00810CA5 == 6 is drawn in AREA21's aim view from the original's frame.
+
 **Shared owners.** 001028E8, 00183010, 0018C850 and 0018C920 are bound
 from em_area22_port and 00102870 from em_area00_low: later-level modules,
 now the one owners of those originals on the first level (their headers

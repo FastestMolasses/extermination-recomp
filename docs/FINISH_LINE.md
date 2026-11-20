@@ -98,8 +98,8 @@ capture to make, section 7) and the port beyond reading its source.
 | L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) |
 | L14 | Worker slots that no code fills (a lead) | 50 `w_<address>` worker fields the port's translations call or `NEED` but that no source assigns by name (`->w_X =` / `.w_X =`; a name scan, lane FIN-E): 001002E0 0010BAA0 0010BBC0 0010BBE0 0010BC00 0010F8F8 0010F968 00110B80 00110E58 00110F60 001110B0 00119450 001194B8 001195A8 00119870 001199F0 0011A608 0015C1F0 00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0 001AC3B0 001AC480 001ACA20 001AF8E0 001B0EA0 001B5940 001C1EA0 001CE300 001D0660 001D4750 001D52E0 001D7B30 001D8FD0 001DFE40 001E0DF0 001E2270 001E2280 001F0310 001F9660 001F9CF0 001FCB90 00200360 00200A40 0021B1B0 0021B500 | wherever their caller's arm runs | 001F6E80 was one of this kind (section 18) and faulted; the others may sit on dead modules (em_level5_state.c is not built), on arms no area reaches, or be filled another way (a table copy, a macro) | S-M | triage each: is the struct live, is the arm reachable (decomp C), is the slot filled; bind from the byte-matched C where it is | **SLOTS 2026-11-20 (section 19): closed.** None reachable: 37 are filled positionally (`{NULL, w_001002E0}`: the name scan's false leads), 8 sit in unbuilt files, 5 are dead (below); an AST scan (`tools/unfilled_slots.py`, `make test-unfilled-slots`, in the sweep) finds 22 slots no host fills in any struct, 21 dead (ledgered in `tools/unfilled_slots.json`) and 001AEDE0 in the camera specials bound as a guard; the census no longer counts an empty slot's call site as bound |
 | L15 | AREA17 card g47 drawn: the chain page refuses a GIF packet | the frame's chain page walk (em_chain_page, "GIF packet fault at 0057A5FC (0000004C)", "the page cannot be walked as the original's (at 001CB800)") | EM_START_AT=g47 drawn (not with EM_NO_RENDER), the Roger scene (the player's +4 = 4), about 1000 frames from control | **found by lane MISSILE (section 20), not fixed**: the same on main's binary with the plain g47 card, so not the arsenal; after the fault the headless process does not exit (the finder's 900 s cap ends it); the EM_NO_RENDER run of the same card ends normally | S-M | find the packet the page cannot walk (the scene's drawer at that frame) | next lane |
-| L16 | R1 from a constructed card in AREA21: the camera cut to the aim view one weapon-raise late (lane GSSTRIP, section 21) | the aim camera switch on R1 (0017A970 / 0017AAD0 draw, the camera's aim mode) | R1 from card x_flame_g76 | the original cuts straight to the aim camera; the port shows ~6 frames of the weapon raise in the old camera (f106..f111 match nothing in the original's frames). Not seen in the guided chains (their rows hold no camera words); may be the constructed card's start | S-M | check on a played take first (a guided R1 in AREA21, e.g. g77, drawn, against its GS capture), then the card | next lane |
-| L17 | The AREA21 radar is not drawn in the aim view (lane GSSTRIP, section 21) | the radar drawers 0022E7F0 / 0022E630 (L05) in AREA21 | radar fitted (CA5 = 6), R1 in AREA21 | the original draws the radar in the aim view; the port draws none (constructed card x_flame_g76). FIN-C made the radar run in AREA11, not checked drawn in AREA21 | S | the same capture (decomp build/gspics/orig/gsstrip/x_flame_g76) once L16 lines the frames up | next lane |
+| L16 | R1 from a constructed card in AREA21: the camera cut to the aim view one weapon-raise late (lane GSSTRIP, section 21) | the aim camera switch on R1 (0017A970 / 0017AAD0 draw, the camera's aim mode) | R1 from card x_flame_g76 | the original cuts straight to the aim camera; the port shows ~6 frames of the weapon raise in the old camera (f106..f111 match nothing in the original's frames). Not seen in the guided chains (their rows hold no camera words); may be the constructed card's start **AIMVIEW 2026-11-20 (section 23): closed, not a port difference.** The capture pressed every pad row 5 frames early against the port (tools/gsstrip_capture.py's mapping; fixed: PORT_READ): the R1 stance and the camera action 1 started 5 frames earlier in the original. Re-captured with the fixed mapping (aimview/x_flame_g76) the camera block D_008101E0..E7, the player's +4..+7 and +0x230 equal on all 120 ticks and the aim cut falls on the same frame; on a played take (g79 R1 at row 643, rows 638..652 drawn in chain g20) every field equals the original to 114,656..114,679 of 114,688 pixels (the reference residual class) | S-M | check on a played take first (a guided R1 in AREA21, e.g. g77, drawn, against its GS capture), then the card | AIMVIEW (done) |
+| L17 | The AREA21 radar is not drawn in the aim view (lane GSSTRIP, section 21) | the radar drawers 0022E7F0 / 0022E630 (L05) in AREA21 | radar fitted (CA5 = 6), R1 in AREA21 | the original draws the radar in the aim view; the port draws none (constructed card x_flame_g76). FIN-C made the radar run in AREA11, not checked drawn in AREA21 **AIMVIEW 2026-11-20 (section 23): closed, not a port difference.** The same 5-frame pad offset: at f118 the port was 5 frames behind in the raise. With the port's pad moved 5 frames earlier against the first capture, the port draws the radar from f116, the original's first radar frame, and its rings, blip and arrow equal the original's (the differing pixels inside its ellipse are the window and a panel light behind it, which differ before R1 too). No played take fits the radar (the guided run keeps CA5 = 5) | S | the same capture (decomp build/gspics/orig/gsstrip/x_flame_g76) once L16 lines the frames up | AIMVIEW (done) |
 
 ## 5. Rare
 
@@ -1016,4 +1016,62 @@ four cards play to the pad's end, no fault (sub 4 fires: 4 / 2 tanks, 001E3630 b
 **Gate** (the commit): `make -j8 INC=1` zero warnings; test-start-at, test-newgame-control, test-norender-equal, test-fast-from PASS; every test-gs-* target PASS (test-gs-world with the new case); the GPU replay of port main's 66 dumped frames identical; `test_gs_second_half_reference.py` full PASS (13 points pixel for pixel); `watch_takes.py --check test1` 17212 / 17212; g20: g73 4191 / 4192, g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28171, and the same drawn (EM_PICTURE_DUMP=1) with no fault; g16: g59..g68 all on the row; g18 --steer g41: g42..g58 all on the row; test_sweep 404 PASS.
 
 **Left:** the original pixel comparison of a break frame (after the two rows above, or from a state
-where R1 is already held); the two new divergences (R1's aim-camera cut, AREA21's radar).
+where R1 is already held); the two new divergences (R1's aim-camera cut, AREA21's radar); **both closed by lane AIMVIEW (section 23): this capture pressed the pad 5 frames early against
+the port, the port's camera and radar equal the original's; the break frames compared there**.
+
+## 23. Lane AIMVIEW results (2026-11-20): R1's aim cut (L16) and the AREA21 radar (L17)
+
+**Verdict: neither is a port difference.** Both came from the first GSSTRIP capture's pad timing,
+not from the camera or the radar.
+
+**The cause.** The port reads `EM_START_AT_PAD` row f in its iteration f + 4 (D_00810E70 holds it
+after that step, measured: em_start_at presents the row at t - 2, two frames before the game's
+pad word shows it), and
+the port's iteration t is the original's from loop top control + 2 + t (the rand() words, GSSTRIP).
+tools/gsstrip_capture.py pressed each row so that the original read it at loop top control + 2 + f,
+5 frames earlier: in the first capture (decomp build/fork_refs/gsstrip/x_flame_g76) the R1 stance
+0x1D and the camera action 1 (D_008101E0 = 1, 00197D20) start at the port's iteration 99, in the
+port at 104. 001607D0 enters the stance in the same iteration that first shows R1 in D_00810E70, in
+both. Everything after R1 was compared 5 frames apart: the port's
+"old camera" frames f106..f111 were the original's f101..f106, and at f118 the port's raise had
+not yet reached the radar (it appears 17 frames after the stance).
+
+**The fix (tools only).** `tools/gsstrip_capture.py`: `PORT_READ = 5` (each row is pressed where
+the port reads it), the per-tick table also holds the camera block D_008101E0..E7 and the player's
++0x230, and `GSSTRIP_LANE` picks the capture folder. `tools/capture_gs_original.py`:
+`GSPICS_TIMEOUT` (a loaded machine timed out a GS read at 120 s). `EM_ARSENAL_TRACE` (test logging)
+now also writes the pad words, the player's +0x230 / +0x236 and the camera block bytes.
+
+**Evidence.**
+- **The card, re-captured** with the fixed mapping (decomp build/fork_refs/aimview/x_flame_g76 and
+  build/gspics/orig/aimview/x_flame_g76, r100..r118, kept): the camera block D_008101E0..E7, the
+  player's +4..+7 and +0x230 equal the port's on every one of the 120 ticks from control (port
+  after-step t = the original's loop top control + 3 + t; the stance and the camera action 1 at t
+  104 in both, the camera state 1 -> 2 at t 120 in both), with the port's pad unchanged.
+- **A played take** (no constructed state): g79's R1 at row 643 (AREA21, the guided run's shotgun),
+  chain g20 drawn (`--gs-dump g79:636..660`) against the original at rows 638..652
+  (`capture_gs_original.py`, decomp build/gspics/orig/aimview/g79_area21_phase3, kept): every field,
+  the aim cut at row 647 included, equals on 114,656 .. 114,679 of 114,688 pixels, largest channel
+  difference 2..6 (scattered single pixels before R1 as after it: the residual class of
+  test_gs_second_half_reference's pins, DRAW_LIST_AUDIT.md section 4).
+- **The radar** (CA5 = 6): with the port's pad moved 5 frames earlier against the first capture
+  (the same alignment by the other side), the port draws the radar from f116, the original's first
+  radar frame; inside its ellipse (9,883 pixels) the 369..404 differing pixels are the window and a
+  panel light behind the translucent radar, which differ in f114 / f115 before the radar too; its
+  rings, blip and arrow are equal. No played take fits the radar: the guided run keeps CA5 = 5
+  (cards g73..g80), so the constructed card is the only evidence, as for L05.
+
+**The break frames of C12** (`x_flame_g76`, the port's own pad, against the re-capture): f107
+114,342, f109 110,804, f111 105,067, f113 99,547 of 114,688 equal (f100..f118: 97,288 .. 114,342).
+No difference touches the aim camera, the player or the GS model's chain: they are the classes a
+constructed card's LOAD GAME start does not reproduce, all visible before R1 as well: the NPC's and
+the idle player's pose (f98..f100: about 6,500 pixels, gone once the stance resets the player's
+clip), the blinking panel lights, the breath puff (f109), the sea through the windows and the lens
+flare's brightness in the aim view. Each depends on a count the load runs (the original's disc
+load is longer: section 11 "Load lengths"); none is in a played take's frames (above). Not
+followed further here: a card start is a test aid, not evidence.
+
+**Gate** (the commit; src/ gains test logging only): `make -j8 INC=1` zero warnings; test-start-at, test-newgame-control, test-norender-equal, test-fast-from, test-unfilled-slots PASS; `watch_takes.py --check test1` 17212 / 17212; g20: g73 4191 / 4192, g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28171, and the same drawn (EM_PICTURE_DUMP=1) with no fault; g16: g59..g68 all on the row; g18 --steer g41: g42..g58 all on the row; test_sweep 406 PASS.
+
+**Left:** none for L16 / L17. The card-start classes above are a property of a constructed card
+(not a row); a radar capture from a played state would need the user's thorough run to fit it.

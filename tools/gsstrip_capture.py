@@ -6,22 +6,23 @@ writer over a guided arrival state, with the bytes its start.json lists) goes in
 slot 1 (decomp tools/ps2_card.py); the fork boots the title state, plays LOAD GAME with FIN-A2's
 closed-loop policy (tools/fina2_capture.py Run.boot_load: the same card presses as the port's
 fixture) to control, then plays FIN-C's pad script (tools/finc_arsenal.py pad_rows) up to the last
-wanted frame: each change row f is pressed so the game reads it at the port's script frame f (the
-port's frame 0 is one row after the original's control row; a pad set before step N shows after
-step N + 2: fina2_capture's LATENCY). The software renderer (13: only it keeps the drawn pixels in
+wanted frame: each change row f is pressed so the game reads it in the iteration where the port
+reads it (PORT_READ below; a pad set before step N shows after step N + 2: fina2_capture's
+LATENCY). The software renderer (13: only it keeps the drawn pixels in
 GS memory), hidden, the run lock (decomp pcsx2_session), no memory write.
 
 At each wanted script frame F it keeps the GS local memory at the loop tops F + 1 + k (k = 1, 2,
 3: the port's frame F is the original's row control + 1 + F, whose field is whole at loop top
 R + 2: tools/capture_gs_original.py) in tools/compare_gs_frame.py's layout:
-  ../Extermination/build/gspics/orig/gsstrip/<card>/r<F>/s<k>.vram, s<k>.json, s<k>.png
+  ../Extermination/build/gspics/orig/<lane>/<card>/r<F>/s<k>.vram, s<k>.json, s<k>.png
 and the run's log, the per-tick table (counter, frame index, field, rand, pad, position) and the
-loaded block in ../Extermination/build/fork_refs/gsstrip/<card>/ (kept forever; disc-derived,
+loaded block in ../Extermination/build/fork_refs/<lane>/<card>/ (kept forever; disc-derived,
 never committed). The port's side: EM_GS_DUMP_AT=<F,...> with the same card and pad
 (build/gsstrip/... scratch), compared with compare_gs_frame.py.
 
 Usage (port root; native arm64 macOS, the fork x86_64 under Rosetta; the decomp's venv):
   ../Extermination/.venv/bin/python tools/gsstrip_capture.py x_flame_g76 100-118
+  GSSTRIP_LANE=aimview ...   (another lane's folder: a capture is never overwritten)
 """
 import json
 import os
@@ -41,12 +42,21 @@ os.environ.setdefault('GUIDED_REPLAY_RENDERER', '13')
 import fina2_capture as f2  # noqa: E402
 import finc_arsenal as fa  # noqa: E402
 
-PICS = DECOMP / 'build/gspics/orig/gsstrip'
-REFS = DECOMP / 'build/fork_refs/gsstrip'
+LANE = os.environ.get('GSSTRIP_LANE', 'gsstrip')   # the capture's folder (lane AIMVIEW: aimview)
+PICS = DECOMP / 'build/gspics/orig' / LANE
+REFS = DECOMP / 'build/fork_refs' / LANE
 BUTTONS = {0x800: 'R1', 0x2000: 'CIRCLE', 0x8000: 'SQUARE', 0x4000: 'CROSS', 0x200: 'R2', 0x400: 'L1',
            0x100: 'L2', 0x2: 'L3'}
+# Lane AIMVIEW (2026-11-20): the port reads EM_START_AT_PAD's row f in its iteration f + 4 (D_00810E70
+# holds it after that step, measured), and the port's
+# iteration t is the original's from loop top control + 2 + t (the rand() words). The first capture
+# (gsstrip/x_flame_g76) pressed every row 5 frames early against the port: its R1 stance at the port's
+# iteration 99 where the port's is at 104 (docs/FINISH_LINE.md section 23).
+PORT_READ = 5
 TBL = f2.FA + [dict(name='rand', src='ee', addr='0x002426C8', len=4),
-               dict(name='pos', src='ee', addr='0x00810350', len=12)]
+               dict(name='pos', src='ee', addr='0x00810350', len=12),
+               dict(name='cam', src='ee', addr='0x008101E0', len=8),      # the camera block's action, state
+               dict(name='code', src='ee', addr='0x008104E0', len=8)]     # the player's +0x230 / +0x234..7
 
 
 def frames_of(arg):
@@ -97,12 +107,13 @@ def main(argv):
                 r.boot_load()
                 control = r.n
                 meta['control_step'] = control
-                # port script frame f is read at step control + 1 + f; a pad set at step N is read
-                # after step N + LATENCY
+                # a pad set at step N is read after step N + LATENCY; the port's EM_START_AT_PAD row f
+                # reaches D_00810E70 PORT_READ frames later than this rule's step control + 1 + f
+                # (lane AIMVIEW: measured on x_flame_g76, the rand() words aligned)
                 want = set(frames)
                 last_stop = control + 1 + frames[-1] + 3
                 while r.n < last_stop:
-                    f_read = r.n + 1 + f2.LATENCY - (control + 1)
+                    f_read = r.n + 1 + f2.LATENCY - (control + 1) - PORT_READ
                     r.step(buttons_at(rows, f_read))
                     for F in want:
                         k = r.n - (control + 1 + F)

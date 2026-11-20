@@ -53,6 +53,8 @@ DECOMP = ROOT.parent / 'Extermination'
 GP = DECOMP / 'build/guided_play'
 OUT = DECOMP / 'build/gspics/orig'
 STOPS = (1, 2, 3)
+# seconds per GS / memory read (GSPICS_TIMEOUT: a loaded machine needs more; lane AIMVIEW)
+CALL_TIMEOUT = float(os.environ.get('GSPICS_TIMEOUT', '120'))
 
 if __name__ == '__main__' and os.environ.get('GSPICS_VENV') != '1':
     venv = DECOMP / '.venv/bin/python'
@@ -153,14 +155,14 @@ def main(argv):
                 d = out / f'r{R}'
                 d.mkdir(exist_ok=True)
                 rel = f'gsp_{R}_{k}.vram'
-                c.call('gs_vram', path=rel, timeout=120)
-                field = c.call('gs_field', path=f'gsp_{R}_{k}.png', timeout=120)
+                c.call('gs_vram', path=rel, timeout=CALL_TIMEOUT)
+                field = c.call('gs_field', path=f'gsp_{R}_{k}.png', timeout=CALL_TIMEOUT)
                 os.replace(s._inst.root / rel, d / f's{k}.vram')
                 os.replace(s._inst.root / f'gsp_{R}_{k}.png', d / f's{k}.png')
                 if a.gs_dump and k == 1:
-                    c.call('gs_dump', path=f'gsp_{R}', frames=3, timeout=120)
+                    c.call('gs_dump', path=f'gsp_{R}', frames=3, timeout=CALL_TIMEOUT)
                 if a.ram and k == 1:
-                    c.call('mem_read', space='ee', addr=0, len=0x2000000, timeout=120, **{'as': 'file', 'path': f'gsp_{R}.ee'})
+                    c.call('mem_read', space='ee', addr=0, len=0x2000000, timeout=CALL_TIMEOUT, **{'as': 'file', 'path': f'gsp_{R}.ee'})
                     os.replace(s._inst.root / f'gsp_{R}.ee', d / 's1.ee')
                 rec_pos = tuple(float(want[x]) for x in ('x', 'y', 'z'))
                 ok = counter == int(want['counter']) and all(abs(p - q) <= 1e-4 for p, q in zip(pos, rec_pos))
