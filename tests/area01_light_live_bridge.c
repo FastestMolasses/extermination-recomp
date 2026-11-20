@@ -29,6 +29,8 @@ EmPointLightPool *em_rcl_point_lights(void)
 { return (EmPointLightPool *)(void *)(ram+EM_RCL_CONTEXT+0x210); }
 int em_rcl_001D80B0(int32_t id) { return em_frh_001D80B0(&frh,id); }
 EmPacketChain *em_rcl_packet_chain(void) { return &chain; }
+/* the page consumer's pass list (em_owner_draw_live's own-environment lists): not walked here */
+int em_rcl_page_pass(uint32_t address) { (void)address; return 0; }
 int em_rcl_001D1F80(int32_t a0,int32_t a1,int32_t a2)
 { return em_load_veil_particles_001D1F80(&veil,a0,a1,a2); }
 void al_seed(uint8_t *memory,uint8_t *scratch)

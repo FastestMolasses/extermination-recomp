@@ -613,5 +613,5 @@ int main(void)
     return em_frontend_failed() || em_opening_runtime_failed() || message_failed || stream_failed ||
            loader_failed ||
            em_opening_control_test_failed() || em_level_smoke_test_failed() ||
-           em_new_game_state_test_failed() ? 1 : 0;
+           em_new_game_state_test_failed() || (em_headless() && em_scene_faulted(em_scene_state())) ? 1 : 0;
 }

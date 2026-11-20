@@ -97,7 +97,7 @@ capture to make, section 7) and the port beyond reading its source.
 | L12 | Stale "not ported" claims to re-check | AREA04_PORT.md "Not translated: 0x824320, 0x8245F0, 0x825510"; AREA13_LATER.md "none of the beasts' callees are bound"; STATUS_HUB.md "DATABASE, SPR4, MAP fault"; STATUS_PAGES.md "passcode pages not translated"; SECOND_HALF_AREAS.md 5 first bullet ("only AREA14 runs there yet") | n/a | the census and the take hit lists say all of these are ported (and the status pages all ran in recordings); the docs predate that | S | read each against the census row and fix the doc | FIN-E (docs) **FIN-E 2026-11-20 (section 18): closed.** AREA04_PORT.md, STATUS_HUB.md, STATUS_PAGES.md (3 places) and SECOND_HALF_AREAS.md corrected against the census (all executed by the kept takes); AREA13_LATER.md was already corrected by FIN-D |
 | L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) |
 | L14 | Worker slots that no code fills (a lead) | 50 `w_<address>` worker fields the port's translations call or `NEED` but that no source assigns by name (`->w_X =` / `.w_X =`; a name scan, lane FIN-E): 001002E0 0010BAA0 0010BBC0 0010BBE0 0010BC00 0010F8F8 0010F968 00110B80 00110E58 00110F60 001110B0 00119450 001194B8 001195A8 00119870 001199F0 0011A608 0015C1F0 00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0 001AC3B0 001AC480 001ACA20 001AF8E0 001B0EA0 001B5940 001C1EA0 001CE300 001D0660 001D4750 001D52E0 001D7B30 001D8FD0 001DFE40 001E0DF0 001E2270 001E2280 001F0310 001F9660 001F9CF0 001FCB90 00200360 00200A40 0021B1B0 0021B500 | wherever their caller's arm runs | 001F6E80 was one of this kind (section 18) and faulted; the others may sit on dead modules (em_level5_state.c is not built), on arms no area reaches, or be filled another way (a table copy, a macro) | S-M | triage each: is the struct live, is the arm reachable (decomp C), is the slot filled; bind from the byte-matched C where it is | **SLOTS 2026-11-20 (section 19): closed.** None reachable: 37 are filled positionally (`{NULL, w_001002E0}`: the name scan's false leads), 8 sit in unbuilt files, 5 are dead (below); an AST scan (`tools/unfilled_slots.py`, `make test-unfilled-slots`, in the sweep) finds 22 slots no host fills in any struct, 21 dead (ledgered in `tools/unfilled_slots.json`) and 001AEDE0 in the camera specials bound as a guard; the census no longer counts an empty slot's call site as bound |
-| L15 | AREA17 card g47 drawn: the chain page refuses a GIF packet | the frame's chain page walk (em_chain_page, "GIF packet fault at 0057A5FC (0000004C)", "the page cannot be walked as the original's (at 001CB800)") | EM_START_AT=g47 drawn (not with EM_NO_RENDER), the Roger scene (the player's +4 = 4), about 1000 frames from control | **found by lane MISSILE (section 20), not fixed**: the same on main's binary with the plain g47 card, so not the arsenal; after the fault the headless process does not exit (the finder's 900 s cap ends it); the EM_NO_RENDER run of the same card ends normally | S-M | find the packet the page cannot walk (the scene's drawer at that frame) | next lane |
+| L15 | AREA17 card g47 drawn: the chain page refuses a GIF packet | the frame's chain page walk (em_chain_page, "GIF packet fault at 0057A5FC (0000004C)", "the page cannot be walked as the original's (at 001CB800)") | EM_START_AT=g47 drawn (not with EM_NO_RENDER), the Roger scene (the player's +4 = 4), about 1000 frames from control | found by lane MISSILE (section 20) **PAGEWALK 2026-11-20 (section 22): fixed.** The list is AREA17's creature haze 001E04E0 (00133E30's move 0, phase 1): it renders into the texture page 0x258000 with its own draw environment (FRAME_1) and REFs the frame's back, and 001CAAC0's runtime route filed it on the page without registering it as a pass; it now does (`own_environment` in em_owner_draw_live.c, the AREA16 water's em_rcl_page_pass). A headless fail-stop now reports and exits (status 1). Drawn sweep: 201 / 201 cards and the arsenal cards without a fault. **Pixel proof open**: the haze is a rare idle event (move 0's phase 1) that no kept recording and no original capture reached (K16) | S-M | capture K16 | PAGEWALK |
 | L16 | R1 from a constructed card in AREA21: the camera cut to the aim view one weapon-raise late (lane GSSTRIP, section 21) | the aim camera switch on R1 (0017A970 / 0017AAD0 draw, the camera's aim mode) | R1 from card x_flame_g76 | the original cuts straight to the aim camera; the port shows ~6 frames of the weapon raise in the old camera (f106..f111 match nothing in the original's frames). Not seen in the guided chains (their rows hold no camera words); may be the constructed card's start **AIMVIEW 2026-11-20 (section 23): closed, not a port difference.** The capture pressed every pad row 5 frames early against the port (tools/gsstrip_capture.py's mapping; fixed: PORT_READ): the R1 stance and the camera action 1 started 5 frames earlier in the original. Re-captured with the fixed mapping (aimview/x_flame_g76) the camera block D_008101E0..E7, the player's +4..+7 and +0x230 equal on all 120 ticks and the aim cut falls on the same frame; on a played take (g79 R1 at row 643, rows 638..652 drawn in chain g20) every field equals the original to 114,656..114,679 of 114,688 pixels (the reference residual class) | S-M | check on a played take first (a guided R1 in AREA21, e.g. g77, drawn, against its GS capture), then the card | AIMVIEW (done) |
 | L17 | The AREA21 radar is not drawn in the aim view (lane GSSTRIP, section 21) | the radar drawers 0022E7F0 / 0022E630 (L05) in AREA21 | radar fitted (CA5 = 6), R1 in AREA21 | the original draws the radar in the aim view; the port draws none (constructed card x_flame_g76). FIN-C made the radar run in AREA11, not checked drawn in AREA21 **AIMVIEW 2026-11-20 (section 23): closed, not a port difference.** The same 5-frame pad offset: at f118 the port was 5 frames behind in the raise. With the port's pad moved 5 frames earlier against the first capture, the port draws the radar from f116, the original's first radar frame, and its rings, blip and arrow equal the original's (the differing pixels inside its ellipse are the window and a panel light behind it, which differ before R1 too). No played take fits the radar (the guided run keeps CA5 = 5) | S | the same capture (decomp build/gspics/orig/gsstrip/x_flame_g76) once L16 lines the frames up | AIMVIEW (done) |
 
@@ -164,6 +164,7 @@ many of them on purpose; whatever it does not cover is a short separate take.
 | K13 | The rooms behind doors no take entered (section 18's list, 78 destinations), first AREA07 sub 0 entry 1 and AREA18 entry 1 (the room-list release 001F6E80 / 001F6E40: walk through AREA07's door [15] and AREA18's door [18] and back), AREA22 door [10], AREA19 sub 1 entries 0 / 2 / 3, AREA04 sub 1 entry 5 from AREA20; a few seconds in each room | L07 |
 | K14 | AREA19 sub 0 (card a19c_02, the three flyers): kill a flyer (8 hits of the handgun; it dodges a laser at 50..100 units, so shoot it close); let one fall to the floor and vanish | C10's flyer death 0013B790 (the fall) and 0013B9A0 (the free), section 17 |
 | K15 | With the missile launcher fitted (MULTIPLE ATTACHMENT 0x0C..0x0E; Square selects it): fire missiles at enemies in two or three areas, detonate one in flight with Square, let one fly until it ends; once from the AREA11 return visit | C13 / C05 / C07 played with the user's own aim (the constructed captures m_g50 / m_g74 prove the code already; section 20) |
+| K16 | AREA17 (card g47, the Roger scene), stand still until the creature 00133E30 [58] cries (sound 0x84B) and its haze ring grows (001E04E0, about 70 frames): its move 0's phase 1, which the port's own course reached once in 3000 frames and the original's not in 3000 (the move comes every ~430 frames); the player more than 94 units from (340, 270) | L15 (the haze pass, pixel proof) |
 
 ## 8. Appendix A: ported, never executed by any of the 81 recordings
 
@@ -1018,6 +1019,82 @@ four cards play to the pad's end, no fault (sub 4 fires: 4 / 2 tanks, 001E3630 b
 **Left:** the original pixel comparison of a break frame (after the two rows above, or from a state
 where R1 is already held); the two new divergences (R1's aim-camera cut, AREA21's radar); **both closed by lane AIMVIEW (section 23): this capture pressed the pad 5 frames early against
 the port, the port's camera and radar equal the original's; the break frames compared there**.
+
+## 22. Lane PAGEWALK results (2026-11-20): drawing-only faults (L15), the drawn card sweep
+
+**L15's cause.** The packet the page could not walk is AREA17's creature haze 001E04E0 (decomp
+src/func_001E04E0.c, byte-matched; port em_area17_creature_haze.c), drawn by 00133E30's move 0
+(00134300) in phase 1 while the player stands more than 94 units from (340, 270) (ctl+0x5C,
+00134090). Its list opens with 001D6B10(3, 0x258000, 8, 8)'s packet, whose GIF A+D writes FRAME_1
+(register 0x4C: render into the texture page 0x258000), then 15 CNT rows of strips and 001D1F20 /
+001D1FF0's packets, which REF the frame's draw environment back (the GS block, 0x19 quadwords): the
+shape of a slot-0xFFF pass and of AREA16's water chain (PORT-BUGS, bf3c14a8). It reaches 001CAAC0
+through the runtime's two-argument route (em_area01_live's light service ->
+em_owner_draw_live_001CAAC0_packet), which filed a non-unit list on the page by depth but did not
+register it as a pass, so the walk met FRAME_1 outside a pass and refused it.
+**Fix:** `own_environment` (em_owner_draw_live.c): a non-unit list whose first CNT carries a VIF
+DIRECT whose PACKED A+D packet writes FRAME_1 sets its own draw environment and is registered with
+`em_rcl_page_pass` after the depth insertion, as the water's; the GS model draws it in pass mode at
+its depth position. Lists without their own environment are unchanged.
+
+**Why the chain never met it.** The haze is a rare idle event: in move 0's step 1, phase 0 turns to
+phase 1 only while the clip word +0x2C is clear and the clip frame is at most 130 (step 0 picks clip 6,
+or clip 0 one time in 16, by rand()); then the cry 0x84B and the ring easing from 10 to 80, ~70 frames
+of 001E04E0. With the card's neutral pad and the port's own rand() after the load it came at +1045
+(frames 2668..2736), at the creature's third move-0 visit. The guided takes never rolled it: chain g17
+drawn through g48 (with a haze counter, test logging) ran 001E04E0 zero times over g45..g48 (37589
+frames, every take on its row as before), and the original's own course from the card (captures
+pw_g47_idle 1200 ticks and pw_g47_long 3000 ticks, decomp build/fork_refs/pagewalk/; the port fed its
+rand() words keeps the creature [58]'s states equal and runs 001E04E0 zero times in those 3000) never
+reaches phase 1 either.
+
+**Pixel proof: open (K16).** No original recording holds the haze. The GS memory of pw_g47_idle at
+rows 1000 / 1050 / 1080 / 1110 (decomp build/gspics/orig/pagewalk/pw_g47_idle/, software renderer)
+shows the scene's camera without the haze; the port's fields there are not equal (29..52 % at the
+same row): the port's cinematic runs ~21 frames ahead at host disc speed (with
+EM_PS2_DISC_DRIVE_TIMING=1 it lands within a frame: 42..65 %), and the rest is the character's
+shading and pose, the snow and rand(). These frames are not the haze's and are not a proof either
+way; L10-type residuals of a card start. A capture that rolls the haze (K16) is the proof.
+
+**The scene's timing from a card.** From the same card and pad the scene places the player at
+(134.5, 219.6, 271.9) at +2572 in the port and +2594 in the original (pw_g47_long), then both at
+(126.5, 220.0, 271.0) near +2900: the same course ~22 frames early, as the cinematic's frames above
+(the disc at host speed, allowed by the 2026-09-27 decision); not a new row.
+
+**Fail-stop exits (item 2).** A fault latched outside the game task (the frame close's chain page)
+stopped the task silently and the headless process idled until a finder's cap. em_scene_bindings'
+stopped task now prints the task's own line "em_scene: FAULT at ... (fail-stop)" once and, in a
+headless run, requests the quit; main returns 1 when the scene faulted in a headless run. Checked:
+the unfixed g47 card now exits with status 1 at the fault (20 s) instead of hanging.
+
+**The drawn card sweep (item 3).** `tools/pagewalk_sweep.py` (new; a discovery tool): every folder of
+build/start_saves, LOAD GAME headless with the picture drawn (no EM_NO_RENDER), a neutral pad for 3000
+frames from control. 207 folders: 6 are no start point (a02c_00, a02c_01, a04e_00, a04e_01, k00, k01,
+refused by name), **201 / 201 play to the pad's end with no fault line** (2.6 h of CPU, 4 at a time).
+FIN-C's arsenal cards drawn (`finc_arsenal.py run`, its default pad, the 152 cards x_<variant>_<base>
+of its 19 bases and 8 fittings): 148 play to the end; 4 stopped in the GS frame ("a barrier fell
+inside a span": x_flame / x_delta on g76 and g79, AREA21 with the flamethrower) on a binary from
+before lane GSSTRIP's merge: that is C12, fixed by GSSTRIP (section 21); on the rebased branch the four
+play to the end (the flamethrower fires 2..4 tanks). The missile script (`--pad missile --variants
+missile`, lane MISSILE's 27 bases): 27 / 27 to the end, no fault. No other fault message anywhere.
+
+**Tools.** `tools/pagewalk_sweep.py` (the drawn sweep). `find_capture.py` takes a job's `dir`
+(captures in decomp build/fork_refs/<dir>/, GS memory in build/gspics/orig/<dir>/<job>/) and the jobs
+pw_g47_idle / pw_g47_long; `find_compare.py --gs` names such points `<dir>/<job>:<row>`;
+`compare_gs_frame.py` writes their diff picture with the slash replaced. The card's alignment:
+`find_compare.py pw_g47_long --capture-rands -1 --shift 0` (the creature [58] equal on every
+compared tick; the default shift 1 and offset 1 are one tick off for this card).
+
+**Left:** K16 (a capture that rolls the haze: the pixel proof of L15's pass).
+
+**Gate** (the commit, rebased on main 4db2c5cf): `make -j8 INC=1` zero warnings; test-start-at,
+test-newgame-control (locked_ticks 1301, 9.599849), test-norender-equal, test-fast-from,
+test-unfilled-slots PASS; `watch_takes.py --check test1` 17212 / 17212; g20: g73 4191 / 4192, g74
+3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28171, and the same drawn
+(EM_PICTURE_DUMP=1) with no fault; g16: g59..g68 all on the row; g18 --steer g41: g42..g58 all on the
+row; g17 --steer g45 drawn: g46..g58 all on the row (g45 667 / 1819, the card stretch), no fault;
+test_sweep 406 PASS (area01_light_live's bridge stubs em_rcl_page_pass, now reached from
+caac0_packet).
 
 ## 23. Lane AIMVIEW results (2026-11-20): R1's aim cut (L16) and the AREA21 radar (L17)
 

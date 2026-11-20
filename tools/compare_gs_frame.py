@@ -115,7 +115,7 @@ def compare_point(run, take, row, write=True):
                 res.update(m)
                 res['orig'] = json.loads((odir / 's2.json').read_text()).get('on_take')
                 if write:
-                    diff_picture(ROOT / 'build/gspics' / run / f'diff_{take}_r{row}.png', orig, port, eq)
+                    diff_picture(ROOT / 'build/gspics' / run / f'diff_{take.replace("/", "_")}_r{row}.png', orig, port, eq)
             if best is None or m['rgb_equal'] > best['rgb_equal']:
                 best = dict(stop=k, fbp=hex(fbp), rgb_equal=m['rgb_equal'])
     res['alignments'] = tries

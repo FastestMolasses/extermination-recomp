@@ -268,7 +268,13 @@ e.g. the skip's frame and the walk at frames 172..176); EM_START_AT_CLOCK
   rendering on (EM_MID_ROUTE_RENDER=1) the chain page refuses the list's
   first GIF packet ("GIF packet fault", the frame-copy packet of 001D6B10)
   and the page stops at that frame, where the run stopped before; beats
-  (EM_NO_RENDER) go on.
+  (EM_NO_RENDER) go on. **Drawn since lane PAGEWALK (2026-11-20,
+  FINISH_LINE.md L15 / section 21):** the list sets its own draw
+  environment (its first CNT's GIF packet writes FRAME_1 into the texture
+  page 0x258000) and REFs the frame's back at its end, so
+  em_owner_draw_live's 001CAAC0 route now files it as a pass
+  (em_rcl_page_pass, as AREA16's water chain): the GS model draws it in
+  pass mode.
 - **D_00810835.** 0016BC40 (the rise to the overhead grip, decomp
   func_0016BC40) state 0 sets D_00810835 = 1 in area 0x11 (AREA17's
   0x8284F0 waits for it); the player closure's ledge view
@@ -666,8 +672,8 @@ at 0x4513113C (module 2, code 4: a float read as an object address).
   cable ride's scene (g48 row 26791; at g49 row 0 from card g49; lanes
   PORT-CHAIN2 and PORT-CABLESCENE above), a capture of the scene's frames
   to check its draw, g48's extra original draws from row 12782, the status
-  background's extra steps near page loads, drawing the haze list on the
-  chain page. g46's op07 sub 0xC wait is the drive timing (PORT-CHAIN),
+  background's extra steps near page loads (the haze list is drawn since
+  lane PAGEWALK). g46's op07 sub 0xC wait is the drive timing (PORT-CHAIN),
   not a card fault.
 - The other live-only bindings AREA14 needed (AREA14_PORT.md "Pieces the
   live run needed") but the muzzle node 001F5040 are not checked for AREA17.

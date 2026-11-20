@@ -6773,6 +6773,16 @@ void em_scene_task_001ACEC0(void)
          * here instead (test instrumentation; inert when inactive). */
         em_opening_control_test_scene_stopped();
         em_level_smoke_test_scene_stopped();
+        /* A fault latched outside the task (the frame close's chain page
+         * walk, em_render_frame) is reported here in the task's own words;
+         * a headless run then ends (exit status 1, main.c) instead of
+         * idling on a stopped task: a fail-stop must exit. */
+        if (!s_fault_reported) {
+            s_fault_reported = 1;
+            fprintf(stderr, "em_scene: FAULT at %08X (code %d); the game task is stopped (fail-stop)\n",
+                    (unsigned)s_state.fault.address, (int)s_state.fault.code);
+        }
+        if (em_headless()) em_frame_request_quit();
         return;
     }
     EmTask *self = em_task_current();
