@@ -1020,4 +1020,12 @@ row; g18 `--steer g41` g42..g58 all on the row; `test_sweep.py` 406 PASS.
 
 **Left:** the card screen's save at g80's end (+A 5 still at the take's row 28266; card hardware
 time, SAVE_GAME.md 6.2); card module 0x2A's reads (busy 1 and 8 in g80's table) are not in the
-measured table (the switch loads it at host speed; the replay serves them).
+measured table (the switch loads it at host speed; the replay serves them). **The title chain is not
+exact on main:** `watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame`
+leaves the recording at segment 1197 (AREA06 sub 1, guided take g60 row 340: heading 0.393 off,
+then 22.25 away after the next load) and stops there, 522,459 of 522,522 compared ticks; segments
+1..1196 exact. The same run of a binary built from main 7df1fb6f without this lane's changes
+leaves at the same segment, offset and numbers, so it came in with a merge after 2026-11-19's
+1464 / 1464 (IOP_STREAM.md), not from this lane (its changes act only under EM_START_AT and on
+module 0x37's reads). Chain g16 (card g59) plays g60 on the row; the continuous play's state
+before g60 differs. For the orchestrator: bisect the merges since then.
