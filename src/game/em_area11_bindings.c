@@ -1555,9 +1555,18 @@ static int opening_001BA1C0(void *ctx, uint32_t a1, int32_t *result)
     return 0;
 }
 
+/* The script's start (state 1, +0x05 == 0, after 001BA1C0 found event
+ * 0x39's byte D_00810791 not 0xFF). A loaded game's opening (the clear
+ * save's New Game+) gets the timeline's data here, before the script's
+ * first 0022EC30 (em_opening_runtime.h); New Game's request is already
+ * pending. Not at every +0x04 == 1 / +0x05 == 0 tick: after the opening
+ * that state stands on every AREA11 visit (state 1 returns at the event
+ * test), and requesting there left the runtime busy for the rest of the
+ * run (D_008106B3 held, START refused: the title chain's g60 row 311). */
 static int opening_001BA1A0(void *ctx, uint32_t entry)
 {
     OpeningCall *c = ctx;
+    em_opening_runtime_begin_loaded();
     return em_area11_script_host_start(c->self, entry);
 }
 
@@ -1645,10 +1654,7 @@ static int tick_opening(EmActor *actor, Node *node, const EmArea11World *world)
     EmArea11Opening op = {actor->status, actor->u04[0], actor->u04[1], actor->flags2};
     const uint8_t before = op.b05;
     uint32_t at = 0;
-    /* A loaded game's opening (the clear save's New Game+): the timeline's
-     * data before the script's first 0022EC30 (em_opening_runtime.h). */
-    if (op.b04 == 1 && op.b05 == 0)
-        em_opening_runtime_begin_loaded();
+    em_opening_runtime_controller_ran();
     if (em_area11_opening_tick(&op, &w, &at) < 0)
         return em_scene_faulted(s_scene) ? -1
                                          : fault(at, EM_SCENE_FAULT_WORKER_FAILED, "00823E80: a callee faulted");

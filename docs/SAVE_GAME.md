@@ -908,9 +908,11 @@ game task's area read and 120 frames of play. Two faults were found and fixed:
   read, and AREA11's controller 00823E80 plays the opening's script, whose
   0022EC30 needs bank 0x98's clip 0 and D_0026AE00's window: the port loaded
   them only on New Game's request (em_opening_runtime), so the script host
-  faulted at 0022EC30. The controller's start (+4 = 1, +5 = 0) now requests
-  the opening and loads its data when no New Game did
-  (em_opening_runtime_begin_loaded). The opening then completes and control
+  faulted at 0022EC30. The controller's script start (its 001BA1A0 at +4 = 1,
+  +5 = 0) now requests the opening and loads its data when no New Game did
+  (em_opening_runtime_begin_loaded; until lane TITLEFIX it was every +4 = 1,
+  +5 = 0 tick, which also re-requested it on every later AREA11 visit, where
+  the event byte is 0xFF: FINISH_LINE.md section 27). The opening then completes and control
   comes at New Game's first-control place (250.8, 229.9, 209.0), yaw 0.61087.
 
 Not covered by the finder then: saving at a terminal beyond the first level

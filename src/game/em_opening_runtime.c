@@ -17,6 +17,7 @@ static struct {
     EmCinematicEvents events;
     float event_words[EVENT_WORDS];
     int requested, ready, finished, failed;
+    int ran;    /* the controller ran since the request */
 } s;
 
 static void fail(const char *service)
@@ -32,6 +33,7 @@ void em_opening_runtime_request(void)
     s.requested = 1;
     s.finished = 0;
     s.failed = 0;
+    s.ran = 0;
 }
 
 void em_opening_runtime_begin_loaded(void)
@@ -84,6 +86,16 @@ const EmCinematicEvents *em_opening_runtime_events(void)
 int em_opening_runtime_busy(void)
 {
     return s.requested && !s.finished && !s.failed;
+}
+
+void em_opening_runtime_controller_ran(void)
+{
+    if (s.requested) s.ran = 1;
+}
+
+int em_opening_runtime_stale(void)
+{
+    return em_opening_runtime_busy() && s.ran;
 }
 
 int em_opening_runtime_failed(void)

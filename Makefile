@@ -374,6 +374,13 @@ test-cinematic-camera: tests/cinematic_camera_test.c src/game/em_cinematic_camer
 test-unfilled-slots:
 	python3 tools/unfilled_slots.py
 
+.PHONY: test-area11-return
+# ~30 s: the guided run's AREA11 return (chain g11 from card g49 through g50's area change)
+# on the row, with no opening request and no fault (FINISH_LINE section 27, lane TITLEFIX:
+# a latch held from that visit broke the title chain 11 takes later).
+test-area11-return: $(BIN)
+	python3 tools/test_area11_return.py
+
 .PHONY: test-opening-face-reference
 test-opening-face-reference:
 	python3 tools/test_opening_face_reference.py
