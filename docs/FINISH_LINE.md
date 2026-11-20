@@ -67,7 +67,7 @@ capture to make, section 7) and the port beyond reading its source.
 | C05 | **The sub-weapons: grenade launchers, missile launcher, flamethrower** | the fire machines 00171320, 00171E90, 001723D0, 00172860 (+275); the stance loops 001729A0, 00173000; the one-shot 001872C0 and the grenade projectile 0x18B3E0 (em_aim_fire_shots); 0018AF50 (only g79); the flamethrower 00188630 sub-weapon 4 -> 0x80000039 -> 001E3630; the equipment variants 00188C70, 00189330, 00189A20 | equip any sub-weapon from SWITCH and fire (every unit is picked up on the normal route, FULL_RUN_PLAN 3.4) | translated + bound, oracle-tested (test-aim-fire-machines / -shots / test-player-weapon-states-a/b / test-player-equipment); **none ran live** (0018B3E0 never; 001E3630 never) | M | capture K4 | FIN-C |
 | C06 | **The scopes and sights live** | 001999C0's sights: night vision 001DBD50 (+001DCD40, 001DCF40), delta auto sight 001DBF00 (+001DCFF0), missile sight 001DBE20, tactical advanced 001DC960, 001DB830, 001DB9D0, 001DBCB0, 001DC020, 001DC610 (interceptor), 001DC890; the lock mark 001DD170 / 001DD2F0 / 001DD600; lock acquisition 00199220; 00183B80; 002081A0 | R2 first person with each scope fitted; R1 lock | translated, oracle-tested, packets exact for the five sights (port 51b88ae2); **never live in a recording** | S-M | capture K4 (each scope, a dark room with night vision) | FIN-C |
 | C07 | **AREA11's return visit with the full arsenal** | the AREA11 host's binding table (callbacks it serves); at least the grenade projectile node 0x18B3E0 is absent | AREA17 -> AREA11 entry 3 (story route), then fire a grenade or any weapon whose nodes AREA11's first visit never spawns | **static fail-stop**: AREA11 (area 0x0B) never runs on the shared host (`em_area01_state_supported`), and `em_area11_bindings.c` `k_bindings` faults any callback it does not list; 0x18B3E0 is in no port file but `em_aim_fire_shots.c` | M | port: audit k_bindings against every node callback the shared host serves (effects, projectiles, sights), then a headless run from card g49 firing each weapon; capture K5 | FIN-C |
-| C08 | **Skipping in-engine story scenes with START** | the script host's skip path (spad 3B91 = 2, the fade; AREA_SCRIPT.md "The skip path"), each area's scene scripts; the movie skip 002036E0 is proven | START during any story scene (the guided run never skipped, user rule; a thorough player skips after a reload) | live where recorded: AREA01's one skip (SECOND_LEVEL_ROUTE.md), the intro movie; **every other scene's skip is unrecorded** (AREA00's 62-frame START gate is decoded, CURIOSITIES 34) | M | capture K6 (one skip per scene kind per area); port: headless skip of every scene from the start saves | FIN-F |
+| C08 | **Skipping in-engine story scenes with START** | the script host's skip path (spad 3B91 = 2, the fade; AREA_SCRIPT.md "The skip path"), each area's scene scripts; the movie skip 002036E0 is proven | START during any story scene | **FIN-F (section 13)**: 87 skippable scene chains on the disc (op07 subs 1/3/8/10/12, op13 sub 1); the guided run in the port meets 51 of them; the finder skipped scenes from every start card (3 press points) and in the guided chains: no skip faulted; played original captures: AREA20's arrival (g73, a real area change) equal on every skip field, the control row, the story bytes and position / facing / health / rand() for 647 rows to control + 600; AREA15's Cindy scene skipped mid-scene (g56, + 1500) equal the same way for 2,135 rows; AREA17's arrival replayed after a LOAD GAME (card g46) equal on the skip fields, control and story bytes. **Open**: the fade substate's 3 -> 2 one row late (AREA_SCRIPT.md, known); after a LOAD GAME the landing row's record facing +0xC4 one row late; two non-skip faults the sweep found (section 13: card a04c_00's unbound 001C1500, card a13c_03's 001A8734); a line waiting for CROSS not captured | M | decomp build/fork_refs/finf/ (tools/finf_skip_capture.py, finf_skip_compare.py) | FIN-F |
 | C09 | **The heavy beast's other states and its grab** | 00141D20 / 00142070 family: 00143AF0, 00144C20, 001450B0, 00145210, 001453C0, 001455A0, 00145850, 00146AF0 (stalk aim test), 00146F80 (ground probe); the grab 0021BED0, 0021BF90, 0021C040 (player reaction 0x3C / 0x3D) | AREA13 group 0x82A230, AREA14 x2: let it close in | translated + bound; no recorded beat shows reaction 0x3C / 0x3D (AREA13_LATER.md); never live | M | capture K7 | FIN-D **FIN-D 2026-11-20 (section 12): proven** the grab (hit +3 6 -> +0xD 3: 00221630, 002217C0), the throw, the beasts' behaviours and the death against capture d_g43_idle (2402 ticks equal); finder: no fault, every listed state ran but 00144C20 (behaviour 7, the jump aside, only when D_0081050C == 3; its writer is not in the decomp C) |
 | C10 | **Enemy states no recording reached** | flyer 001383C0: 0013B350, 0013B420, 0013B5B0, 0013B790, 0013B9A0, 001399F0; Gunner 00147390: 0014A0D0, 0014A9A0; large creature 0012E3A0 / 0012E840: 00131510 (state 9), 0012F980, 0012FA50; pods and hives 001BECC0 / 001BF6B0: 001C1500, 001C1570; the leapers 0013D2D0's other states (00140760, 001408D0, 00140A90, 0013D980 .. 00140440; a fight in AREA03 is unrecorded, AREA15_PORT.md); AREA08 0x824460, 0x824490, 0x824870, 0x8235E0; AREA07 0x823B40; AREA13 0x824060, 0x828F30; AREA19 0x823770, 0x823CA0 | fighting enemies differently from the guided run (it avoided many) | translated + bound (oracles); never live | M | capture K8 | FIN-D **FIN-D 2026-11-20 (section 12):** no fault in the finder (idle / fight / mash from 10 cards); ran: flyer 0013B350, 0013B420, 0013B5B0, leaper 00140760; Gunner and leaper grabs proven against captures d_g50_idle, d_g55_mash3; **left**: the flyer's death 0013B790, 0013B9A0, 001399F0, Gunner 0014A0D0, 0014A9A0, the large creature 00131510, 0012F980, 0012FA50, pods / hives 001C1500, 001C1570, leaper 001408D0, 00140A90 and the AREA07 / 08 / 13 / 19 overlay owners (not reached by the finder) |
 | C11 | **Boss states no recording reached** | Section A boss 0014D260 / 0014D470: 0014D7C0, 0014DC30; Roger on the roof 00133E30 / 00134090: 001348E0 (beam), 00134DC0, 001352E0; Origin (AREA21) 00150190 / 00151770: 001504D0, 00152040; AREA21's cannon [61] 0x828700: 0x828410, 0x828E80, the projectile 0x828F30; the rounds' code pointer 0x825C60; 0x829F10, 0x829F40 (0x8297C0) | another tactic than the guided run's (longer fights, other positions, other weapons) | translated + bound (AREA17 / AREA21 overlay oracles over the guided states); never live | M | capture K8 (each boss, a different tactic, and a death in each) | FIN-D **FIN-D 2026-11-20 (section 12):** no fault standing still or firing at g46 / g47 (Roger), g77 / g78 / g79 (Origin) and boss (AREA04); none of the listed states reached (Roger ran behaviours 0, 1, 3, 4 only); **left** |
@@ -101,7 +101,7 @@ capture to make, section 7) and the port beyond reading its source.
 | R02 | The kill plane | 0015D460 (y < -200, state 1) | falling out of the world where no floor kills first | translated; never reached (DAMAGE.md 7) | S | capture only if a place is found | FIN-B: lane FIN-B 2026-11-20 (section 10): no fault; 0015D460 and the game over equal a constructed original capture (health 0 at +2, game over at +67); the original moves the player 0.24 down on the entry tick, the port does not (height only) |
 | R03 | The module loader's bank-set streamer | 00200360 (+8 == 2), from 001FF0D0 | unknown | `em_module_loader.c`: "reaching it faults" (bound in the census's sense only) | S-M | find its trigger in the decomp; capture if reachable | FIN-G |
 | R04 | SPU2 noise (NON != 0) | the SPU2 voice's noise bit | a sample that sets it | `em_spu2_output.h`: returns -1 | S | grep the sound banks for the bit (local, not committed) | FIN-G |
-| R05 | The area script's sine for large angles | 0011C7B0's branches beyond 0x4016CBE3 | a script angle beyond about 2.36 rad | `em_area_script.c` returns -1 (the full SDK sine exists elsewhere in the port) | S | the SDK math oracle | FIN-F |
+| R05 | The area script's sine for large angles | 0011C7B0's branches beyond 0x4016CBE3 | op01 kind 8 (the boot door program 0x24D900's record 0x24DA00) passes the player's facing (-pi..pi) to 0011E2A8 | **closed (FIN-F)**: the live script host binds w_0011E2A8 to the full SDK sine em_sdk_math_original (every branch of 0011C7B0 and 0011CE20, equal to the original instructions on 202,891 arguments: SDK_MATH_ORIGINAL.md); `em_area_script_sin_0011E2A8`'s -1 beyond 3pi/4 is the oracle's cross-check only, on no live path. The script ease stays in range: all 39 op00 kind 1 / op01 kind 6 / 7 records have integral durations 40..480 (decomp static walk of every chain) | - | the SDK math oracle | FIN-F |
 | R06 | Fail-stops kept on purpose | 0019DB50's no-span path (AREA03X_PORT.md); a clip lane with exponent 255 (AREA06_PORT.md); ERLENG of zero in the grid / floor / ripple VU1 programs (AREA19_PORT.md 1) | degenerate geometry | fail-stop, never met | S each | only if met | FIN-G |
 | R07 | Owners with no static reference | AREA17 0x8235E0, 0x823860 and the group 0x823580 / 0x8236F0 / 0x823800; AREA08 0x8235E0 (no static ref) | unknown | reachability open (AREA17_PORT.md) | S | decomp static search | FIN-G |
 | R08 | The boot card check's screens | 0022A460 tree: no card 00229C90, full card 0022A020, unformatted | a real card missing or full | boundary by design: the host card is always present and roomy (WHOLE_GAME_LEDGER section 1) | - | - | none |
@@ -369,3 +369,73 @@ D_00810E70 at its control row + 6 (the capture's `delay` 3 for a pad that presse
 
 d_g55_mash and d_g55_mash2 (kept) are the two setup captures whose pad reached the game 3 ticks early
 and 1 tick late; they fixed the `delay`.
+
+## 13. Lane FIN-F results (2026-11-20): skipping story scenes (C08), the script sine (R05)
+
+**Inventory.** A scene is skippable while 0x70003B91 == 1; it rises at an op07 record with sub 1 / 3 / 8
+(the frame module's scope event) or 10 / 12 (the cinematic module), or at op13 (001B7670) sub 1, and
+001AE6B0 promotes it to 2 on START or SELECT while D_0028A9A0 == 0. A local static walk of every script
+chain (the exporters' SCRIPT_ENTRIES and the decomp C's 001BA1A0 entries; addresses and counts only)
+finds **87 skippable chains**: AREA00 6, AREA01 8, AREA03 1, AREA04 11, AREA06 1, AREA07 2, AREA08 3,
+AREA11 8, AREA13 7, AREA14 5, AREA15 15, AREA16 2, AREA17 6, AREA19 5, AREA20 2, AREA21 5 (AREA02,
+AREA18, AREA22 none); each ends in one op18 landing. The guided run played in the port
+(`watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame` with a private
+log of every 3B91 change) meets **51 distinct skippable scenes** through AREA06 (the replay leaves the
+recording there); the g16 / g18 / g20 chains and the start cards cover the later ones (AREA16, AREA20,
+AREA21). The original's scans of the guided takes (`tools/finf_skip_capture.py scan`, decomp
+`build/fork_refs/finf/scan_<take>/`) agree where taken: g46 1 rise (the AREA17 arrival), g47 none,
+g56 1 (Cindy, rows 3032 / 3047 accepting / 7326 end), g62 none, g73 2 (AREA04 sub 1 and the AREA20
+arrival).
+
+**Port-side finder** (`tools/finf_skip_finder.py`, a test aid, never evidence): every start card
+(`--cards`, 200 cards, LOAD GAME, a neutral pad, START 10 frames after the first accepting frame of the
+scene the load starts), the seven cards whose load starts a scene again at + 1, + 300 and + 900, and
+the guided chains with the fixture's press. **No skip faulted.** Control returns 34 .. 36 frames after
+the promotion everywhere, with +0x20C = -1 on 1 .. 3 rows. Two non-results: a15b_01 (AREA15 sub 1,
+0x8277C0's op13 part) holds 0x70003B8D = 3 and the player's +4 = 4 after the scene's end with or
+without the skip (the next step waits on the pad; the fixture's 120-frame control limit fails it);
+a19d_11 + 900 is past the scene's end. Faults the sweep found that are **not skip faults** (no
+skippable scene was running; new rows for the coordinator):
+
+- card a04c_00 (AREA04 sub 1 entry 2), a neutral pad: ~545 frames after control the owner 001BECC0
+  (`em_level15_fountain`) calls 001C1500, which no live table binds (`em_area01: unbound worker
+  001C1500 from live composition`); 001C1500 and 001C1570 (the particle emitter's init and step) have
+  no translation in the port, though the census lists them as ported (class P);
+- card a13c_03 (AREA13 sub 9, the route beat "blast"): `001AAD00: the collision close-out faulted at
+  001A8734` soon after control (not investigated: the card may need its route beat's aids).
+
+**Original captures** (Claude driving the original, played: no memory written; decomp
+`build/fork_refs/finf/<job>/`, kept): `tools/finf_skip_capture.py skip <job>` replays a kept guided take
+exactly and ORs START into its pad for 2 ticks at the job's tick (the take's pad goes on after it, as
+the port's fixture ORs its press into the same pad); `reload <job>` LOAD GAMEs a start card
+(fina2_capture's policy) and presses START during the scene the load starts. `tools/finf_skip_compare.py`
+runs the port on the same job (a guided chain from its card, or a LOAD GAME of the card) and compares
+the fixture's rows aligned on the promotion (3B91, 3B8D, the substate, the player's +4 / +5 / +1F0 /
++20C / +2F3 / +34 / +204, D_008101E4, position and facing bits), control's row, the story bytes
+D_00810758..760 / D_008107D8..7E7 at control and at the run's end, and the chain trace from the
+accepting row on (position, facing, health, rand()), with the capture's own rand() words
+(`--capture-rands`: the chain otherwise reseeds from the unskipped take). Alignment, measured: a take
+timeline entry reaches the game 3 ticks later (`lead` 3), and the capture's `delay` d pairs with the
+port's EM_SKIP_DELAY d - 1 (k6_g73 at d - 0 showed a walk step and every rand() draw one frame late in
+the port; at d - 1 all equal).
+
+| Job | Scene | Port run | Result |
+|---|---|---|---|
+| k6_g73_a20_arrival_10 | AREA20 arrival 0x826830 after a real area change (g73), START at + 10 | chain g20 `--until g73`, scene 2, delay 9 | **equal**: 45 of 46 fixture rows (the 46th is the known fade step), control + 36 both, story bytes at control and + 600; position, facing, health and rand() on all 647 rows from the accepting row to control + 600 |
+| k6_g56_cindy_1500 | AREA15, Cindy takes the program disk (0x826E70, 71 s, its lines advance alone), START at + 1500 mid-scene | chain g18 `--steer g41 --until g56`, scene 10, delay 1499 | **equal**: 43 of 44 fixture rows (the known fade step), control + 34 both, story bytes at control and + 600; position, facing, health and rand() on all 2,135 rows from the accepting row through 1,500 frames of the scene, the skip and the landing (the player placed at (958.5, 240, 901) facing -1.937) to control + 599 |
+| k6_reload_g46_10b | AREA17's arrival 0x826A20 replayed after a LOAD GAME of card g46, START at + 10 | `--card g46`, delay 10 | 43 of 45 fixture rows: the fade step and the landing row's facing +0xC4 one row late in the port (the trace's g.yaw is on the row); control + 35 both; story bytes equal at control and + 300; position equal after control; rand() parts 5 frames after the load (the disc at host speed: the arrival waits fewer frames, allowed) |
+| k6_g46_intro_10 | AREA17's arrival in the guided take g46 | kept, not compared: the g18 chain's scene 2 at delay 12 is the pair (not run) | - |
+| k6_reload_g46_10 | (stopped at the accept wait: a 1-byte read; kept) | - | - |
+
+The guided run's own skip (g46, AREA17's intro) stays the reference for the chain: g18 `--steer g41`
+replays it on the row in the gate. A scene with a line waiting for CROSS was not captured (the guided
+run's scenes advance alone; the NPC talks of AREA01 are K1's, AREA_SCRIPT.md).
+
+**R05 (closed).** The live script host (`em_area11_script_host.c`) binds w_0011E2A8 to the full SDK
+sine (`em_sdk_math_original`, every branch of 0011C7B0 and 0011CE20, equal to the original
+instructions on 202,891 arguments, SDK_MATH_ORIGINAL.md). `em_area_script_sin_0011E2A8`, whose -1
+beyond 0x4016CBE3 the row named, is the oracle's cross-check and on no live path. Reachability: the
+ease's argument is pi*t - pi/2 with t in (0, 1] (all 39 ease records, op00 kind 1 / op01 kinds 6 / 7,
+have integral durations 40..480); op01 kind 8 passes the player's facing (-pi..pi) and the boot door
+program 0x24D900 uses it at 0x24DA00, so a door used facing beyond 3pi/4 does reach the other branches,
+through the full sine.

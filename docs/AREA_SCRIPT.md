@@ -395,6 +395,24 @@ substate, message completion, stream readiness, camera cursor, animation-done
 bit, skip promotion, callbacks) are one scripted environment applied to both
 sides; it makes no timing claim about the original services.
 
+### The skip path in the whole game (lane FIN-F, 2026-11-20)
+
+Every skippable scene of the disc and the second half's skips: docs/FINISH_LINE.md section 13. In
+short: 87 skippable chains (a rise at op07 subs 1/3/8/10/12 or at op13 / 001B7670 sub 1, which sets
+3B91 from 0 to 1; sub 0 clears it from 1), 51 of them met by the guided run in the port; a
+port-side finder (`tools/finf_skip_finder.py`) skipped scenes from all 200 start cards and in the
+guided chains with no fault; original skip captures from the guided takes and from a LOAD GAME
+(`tools/finf_skip_capture.py`, decomp `build/fork_refs/finf/`) compared with
+`tools/finf_skip_compare.py`: AREA20's arrival equal on every field and on position, facing,
+health and rand() to control + 600. The fade substate's 3 -> 2 step one row late (above) shows in
+these too. The press latency: a capture's START at the accepting row + d pairs with the fixture's
+EM_SKIP_DELAY d - 1.
+
+The sine (FINISH_LINE.md R05): the live host binds w_0011E2A8 to em_sdk_math_original, the whole
+SDK sine; `em_area_script_sin_0011E2A8` (|x| <= 0x4016CBE3, -1 beyond) is the oracle's cross-check
+only. op01 kind 8 (the boot door program 0x24D900's record 0x24DA00) passes the player's facing,
+so arguments past 3pi/4 do occur, through the full sine.
+
 ## 5. Open items
 
 - `em_item_sdk_sine` / `em_item_sdk_cosine` (`em_item_sdk_math.c`, not this
