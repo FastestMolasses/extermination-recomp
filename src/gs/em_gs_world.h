@@ -382,6 +382,22 @@ void em_gs_world_stats(const EmGsWorld *w, EmGsWorldStats *out);
  * textured bilinear ones among them, the textured pixels DATE rejected, and
  * the pixels drawn (EmGs.pix). Nothing recorded or drawn changes. */
 
+/* EM_GS_GPU=1 (an experiment, off by default; docs/GS_GPU_DESIGN.md section
+ * 18): the frame's parsed list is drawn by the GPU GS model in place of the
+ * CPU workers, into local memory the GPU shares: the same bytes (the model's
+ * replay proves frames, tools/test_gs_gpu.py; this switch is how a live run
+ * is dumped and compared). The GPU model registers itself here when it is
+ * linked into the program (src/gs/gpu/em_gs_gpu_live.m); NULL, or a failed
+ * create: the CPU workers draw, as without the switch. */
+typedef struct {
+    /* the model, and *mem = its local memory (EM_GS_MEM_BYTES, zeroed); NULL: none */
+    void *(*create)(uint8_t **mem);
+    /* draws spans s0 .. of the parsed list into that memory; 0, or -1 */
+    int (*draw)(void *ctx, const EmGsList *l, uint32_t s0);
+    void (*destroy)(void *ctx);
+} EmGsWorldGpu;
+extern const EmGsWorldGpu *em_gs_world_gpu;
+
 #ifdef __cplusplus
 }
 #endif
