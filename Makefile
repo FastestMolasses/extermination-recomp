@@ -2655,3 +2655,27 @@ test-spu2-a2-tools:
 .PHONY: test-credits-reference
 test-credits-reference:
 	python3 tools/test_credits_reference.py
+
+# The GPU GS model's demo and proof (docs/GS_GPU_DESIGN.md section 18): the
+# Metal tile kernel (built offline, strict floating point), the packer (the
+# CPU model compiled into it under its own names) and the replay of dumped
+# frame streams (EM_GS_STREAM_DIR; disc-derived, under build/ only), which
+# compares the GPU's local memory with the CPU model's byte for byte.
+GS_GPU_DIR := build/gs_gpu
+GS_GPU_CFLAGS := -O2 -ffp-contract=off -Wall -Wextra -Werror -Isrc
+$(GS_GPU_DIR)/em_gs_gpu.metallib: src/gs/gpu/em_gs_gpu_kern.metal src/gs/gpu/em_gs_gpu_types.h src/gs/gpu/em_gs_gpu_fx.h
+	@mkdir -p $(GS_GPU_DIR)
+	xcrun metal -std=metal3.0 -fno-fast-math -ffp-contract=off -O2 -Werror -Isrc/gs/gpu -c $< -o $(GS_GPU_DIR)/em_gs_gpu_kern.air
+	xcrun metallib $(GS_GPU_DIR)/em_gs_gpu_kern.air -o $@
+build/gs_gpu_replay: tests/gs_gpu_replay.m src/gs/gpu/em_gs_gpu.m src/gs/gpu/em_gs_gpu_pack.c src/gs/em_gs_raster.c \
+                     $(wildcard src/gs/gpu/*.h) src/gs/em_gs_raster.h
+	@mkdir -p $(GS_GPU_DIR)
+	clang $(GS_GPU_CFLAGS) -c src/gs/gpu/em_gs_gpu_pack.c -o $(GS_GPU_DIR)/pack.o
+	clang $(GS_GPU_CFLAGS) -fobjc-arc tests/gs_gpu_replay.m src/gs/gpu/em_gs_gpu.m $(GS_GPU_DIR)/pack.o \
+	    -framework Metal -framework Foundation -lm -o $@
+.PHONY: gs-gpu-replay test-gs-gpu
+gs-gpu-replay: build/gs_gpu_replay $(GS_GPU_DIR)/em_gs_gpu.metallib
+# The frames dumped on this machine (build/gpugs/streams; none: skipped).
+test-gs-gpu: gs-gpu-replay
+	@python3 tools/test_gs_gpu.py
+

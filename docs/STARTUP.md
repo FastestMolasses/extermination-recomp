@@ -490,7 +490,9 @@ recording-derived and stay in the ignored `build/`.
   `EM_INPUT_TEST` (prints the pad's changes), the disc-drive timing `EM_PS2_DRIVE_REPLAY` (with `EM_START_AT_COUNTER0`) and
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
   `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`,
-  `EM_GS_TEXCACHE`, `EM_GS_THREADS` (the same bytes); the presentation's
+  `EM_GS_TEXCACHE`, `EM_GS_THREADS` (the same bytes), the frame stream dump
+  `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`
+  (comparison only); the presentation's
   `EM_HUD_FORCE`, `EM_HUD_HOVER`, `EM_SLOT1_FIELD` (world frames' slot 1 left undrawn, an A/B
   switch: GS_EXACT.md section 9 "Slot 1") and the data path `EM_AIM_FIRE_TABLES`;
   the observers (traces, dumps, counters, captures) `EM_AREA_CHANGE_LOG`,
@@ -1010,6 +1012,19 @@ Added 2026-10-15 (PERFORMANCE.md "Progress" P13). The Original profile's GS
 workers read every texel from GS memory and the CLUT buffer, as before the
 decoded texture cache (GS_EXACT.md 4.8). The same bytes either way
 (`make test-gs-world` compares the two); a comparison and measurement aid.
+
+### EM_GS_STREAM_DIR=<dir>: whole GS frames dumped for the GPU model's replay
+
+Comparison only (em_gs_world.c; docs/GS_GPU_DESIGN.md section 18). Every
+`EM_GS_STREAM_EVERY`-th frame the GS frame model draws (default 600, from
+frame `EM_GS_STREAM_FIRST`, at most `EM_GS_STREAM_MAX` frames, default 16) is
+written to `<dir>/k<frame>.gsstream`: the parser's registers at the frame's
+start, the frame's head and ops, and the 4 MiB local memory before and
+after. `build/gs_gpu_replay` (`make test-gs-gpu`) replays them through the
+CPU model and the Metal tile kernel and compares the memories byte for
+byte. A frame whose parse drew spans of its own (a CLUT load from them) is
+passed over. The files are disc-derived: under `build/` only, never
+committed. Nothing drawn changes.
 
 ### EM_GS_SPEC=0, EM_GS_SPEC_CHECK=1, EM_GS_SPEC_COUNTERS=<file>: the GS frame's specialized span loops
 
