@@ -1,0 +1,48 @@
+diff --git a/src/game/em_start_at.c b/src/game/em_start_at.c
+index ae52bb11..6d8e8d41 100644
+--- a/src/game/em_start_at.c
++++ b/src/game/em_start_at.c
+@@ -938,8 +938,43 @@ static struct {
+     uint8_t s8d;                       /* 0x70003B8D */
+ } frame_start;
+ 
++
++/* FINB scratch test aid (never committed): FINB_POKES="[c]n:field:value,..." at the n-th frame end
++ * (or, with c, at the frame end whose engine counter is n). */
++#include "game/em_game_internal.h"
++#include "game/em_player_floor.h"
++EmPlayerLiveActor *player_states_actor_mut(void);
++static void finb_poke(unsigned counter)
++{
++    static int n, parsed, cnt;
++    static struct { int n, by_counter; char f[16]; float v; } pk[32];
++    if (!parsed) {
++        parsed = 1;
++        const char *e = getenv("FINB_POKES");
++        while (e && *e && cnt < 32) {
++            int used = 0;
++            pk[cnt].by_counter = *e == 'c';
++            if (pk[cnt].by_counter) e++;
++            if (sscanf(e, "%d:%15[^:]:%f%n", &pk[cnt].n, pk[cnt].f, &pk[cnt].v, &used) != 3) break;
++            cnt++; e += used; if (*e == ',') e++;
++        }
++    }
++    n++;
++    for (int i = 0; i < cnt; ++i) if (pk[i].by_counter ? pk[i].n == (int)counter : pk[i].n == n) {
++        if (!strcmp(pk[i].f, "pend_inf")) g.pd_pend_inf = pk[i].v;
++        else if (!strcmp(pk[i].f, "pend_hp")) g.pd_pend_hp = pk[i].v;
++        else if (!strcmp(pk[i].f, "health")) em_scene_state()->d810858 = pk[i].v;
++        else if (!strcmp(pk[i].f, "infection")) em_scene_state()->d81085C = pk[i].v;
++        else if (!strcmp(pk[i].f, "quit")) em_frame_request_quit();
++        else if (!strcmp(pk[i].f, "posy")) g.pos[1] = pk[i].v;
++        else if (!strncmp(pk[i].f, "rec8_", 5)) player_states_actor_mut()->bytes[strtoul(pk[i].f + 5, NULL, 16)] = (uint8_t)pk[i].v;
++        else if (!strncmp(pk[i].f, "recf_", 5)) memcpy(player_states_actor_mut()->bytes + strtoul(pk[i].f + 5, NULL, 16), &pk[i].v, 4);
++        fprintf(stderr, "FINB poke frame-end %d (counter %u): %s = %g\n", n, counter, pk[i].f, pk[i].v);
++    }
++}
+ void em_start_at_frame_end(unsigned counter, const float pos[3], float heading)
+ {
++    finb_poke(counter);
+     frame_start.counter = counter;
+     frame_start.word = em_random_peek();
+     frame_start.has_pos = pos != NULL;
