@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Worker slots no code fills (FINISH_LINE L14, lane SLOTS).
+
+The port's translations call the original's callees through worker structs: a field
+`w_<address>` (a function pointer) that a host fills with the translation or binding of
+that address, and a call site `w->w_<address>(...)` (often after `NEED(w->w_<address>, ...)`,
+the fail-stop when the slot is empty). A slot that is called but that no code fills faults
+the moment its caller's arm runs (001F6E80, lane FIN-E, FINISH_LINE section 18).
+
+A name scan (`->w_X =` / `.w_X =`) misses positional initializers (`{NULL, w_001002E0}`) and
+token-pasting macros, so this tool asks the compiler: it dumps clang's AST of every source the
+Makefile builds and, for each struct with `w_<address>` fields, finds
+
+  * the fields some code reads (a member access that is not the left side of an assignment), and
+  * the fields some code fills: a non-null value in an initializer of that struct (positional,
+    designated, nested, array element or compound literal: clang's semantic form maps each to its
+    field), or an assignment to the field.
+
+A slot is UNFILLED when it is read and never filled. Each unfilled slot must be listed in
+tools/unfilled_slots.json ("<struct>|w_<address>": "<verdict>: <evidence>"; lane SLOTS triage):
+
+  dead      -- every caller of the slot is on no live path (no host builds the struct with that
+               caller reachable); the evidence names why
+  boundary  -- the host deliberately leaves it empty and the caller fail-stops by design
+
+A reachable unfilled slot is never ledgered: bind or translate it. The check is per struct type:
+a host that fills only part of a struct (designated initializers, piecemeal stores) is by design
+and is not reported (`--hosts` lists, per struct, the hosts that leave a slot another host fills).
+Validated on the known case: with em_effects_live.c's 001F6E80 store removed, the tool reports
+EmEffectManagerWorkers|w_001F6E80 (FINISH_LINE section 18).
+
+`python3 tools/unfilled_slots.py` prints the unfilled slots and exits 1 when one is not in the
+ledger (a NEW unfilled slot), or a ledger entry is now filled (stale: remove it). `--all` lists
+every slot. It reads the sources only (clang -fsyntax-only, native arm64 macOS); ~20 s.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LEDGER = ROOT / "tools" / "unfilled_slots.json"
+SLOT = re.compile(r"^w_([0-9A-Fa-f]{8})$")
+LINE = re.compile(r"^([| `-]*)(\S+)(.*)$")
+QUOTED = re.compile(r"'([^']*)'")
+PTR = re.compile(r"\b(0x[0-9a-f]+)\b")
+NULLISH = {"ImplicitCastExpr", "ParenExpr", "CStyleCastExpr", "IntegerLiteral", "ImplicitValueInitExpr"}
+
+
+def built_sources() -> list[str]:
+    mk = ROOT / "build" / "slots" / "print_src.mk"
+    mk.parent.mkdir(parents=True, exist_ok=True)
+    mk.write_text("print-src-for-slots:\n\t@echo $(SRC)\n")
+    out = subprocess.run(["make", "-s", "-f", "Makefile", "-f", str(mk), "print-src-for-slots"],
+                         cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return [s for s in out.split() if s.endswith((".c", ".m"))]
+
+
+class Node:
+    __slots__ = ("kind", "rest", "kids")
+
+    def __init__(self, kind: str, rest: str):
+        self.kind, self.rest, self.kids = kind, rest, []
+
+
+def parse(dump: str) -> Node:
+    root = Node("Root", "")
+    stack = [root]
+    for ln in dump.splitlines():
+        m = LINE.match(ln)
+        if not m:
+            continue
+        depth = len(m.group(1)) // 2
+        n = Node(m.group(2), m.group(3))
+        del stack[depth + 1:]
+        if depth >= len(stack):   # malformed indentation: attach to the deepest node
+            depth = len(stack) - 1
+        stack[depth].kids.append(n)
+        stack.append(n)
+    return root
+
+
+def walk(n: Node):
+    todo = [n]
+    while todo:
+        x = todo.pop()
+        yield x
+        todo.extend(reversed(x.kids))
+
+
+def is_null(n: Node) -> bool:
+    return all(x.kind in NULLISH for x in walk(n)) and not any(
+        x.kind == "IntegerLiteral" and not x.rest.rstrip().endswith(" 0") for x in walk(n))
+
+
+def type_key(t: str) -> str:
+    t = re.sub(r"\b(const|volatile)\s+", "", t).strip()
+    return t
+
+
+def scan_tu(src: str) -> dict:
+    p = subprocess.run(["clang", "-Isrc", "-fsyntax-only", "-Wno-everything", "-Xclang", "-ast-dump", src],
+                       cwd=ROOT, capture_output=True, text=True)
+    if p.returncode != 0:
+        raise SystemExit(f"clang failed on {src}:\n{p.stderr[:2000]}")
+    root = parse(p.stdout)
+    records: dict[str, tuple[str, list[str]]] = {}   # ptr -> (key, fields)
+    alias: dict[str, str] = {}                      # type spelling -> record ptr
+    for n in walk(root):
+        if n.kind == "RecordDecl" and n.rest.rstrip().endswith("definition"):
+            ptr = PTR.search(n.rest).group(1)
+            fields = []
+            for k in n.kids:
+                if k.kind == "FieldDecl":
+                    pre = k.rest.split("'")[0].split()
+                    fields.append(pre[-1] if pre else "")
+            m = re.search(r"\b(struct|union) (\w+) definition", n.rest)
+            key = f"{m.group(1)} {m.group(2)}" if m else ptr
+            records[ptr] = (key, fields)
+            if m:
+                alias[key] = ptr
+        elif n.kind == "TypedefDecl":
+            name = n.rest.split("'")[0].split()[-1] if "'" in n.rest else ""
+            for x in walk(n):
+                if x.kind == "Record":
+                    rp = PTR.search(x.rest)
+                    if rp and name:
+                        alias.setdefault(name, rp.group(1))
+                    break
+    # unnamed records take their typedef's name as key
+    named = {}
+    for name, ptr in alias.items():
+        if ptr in records and records[ptr][0] == ptr and not name.startswith(("struct ", "union ")):
+            named.setdefault(ptr, name)
+    for ptr, name in named.items():
+        records[ptr] = (name, records[ptr][1])
+
+    def resolve(rest: str):
+        for t in QUOTED.findall(rest)[:2]:
+            ptr = alias.get(type_key(t))
+            if ptr:
+                return records[ptr]
+        return None
+
+    reads, fills = defaultdict(set), defaultdict(set)
+    slot_fields: dict[str, list[str]] = {}
+    for ptr, (key, fields) in records.items():
+        if any(SLOT.match(f) for f in fields):
+            slot_fields[key] = fields
+
+    def base_record(member: Node):
+        if not member.kids:
+            return None
+        b = member.kids[0]
+        for t in QUOTED.findall(b.rest)[:2]:
+            t = type_key(t).rstrip("*").strip()
+            t = type_key(t)
+            ptr = alias.get(t)
+            if ptr:
+                return records[ptr][0]
+        return None
+
+    tops = root.kids[0].kids if root.kids and root.kids[0].kind == "TranslationUnitDecl" else root.kids
+    for top in tops:
+        name = top.rest.split("'")[0].split()[-1] if "'" in top.rest and top.rest.split("'")[0].split() else "?"
+        host = f"{src}:{name}"
+        for n in walk(top):
+            if n.kind == "InitListExpr":
+                r = resolve(n.rest)
+                if not r or r[0] not in slot_fields:
+                    continue
+                key, fields = r
+                for f, init in zip(fields, n.kids):
+                    if SLOT.match(f) and not is_null(init):
+                        fills[(key, f)].add(host)
+            elif n.kind == "BinaryOperator" and n.rest.rstrip().endswith("'='") and n.kids:
+                lhs = n.kids[0]
+                m = re.search(r"(?:->|\.)(w_[0-9A-Fa-f]{8}) 0x", lhs.rest) if lhs.kind == "MemberExpr" else None
+                if m and not is_null(n.kids[1] if len(n.kids) > 1 else n):
+                    key = base_record(lhs) or "?"
+                    fills[(key, m.group(1))].add(host)
+    # reads: every member access minus the assignment left sides
+    lhs_ids = set()
+    for n in walk(root):
+        if n.kind == "BinaryOperator" and n.rest.rstrip().endswith("'='") and n.kids and n.kids[0].kind == "MemberExpr":
+            lhs_ids.add(id(n.kids[0]))
+    for n in walk(root):
+        if n.kind == "MemberExpr" and id(n) not in lhs_ids:
+            m = re.search(r"(?:->|\.)(w_[0-9A-Fa-f]{8}) 0x", n.rest)
+            if m:
+                reads[(base_record(n) or "?", m.group(1))].add(src)
+    return dict(reads={f"{k}|{f}": sorted(v) for (k, f), v in reads.items()},
+                fills={f"{k}|{f}": sorted(v) for (k, f), v in fills.items()},
+                slots={k: [f for f in v if SLOT.match(f)] for k, v in slot_fields.items()})
+
+
+def scan(jobs: int) -> dict:
+    srcs = built_sources()
+    reads, fills, slots = defaultdict(set), defaultdict(set), {}
+    with ThreadPoolExecutor(jobs) as ex:
+        for r in ex.map(scan_tu, srcs):
+            for k, v in r["reads"].items():
+                reads[k].update(v)
+            for k, v in r["fills"].items():
+                fills[k].update(v)
+            slots.update(r["slots"])
+    return dict(reads=reads, fills=fills, slots=slots, tus=len(srcs))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--all", action="store_true", help="list every read slot with its fillers")
+    ap.add_argument("--json", help="write the scan to this file")
+    ap.add_argument("--hosts", action="store_true", help="per struct: the hosts that leave a read slot "
+                    "another host fills (by design in most cases; a lead, not a verdict)")
+    ap.add_argument("-j", type=int, default=os.cpu_count() or 8)
+    a = ap.parse_args()
+    s = scan(a.j)
+    ledger = json.loads(LEDGER.read_text()) if LEDGER.exists() else {}
+    unfilled = sorted(k for k in s["reads"] if k not in s["fills"])
+    if a.json:
+        Path(a.json).write_text(json.dumps(dict(
+            unfilled={k: sorted(s["reads"][k]) for k in unfilled},
+            filled={k: sorted(v) for k, v in s["fills"].items()}), indent=1))
+    if a.all:
+        for k in sorted(s["reads"]):
+            print(("UNFILLED " if k in unfilled else "filled   ") + k, "<-", ", ".join(sorted(s["fills"].get(k, []))))
+    if a.hosts:
+        rec_hosts, rec_slots = defaultdict(set), defaultdict(set)
+        for k, hs in s["fills"].items():
+            r, f = k.split("|")
+            rec_hosts[r].update(hs)
+            rec_slots[r].add(f)
+        for r in sorted(rec_hosts):
+            for h in sorted(rec_hosts[r]):
+                miss = sorted(f for f in rec_slots[r] if h not in s["fills"][f"{r}|{f}"] and f"{r}|{f}" in s["reads"])
+                if miss and len(rec_hosts[r]) > 1:
+                    print(f"{r} host {h} leaves {len(miss)}: {' '.join(m[2:] for m in miss)}")
+    bad = [k for k, v in ledger.items() if not str(v).startswith(("dead:", "boundary:"))]
+    for k in bad:
+        print("BAD ledger verdict (must start with dead: or boundary:)", k)
+    new = [k for k in unfilled if k not in ledger]
+    stale = [k for k in ledger if k not in unfilled]
+    print(f"{s['tus']} sources; {len(s['reads'])} slots read; {len(unfilled)} unfilled "
+          f"({len(unfilled) - len(new)} in the ledger, {len(new)} new); {len(stale)} stale ledger entries")
+    for k in new:
+        print("NEW unfilled", k, "read in", ", ".join(sorted(s["reads"][k])))
+    for k in stale:
+        print("STALE ledger entry (now filled or no longer read)", k)
+    return 1 if new or stale or bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

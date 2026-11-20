@@ -1516,6 +1516,19 @@ static int sp_00230230(void *ctx, uint8_t *cam, EmPlayerLiveActor *player, int32
 
 /* 001B0C60(area, sub, entry): the request 00193EB0's region events store
  * (AREA13's falls into AREA19); the scene's one translation. */
+/* 001AEDE0(4, 0): the fade-out at the end of 00195130's state 4 (the AREA13
+ * pan, step 3; em_camera_area11_specials, oracle-checked with this call
+ * hooked). The same live 001AEDE0 the scene and script hosts bind
+ * (em_frame_fade_start_colour, direction 1). Lane SLOTS: no code stores the
+ * player's +F = 0xB that enters state 4, so this is a guard against a slot
+ * no host filled (FINISH_LINE L14), not a recorded path. */
+static int sp_001AEDE0(void *ctx, int32_t a0, int32_t a1)
+{
+    (void)ctx;
+    em_frame_fade_start_colour(1, (int16_t)a0, (uint8_t)a1);
+    return 0;
+}
+
 static int sp_001B0C60(void *ctx, int32_t a, int32_t b, int32_t c)
 {
     (void)ctx;
@@ -1960,13 +1973,13 @@ static void bind_worlds(void)
     /* 001944B0: AREA06's states 29..37 (em_area06_port, sp_001944B0);
      * 00194DB0: AREA00's boss arena (em_area00_arena_camera, sp_00194DB0);
      * 0x823FE0: AREA13's area test; 00230230: AREA14's arm
-     * (em_area14_overlay). 001AEDE0 stays NULL: the readiness check
-     * requires it only where it is reachable, so reaching it faults. */
+     * (em_area14_overlay); 001AEDE0: state 4's fade-out (lane SLOTS). */
     k->w_001944B0 = sp_001944B0;
     k->w_00194DB0 = sp_00194DB0;
     k->w_00230230 = sp_00230230;
     k->w_00823FE0 = sp_00823FE0;
     k->w_001B0C60 = sp_001B0C60;
+    k->w_001AEDE0 = sp_001AEDE0;
 
     C.cw = (EmCameraCommitWorkers){ NULL, w_sqrt, w_atan2, w_heading, w_lookat };
     C.cworld = (EmCameraCommitWorld){ &C.cam.rec, &C.player, &C.pool[P_EYE], &C.pool[P_TGT], &C.pool[P_UP],

@@ -54,7 +54,7 @@ capture to make, section 7) and the port beyond reading its source.
 |---|---|---:|
 | Critical | a normal playthrough will very likely hit it: a fail-stop, or core behaviour no recording has proven | 17 (3 of them lane PORT-BUGS) |
 | Likely | a thorough run can hit it; ported but unproven, or a static fail-stop on a less common path | 15 (1 of them lane PORT-BUGS) |
-| Rare | off the normal path, by-design boundaries, or decisions | 12 |
+| Rare | off the normal path, by-design boundaries, or decisions | 13 (R13 added by lane SLOTS) |
 
 ## 3. Critical
 
@@ -82,7 +82,7 @@ capture to make, section 7) and the port beyond reading its source.
 
 | ID | What | Original | How a player reaches it | Port status | Effort | How to prove | Lane |
 |---|---|---|---|---|---|---|---|
-| L01 | The blast reactions | 0021EAD0 (+5 0x12 / 0x13), 0021EF30 (0x14); effect 0x80000023 / 001ED450 | hit requests +0x0F = 7 / 0xA / 0xB: your own grenade or missile close by, an enemy blast | translated + bound (test-player-reaction); never live (DAMAGE.md section 7) | S-M | capture K7 | FIN-B: lane FIN-B 2026-11-20 (section 10): +0x0F 7 / 0xA / 0xB are the lethal set-piece deaths (health 0, +5 0x12 / 0x13 / 0x14), not knock-backs; all three equal a constructed original capture for 520 ticks to the game over; what writes 7 / 0xB in play is still unfound (0xA: 001A8970) |
+| L01 | The blast reactions | 0021EAD0 (+5 0x12 / 0x13), 0021EF30 (0x14); effect 0x80000023 / 001ED450 | hit requests +0x0F = 7 / 0xA / 0xB: your own grenade or missile close by, an enemy blast | translated + bound (test-player-reaction); never live (DAMAGE.md section 7) | S-M | capture K7 | FIN-B: lane FIN-B 2026-11-20 (section 10): +0x0F 7 / 0xA / 0xB are the lethal set-piece deaths (health 0, +5 0x12 / 0x13 / 0x14), not knock-backs; all three equal a constructed original capture for 520 ticks to the game over; what writes 7 / 0xB in play is still unfound (0xA: 001A8970). **SLOTS 2026-11-20 (section 19):** across the boot ELF and all 19 overlays every byte store to +0x0F stores a constant (or sets bit 7): 7 only in 001762E0 (D_00810700 == 2 with a 'T' object at 0x700031D4), 0xB nowhere: 0021EF30 is dead code (CURIOSITIES 49) |
 | L02 | Falls and landings the run never made | 0021E830 (+5 3, the heavy landing reset from 0017C580), 00221FC0 (+5 4), 00222580 (+5 5), 00222AD0 (+5 6), 0021D6C0 -> 00223C70 (+5 0xA), 002202C0 (+5 0xF), 0021E650, 0021C200; 0017C580's running landing at 0x17C744 / 0x17C7F4 | a drop below -104 (tower tops), off ladders and ledges, a running jump into a crevice | translated, bound by +5 in `em_player_closure_live.c` (the census marks them "translated" only: the table keys on +5, not on the address); never live | S-M | capture K7 | FIN-B: lane FIN-B 2026-11-20 (section 10): no fault; the infection death runs 0021E830 equal to the original; FIN-B2 2026-11-20: the 150 drop equals the capture (the earlier "hover" was the test aid poking inside the loaded game's placement hold; section 10): +5 5 at +4, 7 at +75, the dead landing 8 at +91, the game over; 00221FC0 / 00222580 / 00222AD0 (hits on a ladder, hanging, grabbed) not exercised |
 | L03 | The ledge latch's other kinds | 0021FB40 / 0021FED0 ran as kind 0 in a19d_15 only; 00220B50, 00220D30, 00221060, 00221630, 002217C0, 00224FE0, 0017FB90 | ledge grabs in other places and directions | bound (em_player_closure_ledge.inc); never live in a recording | S | capture K7 | FIN-B: lane FIN-B 2026-11-20: not exercised (needs real ledge grabs; left to K7 / the user's thorough run); FIN-B2 2026-11-20 (not captured, context): these are not ledge grabs but the creature grab 0021BF90's kinds: the grabber's +3 byte picks +0xD (1 / 0 -> 0, 4 -> 1, 7 -> 2, 6 -> 3, 5 -> 4; em_level12_port_boot.c), run by +4 2 / +5 0xD / 0xE; the callers are the AREA04 sub 1 creature (em_level16_beast.c), the AREA03 creature (em_level16_creature.c), AREA13's beasts (em_level11_port_creature_b.c, also C09), the AREA19 creatures (em_level13_port_creature.c, kind 0 in a19d_15) and AREA13's load-time catch (em_level10_port_boot.c): next, read each caller's +3, then a neutral-pad capture from a kept take next to that creature **FIN-D 2026-11-20 (section 12):** kinds 1 (flyer +3 4: 002208C0, 00220B50), 2 (Gunner +3 7: 00220D30, 00221060), 3 (beast +3 6: 00221630, 002217C0) and 4 (leaper +3 5: 00221C70) ran without fault; kinds 2, 3 and 4 (with the break-free) **proven** against captures d_g50_idle, d_g43_idle, d_g55_mash3; **left**: kind 0 (0021FB40, 0021FED0: the large creature's 00130AB0 / AREA19), 00224FE0, 0017FB90 |
 | L04 | The in-game options' Quit and Load | 0022B420 Yes (r == 3, 001AD140); 0022A650 r == 2 (001AEBA0, 001AF150, 001D2610, the game task to 3 / 5) | SELECT -> Quit -> Yes; SELECT -> Load row -> a slot | bound; Quit Yes in no recording; the load from the options never run end to end (SAVE_GAME.md, OPTIONS.md) **FIN-A 2026-11-20 (finder):** `EM_START_AT_MENU=quit` (Yes, to the title and LOAD GAME) in 11 areas and `=load` (slot 0, the area read, 120 frames of play) in 16 areas run without fault; no capture yet (K9) **FIN-A2 2026-11-20 (section 11):** k9b_load_g74 (the options' Load row, its card screen, 600 frames of play: equal, no seeding needed) and k9b_quit_g74 (Quit -> Yes -> title -> LOAD GAME) compared | S | capture K9 | FIN-A |
@@ -96,7 +96,7 @@ capture to make, section 7) and the port beyond reading its source.
 | L11 | Area-load frame counts against the original | the load chain 001FF080 / 001FFCD0 / the bank transfers | every area load | the recorded drive replay is a comparison aid; the per-load frame count against the original is open (watch_takes writes no trace; use guided_chain's) | S | guided_chain traces over the kept takes | FIN-E **FIN-E 2026-11-20 (section 18): closed for the area loads.** `tools/fine_load_frames.py` over the chains g16 / g18 / g20 (with the recorded drive timing): 32 of 32 area loads take the original's frame count exactly; at host speed (the default without the drive replay) loads are shorter, as the 2026-09-27 decision allows. The ending's handoff is not equal: row L13 |
 | L12 | Stale "not ported" claims to re-check | AREA04_PORT.md "Not translated: 0x824320, 0x8245F0, 0x825510"; AREA13_LATER.md "none of the beasts' callees are bound"; STATUS_HUB.md "DATABASE, SPR4, MAP fault"; STATUS_PAGES.md "passcode pages not translated"; SECOND_HALF_AREAS.md 5 first bullet ("only AREA14 runs there yet") | n/a | the census and the take hit lists say all of these are ported (and the status pages all ran in recordings); the docs predate that | S | read each against the census row and fix the doc | FIN-E (docs) **FIN-E 2026-11-20 (section 18): closed.** AREA04_PORT.md, STATUS_HUB.md, STATUS_PAGES.md (3 places) and SECOND_HALF_AREAS.md corrected against the census (all executed by the kept takes); AREA13_LATER.md was already corrected by FIN-D |
 | L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) |
-| L14 | Worker slots that no code fills (a lead) | 50 `w_<address>` worker fields the port's translations call or `NEED` but that no source assigns by name (`->w_X =` / `.w_X =`; a name scan, lane FIN-E): 001002E0 0010BAA0 0010BBC0 0010BBE0 0010BC00 0010F8F8 0010F968 00110B80 00110E58 00110F60 001110B0 00119450 001194B8 001195A8 00119870 001199F0 0011A608 0015C1F0 00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0 001AC3B0 001AC480 001ACA20 001AF8E0 001B0EA0 001B5940 001C1EA0 001CE300 001D0660 001D4750 001D52E0 001D7B30 001D8FD0 001DFE40 001E0DF0 001E2270 001E2280 001F0310 001F9660 001F9CF0 001FCB90 00200360 00200A40 0021B1B0 0021B500 | wherever their caller's arm runs | 001F6E80 was one of this kind (section 18) and faulted; the others may sit on dead modules (em_level5_state.c is not built), on arms no area reaches, or be filled another way (a table copy, a macro) | S-M | triage each: is the struct live, is the arm reachable (decomp C), is the slot filled; bind from the byte-matched C where it is | next lane |
+| L14 | Worker slots that no code fills (a lead) | 50 `w_<address>` worker fields the port's translations call or `NEED` but that no source assigns by name (`->w_X =` / `.w_X =`; a name scan, lane FIN-E): 001002E0 0010BAA0 0010BBC0 0010BBE0 0010BC00 0010F8F8 0010F968 00110B80 00110E58 00110F60 001110B0 00119450 001194B8 001195A8 00119870 001199F0 0011A608 0015C1F0 00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0 001AC3B0 001AC480 001ACA20 001AF8E0 001B0EA0 001B5940 001C1EA0 001CE300 001D0660 001D4750 001D52E0 001D7B30 001D8FD0 001DFE40 001E0DF0 001E2270 001E2280 001F0310 001F9660 001F9CF0 001FCB90 00200360 00200A40 0021B1B0 0021B500 | wherever their caller's arm runs | 001F6E80 was one of this kind (section 18) and faulted; the others may sit on dead modules (em_level5_state.c is not built), on arms no area reaches, or be filled another way (a table copy, a macro) | S-M | triage each: is the struct live, is the arm reachable (decomp C), is the slot filled; bind from the byte-matched C where it is | **SLOTS 2026-11-20 (section 19): closed.** None reachable: 37 are filled positionally (`{NULL, w_001002E0}`: the name scan's false leads), 8 sit in unbuilt files, 5 are dead (below); an AST scan (`tools/unfilled_slots.py`, `make test-unfilled-slots`, in the sweep) finds 22 slots no host fills in any struct, 21 dead (ledgered in `tools/unfilled_slots.json`) and 001AEDE0 in the camera specials bound as a guard; the census no longer counts an empty slot's call site as bound |
 
 ## 5. Rare
 
@@ -104,7 +104,7 @@ capture to make, section 7) and the port beyond reading its source.
 |---|---|---|---|---|---|---|---|
 | R01 | New Game+ from the clear save | 001AD740's second-playthrough start (D_0081070A: enemies' HP and damage raised, 50 shells, 30 grenades, 10 napalm ... ; the knife and all-tags bonuses) | LOAD GAME on the clear save (the user's NG+ card `g80_area21_ending/card_end.ps2`) | the save is written equal to the original; the second playthrough was never recorded (user 2026-11-16) **FIN-A 2026-11-20:** the clear save (card_end.ps2 copied to a host card) faulted at its LOAD GAME: AREA11's opening script asked 0022EC30 for the opening's camera track, which the port loaded only on New Game; fixed (em_opening_runtime_begin_loaded): the opening plays and control comes at New Game's first-control place; the NG+ play beyond that is unexercised (K11) **FIN-A2 2026-11-20 (section 11): proven** k11_ngplus (a copy of card_end.ps2): the opening, control at the same place and ~5900 ticks of neutral play equal on every tick (position, player state, health, fade, 0x70003B8D) aligned on the opening's fade-in; the original waits 21 frames longer before it (the opening data's disc read); rand() differs (not reseeded) | M | capture K11 if the user's thorough run includes NG+ | FIN-A |
 | R02 | The kill plane | 0015D460 (y < -200, state 1) | falling out of the world where no floor kills first | translated; never reached (DAMAGE.md 7) | S | capture only if a place is found | FIN-B: lane FIN-B 2026-11-20 (section 10): no fault; 0015D460 and the game over equal a constructed original capture (health 0 at +2, game over at +67); the original moves the player 0.24 down on the entry tick, the port does not (height only) |
-| R03 | The module loader's bank-set streamer | 00200360 (+8 == 2), from 001FF0D0 | unknown | `em_module_loader.c`: "reaching it faults" (bound in the census's sense only) | S-M | find its trigger in the decomp; capture if reachable | FIN-G |
+| R03 | The module loader's bank-set streamer | 00200360 (+8 == 2), from 001FF0D0 | unknown | `em_module_loader.c`: "reaching it faults" (bound in the census's sense only) | S-M | find its trigger in the decomp; capture if reachable | FIN-G **SLOTS 2026-11-20 (section 19): closed, unreachable.** Its only trigger is 001FEFE0 (0x1AE040 state 6 with D_008106CE != 2), which needs script op 0x11 mode 0 / 1; the game's one op 0x11 record (AREA00's switch) is mode 2. Ledgered `unreachable` (WHOLE_GAME_LEDGER section 7; census class D); CURIOSITIES 50 |
 | R04 | SPU2 noise (NON != 0) | the SPU2 voice's noise bit | a sample that sets it | `em_spu2_output.h`: returns -1 | S | grep the sound banks for the bit (local, not committed) | FIN-G |
 | R05 | The area script's sine for large angles | 0011C7B0's branches beyond 0x4016CBE3 | op01 kind 8 (the boot door program 0x24D900's record 0x24DA00) passes the player's facing (-pi..pi) to 0011E2A8 | **closed (FIN-F)**: the live script host binds w_0011E2A8 to the full SDK sine em_sdk_math_original (every branch of 0011C7B0 and 0011CE20, equal to the original instructions on 202,891 arguments: SDK_MATH_ORIGINAL.md); `em_area_script_sin_0011E2A8`'s -1 beyond 3pi/4 is the oracle's cross-check only, on no live path. The script ease stays in range: all 39 op00 kind 1 / op01 kind 6 / 7 records have integral durations 40..480 (decomp static walk of every chain) | - | the SDK math oracle | FIN-F |
 | R06 | Fail-stops kept on purpose | 0019DB50's no-span path (AREA03X_PORT.md); a clip lane with exponent 255 (AREA06_PORT.md); ERLENG of zero in the grid / floor / ripple VU1 programs (AREA19_PORT.md 1) | degenerate geometry | fail-stop, never met | S each | only if met | FIN-G |
@@ -114,6 +114,7 @@ capture to make, section 7) and the port beyond reading its source.
 | R10 | GPU renderer gaps | AREA21's sea grid list +0x1E8, the DOF pass 001DDE10 | `EM_GPU_RENDERER=1` (Enhanced) | the Original profile draws both in the GS model; the GPU path skips them | M | n/a (Enhanced, after the runs) | PORT-GPU-GS / later |
 | R11 | The streak / kind-2 zero-operand primitive | AREA19's VU1 programs (AREA19_PORT.md 1) | AREA19's streak rooms (common, but already handled) | dropped by the orchestrator's choice; user may veto | - | user decision | none |
 | R12 | CURIOSITIES content a player can reach | 22 (AREA01's third conversation branch), 23 (the fan's second exit), 26 (the gun's return visit after a load, "the AREA17 path and a save loaded after it were not traced") | optional content | see L07 / C02 | S | capture K10 | FIN-E **FIN-E 2026-11-20 (section 18):** 23 and 26 are on the guided run (g49 took the fan's second exit; g48 / g49 traced the AREA17 cable, the flag-0x30 scene 0x828C70 and the gun's return lifecycles, and card g49 is the save loaded after it; g18 plays them on the row; FIN-H's card sweep loads g49 without a fault); 22 was captured on the original (route_a01 a01_s7_npc_third_talk, 983 frames) and its skip compared in the port; left: a played (unskipped) comparison of 0x82A660 |
+| R13 | Function-pointer fields not named `w_<address>` that no host fills (a lead) | 23 fields `tools/unfilled_slots.py`'s method finds when widened to every function-pointer field (lane SLOTS, local scratch): EmAimFireReticle / EmAimFireTarget `store`, EmAimFireWorldLive `map`, EmArea00OvlHooks / EmArea01OvlHooks / EmLevel15ParticlesHooks `bytes`, EmArea01CollisionHost `address` / `identity`, EmFaceAttachWorkers `trace`, EmDoorOriginalRuntimeHooks `kickoff` / `script_start` / `script_tick` / `transition`, EmModuleLoaderSdk `upload_001CCB10`, EmStatusRuntimeHooks `module_begin` / `module_ready` / `other_page_tick` / `other_page_render`, EmPlayerMajor5GlideWorkers `crawl` / `drop` / `floor` / `request` / `table32` | where their reader runs | checked by SLOTS: the store / map / bytes / address / identity / trace / status-page reads are NULL-guarded optional hooks (a fallback, or `return 0`); `upload_001CCB10` is read only by `em_module_loader_restore_00200970`, and the glide workers only by `em_player_001834E0`, neither called by a built source; the door runtime's four hooks are passed NULL by em_area11_door (`unused`): its reads fault if a door path reaches them, not traced | S | trace the door runtime's kickoff / script / transition readers to their callers; then add a `--pointers` mode to the tool with a ledger | next lane |
 
 ## 6. Suggested lanes (no file overlap)
 
@@ -789,3 +790,80 @@ short); L14 (50 worker slots no code fills, found by a name scan after 001F6E80:
 of AREA01's third conversation; the door sweep's cards cannot reach AREA00 sub 1, AREA07 sub 1 or AREA08 sub 1's room moves (no
 card there; sub 1 of AREA07 / AREA08 is unreachable, AREA00 sub 1 is the short state between the switch's op11
 and AREA15).
+
+## 19. Lane SLOTS results (2026-11-20): worker slots no code fills (L14)
+
+**1. The tool.** `tools/unfilled_slots.py` (`make test-unfilled-slots`; in `test_sweep.py` as
+`unfilled_slots`, ~20 s) asks clang for the AST of every source the Makefile builds and, per struct
+with `w_<address>` fields, finds the slots some code reads (a member access that is not a store) and
+the slots some code fills (a non-null value in any initializer of that struct: positional,
+designated, nested, array element, compound literal; or a store to the field). A slot read and
+never filled is listed; each must be in the ledger `tools/unfilled_slots.json` with a verdict
+(`dead:` or `boundary:` and its evidence), so a NEW unfilled slot, a stale entry or a verdict of
+another kind exits 1. Validated on the known case: with em_effects_live.c's 001F6E80 store removed
+it reports `EmEffectManagerWorkers|w_001F6E80`. `--hosts` lists, per struct, the hosts that leave a
+slot another host fills (3,259 slot gaps in 95 hosts of 27 structs: mostly designated
+partial hosts by design, a lead and not a verdict; not triaged here).
+
+**2. The 50 of row L14.** The name scan (`->w_X =` / `.w_X =`) missed positional initializers.
+
+| Verdict | Count | Slots |
+|---|---:|---|
+| false lead: filled positionally | 37 | the startup-gap workers (`EmSlgDisplay/Bank/Pad/Sound/State0/NodeStart/ScriptActorWorkers`: em_display_env_live, em_sound_bank, em_frame, em_stream_live, em_scene_bindings, em_area01_door_live / em_area11_door, em_area01_runtime / em_area11_roger), `EmSpawnWorkers` 0015C1F0, `EmRclWorkers` / `EmRvrAreaWorkers` 001C1EA0 001D52E0 001D8FD0 001E2270 001E2280, `EmEffect001F77B0Workers` 001CE300, `EmArea01RenderVifWorkers` 001D4750, `EmPacketChainAreaFogWorkers` 001D7B30, `EmManager8257A0Workers` 001DFE40, `EmFrameKickWorkers` 001E0DF0, `EmRvrMessageWorkers` 001FCB90, `EmLoadVeilWorkers` 0021B1B0 0021B500 |
+| dead: the reading file is not built | 8 | em_area01_render_frame.c (00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0; the live 0015B610 is em_player_stage_live), em_level5_state.c (001F0310; the live area init is em_area01_state's mid_init) |
+| dead: on no live path | 5 | 001AC3B0 001AC480 001ACA20 00200A40 (`EmSlgFlowWorkers`, below) and 00200360 (below) |
+| reachable | 0 | |
+
+**3. What the AST scan adds: 22 slots no host fills in any struct.** 21 are dead, one is bound:
+
+- `EmSlgFlowWorkers` (13: 001AB790 001AC3B0 001AC480 001ACA20 001AEDB0 001AF150 001D1EF0 001D2830
+  001D2880 001FBC50 00200A40 00225A00 00225AC0): the struct is built only by
+  `tools/test_startup_load_gaps_reference.py`; `em_slg_001AC070` has no caller in a built source.
+  The live title flow (001AC070) is em_frontend / em_scene_bindings.
+- `EmLevel15ParticlesHooks` (5: 00102918 001029C0 001CCF70 001CFAE0 001CFBE0): em_level15_particles
+  (0015A750) is an UNWIRED duplicate; the live 0015A750 is `em_area08_route_0015A750` through the
+  later runtime dispatch.
+- `EmGunRestWorkers.w_001B0FD0`: read only by em_security_gun_rest's `delegate()` relay; its one
+  live caller (`em_area11_gun_live_tick`) is entered only for lifecycles 4 and 1 (em_area11_bindings
+  `tick_gun`), which never reach `delegate()`.
+- `EmSceneWorkers.w_001FEFE0` and `EmStatusSceneWorkers.w_00200360`: 0x1AE040 state 6 calls
+  001FEFE0 only when D_008106CE != 2, and 001FEFE0 is the only requester of the loader's state 2
+  (00200360). D_008106CE's only writer is script op 0x11 (001B7700; modes 0 / 1 store 1, mode 2
+  stores 2), and the walk of every script chain of the boot ELF and the 19 overlays (decomp
+  `route_census.py` `_wg_scripts`) finds one op 0x11 record: AREA00's switch, 0x82A600, mode 2
+  (001FF030, bound). Both never ran in the 81 recordings; WHOLE_GAME_LEDGER section 7 rows them
+  `unreachable`; decomp CURIOSITIES 50. (The "AREA04.BIN op 0x11 record" of FOURTH_LEVEL_ROUTE
+  section 8 / CURIOSITIES 35 is not a script record; both corrected.)
+- `EmCamSpecialsWorkers.w_001AEDE0` (**bound**, em_camera_live.c `sp_001AEDE0`): 00195130's state 4,
+  AREA13's pan, ends in 001AEDE0(4, 0). The state is entered only outdoors in AREA13 when the
+  player's hit code +0x0F is 0xB, and no code in the boot ELF or any overlay stores 0xB there (every
+  byte store to +0x0F, 3,598 functions of disassembly read locally, stores a constant: 1, 2, 4, 6, 7,
+  8, 9, 0xA, 0xC, 0x63, or sets bit 7); 0021EF30, the 0xB reaction, never ran (L01; decomp
+  CURIOSITIES 49). The other directors reset the camera's state byte with its action byte, so no
+  stale state 4 was found either, but the action-6 clear in 0018BC20 keeps the state byte, so the
+  slot is bound rather than left as a fail-stop: the live 001AEDE0 the scene and script hosts bind
+  (`em_frame_fade_start_colour(1, ...)`). The pan itself is the oracle-checked translation
+  (`test_camera_area11_specials_reference.py`: every one of 184 branches both ways, the 001AEDE0
+  call hooked and compared; PASS after the change). No recorded path reaches it.
+
+**4. The census.** Decomp `tools/game_census.py port` (branch `slots`) now imports this tool and
+blanks the address constant on any line that names a slot no host fills (the empty slot's call
+site, as `NEED(w_00200360, 0x00200360u)`): such a line had made 001F6E80 read as bound. Against
+this branch, two rows change: 001FEFE0 and 00200360 leave P ("bound") for D (the ledger's
+`unreachable`); no other row changes.
+
+**Gate** (port 86d8fb46): `make -j8 INC=1` zero warnings; test-start-at, test-newgame-control,
+test-norender-equal, test-fast-from PASS; `watch_takes.py --check test1` 17212 / 17212; g20: g73
+4191 / 4192, g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28171; g16 g59..g68 all on
+the row; g18 `--steer g41` g42..g58 all on the row; `test_sweep.py` 405 PASS (with `unfilled_slots`);
+`test_camera_area11_specials_reference.py` PASS; `make test-unfilled-slots` PASS (21 unfilled, all
+ledgered). Headless cards (`finf_skip_finder.py --cards a13c_00,a13c_03,a13d_00,a13d_07 1 10`, a neutral
+pad): no fault. Decomp branch `slots` dd5af26b (census rule, CURIOSITIES 49 / 50).
+
+**5. Wider than L14.** The same method over every function-pointer field (not only `w_<address>`)
+finds 23 more read and never filled: new row **R13** (mostly NULL-guarded optional hooks; the door
+runtime's four hooks are the one set not traced). R03 (00200360) is closed by item 3.
+
+**Left:** none from L14; R13 (a lead). The `--hosts` list (per-host partial fills) is a lead for later
+lanes, not a fault list. CURIOSITIES 49 open point: a +0x0F store through a wider store or block copy is not
+covered by the scan.
