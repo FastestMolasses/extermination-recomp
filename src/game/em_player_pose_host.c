@@ -1079,5 +1079,7 @@ int player_pose_0015C700(float health, uint32_t d8106C8,
         return 0;
     uint32_t bits;
     memcpy(&bits, &health, 4);
-    return em_player_0015C700(a, bits, d8106C8, table16, context, heal_request, NULL) == 0;
+    if (em_player_0015C700(a, bits, d8106C8, table16, context, heal_request, NULL) != 0) return 0;
+    player_states_vitals_latch_sync();
+    return 1;
 }

@@ -11,6 +11,10 @@ no memory; these are not guided takes). The port side of each job is a run of a 
 tools/finb_poke.patch applied (FINB_POKES="n:field:value,..." at the n-th frame end; never committed
 into src/), EM_START_AT=g66 with a neutral pad (or tools/guided_chain.py g16 --until g66 for the cure),
 EM_START_AT_TRACE; tools/finb_compare_capture.py compares the two (docs/FINISH_LINE.md section 10).
+Two traps (lane FIN-B2): a port poke from a LOAD GAME card must come after the loaded game's placement
+hold (frame end >= ~70; the original's start state is mid-play), and a constructed run under the take's
+pad draws its own rand() stream, so the guided chain needs EM_START_AT_RANDS built from the capture's
+'rand' column (row i = the take's row i), not the unconstructed take's words.
 Outputs are disc-derived (RAM tables): never committed."""
 import json, shutil, struct, sys, time
 from pathlib import Path
