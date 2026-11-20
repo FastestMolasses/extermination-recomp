@@ -95,7 +95,16 @@ section "Live".
   (AREA06_ASSETS.md "Known gaps" 1).
 - 001DB480's packets now run live (section "Effects"), but no capture
   compares them: the water oracle proves the function over g60's context,
-  not the live chain the page consumer walks.
+  not the live chain the page consumer walks. With the picture on (no
+  EM_NO_RENDER) the chain faulted the page walk at AREA16's first frame
+  (A+D FRAME_1: 001D6B10's render-to-texture environment); since lane
+  PORT-BUGS (2026-11-19) it is drawn as a pass (`em_rcl_page_pass`), and
+  chain g16 with drawing on plays g59..g68 on the row with no fault. The
+  GPU renderer walks over it (no water texture in Enhanced). g60 rows 1650 /
+  1720 (the corridor, water not in view) against the original's GS fields:
+  the same picture by eye, compare_gs_frame 49.7 % / 51.3 % exact at its
+  default alignment (best alignment 93.3 % at 1720): not settled, and no
+  water view (g61) has been compared.
 - 0x823580's group records: the +0x94 values they carry.
 
 ## Live (lane PORT-LIVE-A16, 2026-11-17)

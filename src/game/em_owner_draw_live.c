@@ -838,6 +838,11 @@ int em_owner_draw_live_001CAAC0_chain(const uint32_t position[4], uint32_t start
     rest.workers.ctx=pc; rest.workers.w_001CB760=em_packet_chain_w_001CB760;
     if (em_anim_rest_001CAAC0(&rest,0x7F000000u,start,NULL)<0)
         return report(rest.fault.address,"chain depth insertion faulted");
+    /* The chain sets its own draw environment (001D6B10 renders the ripple
+     * texture: FRAME_1 into a texture page) and REFs the frame's back: the
+     * page consumer draws it as a pass (em_rcl_page_pass). */
+    if (em_rcl_page_pass(start)<0)
+        return report(0x001CAAC0u,"chain depth insertion: no pass slot left");
     return 0;
 }
 
