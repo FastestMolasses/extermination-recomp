@@ -1316,7 +1316,8 @@ then 22.25 away after the next load) and stops there, 522,459 of 522,522 compare
 leaves at the same segment, offset and numbers, so it came in with a merge after 2026-11-19's
 1464 / 1464 (IOP_STREAM.md), not from this lane (its changes act only under EM_START_AT and on
 module 0x37's reads). Chain g16 (card g59) plays g60 on the row; the continuous play's state
-before g60 differs. For the orchestrator: bisect the merges since then.
+before g60 differs. For the orchestrator: bisect the merges since then. **Found and fixed: section 27** (lane TITLEFIX: a stale
+opening request from the AREA11 return held D_008106B3).
 
 ## 26. Lane CREATURES results (2026-11-20): the flyer's death, C09's byte, the other creature states
 
@@ -1366,3 +1367,61 @@ the AREA07 / 08 / 13 / 19 overlay owners, every C11 boss state and L08's cannon 
 
 **Gate:** no `src/` change (tools and docs only); `make -j8 INC=1` builds (zero warnings) for the
 comparison.
+
+## 27. Lane TITLEFIX results (2026-11-20): the title chain's segment 1197 (a stale opening request)
+
+**1. The cause.** Merge 359ffcef (lane FIN-A, commit d606415a, "AREA11 opening: load its
+timeline data when a loaded game starts the controller") called
+`em_opening_runtime_begin_loaded` from em_area11_bindings.c's tick_opening on every tick with
+the controller 00823E80 at +0x04 = 1, +0x05 = 0. After the opening that is the controller's
+standing state on every AREA11 visit: state 1 asks 001BA1C0 for event 0x39 (D_00810791), finds
+it 0xFF and returns before its switch, every frame. On the guided run's AREA11 return (take
+g49, AREA11 entry 3, title-chain segment 1058) the call therefore requested the opening again
+(run.log: a second "opening: original AREA11 controller 0x00823E80 ready", no "complete"), and
+`em_opening_runtime_busy()` stayed 1 for the rest of the run. That is one of the port's legacy
+gates of D_008106B3 (em_player_frame.c, em_player_0015BCF0); with it set, 001AE7E0 classifies
+no START, so g60's START at row 311 (the take's task +B 1 -> 3, the status screen, at row 313)
+opened nothing and the stick-left of rows 337.. turned the player instead: heading 0.393 off
+(pi/8) at row 340, the stop at segment 1197. No START was pressed between g49 and g60
+(take.rec: 0 START rows in g48..g59), which is why nothing showed for 139 segments, and why
+chain g18 (`--steer g41`, through g49 to g58) and chain g16 (card g59, after the return) stayed
+on the row.
+
+**2. Fix.** The request moves to the script's start: tick_opening's 001BA1A0 worker (the
+controller's state 1, +0x05 == 0, after 001BA1C0 found the event byte not 0xFF), before the
+script host starts, so the timeline's data are still in place before the script's first
+0022EC30. New Game's own request is pending there (begin_loaded returns at once); the clear
+save's New Game+ starts the script and gets its data as before. Proof: the NG+ run (EM_START_AT=g80
+on a copy of the clear save, `EM_START_AT_RELOAD=8600`, `EM_RELOAD_TRACE`: the opening, control,
+the death, LOAD GAME into the opening again) gives a per-frame trace byte-identical to main's
+(12,641 frames), so FIN-A2's k11_ngplus comparison (section 11) holds unchanged.
+
+**3. Guard.** (a) A fail-stop: an area build (state0_001AF8E0) with the opening requested, its
+controller run since the request and no completion (`em_opening_runtime_stale`; the original's
+controller completes, +0x05 = 2, before AREA11 is left) stops the game with a FAULT at 00823E80
+and a line saying so. New Game's request (made before AREA11's build) is not stale, and no
+path leaves AREA11 mid-opening: 0x70003B8D is 2 from the opening's placement to its end (the NG+
+trace, frames 1603..2903), so 001AE7E0 opens neither the options (Quit / Load) nor the status
+screen there, and the player has no control to die. (b)
+`make test-area11-return` (`tools/test_area11_return.py`, ~30 s, in `test_sweep.py`): chain g11
+from card g49 through g50's area change, every compared row on the row, no fault and no opening
+request. Against main's code (63cf4d3c) with only the fail-stop added it fails in the same
+~30 s: the request at g49's AREA11 entry ("opening: original AREA11 controller ... ready", run.log
+line 64), then at the AREA01 build (g49 row 3148) "em_scene: FAULT at 00823E80 (code 3)".
+
+**4. How it was found (cheaper than bisecting).** g60's take.rec shows the player standing still
+from row 310, START (0x0008) at rows 311-312 and the task's +B 1 -> 3 at row 313: the port's
+leaving at row 340 was a status screen that did not open (the port's played.rec: +B stays 1 after
+the same START). The gates of 001AE7E0 led to D_008106B3's port-side terms; the opening's
+`em_opening_runtime_busy()` was the one a merge since 2026-11-19 had touched. A per-frame digest
+trace of main and of 213fe171 (scratch builds, never committed) was started as a fallback and not
+needed.
+
+**Gate** (the commit): `make -j8 INC=1` zero warnings; test-start-at, test-newgame-control,
+test-norender-equal, test-fast-from, test-unfilled-slots and the new test-area11-return PASS;
+`watch_takes.py --check test1` 17212 / 17212; g20: g73 4191 / 4192, g74 3736, g75 3864, g76 6383,
+g77 12864, g78 15530, g79 6603, g80 28169 / 28169; g16: g59..g68 all on the row; g18 `--steer
+g41`: g42..g58 all on the row; `test_sweep.py` 407 PASS (406 + area11_return). **The title chain**
+(`watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame`): exact on
+all 1464 segments, **674,917 / 674,917 ticks** (the 2026-11-19 count; ENDING's label change does
+not touch watch_takes' comparison), one opening request (New Game's) in the whole run.

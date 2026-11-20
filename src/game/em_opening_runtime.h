@@ -29,10 +29,11 @@ void em_opening_runtime_request(void);
 /* Called after New Game's scene and ordinary player resources load: the
  * camera track and the event table. */
 void em_opening_runtime_scene_ready(void);
-/* The controller 00823E80 starts its script (+0x04 = 1, +0x05 = 0) in a
- * game no New Game requested: a LOAD GAME into AREA11's opening, the clear
- * save's New Game+ (FINISH_LINE.md R01). The request and the timeline's
- * data as New Game's; nothing while an opening is already requested. */
+/* The controller 00823E80 starts its script (its 001BA1A0 at +0x04 = 1,
+ * +0x05 = 0, the event byte not yet 0xFF) in a game no New Game requested:
+ * a LOAD GAME into AREA11's opening, the clear save's New Game+
+ * (FINISH_LINE.md R01). The request and the timeline's data as New Game's;
+ * nothing while an opening is already requested. */
 void em_opening_runtime_begin_loaded(void);
 /* The controller 00823E80's state 1 ran its completion (+0x05 = 2): the
  * opening is no longer busy. */
@@ -42,6 +43,15 @@ void em_opening_runtime_complete(void);
 const EmCinematicCamera *em_opening_runtime_track(void);
 const EmCinematicEvents *em_opening_runtime_events(void);
 int em_opening_runtime_busy(void);
+/* tick_opening ran the controller (em_area11_bindings.c). */
+void em_opening_runtime_controller_ran(void);
+/* Guard (FINISH_LINE.md section 27): an area build while a requested opening
+ * whose controller already ran is still busy. The original's controller
+ * completes (+0x05 = 2) before AREA11 is ever left, so this is a port
+ * request with no completion, which would hold D_008106B3 (START refused)
+ * for the rest of the run: the area build fail-stops on it. New Game's own
+ * request (made before AREA11's build, no controller run yet) is not. */
+int em_opening_runtime_stale(void);
 int em_opening_runtime_failed(void);
 void em_opening_runtime_shutdown(void);
 

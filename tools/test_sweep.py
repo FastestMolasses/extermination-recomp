@@ -38,6 +38,9 @@ FIXTURES = {
     # worker slots and function-pointer fields read but filled by no host, against the triage
     # ledgers (FINISH_LINE L14 / R13; ~20 s)
     'unfilled_slots': 'unfilled_slots.py',
+    # the guided run's AREA11 return (chain g11 g49 + g50) on the row, no opening request
+    # (FINISH_LINE section 27, lane TITLEFIX; ~30 s)
+    'area11_return': 'test_area11_return.py',
 }
 # Oracles that read a log their make target writes from the current binary: the
 # sweep runs the target (it rebuilds the binary first, incrementally), never a stale log.
@@ -54,7 +57,7 @@ SKIP = {
 }
 # Oracles whose quick run legitimately exceeds the default cap (name -> seconds).
 # Measured under load 25+ (quick mode, solo CPU time is about a third of these).
-TIMEOUTS = {'unfilled_slots': 300, 'area11_sfx': 900, 'area11_sfx_runtime': 300, 'area21_groups': 300, 'far_light_readback': 900, 'gs_second_half': 900, 'sound_second_half': 600, 'area01_revisit_runtime': 240, 'area00_delivery': 240}
+TIMEOUTS = {'unfilled_slots': 300, 'area11_return': 300, 'area11_sfx': 900, 'area11_sfx_runtime': 300, 'area21_groups': 300, 'far_light_readback': 900, 'gs_second_half': 900, 'sound_second_half': 600, 'area01_revisit_runtime': 240, 'area00_delivery': 240}
 SEVERITY = {'PASS': 0, 'SKIP': 0, 'FAIL': 1, 'TIMEOUT': 2, 'BUILD': 3}
 
 BUILD_RE = re.compile(r"Undefined symbols|ld: |linker command failed|error: |"

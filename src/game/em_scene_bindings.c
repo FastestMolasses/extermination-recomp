@@ -3272,6 +3272,11 @@ static int state0_001AF8E0(void *ctx)
      * render context (its bind, below) and D_00810130..1CF the status
      * runtime (created zeroed when the area's interaction host loads;
      * em_area11_interaction_host_clear freed it). */
+    if (em_opening_runtime_stale()) {
+        fprintf(stderr, "opening: an area build with the opening requested and not complete after its "
+                        "controller ran (a request with no completion; D_008106B3 would hold)\n");
+        return state0_fault(b, 0x00823E80u, EM_SCENE_FAULT_BAD_RESULT);
+    }
     em_camera_live_store_block(b->status + 0xB0, b->d81060C);
     player_states_spawn_values();
     /* The wipe's +0 / +4 = 0 stand until the first stage's 0015C420
