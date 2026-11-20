@@ -4,6 +4,7 @@
  */
 #include "game/em_memcard.h"
 #include "game/em_frontend.h"
+#include "game/em_message_live.h"
 #include "game/em_camera_live.h"
 #include "game/em_random.h"
 #include "game/em_start_at.h"
@@ -34,6 +35,7 @@
 #include "em_movie.h"
 
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1444,6 +1446,16 @@ void em_frontend_start_at_after_frame(void)
     start_at_pad_stepped = 0;
 }
 
+/* EM_START_AT_SAVE's driver state (save_tick below). */
+static struct {
+    int on, stage, t, tries, stable, presses, card_seen, card_done, ctl, done, stuck_t, uses, charge, reuses;
+    unsigned round, round_key, presses_key;   /* the press round on an unchanged screen */
+    float x, y, z, rot, use_d, last_x, last_z;
+    uint16_t buttons;
+    uint8_t lx, ly, key[0x60];
+    unsigned use_frame, card_frame;
+} sv;
+
 /* EM_START_AT_MENU=quit|load (with EM_START_AT_RELOAD; a test aid): taps
  * through the test buttons (ORed into the pad) counted on engine frames
  * from control, frames no pad script steps (the options screen freezes the
@@ -1492,6 +1504,7 @@ static int menu_play(void)
 static void menu_tick(void)
 {
     if (!menu.on || lt.phase != 6 || rl.stage != 0) return;
+    if (sv.on && !sv.done) return;      /* EM_START_AT_SAVE: the Quit after the save */
     const int t = menu.t++;
     if (t != menu.next - 19) em_input_set_test_buttons(0);   /* a card press is held two frames */
     if (menu.load && t > 300) menu_card(t);
@@ -1560,13 +1573,15 @@ static void reload_trace_frame(void)
      * second control (a LOAD GAME after a death or the options' Quit / Load
      * does not reseed rand(), so the loaded game's stream depends on how
      * many frames the title and the load took, which the port's host-speed
-     * disc shortens): set at the end of the frame whose sample first shows
-     * control again, the original capture's word one row before its own
-     * control row (the player's +0 / +4 there, FINISH_LINE.md C02). */
-    static int controls, was_control;
+     * disc shortens): set at the end of the second load's placement frame
+     * (task +8 3, +0xB 1, 0x70003B8D clear: 001B07C0(0); the player's +0 /
+     * +4 are still 0 there, FINISH_LINE.md C02), the original capture's word
+     * on its row before control, so the first stage's draws use it. */
+    static int controls, was_control, seeded;   /* seeded once, in the reload (EM_START_AT_SAVE: not after its prompts) */
     const int is_control = sc->spad3B8D == 0 && load_test_task_byte(EM_SCENE_TASK_08) == 3 &&
-                           load_test_task_byte(EM_SCENE_TASK_0B) == 1 && a && em_live_u8(a, 4) == 1;
-    if (is_control && !was_control && ++controls == 2 && getenv("EM_RELOAD_SEED2")) {
+                           load_test_task_byte(EM_SCENE_TASK_0B) == 1 && a;
+    if (is_control && !was_control && ++controls >= 2 && rl.stage == 3 && !seeded && getenv("EM_RELOAD_SEED2")) {
+        seeded = 1;
         em_random_seed((uint32_t)strtoul(getenv("EM_RELOAD_SEED2"), NULL, 16));
         printf("reload: EM_RELOAD_SEED2: rand() state %08x at engine frame %u (comparison only)\n",
                (unsigned)em_random_peek(), em_frame_counter());
@@ -1606,9 +1621,324 @@ static void reload_trace_frame(void)
     fflush(tf);
 }
 
+/* EM_START_AT_SAVE=<x>,<y>,<z>,<rot>[,<charge>] (a test aid, never evidence; with
+ * EM_START_AT_RELOAD=<n beyond reach>, EM_START_AT_MENU=quit and
+ * EM_START_AT_CARD_RW; the save-terminal finder of FINISH_LINE.md C03):
+ * from control in the loaded area the pad walks the player to the save
+ * terminal placed at (x, y, z) with rotation rot (its overview record):
+ * with <charge>, the charge D_00810CB2 is set to it first (a test aid for
+ * cards whose route spent it; a save costs 4 half-units);
+ * first to 16 units in front of it (when a wall stops that walk for 90
+ * frames, the player is put there at y + 2: a test aid), then toward it
+ * to the use place 8.8 units in
+ * front (00157CE0's 001B6F00 alignment), the stick camera-relative as
+ * EM_START_AT_PATH's; one-frame stick taps (every 3 frames) turn the
+ * player to face it (within 0.12); then CROSS (Use). Its prompts are answered by a
+ * closed-loop policy on a key of the screen state (the game task record,
+ * the card record D_00810040, D_008106B0.., 0x70003B8D, the fade): when
+ * the key (with the message block's mode, phase and record) has held 30
+ * frames, a Yes / No prompt (mode 4, phase 1: its cursor starts on No)
+ * gets LEFT, then CROSS, any other held screen CROSS; a screen a press did
+ * not change gets the next of the round LEFT, CROSS, TRIANGLE, CIRCLE
+ * (back in play with no card screen, as when a neighbour such as a
+ * recharger took the Use, the terminal is used again);
+ * on the card screen (D_00810040 +0 == 1) the slot-0 Yes policy of
+ * load_test_after_frame (UP to slot 0, CROSS, LEFT to Yes, CROSS, CROSS
+ * on "complete"). Once the card screen has ended and control has held 60
+ * frames, EM_START_AT_MENU's Quit runs (its frames counted from then) and
+ * the reload steps load slot 0 again. Every pad change prints a "save: pad"
+ * line with the frame from control (tools/fina3_capture.py replays the
+ * walk's lines on the original). */
+
+static void save_pad_filter(EmPadState *pad, void *user)
+{
+    (void)user;
+    pad->buttons = sv.buttons | em_input_test_buttons();
+    pad->lx = ((int)sv.lx - 128) / 128.0f;
+    pad->ly = ((int)sv.ly - 128) / 128.0f;
+    pad->rx = pad->ry = 0.0f;
+}
+
+static void save_set_pad(uint16_t buttons, float lx, float ly)
+{
+    int bx = 0x80 + (int)(lx * 128.0f), by = 0x80 + (int)(ly * 128.0f);
+    bx = bx < 0 ? 0 : bx > 255 ? 255 : bx;
+    by = by < 0 ? 0 : by > 255 ? 255 : by;
+    if (buttons != sv.buttons || bx != sv.lx || by != sv.ly)
+        printf("save: pad %d %04X %02X %02X (engine frame %u)\n", sv.t, buttons, bx, by, em_frame_counter());
+    sv.buttons = buttons;
+    sv.lx = (uint8_t)bx;
+    sv.ly = (uint8_t)by;
+}
+
+/* The stick toward world (tx, tz) at magnitude m, relative to the camera's
+ * forward as EM_START_AT_PATH steers (stick up = the camera's forward). */
+static float save_stick_toward(float tx, float tz, float m)
+{
+    const float dx = tx - g.pos[0], dz = tz - g.pos[2], d = sqrtf(dx * dx + dz * dz);
+    const float n = sqrtf(g.cam.fwd[0] * g.cam.fwd[0] + g.cam.fwd[2] * g.cam.fwd[2]);
+    if (d < 1e-4f || n < 1e-4f) {
+        save_set_pad(0, 0.0f, 0.0f);
+        return d;
+    }
+    const float wx = dx / d, wz = dz / d, fx = g.cam.fwd[0] / n, fz = g.cam.fwd[2] / n;
+    save_set_pad(0, m * (-wx * fz + wz * fx), -m * (wx * fx + wz * fz));
+    return d;
+}
+
+static unsigned save_key(uint8_t *out)
+{
+    EmSceneState *sc = (EmSceneState *)em_scene_state();
+    unsigned n = 0;
+    for (unsigned i = 0; i < EM_TASK_USER_BYTES; ++i) out[n++] = load_test_task_byte(8 + i);
+    memcpy(out + n, sc->d810040, 0x18);
+    n += 0x18;
+    memcpy(out + n, em_scene_req_at(sc, 0x008106B0u), 0x10);
+    n += 0x10;
+    out[n++] = sc->spad3B8D;
+    out[n++] = (uint8_t)em_frame_transition()->substate;
+    const EmMessageBlock *mb = em_message_live_block();
+    if (mb) {
+        out[n++] = (uint8_t)mb->mode;
+        out[n++] = (uint8_t)mb->phase;
+        out[n++] = (uint8_t)mb->loaded;
+        out[n++] = (uint8_t)mb->record;
+        out[n++] = (uint8_t)mb->status;
+    }
+    return n;
+}
+
+static int save_control(void)
+{
+    const EmSceneState *sc = em_scene_state();
+    const EmPlayerLiveActor *a = player_states_actor();
+    return a && sc->spad3B8D == 0 && em_live_u8(a, 4) == 1 && load_test_task_byte(EM_SCENE_TASK_08) == 3 &&
+           load_test_task_byte(EM_SCENE_TASK_0B) == 1 && !em_game_player_interact_busy();
+}
+
+static void save_tick(void)
+{
+    if (!sv.on || sv.done || lt.phase != 6 || rl.stage != 0) return;
+    const int t = sv.t++;
+    EmSceneState *sc = (EmSceneState *)em_scene_state();
+    const float fx = sinf(sv.rot), fz = cosf(sv.rot);
+    if (t == 0) {
+        uint8_t *cb = em_scene_progress_at(sc, 0x00810CB2u, 2);
+        if (cb && sv.charge >= 0) {     /* a test aid: a card whose route left no charge */
+            printf("save: test aid: the charge D_00810CB2 %d -> %d\n", (int16_t)(cb[0] | cb[1] << 8), sv.charge);
+            cb[0] = (uint8_t)sv.charge;
+            cb[1] = (uint8_t)(sv.charge >> 8);
+        }
+        em_input_set_filter(save_pad_filter, NULL);
+        printf("save: start at (%.3f,%.3f,%.3f) in area %02X %02X %02X, the terminal at (%.2f,%.2f) rot %.5f, "
+               "charge %d\n", g.pos[0], g.pos[1], g.pos[2], sc->d810700, sc->d810701, sc->d810702, sv.x, sv.z, sv.rot,
+               cb ? (int)(int16_t)(cb[0] | cb[1] << 8) : -1);
+        sv.use_d = 8.8f;
+        sv.last_x = g.pos[0];
+        sv.last_z = g.pos[2];
+    }
+    if (sv.stage <= 1) {                     /* the walk: 16 units out, then the use place */
+        const float d = sv.stage == 0 ? 16.0f : sv.use_d;
+        const float tx = sv.x + d * fx, tz = sv.z + d * fz;
+        const float dx = tx - g.pos[0], dz = tz - g.pos[2], dist = sqrtf(dx * dx + dz * dz);
+        /* The near approach ends at the place or where the terminal's own
+         * body stops the walk (within 4 units, 20 frames without 0.3 of
+         * movement: route_capture's stuck_ok approach). */
+        int blocked = 0;
+        if (sv.stage == 1 && dist < 4.0f && t - sv.stuck_t >= 20) {
+            const float mx = g.pos[0] - sv.last_x, mz = g.pos[2] - sv.last_z;
+            blocked = mx * mx + mz * mz < 0.09f;
+            sv.stuck_t = t;
+            sv.last_x = g.pos[0];
+            sv.last_z = g.pos[2];
+        }
+        if (blocked || dist < (sv.stage == 0 ? 1.5f : 0.4f)) {
+            save_set_pad(0, 0.0f, 0.0f);
+            if (sv.stage == 0) {
+                sv.stage = 1;
+            } else {
+                sv.stage = 5;
+                sv.stable = 0;
+                printf("save: at the use place (%.3f,%.3f,%.3f) heading %.4f at frame %d\n", g.pos[0], g.pos[1],
+                       g.pos[2], g.yaw, t);
+            }
+            return;
+        }
+        save_stick_toward(tx, tz, dist > 6.0f ? 1.0f : 0.5f);
+        if (t >= 150 && t - sv.stuck_t >= 90) {     /* the loaded game's placement hold first */
+            const float mx = g.pos[0] - sv.last_x, mz = g.pos[2] - sv.last_z;
+            if (mx * mx + mz * mz < 1.0f) {
+                /* A wall between the card's place and the terminal: the
+                 * player is put at the 16-unit place (a test aid; the walk
+                 * toward the terminal then runs as before). */
+                EmPlayerLiveActor *pa = player_states_actor_mut();
+                if (sv.stage != 0 || sv.tries++ || !pa) {
+                    fprintf(stderr, "save: FAIL: the walk is stuck at (%.3f,%.3f,%.3f) %0.1f from its target "
+                            "(stage %d)\n", g.pos[0], g.pos[1], g.pos[2], dist, sv.stage);
+                    fail("save: the walk to the terminal is stuck");
+                    return;
+                }
+                printf("save: test aid: the walk is stuck at (%.3f,%.3f,%.3f); the player is put at (%.3f,%.3f,%.3f) "
+                       "at frame %d, engine frame %u\n", g.pos[0], g.pos[1], g.pos[2], tx, sv.y + 2.0f, tz, t,
+                       em_frame_counter());
+                g.pos[0] = tx;
+                g.pos[1] = sv.y + 2.0f;
+                g.pos[2] = tz;
+                memcpy(pa->bytes + 0xB0, g.pos, 12);
+            }
+            sv.stuck_t = t;
+            sv.last_x = g.pos[0];
+            sv.last_z = g.pos[2];
+        }
+        if (t > 3000) fail("save: the walk took 3000 frames");
+        return;
+    }
+    if (sv.stage == 5) {                     /* face the terminal: one-frame stick taps (route_capture face) */
+        const float want = atan2f(sv.x - g.pos[0], sv.z - g.pos[2]);
+        float diff = want - g.yaw;
+        while (diff > 3.14159265f) diff -= 6.2831853f;
+        while (diff < -3.14159265f) diff += 6.2831853f;
+        if (sv.stable % 3 == 0 && fabsf(diff) > 0.12f && sv.stable < 120) {
+            save_stick_toward(g.pos[0] + 100.0f * sinf(want), g.pos[2] + 100.0f * cosf(want), 0.6f);
+        } else {
+            save_set_pad(0, 0.0f, 0.0f);
+            if (fabsf(diff) <= 0.12f || sv.stable >= 120) {
+                printf("save: facing the terminal (heading %.4f, wanted %.4f) at (%.3f,%.3f,%.3f), frame %d\n",
+                       g.yaw, want, g.pos[0], g.pos[1], g.pos[2], t);
+                sv.stage = 2;
+                sv.stable = 0;
+                return;
+            }
+        }
+        ++sv.stable;
+        return;
+    }
+    if (sv.stage == 2) {                     /* settle 20 frames, then Use (CROSS, 2 frames) */
+        if (++sv.stable == 20 || sv.stable == 21) {
+            save_set_pad(EM_PAD_CROSS, 0.0f, 0.0f);
+            if (sv.stable == 20) printf("save: Use (CROSS) at frame %d, engine frame %u\n", t, em_frame_counter());
+            return;
+        }
+        save_set_pad(0, 0.0f, 0.0f);
+        if (sv.stable > 21 && !save_control()) {
+            sv.stage = 3;
+            sv.stable = 0;
+            sv.use_frame = em_frame_counter();
+            printf("save: the terminal took the Use at engine frame %u, frame %d (3B8D %u)\n", sv.use_frame, t,
+                   sc->spad3B8D);
+            save_key(sv.key);
+        } else if (sv.stable > 60) {
+            if (++sv.uses > 4) {
+                fail("save: the terminal did not take the Use");
+                return;
+            }
+            sv.use_d -= 1.0f;
+            sv.stage = 1;
+            sv.stable = 0;
+            printf("save: no reaction; the use place %.1f units out\n", sv.use_d);
+        }
+        return;
+    }
+    /* stage 3: the prompts, the card screen, the return to control */
+    const uint8_t *mc = sc->d810040;
+    if (mc[0] == 1 && !sv.card_seen) {
+        sv.card_seen = 1;
+        sv.card_frame = em_frame_counter();
+        printf("save: the card screen up at engine frame %u (card %u %u %u %u mode %u)\n", sv.card_frame, mc[0], mc[1],
+               mc[2], mc[3], mc[0x14]);
+    }
+    if (sv.card_seen && !sv.card_done && mc[0] != 1) {
+        sv.card_done = 1;
+        printf("save: the card screen ends at engine frame %u (card %u %u %u %u result +16 %u) after %d presses\n",
+               em_frame_counter(), mc[0], mc[1], mc[2], mc[3], mc[0x16], sv.presses);
+    }
+    if (sv.buttons) {                        /* a press: two frames */
+        if (++sv.stable >= 2) {
+            save_set_pad(0, 0.0f, 0.0f);
+            sv.stable = 0;
+            save_key(sv.key);
+        }
+        return;
+    }
+    uint8_t key[sizeof sv.key];
+    const unsigned n = save_key(key);
+    if (memcmp(key, sv.key, n) != 0) {
+        memcpy(sv.key, key, n);
+        sv.stable = 0;
+        ++sv.presses_key;
+        if (getenv("EM_SAVE_VERBOSE")) {
+            printf("save: key %d", t);
+            for (unsigned i = 0; i < n; ++i) printf(i % 0x18 ? "%02X" : " %02X", key[i]);
+            printf("\n");
+        }
+    }
+    if (sv.card_done && save_control()) {
+        if (++sv.ctl >= 60) {
+            sv.done = 1;
+            const uint8_t *pose = em_scene_progress_at(sc, 0x00810710u, 0x20);
+            printf("save: done at engine frame %u (frame %d): control at (%.3f,%.3f,%.3f), the pose saved "
+                   "(%.3f,%.3f,%.3f) heading %.5f; the options' Quit follows\n", em_frame_counter(), t, g.pos[0],
+                   g.pos[1], g.pos[2], pose ? load_test_f32(pose) : -1.0f, pose ? load_test_f32(pose + 4) : -1.0f,
+                   pose ? load_test_f32(pose + 8) : -1.0f, pose ? load_test_f32(pose + 0x14) : -1.0f);
+            em_input_set_filter(NULL, NULL);
+        }
+        return;
+    }
+    sv.ctl = 0;
+    if (++sv.stable < 30) return;
+    uint16_t b = 0;
+    if (mc[0] == 1) {
+        const uint8_t screen = mc[1], step = mc[2], st3 = mc[3], yes = mc[9], cur = mc[0xA];
+        if ((screen == 2 || screen == 4) && step == 0) b = cur > 0 ? EM_PAD_UP : EM_PAD_CROSS;
+        else if (screen == 2 && step == 1 && st3 == 1) b = yes == 0 ? EM_PAD_LEFT : EM_PAD_CROSS;
+        else if (screen == 4 && step == 1 && st3 == 1) b = EM_PAD_CROSS;
+        else if (sv.stable < 400) return;
+        else b = EM_PAD_CROSS;
+    } else {
+        /* A Yes / No prompt (the message block in mode 4, phase 1: the
+         * BATTERY page's confirmation, its cursor on No): LEFT, then CROSS;
+         * any other held screen: CROSS. Back in play with no card screen
+         * is a refusal (the charge, or the prompt answered No). */
+        const EmMessageBlock *mb = em_message_live_block();
+        const int prompt = mb && mb->mode == 4 && mb->phase == 1;
+        if (save_control() && !sv.card_seen) {
+            /* Something else took the Use (a neighbour, a DATABASE page):
+             * Use the terminal again, three times at most. */
+            if (++sv.reuses > 3) {
+                fail("save: back in play without the card screen");
+                return;
+            }
+            printf("save: back in play without the card screen at frame %d; Use again\n", t);
+            sv.stage = 2;
+            sv.stable = 0;
+            return;
+        }
+        /* A screen the press did not change gets the next of the round
+         * (a DATABASE page, request 3, closes on neither LEFT nor CROSS);
+         * the round starts again when the screen moves. */
+        static const uint16_t round[4] = {EM_PAD_LEFT, EM_PAD_CROSS, EM_PAD_TRIANGLE, EM_PAD_CIRCLE};
+        if (sv.round_key != sv.presses_key) sv.round = 0;
+        if (!prompt && sv.round == 0) sv.round = 1;
+        b = round[sv.round & 3];
+        sv.round = (sv.round + 1) & 3;
+        if (sv.round == 0) sv.round = prompt ? 0 : 1;
+        sv.round_key = sv.presses_key;
+    }
+    if (++sv.presses > 60) {
+        fail("save: the prompts did not end within 60 presses");
+        return;
+    }
+    printf("save: press %04X at frame %d, engine frame %u (card %u %u %u %u yes %u cur %u, 3B8D %u)\n", b, t,
+           em_frame_counter(), mc[0], mc[1], mc[2], mc[3], mc[9], mc[0xA], sc->spad3B8D);
+    save_set_pad(b, 0.0f, 0.0f);
+    sv.stable = 0;
+    if (t > 20000) fail("save: no return to control within 20000 frames");
+}
+
 void em_frontend_start_at_after_tasks(void)
 {
     reload_trace_frame();
+    save_tick();
     menu_tick();
     if (f.reload && rl.stage >= 1 && rl.stage < 4 && ++rl.wall > 20000)
         fail("reload: no loaded game's control within 20000 frames of the kill");
@@ -1739,8 +2069,12 @@ void em_frontend_load_test_before_frame(void)
         if (++lt.ticks >= play) {
             lt.phase = 6;
             rl.stage = 4;
-            printf("reload: PASS (death at engine frame %d, game over %d, the title, LOAD GAME into area %02X, "
-                   "%d ticks of play)\n", rl.death_seen, rl.gameover_seen, sc->d810700, play);
+            if (sv.on)
+                printf("reload: PASS (the save at the terminal, the options' Quit, the title, LOAD GAME into area "
+                       "%02X, %d ticks of play)\n", sc->d810700, play);
+            else
+                printf("reload: PASS (death at engine frame %d, game over %d, the title, LOAD GAME into area %02X, "
+                       "%d ticks of play)\n", rl.death_seen, rl.gameover_seen, sc->d810700, play);
             em_frame_request_quit();
         }
         return;
@@ -2029,6 +2363,9 @@ void em_frontend_install(void)
                 menu.on = 1;
                 menu.load = strcmp(m, "load") == 0;
             }
+            const char *save = getenv("EM_START_AT_SAVE");
+            sv.charge = -1;
+            if (save && sscanf(save, "%f,%f,%f,%f,%d", &sv.x, &sv.y, &sv.z, &sv.rot, &sv.charge) >= 4) sv.on = 1;
         }
     }
     const char *wait = f.test ? getenv("EM_STARTUP_MENU_WAIT") : NULL;

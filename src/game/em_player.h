@@ -314,6 +314,10 @@ void player_states_reset(void);
  * bindings' w_001AFCA0 re-applies them after its 001AF5C0 wipe of the
  * record image (the two sets of fields are disjoint). */
 void player_states_spawn_values(void);
+/* 0015C420's +0 / +4 = 1 at the first stage after an area build: withheld
+ * (0) at the build, published by the first stage (FINISH_LINE.md C02). */
+void player_states_spawn_withhold(void);
+void player_states_spawn_publish(void);
 
 /* Called from the gameplay frame in em_game.c as well as from this module. */
 int  step_crossed(double prev, double cur, double trig);

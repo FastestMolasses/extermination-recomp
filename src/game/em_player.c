@@ -553,6 +553,25 @@ void player_states_spawn_values(void)
     live.initialised = 1;
 }
 
+/* An area build (001AFCA0's 001AF5C0 wipe) leaves the record's +0 and +4 at
+ * zero until the first player stage, where 0015C420 sets them (+4 = 1 among
+ * its spawn values, +0 = 1 at 0015C6A4): the loaded game's placement frame
+ * shows them 0 (FINISH_LINE.md C02, the original captures of decomp
+ * build/fork_refs/fina2). player_states_spawn_values publishes the rest at
+ * the build; this pair is withheld there and published by the first stage
+ * (em_scene_bindings w_0015BCF0). */
+void player_states_spawn_withhold(void)
+{
+    em_live_set_u8(&live.a, 0, 0);
+    em_live_set_u8(&live.a, 4, 0);
+}
+
+void player_states_spawn_publish(void)
+{
+    em_live_set_u8(&live.a, 4, 1);
+    em_live_set_u8(&live.a, 0, 1);
+}
+
 /* 0015C420's switch on the record's +0xE (byte-matched decomp C), the
  * entry stance 001B07C0 copied from the spawn record's +0x14
  * (em_scene_bindings spawn_commit). It runs where 0015C420 runs in the
