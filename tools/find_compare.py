@@ -10,7 +10,7 @@ position (0.01), rand(), the pad word, and for each creature record of the job i
 halfword and position (0.01). Prints the first difference of each field and the counts.
 
 Usage (port root, native arm64 macOS):
-  ../Extermination/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N]
+  ../Extermination/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N] [--drive]
   (lane FLYER: the jobs of tools/flyer_capture.py and lane CREATURES' tools/creatures_capture.py too, their captures in fork_refs/flyer/ and their
    pad the capture's pad.ema; --cap <dir> reads a scouting run's <dir>/<job>; --shift defaults to the job's
    `shift`, else 1)
@@ -67,6 +67,12 @@ def run_port():
         (work / 'capture.rands').write_text(''.join(f'{k + d} {o[co + k]["rand"]:08x}\n'
                                                     for k in range(len(o) - co) if k + d >= 0))
         env['EM_START_AT_RANDS'] = str(work / 'capture.rands')
+    if spec.get('drive') or '--drive' in sys.argv:
+        # lane BOSSES: the optional disc-drive timing switch (EM_PS2_DISC_DRIVE_TIMING, off by default) for a
+        # card whose LOAD GAME replays a cinematic: at host disc speed the port's scene runs ~21 frames ahead and
+        # its rand() draws part from the original's (PAGEWALK's pw_g47_long); with the drive's timing the
+        # streams stay together without --capture-rands (card g47: b_g47_disc / b_g47_idle)
+        env['EM_PS2_DISC_DRIVE_TIMING'] = '1'
     if spec.get('span'):     # the records' bytes [+off, +off + len) (the capture's r<i>x span)
         env['EM_START_AT_TRACE_SPAN'] = f"{spec['span'][0]:x}:{spec['span'][1]:x}"
     if spec.get('gs') and '--gs' in sys.argv:   # the GS fields of the job's rows (tools/compare_gs_frame.py, run finh_<job>)
