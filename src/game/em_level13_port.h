@@ -75,6 +75,8 @@ typedef struct {
     int (*w_001026A0)(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2);
     int (*w_00102760)(void *ctx, uint32_t a0, uint32_t a1);
     int (*w_001028B8)(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2);
+    int (*w_001028D0)(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2);
+    int (*w_001028E8)(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2);
     int (*w_00102918)(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2);
     int (*w_00102948)(void *ctx, uint32_t a0, uint32_t a1);
     int (*w_00102958)(void *ctx, uint32_t a0, uint32_t a1);
@@ -93,6 +95,7 @@ typedef struct {
     int (*w_0013C8C0)(void *ctx, uint32_t a0, uint32_t a1);
     int (*w_0018D7B0)(void *ctx, uint32_t a0, int32_t n1);
     int (*w_001916C0)(void *ctx, uint32_t a0, uint32_t a1, int32_t n2);
+    int (*w_0019A440)(void *ctx, uint32_t a0, uint32_t a1, int32_t n2, int32_t *result);
     int (*w_0019A570)(void *ctx, uint32_t a0, uint32_t a1, int32_t n2, int32_t n3, int32_t *result);
     int (*w_0019AD00)(void *ctx, uint32_t a0, uint32_t a1, int32_t n2, int32_t *result);
     int (*w_0019C6F0)(void *ctx, int32_t n0, int32_t n1);
@@ -143,6 +146,7 @@ typedef struct {
     int (*w_001D8C20)(void *ctx, int32_t n0);
     int (*w_001EFD90)(void *ctx, int32_t n0, uint32_t a1, uint32_t a2);
     int (*w_001EFEB0)(void *ctx, int32_t n0, uint32_t a1);
+    int (*w_001EFF10)(void *ctx, int32_t n0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, float f6, uint32_t *result);
     int (*w_001F02C0)(void *ctx, uint32_t a0, int32_t n1, float f2);
     int (*w_001F0460)(void *ctx, int32_t n0, uint32_t a1);
     int (*w_001F1110)(void *ctx, uint32_t a0, int32_t n1);
@@ -189,9 +193,10 @@ int em_level13_port_00825A10(const H13 *h, uint32_t src, uint32_t sp, F13 *fault
 int em_level13_port_00825E90(const H13 *h, uint32_t src, uint32_t sp, F13 *fault);
 int em_level13_port_00829A70(const H13 *h, uint32_t self, F13 *fault);
 
-/* ---- boot: 001386E0's behaviours 2 / 3 / 4 (ent = self + 0x1F0) and the
- * 001549C0 tendrils ---- */
+/* ---- boot: 001386E0's behaviours (+5) 2 / 3 / 4 / 5 (ent = self + 0x1F0)
+ * and the 001549C0 tendrils ---- */
 int em_level13_port_00139240(const H13 *h, uint32_t self, uint32_t ent, F13 *fault);
+int em_level13_port_001399F0(const H13 *h, uint32_t self, uint32_t ent, F13 *fault);
 int em_level13_port_00139E00(const H13 *h, uint32_t self, uint32_t ent, F13 *fault);
 int em_level13_port_0013A3B0(const H13 *h, uint32_t self, uint32_t ent, F13 *fault);
 int em_level13_port_001545B0(const H13 *h, uint32_t self, float x, float z, int32_t *result, F13 *fault);

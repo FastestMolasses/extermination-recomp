@@ -1,5 +1,5 @@
-/* The thirteenth level: 001386E0's behaviours 2 (00139240), 3 (00139E00)
- * and 4 (0013A3B0) of the AREA19 creatures (ent = self + 0x1F0), and the
+/* The thirteenth level: 001386E0's behaviours (its +5) 2 (00139240), 3
+ * (001399F0, lane FLYER), 4 (00139E00) and 5 (0013A3B0) of the AREA19 creatures (ent = self + 0x1F0), and the
  * tendril pieces of the 001549C0 actors (001545B0, 00154F00).
  * docs/LEVEL13_PORT.md section 2. Ground truth: the original instructions
  * (the test runs every entry against them). */
@@ -265,6 +265,136 @@ int em_level13_port_00139240(const H13 *h, uint32_t self, uint32_t ent, F13 *fau
     L13 o;
     if (l13_begin(&o, h, fault)) return -1;
     l13_00139240(&o, self, ent);
+    return l13_end(&o);
+}
+
+/* ------------------------------------------------------------------------
+ * 001399F0 (self, ent): behaviour 3 (+5 == 3), the dodge dash 00139240
+ * starts at 50..100 units when the player faces the creature. +6 0: +6 =
+ * 1, self +0xC8 = 0, ent +0x44 = 9 (the dash speed), ent +0x48 = -1.7 (its
+ * fall per tick), 001C67E0(self, 5, 0, 0); the heading ent +0x58 =
+ * 001B1470(2 pi ((rand >> 18) & 0xFF) / 255); a negative heading probes
+ * 0019A570(self +0xB0, the point 10 below it, 6, 0) and on a hit turns by
+ * pi (001B1470 again); the trail 001EFF10(0x8000000D, the bone at self
+ * +0x120 + 0x90, 0x700038A0 .. 0x700038D0 set to its constant vectors,
+ * 10) into self +0x20; then as 1. +6 1: the speed at or below 0 ends:
+ * +5 = 2, +6 = 0, ent +0x58 = self +0xC4, ent +0x48 / +0x44 = 0, the
+ * shot timer ent +0x32 = 120, 001C67E0(self, 4, 10, 0), the trail's +4 =
+ * 3, self +0x20 = 0. Otherwise the speed steps by ent +0x48 and the
+ * creature moves by (speed, 0, 3.5) turned by (0, self +0xC4, ent +0x58)
+ * (0x700036A0 through 001029C0 / 00102C58 / 001026A0, 001028B8); when
+ * 0019A440 finds that step blocked, self +0xB0 = the blocked point
+ * 0x700031B0 less half the step's unit vector (00102760, 001028E8 by
+ * -0.5, 001028B8).
+ * Other +6 values do nothing. From the byte-matched decomp C and its
+ * instructions (the order of every access below is the original's).
+ * ---------------------------------------------------------------------- */
+#define SP_A0 0x700038A0u
+#define SP_B0 0x700038B0u
+#define SP_C0 0x700038C0u
+#define SP_D0 0x700038D0u
+#define SP_MAT 0x700036A0u
+
+static void l13_001399F0(L13 *o, uint32_t self, uint32_t ent)
+{
+    uint32_t t = l13_u8(o, self + 6);
+    if (t == 0) {
+        int bad = 0;
+        l13_w8(o, self + 6, t + 1u);
+        l13_w32(o, self + 0xC8, 0);
+        l13_w32(o, ent + 0x44, 0x41100000u);
+        l13_w32(o, ent + 0x48, 0xBFD9999Au);
+        if (l13_c_001C67E0(o, self, 5, 0, 0)) return;
+        uint32_t r = l13_rand(o, &bad);
+        if (bad) return;
+        uint32_t v = L13_CVT_S_W((uint32_t)l13_sra(r, 18) & 0xFFu);
+        uint32_t a = 0;
+        if (l13_c_001B1470(o, L13_DIV(L13_MUL(0x40C90FDBu, v), F_255), &a)) return;
+        l13_w32(o, ent + 0x58, a);
+        if (L13_LT(a, 0)) {
+            int32_t hit = 0;
+            if (l13_c_00102948(o, SP_A0, self + 0xB0)) return;
+            l13_w32(o, SP_A0 + 4, L13_SUB(l13_u32(o, SP_A0 + 4), 0x41200000u));
+            if (l13_c_0019A570(o, self + 0xB0, SP_A0, 6, 0, &hit)) return;
+            if (hit != 0) {
+                uint32_t b = 0;
+                if (l13_c_001B1470(o, L13_ADD(F_PI, l13_u32(o, ent + 0x58)), &b)) return;
+                l13_w32(o, ent + 0x58, b);
+            }
+        }
+        l13_w32(o, SP_A0, 0);
+        l13_w32(o, SP_A0 + 4, 0);
+        l13_w32(o, SP_A0 + 8, 0);
+        l13_w32(o, SP_A0 + 12, F_ONE);
+        l13_w32(o, SP_B0, 0x41200000u);
+        l13_w32(o, SP_B0 + 4, 0);
+        l13_w32(o, SP_B0 + 8, 0);
+        l13_w32(o, SP_B0 + 12, F_ONE);
+        l13_w32(o, SP_C0, 0x43000000u);
+        l13_w32(o, SP_D0, 0x43000000u);
+        l13_w32(o, SP_D0 + 4, 0x43000000u);
+        l13_w32(o, SP_D0 + 8, 0x43000000u);
+        l13_w32(o, SP_C0 + 4, 0x42200000u);
+        l13_w32(o, SP_C0 + 8, 0x42A00000u);
+        l13_w32(o, SP_C0 + 12, 0x42A00000u);
+        l13_w32(o, SP_D0 + 12, 0x42A00000u);
+        uint32_t bone = l13_u32(o, self + 0x120);
+        uint32_t trail = 0;
+        if (l13_c_001EFF10(o, (int32_t)0x8000000Du, bone + 0x90u, SP_A0, SP_B0, SP_C0, SP_D0, 0x41200000u,
+                           &trail))
+            return;
+        l13_w32(o, self + 0x20, trail);
+    } else if (t != 1) {
+        return;
+    }
+    uint32_t speed = l13_u32(o, ent + 0x44);
+    if (L13_LE(speed, 0)) {
+        l13_w8(o, self + 5, 2);
+        l13_w8(o, self + 6, 0);
+        l13_w32(o, ent + 0x58, l13_u32(o, self + 0xC4));
+        l13_w32(o, ent + 0x48, 0);
+        l13_w32(o, ent + 0x44, 0);
+        l13_w16(o, ent + 0x32, 0x78);
+        if (l13_c_001C67E0(o, self, 4, 0x41200000u, 0)) return;
+        uint32_t trail = l13_u32(o, self + 0x20);
+        l13_w8(o, trail + 4, 3);
+        l13_w32(o, self + 0x20, 0);
+        return;
+    }
+    l13_w32(o, ent + 0x44, L13_ADD(speed, l13_u32(o, ent + 0x48)));
+    if (l13_c_001029C0(o, SP_MAT)) return;
+    l13_w32(o, SP_A0, 0);
+    l13_w32(o, SP_A0 + 4, l13_u32(o, self + 0xC4));
+    l13_w32(o, SP_A0 + 8, l13_u32(o, ent + 0x58));
+    l13_w32(o, SP_A0 + 12, F_ONE);
+    if (l13_c_00102C58(o, SP_MAT, SP_MAT, SP_A0)) return;
+    l13_w32(o, SP_A0, l13_u32(o, ent + 0x44));
+    l13_w32(o, SP_A0 + 4, 0);
+    l13_w32(o, SP_A0 + 8, 0x40600000u);
+    l13_w32(o, SP_A0 + 12, F_ONE);
+    if (l13_c_001026A0(o, SP_A0, SP_MAT, SP_A0)) return;
+    if (l13_c_001028B8(o, self + 0xB0, self + 0xB0, SP_A0)) return;
+    if (l13_c_001028D0(o, SP_B0, self + 0xB0, SP_A0)) return;
+    int32_t hit = 0;
+    if (l13_c_0019A440(o, SP_B0, self + 0xB0, 6, &hit) || hit == 0) return;
+    if (l13_c_00102760(o, SP_A0, SP_A0)) return;
+    l13_w32(o, SP_B0, 0xBF000000u);
+    l13_w32(o, SP_B0 + 4, 0xBF000000u);
+    l13_w32(o, SP_B0 + 8, 0xBF000000u);
+    l13_w32(o, SP_B0 + 12, F_ONE);
+    if (l13_c_001028E8(o, SP_A0, SP_A0, SP_B0)) return;
+    if (l13_c_001028B8(o, SP_A0, 0x700031B0u, SP_A0)) return;
+    l13_w32(o, self + 0xB0, l13_u32(o, SP_A0));
+    l13_w32(o, self + 0xB4, l13_u32(o, SP_A0 + 4));
+    l13_w32(o, self + 0xB8, l13_u32(o, SP_A0 + 8));
+    l13_w32(o, self + 0xBC, l13_u32(o, SP_A0 + 12));
+}
+
+int em_level13_port_001399F0(const H13 *h, uint32_t self, uint32_t ent, F13 *fault)
+{
+    L13 o;
+    if (l13_begin(&o, h, fault)) return -1;
+    l13_001399F0(&o, self, ent);
     return l13_end(&o);
 }
 
