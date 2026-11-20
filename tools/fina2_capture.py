@@ -212,7 +212,10 @@ def card_for(name, folder):
         dst = folder / 'card.ps2'
         shutil.copyfile(src, dst)           # never the original file
         return dst
-    saves = list((MAIN_PORT / 'build/start_saves' / name / 'slot1').iterdir())
+    if name.startswith('x_'):           # lane LASTSTATES: a constructed card (tools/finc_arsenal.py cards: the
+        saves = list((PORT / 'build/finc/cards' / name / 'slot1').iterdir())   # port's EM_START_AT_DIR save)
+    else:
+        saves = list((MAIN_PORT / 'build/start_saves' / name / 'slot1').iterdir())
     assert len(saves) == 1, saves
     dst = folder / 'card.ps2'
     subprocess.run([sys.executable, str(DECOMP / 'tools/ps2_card.py'), str(dst), str(saves[0])], check=True)
