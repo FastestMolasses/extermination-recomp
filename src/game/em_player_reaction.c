@@ -1396,14 +1396,20 @@ int em_player_reaction_workers_bound(const EmPlayerReactionWorkers *w)
            w->stream_check && w->atan2 && w->w0021C270 && w->w0021C350;
 }
 
-/* The adapters for lane player-major2-states' workers. */
+/* The adapters for lane player-major2-states' workers. The scene view is
+ * refreshed before its D_008106F1 view is required: the refresh is what
+ * binds it, and a helper can be the first reaction code a run enters (a
+ * slide's 00224B80 state 0xB calls 0021D490 with no state-2 reaction run
+ * since the area load: a death on a slide right after a LOAD GAME,
+ * FINISH_LINE.md C01). */
 static const EmPlayerReaction *helper_binding(void *context)
 {
     const EmPlayerReaction *b = context;
-    if (!b || !b->scene || !b->scene->d8106F1 || !b->refresh ||
-        !em_player_reaction_workers_bound(&b->workers))
+    if (!b || !b->scene || !b->refresh || !em_player_reaction_workers_bound(&b->workers))
         return NULL;
-    return b->refresh(b->refresh_context, b->scene) < 0 ? NULL : b;
+    if (b->refresh(b->refresh_context, b->scene) < 0 || !b->scene->d8106F1)
+        return NULL;
+    return b;
 }
 
 int em_player_reaction_w0021D2E0(void *context, EmPlayerLiveActor *actor, int a1, int a2)
