@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Lane FIN-D: an original capture (decomp build/fork_refs/find/<job>/, tools/find_capture.py) against the
+port playing the same job: EM_START_AT=<card> with the job's pad script (EM_START_AT_PAD), headless,
+EM_RELOAD_TRACE (one row per engine frame, the capture's 'fa' fields) and EM_START_AT_TRACE (the creature
+records per script frame, joined on the engine counter).
+
+Both sides are aligned on their own control row after the load (0x70003B8D clear, game task +8 == 3,
++0xB == 1, the player's +4 == 1) and compared tick by tick: health, the player's +0 / +4 / +5, the
+position (0.01), rand(), the pad word, and for each creature record of the job its +4 / +5 / +6, HP
+halfword and position (0.01). Prints the first difference of each field and the counts.
+
+Usage (port root, native arm64 macOS):
+  ../Extermination/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N]
+  (runs build/extermination on the job, then compares; the decomp venv for the table reader)
+"""
+import json, os, struct, subprocess, sys, time
+from pathlib import Path
+PORT = Path(__file__).resolve().parents[1]
+ROOT = PORT.parent
+sys.path.insert(0, str(ROOT / 'pcsx2-fork/extermination/python'))   # the fork's table reader (python client only)
+from pcsx2dbg.tables import Table  # noqa: E402
+sys.path.insert(0, str(PORT / 'tools'))
+import find_capture as fc  # noqa: E402
+
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+job = args[0]
+ticks = int(sys.argv[sys.argv.index('--ticks') + 1]) if '--ticks' in sys.argv else None
+# the port's control row is one engine frame after the original's (FIN-A2: its control sample comes a
+# rand() frame later): port row cp + SHIFT + k pairs with original row co + k
+SHIFT = int(sys.argv[sys.argv.index('--shift') + 1]) if '--shift' in sys.argv else 1
+# the creature rows (EM_START_AT_TRACE, written at the script step) joined on the engine counter + RSHIFT
+RSHIFT = int(sys.argv[sys.argv.index('--rshift') + 1]) if '--rshift' in sys.argv else 1
+spec = fc.JOBS[job]
+cap = ROOT / 'Extermination/build/fork_refs/find' / job
+work = PORT / 'build/find_compare' / job
+
+
+def run_port():
+    work.mkdir(parents=True, exist_ok=True)
+    pad = work / 'pad.ema'
+    fc.write_ema1(spec['pad'], spec['play'], pad)
+    env = {k: v for k, v in os.environ.items() if not k.startswith('EM_')}
+    env.update(EM_HEADLESS='1', EM_UNCAPPED='1', EM_MUTE='1', EM_NO_RENDER='1', EM_START_AT=spec['card'],
+               EM_START_AT_PAD=str(pad), EM_RELOAD_TRACE=str(work / 'reload.jsonl'),
+               EM_START_AT_TRACE=str(work / 'trace.jsonl'), EM_START_AT_TRACE_KINDS=spec.get('kinds', '0'))
+    log = work / 'run.log'
+    t0 = time.time()
+    with open(log, 'w') as lf:
+        p = subprocess.Popen([str(PORT / 'build/extermination')], cwd=PORT, env=env, stdout=lf, stderr=subprocess.STDOUT)
+        try:
+            while p.poll() is None:
+                time.sleep(0.5)
+                text = log.read_text(errors='replace')
+                if ('pad end at' in text and 'block at the pad end' in text) or '001AC070 again' in text \
+                        or 'fault' in text.lower() or time.time() - t0 > 600:
+                    time.sleep(1.0)
+                    break
+        finally:
+            if p.poll() is None:
+                p.terminate()
+                p.wait(10)
+    faults = [ln for ln in log.read_text(errors='replace').splitlines() if 'fault' in ln.lower()]
+    print(f'port run {time.time() - t0:.0f}s, fault lines {len(faults)}', *faults[:3], sep='\n  ')
+
+
+def orig_rows():
+    fa = Table(cap / 'fa.tbl').numpy()
+    cr = Table(cap / 'cr.tbl').numpy()
+    out = []
+    for r, q in zip(fa, cr):
+        b = lambda k: r[k].tobytes()  # noqa: E731
+        task, head = b('task'), b('head')
+        recs = {}
+        for i in spec['records']:
+            h = q[f'r{i}h'].tobytes()
+            hp = q[f'r{i}hp'].tobytes()
+            recs[i] = dict(st=(h[4], h[5], h[6]), hp=struct.unpack_from('<h', hp, 0)[0],
+                           pos=struct.unpack('<3f', q[f'r{i}p'].tobytes()), alloc=h[0])
+        out.append(dict(c=struct.unpack('<I', b('counter'))[0], t8=task[0], tb=task[3], pl=(head[0], head[4], head[5]),
+                        pos=struct.unpack('<3f', b('pos')), hp=struct.unpack_from('<f', b('hp'), 0)[0],
+                        rand=struct.unpack('<I', b('rand'))[0], s8d=b('spad')[1],
+                        pad=struct.unpack_from('<H', b('pad'), 0)[0], p0d=q['p0d'].tobytes()[0], recs=recs))
+    return out
+
+
+def port_rows():
+    recs = {}
+    if (work / 'trace.jsonl').exists():
+        for line in open(work / 'trace.jsonl'):
+            try:
+                j = json.loads(line)
+            except ValueError:
+                continue
+            recs[j['c']] = {n[0]: dict(st=(n[2], n[3], n[4]), hp=n[8], pos=tuple(n[5:8])) for n in j['n']}
+    out = []
+    for line in open(work / 'reload.jsonl'):
+        j = json.loads(line)
+        if 'block' in j:
+            continue
+        task = bytes.fromhex(j['task'])
+        out.append(dict(c=j['e'], t8=task[0], tb=task[3], pl=tuple(j.get('pl', (0, 0, 0))), pos=tuple(j['pos']),
+                        hp=j['hp'], rand=j['rand'], s8d=j['s8d'], pad=j['pad'], recs=recs.get(j['e'] + RSHIFT)))
+    return out
+
+
+def control(rows):
+    for k, r in enumerate(rows):
+        if r['s8d'] == 0 and r['t8'] == 3 and r['tb'] == 1 and r['pl'][1] == 1:
+            return k
+    return None
+
+
+def main():
+    if '--no-run' not in sys.argv:
+        run_port()
+    orig, port = orig_rows(), port_rows()
+    co, cp = control(orig), control(port)
+    print(f'{job}: original {len(orig)} rows (control at {co}), port {len(port)} rows (control at {cp}, compared from +{SHIFT})')
+    cp += SHIFT
+    span = min(len(orig) - co, len(port) - cp)
+    if ticks:
+        span = min(span, ticks)
+    fields = ['hp', 'pl', 'pos', 'rand', 'pad'] + [f'r{i}' for i in spec['records']]
+    isrec = lambda f: f[0] == 'r' and f[1:].isdigit()  # noqa: E731
+    counts, firsts, missing = {f: 0 for f in fields}, {}, 0
+    for k in range(span):
+        o, p = orig[co + k], port[cp + k]
+        for f in fields:
+            if f == 'hp':
+                d = abs(o['hp'] - p['hp']) > 1e-3
+            elif f == 'pos':
+                d = any(abs(a - b) > 0.01 for a, b in zip(o['pos'], p['pos']))
+            elif isrec(f):
+                i = int(f[1:])
+                orec = o['recs'][i]
+                prec = (p['recs'] or {}).get(i)
+                if prec is None:
+                    if orec['alloc']:
+                        missing += 1
+                    d = False
+                else:
+                    d = orec['st'] != prec['st'] or orec['hp'] != prec['hp'] or \
+                        any(abs(a - b) > 0.01 for a, b in zip(orec['pos'], prec['pos']))
+            else:
+                d = o[f] != p[f]
+            if d:
+                counts[f] += 1
+                if f not in firsts:
+                    firsts[f] = (k, {x: o[x] for x in ('hp', 'pl', 'pos', 'rand', 'pad')} if not isrec(f) else o['recs'][int(f[1:])],
+                                 {x: p[x] for x in ('hp', 'pl', 'pos', 'rand', 'pad')} if not isrec(f) else (p['recs'] or {}).get(int(f[1:])))
+    print(f'  {span} ticks from control: ' + (', '.join(f'{f} {c}' for f, c in counts.items() if c) or 'all equal'))
+    if missing:
+        print(f'  {missing} creature samples without a port row (the record not listed at that frame)')
+    for f, (k, o, p) in sorted(firsts.items(), key=lambda x: x[1][0]):
+        print(f'  first {f} at +{k}:\n    original {o}\n    port     {p}')
+    # the events: the player's state changes and the grab kind on each side
+    def events(rows, start):
+        ev, last = [], None
+        for k in range(start, start + span):
+            s = rows[k]['pl'][1:]
+            if s != last:
+                ev.append((k - start, s))
+                last = s
+        return ev
+    eo, ep = events(orig, co), events(port, cp)
+    print('  player +4/+5 changes (tick, state): original', eo[:16])
+    print('                                      port    ', ep[:16])
+    print('  grab kind +0xD (original) at the end:', orig[co + span - 1]['p0d'])
+
+
+if __name__ == '__main__':
+    main()
