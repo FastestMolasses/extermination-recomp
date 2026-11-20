@@ -39,6 +39,8 @@ EmSceneState *em_scene_state(void) { static EmSceneState state; return &state; }
 static EmTransitionFade fade;
 const EmTransitionFade *em_frame_transition(void) { return &fade; }
 void em_frame_request_quit(void) { abort(); }
+/* em_player.c's mirrors of the record's latches (g.pd_infected / g.pd_low): not in this bridge. */
+void player_states_vitals_latch_sync(void) {}
 void palette_apply_placement(float *palette, uint32_t count, const float p[3], float yaw) {
     (void)palette; (void)count; (void)p; (void)yaw;
 }
