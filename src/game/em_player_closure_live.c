@@ -2477,11 +2477,33 @@ static void bind_recovery(void)
     r->shared3A20 = &L.land.s3A20;
 }
 
+/* The reaction lane's 001749A0 / anim_clip_arbiter: both reach anim_clip_init, whose
+ * anim_sample_bones writes the root node, so the original's later reads of *(*D_00275B40 + 4)
+ * / + 8 in the same call see the new clip's root (002202C0's state 1 re-bases +21C on it
+ * right after the 0x26 hand-over). The scene's root4 / root8 are re-read after each call
+ * (lane CREATURES2: the large creature's throw, capture c2_a0800_grab). */
+static int reaction_root_reread(void)
+{
+    FAULT(em_pose_view_node_float(&L.view, 0, 4, &L.reaction_scene.root4));
+    FAULT(em_pose_view_node_float(&L.view, 0, 8, &L.reaction_scene.root8));
+    return 0;
+}
+static int re_request(void *c, EmPlayerLiveActor *a, int clip, int flags, float blend)
+{
+    int r = w_request(c, a, clip, flags, blend);
+    return r < 0 ? r : (reaction_root_reread() < 0 ? -1 : r);
+}
+static int re_arbiter(void *c, EmPlayerLiveActor *a, int clip, float blend, float frame)
+{
+    int r = w_arbiter(c, a, clip, blend, frame);
+    return r < 0 ? r : (reaction_root_reread() < 0 ? -1 : r);
+}
+
 static void bind_reaction(void)
 {
     EmPlayerReactionWorkers *w = &L.reaction.workers;
     memset(&L.reaction, 0, sizeof L.reaction);
-    w->request = w_request; w->arbiter = w_arbiter; w->clip_frames = w_clip_frames_actor;
+    w->request = re_request; w->arbiter = re_arbiter; w->clip_frames = w_clip_frames_actor;
     w->sound = w_sound_300_u; w->rumble = w_rumble; w->random = w_random;
     w->effect = w_effect4; w->attach = w_attach;
     w->floor = w_floor; w->translate = w_translate; w->probes = w_probes;
