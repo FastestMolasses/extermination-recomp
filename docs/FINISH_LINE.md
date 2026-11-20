@@ -108,10 +108,10 @@ capture to make, section 7) and the port beyond reading its source.
 | R01 | New Game+ from the clear save | 001AD740's second-playthrough start (D_0081070A: enemies' HP and damage raised, 50 shells, 30 grenades, 10 napalm ... ; the knife and all-tags bonuses) | LOAD GAME on the clear save (the user's NG+ card `g80_area21_ending/card_end.ps2`) | the save is written equal to the original; the second playthrough was never recorded (user 2026-11-16) **FIN-A 2026-11-20:** the clear save (card_end.ps2 copied to a host card) faulted at its LOAD GAME: AREA11's opening script asked 0022EC30 for the opening's camera track, which the port loaded only on New Game; fixed (em_opening_runtime_begin_loaded): the opening plays and control comes at New Game's first-control place; the NG+ play beyond that is unexercised (K11) **FIN-A2 2026-11-20 (section 11): proven** k11_ngplus (a copy of card_end.ps2): the opening, control at the same place and ~5900 ticks of neutral play equal on every tick (position, player state, health, fade, 0x70003B8D) aligned on the opening's fade-in; the original waits 21 frames longer before it (the opening data's disc read); rand() differs (not reseeded) | M | capture K11 if the user's thorough run includes NG+ | FIN-A |
 | R02 | The kill plane | 0015D460 (y < -200, state 1) | falling out of the world where no floor kills first | translated; never reached (DAMAGE.md 7) | S | capture only if a place is found | FIN-B: lane FIN-B 2026-11-20 (section 10): no fault; 0015D460 and the game over equal a constructed original capture (health 0 at +2, game over at +67); the original moves the player 0.24 down on the entry tick, the port does not (height only) |
 | R03 | The module loader's bank-set streamer | 00200360 (+8 == 2), from 001FF0D0 | unknown | `em_module_loader.c`: "reaching it faults" (bound in the census's sense only) | S-M | find its trigger in the decomp; capture if reachable | FIN-G **SLOTS 2026-11-20 (section 19): closed, unreachable.** Its only trigger is 001FEFE0 (0x1AE040 state 6 with D_008106CE != 2), which needs script op 0x11 mode 0 / 1; the game's one op 0x11 record (AREA00's switch) is mode 2. Ledgered `unreachable` (WHOLE_GAME_LEDGER section 7; census class D); CURIOSITIES 50 |
-| R04 | SPU2 noise (NON != 0) | the SPU2 voice's noise bit | a sample that sets it | `em_spu2_output.h`: returns -1 | S | grep the sound banks for the bit (local, not committed) | FIN-G |
+| R04 | SPU2 noise (NON != 0) | the SPU2 voice's noise bit | a sample that sets it | `em_spu2_output.h`: returns -1 | S | grep the sound banks for the bit (local, not committed) | FIN-G **closed (FIN-G 2026-11-20, section 24): unreachable.** The NON mask is set only by 00115850 on a tone whose flags byte has bit 0x02; none of 5,771 tones in the 116 sound banks of the extraction has it (flags seen: 0x01, 0x20, 0x80); no other writer; the refusal stays as the guard |
 | R05 | The area script's sine for large angles | 0011C7B0's branches beyond 0x4016CBE3 | op01 kind 8 (the boot door program 0x24D900's record 0x24DA00) passes the player's facing (-pi..pi) to 0011E2A8 | **closed (FIN-F)**: the live script host binds w_0011E2A8 to the full SDK sine em_sdk_math_original (every branch of 0011C7B0 and 0011CE20, equal to the original instructions on 202,891 arguments: SDK_MATH_ORIGINAL.md); `em_area_script_sin_0011E2A8`'s -1 beyond 3pi/4 is the oracle's cross-check only, on no live path. The script ease stays in range: all 39 op00 kind 1 / op01 kind 6 / 7 records have integral durations 40..480 (decomp static walk of every chain) | - | the SDK math oracle | FIN-F |
-| R06 | Fail-stops kept on purpose | 0019DB50's no-span path (AREA03X_PORT.md); a clip lane with exponent 255 (AREA06_PORT.md); ERLENG of zero in the grid / floor / ripple VU1 programs (AREA19_PORT.md 1) | degenerate geometry | fail-stop, never met | S each | only if met | FIN-G |
-| R07 | Owners with no static reference | AREA17 0x8235E0, 0x823860 and the group 0x823580 / 0x8236F0 / 0x823800; AREA08 0x8235E0 (no static ref) | unknown | reachability open (AREA17_PORT.md) | S | decomp static search | FIN-G |
+| R06 | Fail-stops kept on purpose | 0019DB50's no-span path (AREA03X_PORT.md); a clip lane with exponent 255 (AREA06_PORT.md); ERLENG of zero in the grid / floor / ripple VU1 programs (AREA19_PORT.md 1) | degenerate geometry | fail-stop, never met | S each | only if met | FIN-G **closed (FIN-G 2026-11-20, section 24): none reachable by a player.** 0019DB50 needs a segment from one corner of the area's collision box to the opposite one on all three axes (157 to 1,760 units); the clip lane needs a non-finite word that no game arithmetic produces; the floor / ripple ERLENG operands never came nearer than 18.8 / 44.3 units to zero over 74,000 vertices of the captures, the grid's is a view matrix times a nonzero zoom |
+| R07 | Owners with no static reference | AREA17 0x8235E0, 0x823860 and the group 0x823580 / 0x8236F0 / 0x823800; AREA08 0x8235E0 (no static ref) | unknown | reachability open (AREA17_PORT.md) | S | decomp static search | FIN-G **closed (FIN-G 2026-11-20, section 24):** AREA17's five owners are **unreachable** (no record, script, table or code names them; leftover code, CURIOSITIES candidate); AREA08 0x8235E0 is **reachable and already ported** (script 0x825880 op09, started by door 0x823630; oracle-tested, bound) |
 | R08 | The boot card check's screens | 0022A460 tree: no card 00229C90, full card 0022A020, unformatted | a real card missing or full | boundary by design: the host card is always present and roomy (WHOLE_GAME_LEDGER section 1) | - | - | none |
 | R09 | Vibration on a real controller | 001B61C0 (proven), the host actuator (`em_gamepad_mac.m`) | vibration on in OPTIONS | game side proven (DAMAGE dmg runs); the host rumble never checked on a pad | S | by hand on macOS | platform (out of scope) |
 | R10 | GPU renderer gaps | AREA21's sea grid list +0x1E8, the DOF pass 001DDE10 | `EM_GPU_RENDERER=1` (Enhanced) | the Original profile draws both in the GS model; the GPU path skips them | M | n/a (Enhanced, after the runs) | PORT-GPU-GS / later |
@@ -1075,3 +1075,95 @@ followed further here: a card start is a test aid, not evidence.
 
 **Left:** none for L16 / L17. The card-start classes above are a property of a constructed card
 (not a row); a radar capture from a played state would need the user's thorough run to fit it.
+
+## 24. Lane FIN-G results (2026-11-20): the rare edges (R04, R06, R07)
+
+No src/ change: all three rows are settled by reading local data, and nothing reachable was
+left unported. Tools (new, read the decomp's local extraction and captures, print counts,
+locations and distances only): `tools/scan_sound_tone_flags.py`, `tools/scan_grid_no_span.c`,
+`tools/scan_vu1_erleng_margin.py`, `tools/scan_owner_references.py`.
+
+**R04, SPU2 noise: unreachable.** `em_spu2_output` refuses a nonzero NON mask (command 0xD of the
+IOP exchange). The only writer of the driver's NON image (D_0027F740 +0x10) that sets bits is
+00115850: a note-on whose tone record has flags bit 0x02 sets the voice's bit and queues command
+0x33 (00115E50 and 001176E0 only clear it; the flush in 001152D8 sends it). The scan walks every
+program (music and SFX regions) of every bank of the 40 SShd containers of the extraction
+(115 banks) and the one loose bank (chunk01 f00_id06): 5,771 tones, flag bits seen 0x01 (442),
+0x20 (44), 0x80 (5,179); **no tone has 0x02**. No other code writes the image or sends 0xD
+(001157F0's callers, 00119400's two wrappers send 0x20 / 0x21). The SFX exporter's reason 5
+(`noise`) therefore never fires on the game's data; the refusal in em_spu2_output (an
+experimental opt-in comparison path that the Original profile never selects) is a guard, not a
+gap. No capture or implementation needed.
+
+**R06a, 0019DB50's no-span path (also 0019D330 / 0019D770, one grid walker shape): not
+reachable by a player.** The path needs all six direction spans to cover the whole node table.
+The span of direction i depends on one axis's two keys only (0019F1A0 ranks each point per
+table), so the condition separates per axis: the lower endpoint must rank below the table's low
+bound and the upper above its high bound. `scan_grid_no_span.c` takes every boundary coordinate
+of every grid (34 EMCL files, plus and minus one ulp) as a key and computes, per axis, the
+largest span any key pair can give: it equals the node count only for a key within a few units
+of the area's collision box face at one end and of the opposite face at the other, in **all
+three axes at once** (slack at an end: 0 to 361 units; the minimum such segment is the space
+diagonal between those slices: 157 units in AREA03 sub 2, 174 AREA07 sub 3, 209 AREA16 sub 0,
+271 AREA15 sub 0, 326 AREA19 sub 1, 361 AREA06, up to 1,212 AREA01 and 1,760 AREA13). Query
+endpoints are actor positions inside the level (the camera, sight and climb queries), so the
+segment would have to run from one box corner to the opposite corner; an actor sits at the
+extreme y of the box (ceiling top, lowest floor face) only at a floor or ceiling vertex. The
+drawbridge EMCL has no rank section. Not proven impossible for a constructed query; the
+original itself walks its caller's registers there (CPU garbage over millions of cells), so a
+reachable case would also have crashed the original. Kept as the fail-stop.
+
+**R06b, 001CE860's clip lane with exponent 255 (AREA06's strip): not reachable.** The lane is
+the result of the VU0 multiply-accumulate chain (`a6_transform`). In `em_ee_float.h` a finite
+operand pair never gives exponent 255 (overflow lands on +-0x7F7FFFFF); the lane can be 255
+only if the point or the cull / view matrix word already is (Inf or NaN). The strip points come
+from game float arithmetic (EE COP1 saturates to +-MAX) and no static table holds one; a
+non-finite word could only come from raw integer data read as a float. No recording ever
+latched fault 6 there. Kept as the fail-stop.
+
+**R06c, ERLENG of zero:**
+- *Grid* (`emvup_grid_program`, the background): d = x row0 + y row1 + zoom row2 with the view
+  matrix rows (a rotation with one row doubled, invertible) and zoom the render context's
+  +0x2468: 480.0 at every 001D25F0 call but two (224 / tan(fov) and scale / tan(angle / 2), both
+  nonzero and finite). d = 0 would need x = y = zoom = 0; x, y run from -256 / -112 in steps.
+  Unreachable by construction.
+- *Floor and ripple* (AREA01's floor fields and ripple surface; the AREA00 surface program has
+  the same vertex): d = point - VF16 (the packet's light / origin row). Over every floor and
+  ripple run of the 18 AREA01 captures (144 + 19 runs, 20,736 + 54,720 vertices), **zero operands
+  0, smallest |d| 18.8 (floor) and 44.3 (ripple) units**. A zero needs a lattice vertex exactly
+  at the origin row's x, y and z. Kept as the fail-stop (the streak programs already drop
+  that one primitive, AREA19_PORT.md 1); not met by any recorded state, and no state was
+  built that can make it.
+
+**R07, owners with no static reference:**
+- **AREA17 0x8235E0, 0x823860, and 0x823580 / 0x8236F0 / 0x823800: unreachable.** Searched as
+  aligned words in the boot ELF and all 19 overlays, and as LUI / immediate constants in all
+  their code: 0x8235E0 and 0x823860 occur nowhere in AREA17 (their only words are in the boot
+  table D_00259C74[0] (0x30-stride records, indexes 29 / 30; the table is indexed by the area
+  number, so it is area 0's, 001EF9D0) and in AREA08's and AREA21's own images); 0x8236F0 and 0x823800 occur only in the 0x2C-stride record words at 0x82848C and 0x8284B8,
+  0x823580 at 0x828460, which sit 0x2C apart, the size of a deferred record (three consecutive records of one item at
+  0x828438).
+  **No word or constant anywhere names 0x828438 or any of the three record addresses** and the
+  area's deferred list (the only way an item loads) holds one item, 0x826280, which spawns none
+  of the five. All 43 + 6 placement and deferred records carry explicit behaviors (none zero) and
+  none is one of the five; the script walk of the area (route_census `_wg_scripts`) has no
+  op 9 record naming them; the static census has no caller. They are leftover owners of
+  effects that nothing spawns (cut or unused content; CURIOSITIES candidate: a group of three
+  effect emitters at 001EFD20 effects 0 and 1 and a ring on 001D04B0, and two matrix packets on
+  001D04B0 / 001CFB50, all unspawned). The port translates them and has them behind the hook
+  block; nothing to bind.
+- **AREA08 0x8235E0: reachable, already ported** (the row's "no static ref" was stale: the
+  census's table gives it "script 0x825880 op09 record 0x825A00"). Script 0x825880 is started by
+  0x823630 (a code constant at 0x823770), the door owner 0x823870's helper (door [6], when its
+  +0x0B bit 2 is set), and the script's two op 9 callbacks are 0x823580
+  and 0x8235E0 (the +0x110 object's +0x7C by -0.2 / +0.2). The port has both
+  (`em_area08_route_00823580` / `_008235E0`, oracle-tested against the original instructions in
+  `test_area08_route_reference.py`: rise / fall over the float classes, NaN included) and binds
+  them (em_area01_script_live.c case 0x823580 / 0x8235E0 and `dispatch_a08`). Never executed by a
+  recording (C10): a recording gap, not a port one.
+
+**Gate.** Docs and tools only (no src/): leak scan and `check_no_disassembly.py --staged`.
+
+**Left:** none. For decomp `docs/CURIOSITIES.md`: AREA17's five unspawned owners above (a
+deferred item with no list entry, and two owners nothing names): `unreachable`, evidence the
+scans in this section; and the absence of any NON (noise) tone in the game's 116 banks.

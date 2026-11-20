@@ -103,7 +103,7 @@ establish any of those as fork-exact.
 `em_spu2_output.{c,h}` separates the 48 voices into two cores' dry and wet buses.
 It has no core stage: effect return, core clipping, master volumes and routing
 between the cores are not implemented (see the clean-room boundary above).
-Noise is refused by the experimental path. Samples still come from the existing registry,
+Noise is refused by the experimental path (no tone in the game's banks sets it: FINISH_LINE.md section 24, R04). Samples still come from the existing registry,
 including its predecoded repeat body; repeated ADPCM history is not newly
 proved here.
 
