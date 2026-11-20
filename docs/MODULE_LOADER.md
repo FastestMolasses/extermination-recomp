@@ -224,6 +224,18 @@ area files of D_0028A3C0 (file 0x10 + area in the table).
   | the AREA11 A entry | DATA.DAT 0xEE64 (byte 0x7732000), 433 | 16 |
   | the AREA11 resident region | DATA.DAT 0xF015 (byte 0x780A800), 3292 | 131 |
 
+  **The ending's pictures** (module 0x37, 001AD740 state 3; lane ENDING,
+  2026-11-20): guided take g80's fork replay with the loader probes
+  (`tools/record_drive_replay_guided.py --loader`):
+
+  | Read | File, sector, sectors | Busy fields |
+  |---|---|---:|
+  | module 0x37 header | INDEX.IDX 0x37, 1 | 6 |
+  | module 0x37 chunk 0 | DATA.DAT 0x1D4E7 (byte 0xEA73800), 273 | 12 |
+
+  With them the switch loads module 0x37 in the take's 28 frames (D_00275BD8
+  set on rows 19973 .. 19999 of g80); chain g21 with `--no-loader-replay`
+  (the measured table alone) takes the same frames as with the replay.
   The test derives the same table from the capture itself and requires the
   whole load's rows to reach every captured state at the captured frame
   (relative to each load's first dispatch), the states after the
@@ -238,7 +250,7 @@ area files of D_0028A3C0 (file 0x10 + area in the table).
   of the replay table takes that entry's busy polls first, derived from a
   fork recording's per-tick slot-2 record (IOP_STREAM.md "Drive replay";
   `em_module_loader_set_drive_replay`, `make test-module-loader-replay`). The page modules other than 0x21 have no
-  recording (no capture shows a status page open): with the switch their
+  recording (no capture shows a status page open; module 0x37 has one since lane ENDING, above): with the switch their
   loads take the host-speed 10 dispatches, and their reads are counted.
 
 ### 1.8 The loader's cursor seeds

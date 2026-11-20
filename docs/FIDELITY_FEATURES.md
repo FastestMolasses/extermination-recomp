@@ -2977,9 +2977,13 @@ Game+ bonuses, two closing pictures and the card screen's clear save.
   no reload: every compared row of g74 .. g80 on the original's (g80: 28,041
   of 28,041; g73 4,191 of 4,192, a heading 0.0012 off), every step of the
   ending task on the original's tick except the two hardware-time waits (the
-  disc load of the pictures' module, 10 ticks against 28, and the card save,
-  304 against 442), and the save on an empty card byte-identical to the
-  take's card in all eight files (docs/AREA21_PORT.md "Ending 3").
+  disc load of the pictures' module, 10 ticks against 28 at host speed, and
+  the card save, 304 against 442), and the save on an empty card
+  byte-identical to the take's card in all eight files (docs/AREA21_PORT.md
+  "Ending 3"). With the PS2 disc-drive timing switch the pictures' module
+  takes the original's 28 frames too (lane ENDING, 2026-11-20: g80's measured
+  busy fields; chain g20's slot-0 ticks equal the take's rows from the last
+  boss's end through the card screen, FINISH_LINE L13).
 - Status: VERIFIED for the credits' logic and draw calls, the ending's
   timeline and the saved bytes; NOT VERIFIED for the picture on screen (no
   capture compared) and the credits' music. How far Claude's run plays

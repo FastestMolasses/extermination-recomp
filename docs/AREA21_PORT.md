@@ -1061,6 +1061,50 @@ em_equipment_live) faults at address 0x7A6DE4. g80 not reached.
   all eight files byte-identical too (its rows: 19772 of 28092 on the row,
   the card's LOAD GAME pose as before).
 
+## Ending 4: the handoff to the pictures (lane ENDING, 2026-11-20, FINISH_LINE L13)
+
+- **What L13 was.** FIN-E's load table showed g80's step from the credits'
+  end to the pictures (+A 2 -> 3, the area bytes 0B 00 00) at 79 original
+  frames against the port's 13 in chain g20. Two parts, neither the game's
+  code: (1) the comparison aid. 001AD740's state 0 and state 1's 0x30 wait
+  draw nothing, so no hook steps for 50 frames after the ending script;
+  EM_START_AT_PHASES read the gap as a load it could not anchor, and the
+  labels then ran 49 behind through the credits ("Ending 3"). (2) Module
+  0x37's two disc reads: the drive replay keys a read on the recording's
+  counter within 2, so with the labels 49 behind it served neither and the
+  load ran at host speed (10 ticks against 28).
+- **Fix (comparison aid, em_start_at.c).** The frame tail notes per frame
+  whether a load or the ending's task ran; a gap of more than 8 frames in
+  the ending with no load is counted on the clock (EM_START_AT_FRAMES), and
+  module 0x37's load is anchored at the frame whose start first saw the load
+  over (the recording's row 20000), not at the first step, which comes two
+  frames later (picture 1's first draw, row 20002). Now the drive replay
+  serves both reads (60 of 82 loader entries served, every one at the
+  recording's counter, 0 anchored reads with no entry; before 58, 2 of them
+  off the counter, and 2 reads with no entry) and the load takes the take's
+  28 frames.
+- **Proof (the take's rows).** Chain g20 with EM_AREA_CHANGE_LOG: every
+  change of task 0's +A / +B from the first +9 = 3 tick lands on the
+  original's counter offset (rows 8244 + 0, 1, 49, 11663, 11727, 11728,
+  11757, 19022, 19086, 19515, 19579, 19580); the trace's +9 / +A / +B equal
+  the take's on every traced row of g80 from row 8200 except its last two
+  (28266 / 28267: the card save's state 5, hardware time, SAVE_GAME.md 6.2).
+  The resync at 74312 is now a no-op apart from the two drawn-nothing frames
+  (labels 74314 on), and the card module's anchor at 82156 lands exactly
+  (82154 -> 82156 before). g80: 28169 / 28169 compared rows on the row (2
+  fewer than 28171: rows 20000 / 20001 have no port step; before, the step of
+  frame 20002 was compared as row 20000). `tools/fine_load_frames.py g20`: 3
+  of 3 loads equal (the handoff 31 / 31).
+- **Decision.** Every step of 001AD740 there is code and was already
+  reproduced; the only frames that differ are module 0x37's two disc reads
+  (6 and 12 busy fields), disc time: host speed by default, and since this
+  lane the PS2 disc-drive timing switch measures them (em_module_loader
+  MEASURED, MODULE_LOADER.md 1.7), so the switch alone (chain g21 with
+  `--no-loader-replay`) loads the module in the same frames.
+- **Left:** the card screen's save at the end of g80 (+A 5 still at the
+  take's row 28266; card hardware time); the card module 0x2A's reads (busy 1
+  and 8 in g80's table) are not in the measured table.
+
 ## Next
 
 0. Next: a fork capture of the credits and the pictures (their picture is

@@ -192,6 +192,11 @@ static const Measured MEASURED[] = {
     {1u, 0x076E7800u >> 11, 149u, 11u},   /* AREA11 sound bank: DATA.DAT byte 0x76E7800 */
     {1u, 0x07732000u >> 11, 433u, 16u},   /* AREA11 A entry 1: DATA.DAT byte 0x7732000 */
     {1u, 0x0780A800u >> 11, 3292u, 131u}, /* AREA11 resident region: DATA.DAT byte 0x780A800 */
+    /* The ending's pictures, module 0x37 (001AD740 state 3; lane ENDING,
+     * FINISH_LINE L13): guided take g80's fork replay (the loader probes of
+     * tools/record_drive_replay_guided.py --loader), the load 28 frames. */
+    {0u, 0x37u, 1u, 6u},                  /* module 0x37 header: INDEX.IDX sector 0x37 */
+    {1u, 0x0EA73800u >> 11, 273u, 12u},   /* module 0x37 chunk 0: DATA.DAT byte 0xEA73800 */
 };
 
 struct EmModuleLoader {

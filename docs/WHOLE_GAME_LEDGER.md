@@ -401,3 +401,21 @@ empty slot). Both are unreachable in the shipped game: `unreachable` (class D).
 |---|---|---:|---|---|---|---|
 | 0x001FEFE0 | boot | 72 | stream_cd | unreachable | none (em_scene_frame.c state 6 calls the empty slot `w_001FEFE0`: a fail-stop) | 0x1AE040 state 6 calls it only when D_008106CE != 2 (else 001FF030, bound). D_008106CE's only writer is script op 0x11 (001B7700): modes 0 / 1 store 1, mode 2 stores 2. Every script chain of the boot ELF and the 19 overlays (decomp `route_census.py` `_wg_scripts`) holds one op 0x11 record, AREA00 0x82A600 (script 0x82A540, AREA00's switch), mode 2. Never executed in the 81 recordings |
 | 0x00200360 | boot | 928 | save_memcard | unreachable | none (em_status_scene_original 001FF0D0 state 2 reads the empty slot `w_00200360`: a fail-stop) | 001FF0D0 runs it at state 2 (+8 == 2); only 001FF080(2, 0) requests state 2, and only 001FEFE0 calls that (above); 001FF830 / 001FFCD0 store only 0x63 to +8; no port caller requests state 2. Never executed in the 81 recordings |
+
+**Function-pointer fields (FINISH_LINE R13, lane ENDING 2026-11-20).** The same scan
+now covers every function-pointer field not named `w_<address>` (`tools/unfilled_slots.py`,
+ledger `tools/unfilled_pointers.json`; `make test-unfilled-slots` checks both ledgers):
+25 are read and never filled, none reachable. 16 are NULL-guarded optional hooks
+(`boundary:`: a store mirror, a trace tap, a fallback view, or a request that fail-stops
+when the hook is absent); 9 are `dead:`. The one set SLOTS had not traced, the door
+runtime's `kickoff` / `script_tick` / `script_start` / `transition`
+(EmDoorOriginalRuntimeHooks), is read only by em_door_original_runtime.c's four relays,
+which reach em_door_original_tick only through em_door_original_runtime_tick / _load; no
+built game source calls those (only tests/door_original_test.c and
+tools/test_door_original_runtime.py). The one host that opens the runtime, AREA11's fence
+door (em_area11_door.c, bound by em_area11_bindings `tick_door`), opens it for its
+resources alone, with those four NULL, and runs 001BC350 through em_door_original_tick with
+its own bound workers (h_kickoff, script_tick, script_start, h_transition); the other areas'
+doors (em_area01_door_live.c's door bindings, 001BC150 .. 001BC350) never touch the runtime.
+So no door path, in any area, reads them; FIN-E's sweep of the 176 destinations agrees (no
+door fault). No address changes class.

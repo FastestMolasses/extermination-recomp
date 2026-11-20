@@ -368,8 +368,9 @@ test-cinematic-camera: tests/cinematic_camera_test.c src/game/em_cinematic_camer
 .PHONY: test-script-reference
 
 .PHONY: test-unfilled-slots
-# Worker slots the translations read that no host fills (FINISH_LINE L14, lane SLOTS):
-# exits 1 on a new one not in tools/unfilled_slots.json.
+# Worker slots the translations read that no host fills (FINISH_LINE L14, lane SLOTS), and
+# every other function-pointer field (R13, lane ENDING): exits 1 on a new one not in
+# tools/unfilled_slots.json / tools/unfilled_pointers.json.
 test-unfilled-slots:
 	python3 tools/unfilled_slots.py
 

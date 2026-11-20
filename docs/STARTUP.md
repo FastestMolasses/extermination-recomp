@@ -705,6 +705,17 @@ recording-derived and stay in the ignored `build/`.
   cleared D_00275BD8, so a page load looked a frame longer and
   EM_START_AT_PHASES anchored its end a frame late (g79 row 416, g76 row
   6385; AREA21_PORT.md "Final phase").
+  The ending (lane ENDING, FINISH_LINE L13): the frame tail notes, per frame,
+  whether a load (phase L) or the ending's task (slot 0 +9 == 3, 001AD740) ran
+  since the last step. A gap of more than 8 frames in the ending with no load
+  is the ending's own frames (state 0 and state 1's 0x30 wait draw nothing: 50
+  frames before the credits' first step), which the recording has as rows: the
+  clock counts them instead of reading them as a load. At module 0x37's load
+  EM_START_AT_PHASES anchors the frame whose start first saw the load over (the
+  recording's first row after its load), not the first step, which comes two
+  frames later (picture 1's first draw). Before, the labels ran 49 behind
+  through the credits, the drive replay's counter missed module 0x37's reads,
+  and the labels after the anchor ran 2 early.
   The trace then also holds the engine counter `c`, the frame machine's state
   `tb` (task 0's +0xB) and D_00275BD8 `bd8`, take.rec's tb / bd8 columns.
   `EM_START_AT_STATUS_BG=<ram image>` (comparison only) puts the image's

@@ -95,7 +95,7 @@ capture to make, section 7) and the port beyond reading its source.
 | L10 | GS picture residuals | 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); pixels never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00) | everywhere | measured differences, open | M | `capture_gs_original.py` + `compare_gs_frame.py` (decomp build/gspics) | GS (after the runs) |
 | L11 | Area-load frame counts against the original | the load chain 001FF080 / 001FFCD0 / the bank transfers | every area load | the recorded drive replay is a comparison aid; the per-load frame count against the original is open (watch_takes writes no trace; use guided_chain's) | S | guided_chain traces over the kept takes | FIN-E **FIN-E 2026-11-20 (section 18): closed for the area loads.** `tools/fine_load_frames.py` over the chains g16 / g18 / g20 (with the recorded drive timing): 32 of 32 area loads take the original's frame count exactly; at host speed (the default without the drive replay) loads are shorter, as the 2026-09-27 decision allows. The ending's handoff is not equal: row L13 |
 | L12 | Stale "not ported" claims to re-check | AREA04_PORT.md "Not translated: 0x824320, 0x8245F0, 0x825510"; AREA13_LATER.md "none of the beasts' callees are bound"; STATUS_HUB.md "DATABASE, SPR4, MAP fault"; STATUS_PAGES.md "passcode pages not translated"; SECOND_HALF_AREAS.md 5 first bullet ("only AREA14 runs there yet") | n/a | the census and the take hit lists say all of these are ported (and the status pages all ran in recordings); the docs predate that | S | read each against the census row and fix the doc | FIN-E (docs) **FIN-E 2026-11-20 (section 18): closed.** AREA04_PORT.md, STATUS_HUB.md, STATUS_PAGES.md (3 places) and SECOND_HALF_AREAS.md corrected against the census (all executed by the kept takes); AREA13_LATER.md was already corrected by FIN-D |
-| L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) |
+| L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) **ENDING 2026-11-20 (section 25): closed.** Not code: the comparison aid read the ending's 50 drawn-nothing frames as a load (labels 49 behind), so the drive replay missed module 0x37's two reads (host speed: 10 frames against 28). The aid now counts those frames and anchors the load at its end; every +A / +B step of 001AD740 lands on the take's counter (slot-0 tick log), the handoff takes 31 / 31; module 0x37's reads (busy 6 / 12) are disc time: host speed by default, measured under the drive switch |
 | L14 | Worker slots that no code fills (a lead) | 50 `w_<address>` worker fields the port's translations call or `NEED` but that no source assigns by name (`->w_X =` / `.w_X =`; a name scan, lane FIN-E): 001002E0 0010BAA0 0010BBC0 0010BBE0 0010BC00 0010F8F8 0010F968 00110B80 00110E58 00110F60 001110B0 00119450 001194B8 001195A8 00119870 001199F0 0011A608 0015C1F0 00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0 001AC3B0 001AC480 001ACA20 001AF8E0 001B0EA0 001B5940 001C1EA0 001CE300 001D0660 001D4750 001D52E0 001D7B30 001D8FD0 001DFE40 001E0DF0 001E2270 001E2280 001F0310 001F9660 001F9CF0 001FCB90 00200360 00200A40 0021B1B0 0021B500 | wherever their caller's arm runs | 001F6E80 was one of this kind (section 18) and faulted; the others may sit on dead modules (em_level5_state.c is not built), on arms no area reaches, or be filled another way (a table copy, a macro) | S-M | triage each: is the struct live, is the arm reachable (decomp C), is the slot filled; bind from the byte-matched C where it is | **SLOTS 2026-11-20 (section 19): closed.** None reachable: 37 are filled positionally (`{NULL, w_001002E0}`: the name scan's false leads), 8 sit in unbuilt files, 5 are dead (below); an AST scan (`tools/unfilled_slots.py`, `make test-unfilled-slots`, in the sweep) finds 22 slots no host fills in any struct, 21 dead (ledgered in `tools/unfilled_slots.json`) and 001AEDE0 in the camera specials bound as a guard; the census no longer counts an empty slot's call site as bound |
 | L15 | AREA17 card g47 drawn: the chain page refuses a GIF packet | the frame's chain page walk (em_chain_page, "GIF packet fault at 0057A5FC (0000004C)", "the page cannot be walked as the original's (at 001CB800)") | EM_START_AT=g47 drawn (not with EM_NO_RENDER), the Roger scene (the player's +4 = 4), about 1000 frames from control | found by lane MISSILE (section 20) **PAGEWALK 2026-11-20 (section 22): fixed.** The list is AREA17's creature haze 001E04E0 (00133E30's move 0, phase 1): it renders into the texture page 0x258000 with its own draw environment (FRAME_1) and REFs the frame's back, and 001CAAC0's runtime route filed it on the page without registering it as a pass; it now does (`own_environment` in em_owner_draw_live.c, the AREA16 water's em_rcl_page_pass). A headless fail-stop now reports and exits (status 1). Drawn sweep: 201 / 201 cards and the arsenal cards without a fault. **Pixel proof open**: the haze is a rare idle event (move 0's phase 1) that no kept recording and no original capture reached (K16) | S-M | capture K16 | PAGEWALK |
 | L16 | R1 from a constructed card in AREA21: the camera cut to the aim view one weapon-raise late (lane GSSTRIP, section 21) | the aim camera switch on R1 (0017A970 / 0017AAD0 draw, the camera's aim mode) | R1 from card x_flame_g76 | the original cuts straight to the aim camera; the port shows ~6 frames of the weapon raise in the old camera (f106..f111 match nothing in the original's frames). Not seen in the guided chains (their rows hold no camera words); may be the constructed card's start **AIMVIEW 2026-11-20 (section 23): closed, not a port difference.** The capture pressed every pad row 5 frames early against the port (tools/gsstrip_capture.py's mapping; fixed: PORT_READ): the R1 stance and the camera action 1 started 5 frames earlier in the original. Re-captured with the fixed mapping (aimview/x_flame_g76) the camera block D_008101E0..E7, the player's +4..+7 and +0x230 equal on all 120 ticks and the aim cut falls on the same frame; on a played take (g79 R1 at row 643, rows 638..652 drawn in chain g20) every field equals the original to 114,656..114,679 of 114,688 pixels (the reference residual class) | S-M | check on a played take first (a guided R1 in AREA21, e.g. g77, drawn, against its GS capture), then the card | AIMVIEW (done) |
@@ -117,7 +117,7 @@ capture to make, section 7) and the port beyond reading its source.
 | R10 | GPU renderer gaps | AREA21's sea grid list +0x1E8, the DOF pass 001DDE10 | `EM_GPU_RENDERER=1` (Enhanced) | the Original profile draws both in the GS model; the GPU path skips them | M | n/a (Enhanced, after the runs) | PORT-GPU-GS / later |
 | R11 | The streak / kind-2 zero-operand primitive | AREA19's VU1 programs (AREA19_PORT.md 1) | AREA19's streak rooms (common, but already handled) | dropped by the orchestrator's choice; user may veto | - | user decision | none |
 | R12 | CURIOSITIES content a player can reach | 22 (AREA01's third conversation branch), 23 (the fan's second exit), 26 (the gun's return visit after a load, "the AREA17 path and a save loaded after it were not traced") | optional content | see L07 / C02 | S | capture K10 | FIN-E **FIN-E 2026-11-20 (section 18):** 23 and 26 are on the guided run (g49 took the fan's second exit; g48 / g49 traced the AREA17 cable, the flag-0x30 scene 0x828C70 and the gun's return lifecycles, and card g49 is the save loaded after it; g18 plays them on the row; FIN-H's card sweep loads g49 without a fault); 22 was captured on the original (route_a01 a01_s7_npc_third_talk, 983 frames) and its skip compared in the port; left: a played (unskipped) comparison of 0x82A660 |
-| R13 | Function-pointer fields not named `w_<address>` that no host fills (a lead) | 23 fields `tools/unfilled_slots.py`'s method finds when widened to every function-pointer field (lane SLOTS, local scratch): EmAimFireReticle / EmAimFireTarget `store`, EmAimFireWorldLive `map`, EmArea00OvlHooks / EmArea01OvlHooks / EmLevel15ParticlesHooks `bytes`, EmArea01CollisionHost `address` / `identity`, EmFaceAttachWorkers `trace`, EmDoorOriginalRuntimeHooks `kickoff` / `script_start` / `script_tick` / `transition`, EmModuleLoaderSdk `upload_001CCB10`, EmStatusRuntimeHooks `module_begin` / `module_ready` / `other_page_tick` / `other_page_render`, EmPlayerMajor5GlideWorkers `crawl` / `drop` / `floor` / `request` / `table32` | where their reader runs | checked by SLOTS: the store / map / bytes / address / identity / trace / status-page reads are NULL-guarded optional hooks (a fallback, or `return 0`); `upload_001CCB10` is read only by `em_module_loader_restore_00200970`, and the glide workers only by `em_player_001834E0`, neither called by a built source; the door runtime's four hooks are passed NULL by em_area11_door (`unused`): its reads fault if a door path reaches them, not traced | S | trace the door runtime's kickoff / script / transition readers to their callers; then add a `--pointers` mode to the tool with a ledger | next lane |
+| R13 | Function-pointer fields not named `w_<address>` that no host fills (a lead) | 23 fields `tools/unfilled_slots.py`'s method finds when widened to every function-pointer field (lane SLOTS, local scratch): EmAimFireReticle / EmAimFireTarget `store`, EmAimFireWorldLive `map`, EmArea00OvlHooks / EmArea01OvlHooks / EmLevel15ParticlesHooks `bytes`, EmArea01CollisionHost `address` / `identity`, EmFaceAttachWorkers `trace`, EmDoorOriginalRuntimeHooks `kickoff` / `script_start` / `script_tick` / `transition`, EmModuleLoaderSdk `upload_001CCB10`, EmStatusRuntimeHooks `module_begin` / `module_ready` / `other_page_tick` / `other_page_render`, EmPlayerMajor5GlideWorkers `crawl` / `drop` / `floor` / `request` / `table32` | where their reader runs | checked by SLOTS: the store / map / bytes / address / identity / trace / status-page reads are NULL-guarded optional hooks (a fallback, or `return 0`); `upload_001CCB10` is read only by `em_module_loader_restore_00200970`, and the glide workers only by `em_player_001834E0`, neither called by a built source; the door runtime's four hooks are passed NULL by em_area11_door (`unused`): its reads fault if a door path reaches them, not traced | S | trace the door runtime's kickoff / script / transition readers to their callers; then add a `--pointers` mode to the tool with a ledger | next lane **ENDING 2026-11-20 (section 25): closed.** No door path reads the four: only em_door_original_runtime_tick / _load hand them to 001BC350's driver, and only tests call those; the live AREA11 door runs its own bound workers, other areas' doors never open the runtime. `tools/unfilled_slots.py` now scans every function-pointer field (ledger `tools/unfilled_pointers.json`: 25, 16 boundary + 9 dead, none reachable) |
 
 ## 6. Suggested lanes (no file overlap)
 
@@ -1244,3 +1244,73 @@ latched fault 6 there. Kept as the fail-stop.
 **Left:** none. For decomp `docs/CURIOSITIES.md`: AREA17's five unspawned owners above (a
 deferred item with no list entry, and two owners nothing names): `unreachable`, evidence the
 scans in this section; and the absence of any NON (noise) tone in the game's 116 banks.
+
+## 25. Lane ENDING results (2026-11-20): the ending's handoff and the door runtime's hooks (L13, R13)
+
+**1. L13 (closed): what the 66 frames were.** In chain g20 the step from the credits' end to
+the pictures (task 0's +A 2 -> 3, the area bytes 0B 00 00) showed 79 original frames against
+the port's 13. Neither part is the game's code:
+- 49 frames were the comparison aid's. 001AD740's state 0 and state 1's 0x30 wait draw nothing
+  (no hook steps for 50 frames after the ending script); EM_START_AT_PHASES read the gap as a
+  load it could not anchor ("not anchored"), so the labels ran 49 behind through the credits.
+- 18 frames were module 0x37's two disc reads (header INDEX.IDX 0x37, busy 6; chunk 273
+  sectors, busy 12; guided take g80's drive table, decomp `build/drive_replay_guided`). The
+  replay keys a read on the recording's counter within 2; 49 behind, it served neither, and
+  the load ran at host speed, 10 frames against the take's 28.
+
+**2. Fix.** The comparison aid (em_start_at.c, em_frontend.c's frame tail): per frame it notes
+whether a load or the ending's task ran; a gap of more than 8 frames in the ending with no load
+is counted on the clock (EM_START_AT_FRAMES); module 0x37's load is anchored at the frame whose
+start first saw the load over (the recording's row 20000), not at the first step, which comes
+two frames later (picture 1's first draw). The drive switch (em_module_loader MEASURED) now
+holds module 0x37's two reads, so the switch alone loads it in the take's 28 frames (chain g21
+`--no-loader-replay`: the same 30-frame step gap as with the replay). No game code changed.
+
+**3. Proof (the take's rows).** Chain g20 with EM_AREA_CHANGE_LOG: every change of task 0's
++A / +B from the first +9 = 3 tick lands on the take's counter offset (rows 8244 + 0, 1, 49,
+11663, 11727, 11728, 11757, 19022, 19086, 19515, 19579, 19580; D_00275BD8 over rows 19973 ..
+19999 in both). The trace's +9 / +A / +B equal the take's on every traced g80 row from 8200
+except the last two (28266 / 28267: the card save, hardware time, SAVE_GAME.md 6.2). The loader
+replay serves 60 of 82 entries, all at the recording's counter, 0 reads with no entry (before
+58, 2 off the counter, 2 with none). The resync at 74312 is now a no-op but for the two
+drawn-nothing frames (labels 74314 on), and the card module's anchor at 82156 lands exactly
+(82154 -> 82156 before). `tools/fine_load_frames.py g20`: 3 of 3 loads equal, the handoff
+31 / 31 (the tool now skips the ending's first frames, a head row to an end row).
+
+**Decision (code vs drive).** Every step of 001AD740 at the handoff is code and was already the
+original's; only module 0x37's reads are disc time: host speed by default (10 frames), the
+take's 28 under the PS2 disc-drive timing switch (LAUNCHER_OPTIONS.md, FIDELITY_FEATURES.md
+"The ending", MODULE_LOADER.md 1.7, AREA21_PORT.md "Ending 4", STARTUP.md).
+
+**4. R13 (closed): no door path reads the four hooks.** EmDoorOriginalRuntimeHooks `kickoff` /
+`script_tick` / `script_start` / `transition` are read only by em_door_original_runtime.c's four
+relays, which reach 001BC350's driver (em_door_original_tick) only through
+em_door_original_runtime_tick / _load; no built game source calls those (tests/door_original_test.c
+and tools/test_door_original_runtime.py do). The one host that opens the runtime, AREA11's fence
+door (em_area11_door.c), opens it for its resources alone and runs 001BC350 with its own bound
+workers (h_kickoff, script_tick, script_start, h_transition); the other areas' doors
+(em_area01_door_live.c) never touch the runtime. Every relay also fail-stops on NULL.
+`tools/unfilled_slots.py` now scans every function-pointer field not named `w_<address>` in the
+same clang pass (ledger `tools/unfilled_pointers.json`; `make test-unfilled-slots` and the sweep
+check both ledgers): 25 read and never filled, SLOTS's 23 plus EmStaticWorldDraw `kick` and EmSwc
+`trace` (NULL-guarded taps); 16 `boundary:`, 9 `dead:`, none reachable. WHOLE_GAME_LEDGER.md
+section 7.
+
+**Gate** (the commit): `make -j8 INC=1` zero warnings; test-start-at, test-newgame-control,
+test-norender-equal, test-fast-from, test-unfilled-slots PASS; `watch_takes.py --check test1`
+17212 / 17212; g20: g73 4191 / 4192, g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79
+6603, **g80 28169 / 28169** (2 fewer compared than 28171: rows 20000 / 20001 have no port step;
+before, the step standing for row 20002 was compared as row 20000); g16 g59..g68 all on the
+row; g18 `--steer g41` g42..g58 all on the row; `test_sweep.py` 406 PASS.
+
+**Left:** the card screen's save at g80's end (+A 5 still at the take's row 28266; card hardware
+time, SAVE_GAME.md 6.2); card module 0x2A's reads (busy 1 and 8 in g80's table) are not in the
+measured table (the switch loads it at host speed; the replay serves them). **The title chain is not
+exact on main:** `watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame`
+leaves the recording at segment 1197 (AREA06 sub 1, guided take g60 row 340: heading 0.393 off,
+then 22.25 away after the next load) and stops there, 522,459 of 522,522 compared ticks; segments
+1..1196 exact. The same run of a binary built from main 7df1fb6f without this lane's changes
+leaves at the same segment, offset and numbers, so it came in with a merge after 2026-11-19's
+1464 / 1464 (IOP_STREAM.md), not from this lane (its changes act only under EM_START_AT and on
+module 0x37's reads). Chain g16 (card g59) plays g60 on the row; the continuous play's state
+before g60 differs. For the orchestrator: bisect the merges since then.
