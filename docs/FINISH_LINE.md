@@ -53,7 +53,7 @@ capture to make, section 7) and the port beyond reading its source.
 | Priority | Meaning | Rows |
 |---|---|---:|
 | Critical | a normal playthrough will very likely hit it: a fail-stop, or core behaviour no recording has proven | 15 (3 of them lane PORT-BUGS) |
-| Likely | a thorough run can hit it; ported but unproven, or a static fail-stop on a less common path | 13 (1 of them lane PORT-BUGS) |
+| Likely | a thorough run can hit it; ported but unproven, or a static fail-stop on a less common path | 15 (1 of them lane PORT-BUGS) |
 | Rare | off the normal path, by-design boundaries, or decisions | 12 |
 
 ## 3. Critical
@@ -85,14 +85,16 @@ capture to make, section 7) and the port beyond reading its source.
 | L03 | The ledge latch's other kinds | 0021FB40 / 0021FED0 ran as kind 0 in a19d_15 only; 00220B50, 00220D30, 00221060, 00221630, 002217C0, 00224FE0, 0017FB90 | ledge grabs in other places and directions | bound (em_player_closure_ledge.inc); never live in a recording | S | capture K7 | FIN-B: lane FIN-B 2026-11-20: not exercised (needs real ledge grabs; left to K7 / the user's thorough run); FIN-B2 2026-11-20 (not captured, context): these are not ledge grabs but the creature grab 0021BF90's kinds: the grabber's +3 byte picks +0xD (1 / 0 -> 0, 4 -> 1, 7 -> 2, 6 -> 3, 5 -> 4; em_level12_port_boot.c), run by +4 2 / +5 0xD / 0xE; the callers are the AREA04 sub 1 creature (em_level16_beast.c), the AREA03 creature (em_level16_creature.c), AREA13's beasts (em_level11_port_creature_b.c, also C09), the AREA19 creatures (em_level13_port_creature.c, kind 0 in a19d_15) and AREA13's load-time catch (em_level10_port_boot.c): next, read each caller's +3, then a neutral-pad capture from a kept take next to that creature **FIN-D 2026-11-20 (section 12):** kinds 1 (flyer +3 4: 002208C0, 00220B50), 2 (Gunner +3 7: 00220D30, 00221060), 3 (beast +3 6: 00221630, 002217C0) and 4 (leaper +3 5: 00221C70) ran without fault; kinds 2, 3 and 4 (with the break-free) **proven** against captures d_g50_idle, d_g43_idle, d_g55_mash3; **left**: kind 0 (0021FB40, 0021FED0: the large creature's 00130AB0 / AREA19), 00224FE0, 0017FB90 |
 | L04 | The in-game options' Quit and Load | 0022B420 Yes (r == 3, 001AD140); 0022A650 r == 2 (001AEBA0, 001AF150, 001D2610, the game task to 3 / 5) | SELECT -> Quit -> Yes; SELECT -> Load row -> a slot | bound; Quit Yes in no recording; the load from the options never run end to end (SAVE_GAME.md, OPTIONS.md) **FIN-A 2026-11-20 (finder):** `EM_START_AT_MENU=quit` (Yes, to the title and LOAD GAME) in 11 areas and `=load` (slot 0, the area read, 120 frames of play) in 16 areas run without fault; no capture yet (K9) **FIN-A2 2026-11-20 (section 11):** k9b_load_g74 (the options' Load row, its card screen, 600 frames of play: equal, no seeding needed) and k9b_quit_g74 (Quit -> Yes -> title -> LOAD GAME) compared | S | capture K9 | FIN-A |
 | L05 | The radar (UPPER U.R.S.) and the lock marks | 0022E7F0, 0022E630 (from 00197D20 / 001999C0) | fit the U.R.S. cover / radar and look at it | translated and bound (port c1dcadde); in no kept take (decomp HANDOFF) | S | capture K4 | FIN-C |
-| L06 | World-texture catalogs for subs and costumes no recording loaded | `em_world_textures_live.c` `supported()`: no catalog for AREA07 sub 1, AREA08 sub 1; the player's packet only for mode <= 2 and costume <= 2 (00200890 takes mode x costume in {0, 1, 2, 3, 0xFF}) | a load into AREA07 / AREA08 with D_00810730[7] / [8] = 1, or a costume value 3 / 0xFF | **static fail-stop** "no verified catalog for this delivery" / "no catalog for the player's texture packet"; whether those subs and costumes are reachable is not established (WORLD_GRAPH lists both subs with placements) | S-M | decomp `route_census.py graph` / WORLD_GRAPH for the writers of D_00810730[7] / [8] and D_00810C60; export the catalogs if reachable | FIN-E |
-| L07 | Rooms, doors and routes no recording took | every door destination (area, sub, entry) of WORLD_GRAPH section 6; known: AREA11 fan [2]'s second exit to AREA01 sub 1 entry 4, AREA01's third conversation branch (script 0x82A660), AREA19 sub 1 and the parts behind entries 0, 1 / 2, 10, AREA15 sub 1's event (flag 0x23, the forced return), AREA22's room behind door [10] at rest, AREA04 overlay owners that ran on no route (AREA04_PORT.md: 0x823920 .. 0x825310) | exploring, backtracking, another order | per room: the load, the arrival script and the owners run on whatever translation exists; unloaded rooms fail-stop on a missing export | M | port: a headless door sweep (every destination from a start save whose progress allows it; first 300 ticks; a fail-stop finder, not evidence); capture K10 for what it finds | FIN-E |
+| L06 | World-texture catalogs for subs and costumes no recording loaded | `em_world_textures_live.c` `supported()`: no catalog for AREA07 sub 1, AREA08 sub 1; the player's packet only for mode <= 2 and costume <= 2 (00200890 takes mode x costume in {0, 1, 2, 3, 0xFF}) | a load into AREA07 / AREA08 with D_00810730[7] / [8] = 1, or a costume value 3 / 0xFF | **static fail-stop** "no verified catalog for this delivery" / "no catalog for the player's texture packet"; whether those subs and costumes are reachable is not established (WORLD_GRAPH lists both subs with placements) | S-M | decomp `route_census.py graph` / WORLD_GRAPH for the writers of D_00810730[7] / [8] and D_00810C60; export the catalogs if reachable | FIN-E **FIN-E 2026-11-20 (section 18): closed, not reachable / folded.** AREA07 sub 1 and AREA08 sub 1: no writer can select them (D_00810730[7] / [8] take only the subs a load commits, 001AD360 / 001AD740 / 001AF220 storing D_00810701; the explicit subs of every door, lift and 001B0C60 request into AREA07 / AREA08 are 0, 2 and 3; op11 is AREA00's only and AREA15's 0x823C80 writes areas 0, 1, 2, 4, 6), so no catalog is needed. Costume: 00200890 (byte-matched) tests D_00810C60 against 2 and 1 only, so any other value sends the mode's costume-0 packet; `em_world_textures_live_player_packet` now folds it the same way (the writers 001AF2C0 / 001B07C0 / 00214570 store only 0..2 anyway) |
+| L07 | Rooms, doors and routes no recording took | every door destination (area, sub, entry) of WORLD_GRAPH section 6; known: AREA11 fan [2]'s second exit to AREA01 sub 1 entry 4, AREA01's third conversation branch (script 0x82A660), AREA19 sub 1 and the parts behind entries 0, 1 / 2, 10, AREA15 sub 1's event (flag 0x23, the forced return), AREA22's room behind door [10] at rest, AREA04 overlay owners that ran on no route (AREA04_PORT.md: 0x823920 .. 0x825310) | exploring, backtracking, another order | per room: the load, the arrival script and the owners run on whatever translation exists; unloaded rooms fail-stop on a missing export | M | port: a headless door sweep (every destination from a start save whose progress allows it; first 300 ticks; a fail-stop finder, not evidence); capture K10 for what it finds | FIN-E **FIN-E 2026-11-20 (section 18):** the door sweep (`tools/fine_door_sweep.py`, test aid `EM_DOOR_SWEEP`) entered all 176 destinations (154 area-change runs, 202 room-move runs, two cards each): one real fault, AREA07 sub 0 entry 1 / AREA18 entry 1 (door [15] / [18]: 001F6EB0's room-list release 001F6E80 and re-registration 001F6E40 unbound), **fixed** (port: translated + bound, oracle `test_effect_kinds_reference.py`); 78 destinations no take or card stood at: capture K13. Of the known items: the fan's second exit was taken by guided take g49 (AREA01 sub 1 entry 4) and the g18 chain plays it on the row; the third conversation 0x82A660 was captured (route_a01 a01_s7) and its skip compared (test_cutscene_skip); the AREA04 owners all ran (census) |
 | L08 | The AREA21 cannon and other AREA21 owners in other states | see C11 | AREA21 outside the guided line | as C11 | S | capture K8 | FIN-D **FIN-D 2026-11-20 (section 12):** no fault firing the Gatling from card g77 (0x8260A0 heat, 0x829310); the overheat 0x829F10 / 0x829F40 and the cannon [61] (0x828410, 0x828E80, 0x828F30) not reached from a card (the seat is not reached at the original's row); **left** |
 | L09 | New sound items | SOUND_SECOND_HALF.md 5.x: AREA18 0x7E6 reset late and two key-on voices refused (5.8), AREA17 0x411 on track 0, the music refill read phase (5.2), the stale D_00281F30 slot 1 (5.3), bank handle 0 vs 0xFFFF (5.4); the AREA16 / AREA21 / credits windows are unmeasured | everywhere sound plays | measured differences, open | M | `capture_sound_original.py` windows (decomp build/sndpics) | SOUND (after the runs) |
 | PB4 | `EM_SOUND_DUMP` runs fault with a GIF packet fault at 006673BC near g60 row ~1584 | the dump path only (without it g16 is on the row) | a comparison tool, not play; it blocks the AREA16 / AREA21 / credits sound windows | fault | S | the dump run | **lane PORT-BUGS** |
 | L10 | GS picture residuals | 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); pixels never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00) | everywhere | measured differences, open | M | `capture_gs_original.py` + `compare_gs_frame.py` (decomp build/gspics) | GS (after the runs) |
-| L11 | Area-load frame counts against the original | the load chain 001FF080 / 001FFCD0 / the bank transfers | every area load | the recorded drive replay is a comparison aid; the per-load frame count against the original is open (watch_takes writes no trace; use guided_chain's) | S | guided_chain traces over the kept takes | FIN-E |
-| L12 | Stale "not ported" claims to re-check | AREA04_PORT.md "Not translated: 0x824320, 0x8245F0, 0x825510"; AREA13_LATER.md "none of the beasts' callees are bound"; STATUS_HUB.md "DATABASE, SPR4, MAP fault"; STATUS_PAGES.md "passcode pages not translated"; SECOND_HALF_AREAS.md 5 first bullet ("only AREA14 runs there yet") | n/a | the census and the take hit lists say all of these are ported (and the status pages all ran in recordings); the docs predate that | S | read each against the census row and fix the doc | FIN-E (docs) |
+| L11 | Area-load frame counts against the original | the load chain 001FF080 / 001FFCD0 / the bank transfers | every area load | the recorded drive replay is a comparison aid; the per-load frame count against the original is open (watch_takes writes no trace; use guided_chain's) | S | guided_chain traces over the kept takes | FIN-E **FIN-E 2026-11-20 (section 18): closed for the area loads.** `tools/fine_load_frames.py` over the chains g16 / g18 / g20 (with the recorded drive timing): 32 of 32 area loads take the original's frame count exactly; at host speed (the default without the drive replay) loads are shorter, as the 2026-09-27 decision allows. The ending's handoff is not equal: row L13 |
+| L12 | Stale "not ported" claims to re-check | AREA04_PORT.md "Not translated: 0x824320, 0x8245F0, 0x825510"; AREA13_LATER.md "none of the beasts' callees are bound"; STATUS_HUB.md "DATABASE, SPR4, MAP fault"; STATUS_PAGES.md "passcode pages not translated"; SECOND_HALF_AREAS.md 5 first bullet ("only AREA14 runs there yet") | n/a | the census and the take hit lists say all of these are ported (and the status pages all ran in recordings); the docs predate that | S | read each against the census row and fix the doc | FIN-E (docs) **FIN-E 2026-11-20 (section 18): closed.** AREA04_PORT.md, STATUS_HUB.md, STATUS_PAGES.md (3 places) and SECOND_HALF_AREAS.md corrected against the census (all executed by the kept takes); AREA13_LATER.md was already corrected by FIN-D |
+| L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) |
+| L14 | Worker slots that no code fills (a lead) | 50 `w_<address>` worker fields the port's translations call or `NEED` but that no source assigns by name (`->w_X =` / `.w_X =`; a name scan, lane FIN-E): 001002E0 0010BAA0 0010BBC0 0010BBE0 0010BC00 0010F8F8 0010F968 00110B80 00110E58 00110F60 001110B0 00119450 001194B8 001195A8 00119870 001199F0 0011A608 0015C1F0 00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0 001AC3B0 001AC480 001ACA20 001AF8E0 001B0EA0 001B5940 001C1EA0 001CE300 001D0660 001D4750 001D52E0 001D7B30 001D8FD0 001DFE40 001E0DF0 001E2270 001E2280 001F0310 001F9660 001F9CF0 001FCB90 00200360 00200A40 0021B1B0 0021B500 | wherever their caller's arm runs | 001F6E80 was one of this kind (section 18) and faulted; the others may sit on dead modules (em_level5_state.c is not built), on arms no area reaches, or be filled another way (a table copy, a macro) | S-M | triage each: is the struct live, is the arm reachable (decomp C), is the slot filled; bind from the byte-matched C where it is | next lane |
 
 ## 5. Rare
 
@@ -109,7 +111,7 @@ capture to make, section 7) and the port beyond reading its source.
 | R09 | Vibration on a real controller | 001B61C0 (proven), the host actuator (`em_gamepad_mac.m`) | vibration on in OPTIONS | game side proven (DAMAGE dmg runs); the host rumble never checked on a pad | S | by hand on macOS | platform (out of scope) |
 | R10 | GPU renderer gaps | AREA21's sea grid list +0x1E8, the DOF pass 001DDE10 | `EM_GPU_RENDERER=1` (Enhanced) | the Original profile draws both in the GS model; the GPU path skips them | M | n/a (Enhanced, after the runs) | PORT-GPU-GS / later |
 | R11 | The streak / kind-2 zero-operand primitive | AREA19's VU1 programs (AREA19_PORT.md 1) | AREA19's streak rooms (common, but already handled) | dropped by the orchestrator's choice; user may veto | - | user decision | none |
-| R12 | CURIOSITIES content a player can reach | 22 (AREA01's third conversation branch), 23 (the fan's second exit), 26 (the gun's return visit after a load, "the AREA17 path and a save loaded after it were not traced") | optional content | see L07 / C02 | S | capture K10 | FIN-E |
+| R12 | CURIOSITIES content a player can reach | 22 (AREA01's third conversation branch), 23 (the fan's second exit), 26 (the gun's return visit after a load, "the AREA17 path and a save loaded after it were not traced") | optional content | see L07 / C02 | S | capture K10 | FIN-E **FIN-E 2026-11-20 (section 18):** 23 and 26 are on the guided run (g49 took the fan's second exit; g48 / g49 traced the AREA17 cable, the flag-0x30 scene 0x828C70 and the gun's return lifecycles, and card g49 is the save loaded after it; g18 plays them on the row; FIN-H's card sweep loads g49 without a fault); 22 was captured on the original (route_a01 a01_s7_npc_third_talk, 983 frames) and its skip compared in the port; left: a played (unskipped) comparison of 0x82A660 |
 
 ## 6. Suggested lanes (no file overlap)
 
@@ -150,9 +152,10 @@ many of them on purpose; whatever it does not cover is a short separate take.
 | K7 | Be grabbed by the heavy beast and break free; a grenade blast close by; a fall from a tower top; ladder and ledge falls; ledge grabs in other places | C09, L01, L02, L03 |
 | K8 | Fight each enemy type to death with other weapons; each boss with another tactic | C10, C11, L08 |
 | K9 | In game: SELECT -> Load -> a slot; SELECT -> Quit -> Yes | L04 |
-| K10 | The fan's second exit on the AREA11 return; AREA01's third conversation; doors the guided run skipped | L07, R12 |
+| K10 | The fan's second exit on the AREA11 return; AREA01's third conversation; doors the guided run skipped | L07, R12 (FIN-E 2026-11-20: the fan's exit and the third conversation are recorded already; see K13) |
 | K11 | (only if NG+ is in scope) LOAD GAME the clear save, 5 minutes | R01 |
 | K12 | AREA04 sub 1 (card a04c_00 or the guided g72 end): shoot each fountain 001BECC0 until it bursts (its +0x34 60 HP); stay near while it erupts | C10's emitter 001C1500 / 001C1570 played, its particles' draw (section 15) |
+| K13 | The rooms behind doors no take entered (section 18's list, 78 destinations), first AREA07 sub 0 entry 1 and AREA18 entry 1 (the room-list release 001F6E80 / 001F6E40: walk through AREA07's door [15] and AREA18's door [18] and back), AREA22 door [10], AREA19 sub 1 entries 0 / 2 / 3, AREA04 sub 1 entry 5 from AREA20; a few seconds in each room | L07 |
 
 ## 8. Appendix A: ported, never executed by any of the 81 recordings
 
@@ -570,3 +573,102 @@ row; g18 `--steer g41` g42..g58 all on the row.
 **Left:** H1 (001399F0, the flyer's state 3: translate + oracle + K8); K12 (shoot a fountain in AREA04
 sub 1 on the original: the emitter's played proof and its particles' GS frame, with
 `find_capture.py` / `find_compare.py --gs` and `compare_gs_frame.py finh_<job>`).
+
+## 18. Lane FIN-E results (2026-11-20): rooms and routes (L06, L07, L11, L12, R12)
+
+**1. The door sweep (L07).** `tools/fine_door_sweep.py` (a fail-stop finder, never evidence) reads every
+door destination of the world graph (decomp `route_census.py graph`, WORLD_GRAPH.md section 6: the doors'
+area changes and room moves, lifts included, the overlays' and the boot's 001B0C60 requests: 176
+destinations) and enters each from the start cards that stand in the door's source area (two per area and
+sub, the first and the last in route order): `EM_START_AT=<card>` (the original LOAD GAME), then at control
++ 10 the test aid `EM_DOOR_SWEEP=<area>,<sub>,<entry>` (`src/game/em_door_sweep_test.c`) posts the request a
+door's commit posts, 001B0C60(area, sub or 0xFF, entry) (3B8D = 3, the fade 001B0C00(4), B8 = 1, B5 / B6 /
+B7), and the port loads the destination and runs 300 frames with a neutral pad (`EM_DOOR_SWEEP_NEXT` chains a
+second door). The aid ignores locks and story gates. A room move is posted as an area change into the same
+area and sub: the bare room-move bytes (B8 = 2) with no door program holding the player are refused by the
+port's takeover bookkeeping (`em_player_pose_host`, "the takeover's end hook refused": all 202 bare runs),
+which is right, since no door posts them that way. Results, headless (`EM_NO_RENDER=1`):
+
+| Runs | Destinations | Result |
+|---|---|---|
+| 154 area changes | 98 | 153 reach the destination and run 300 frames with no fault (the 16 whose arrival scene outlasts 300 frames ran 3000: no fault; control returns in 12, the other 4 wait on a press: AREA00 from AREA01, AREA17 from AREA14, AREA15 from AREA19 sub 1); a19s1e5 from card a15b_01 never gets control (the card's scene waits on the pad, section 14) and passes from a15b_00 |
+| 202 room moves (as reloads) | 78 | 194 pass; **AREA07 sub 0 entry 1 and AREA18 entry 1 fault** (below); 6 from card g80 never leave the clear save's state (the request is not taken there: a card limit, the same rooms pass from g76) |
+
+**The fault: 001F6E80 / 001F6E40 unbound.** The effect barrel's 001F6EB0 (every frame) keeps a room's
+point-light list for two areas: key 0x700 (AREA07 sub 0, list 0x25D500, handle D_0025D524) and 0x1200
+(AREA18, list 0x25D6C0, handle D_0025D6E4). At spawn entry 1 with the handle registered it calls 001F6E80
+(release the list: 001F6D60, then 001F66F0); at any other entry with the handle -1 it calls 001F6E40
+(release and register again). Neither had a binding in the barrel's worker table, so walking through
+AREA07's door [15] or AREA18's door [18] into entry 1 failed: `em_scene: FAULT at 001F6E80`. No take
+entered either room. Fix: `em_effect_kinds_001F6E80` translated from the byte-matched decomp C, both bound
+in `em_effects_live.c` (the same room-list path as 001F66F0 / 001F6640); the original-instruction oracle
+`tools/test_effect_kinds_reference.py` now runs 001F6E80 beside 001F6E40 over every list key with randomised
+handles and latch bytes (quick and `EM_TEST_FULL=1`: PASS, 27 functions fully executed). Both rooms now
+load, and going back out (`EM_DOOR_SWEEP_NEXT` to entry 2: 001F6E40) plays on, headless and drawing.
+The whole-game census listed 001F6E80 as "bound" (class P): the worker slot `w_001F6E80` and its `NEED`
+fail-stop name the address, but nothing filled the slot. That is a census false "ported" of a kind FIN-H's
+fix (section 15) does not catch: a worker-table slot no binding assigns (decomp `tools/game_census.py`;
+for the orchestrator).
+
+**Drawing on** (`--render`, one card per destination; PORT-BUGS found a fault only visible with drawing on):
+180 of 180 runs pass (every destination once, room moves as reloads, the two fixed rooms included).
+
+**Never recorded.** 78 of the 176 destinations are at no guided take's location event and no start card
+(`fine_door_sweep.py report`, local `build/fine/visited.json`): AREA00 sub 0 entries 1-4, 6, 7, 11, 12, sub 1
+entry 0, sub 2 entry 11; AREA01 sub 0 entries 3, 5, 8, 9, sub 1 entries 0, 5, 8, 9; AREA02 sub 0 entries 0, 4,
+sub 1 entries 2, 3, sub 2 entry 0; AREA03 sub 1 entries 3-5; AREA04 sub 0 entries 7, 11, 12, sub 1 entries 3,
+4, 5, 11, 12; AREA06 sub 1 entries 1, 2; AREA07 sub 0 entries 1-4, 7-10, 12, sub 3 entry 1; AREA08 sub 0 entries
+1, 2, 4, 6, 7, sub 3 entry 1; AREA11 entries 1, 2; AREA13 entry 10; AREA15 sub 0 entry 2; AREA16 sub 0 entries 2,
+3, sub 1 entries 1, 2, 4; AREA18 entries 1, 2; AREA19 sub 0 entries 1, 3, 4, 5, 7, 12, sub 1 entries 0, 2, 3, 6;
+AREA21 entries 1, 2, 4; AREA22 entries 3, 4. All of them load and play in the port (above); none is proven:
+**capture K13** (section 7). (The user's takes run1 / test1 and the levels route captures are not in this
+list's source, so some of these may be recorded there.)
+
+**2. L06 (closed).** AREA07 sub 1 and AREA08 sub 1 are selected by nothing: D_00810730[area] holds only the
+sub a load committed (001AD360 / 001AD740 / 001AF220 store D_00810701); 001AD010 commits B6 or that byte;
+every door, lift and 001B0C60 request into AREA07 / AREA08 names sub 0, 2 or 3 or the lookup; op11 is
+AREA00's only, and AREA15's 0x823C80 writes areas 0, 1, 2, 4 and 6. Their placement tables hold as many
+records as sub 0's (38 / 37). So no catalog is exported. The costume: 00200890 (byte-matched) tests
+D_00810C60 against 2 and 1 only, so a value 3 or 0xFF sends the mode's costume-0 packet (D_0028A4B0 /
+D_0028A4C0); `em_world_textures_live_player_packet` folds those values to costume 0 the same way. The
+byte's writers store only 0, 1 and 2 (001AF2C0, 001B07C0, 00214570), so this is a boundary, not a route.
+
+**3. L11 (closed).** `tools/fine_load_frames.py g16 g18 g20` reads each guided chain's trace: across a
+load the script frame `t` steps by the original's frames (the recording's rows) and the engine counter `c`
+by the port's. With the recorded drive timing (guided_chain's default), **32 of 32 area loads** (g16 6,
+g18 24, g20 2; 201..383 frames each) take exactly the original's frame count. At host speed the port's
+loads are shorter, as the user's 2026-09-27 decision allows. One step that is not an area load differs:
+g80's handoff to the credits (the game task's +A 2 -> 3, the area bytes to 0B 00 00) takes 79 frames in
+the original and 13 in the port (new row **L13**; not changed here).
+
+**4. L12 (closed).** Every claim checked against the code and the census (decomp
+`build/census_all/census.json`): AREA04_PORT.md (0x824320, 0x8245F0, 0x825510 and the "did not run" owners:
+translated or ledgered, all executed), STATUS_HUB.md (DATABASE / SPR4 / MAP pages translated and executed),
+STATUS_PAGES.md (the passcode pages 002072C0 / 00207350, request 6 00225A00, page 8: translated, no fault arm
+left, executed in g08 / g80), SECOND_HALF_AREAS.md (all six areas run on the shared host); AREA13_LATER.md
+was already corrected by FIN-D. The docs now say so.
+
+**5. R12.** 23 (the fan's second exit): guided take g49 took it (`_a11_fan_exit`, AREA01 sub 1 entry 4 at
+tick 3488) and the g18 chain plays it on the row. 26 (the gun's return visit): g48 recorded the AREA17 cable
+and the flag-0x30 scene 0x828C70 (flag 0x30 = 0xFF), g49 the return visit with the gun in its return
+lifecycles, card g49 is the save loaded after it (FIN-H's 201-card sweep loads it without a fault), and g18
+plays both on the row. 22 (the third conversation, 0x82A660): captured on the original (decomp
+`build/fork_refs/s87/route_a01/a01_s7_npc_third_talk`, 983 frames, the Use with D_008107D9 = 0x81) and its
+skip compared in the port (`test_cutscene_skip.py`, a01_s7); left: a played, unskipped comparison.
+
+**6. Original captures.** None made by this lane: entering a room on the original needs the player walked
+to the door (no scripted walk to an arbitrary door exists in the capture tools), and a request written into
+the original's memory would skip 001B0C00's fade and stream calls. The rooms are listed for the user as
+**K13**.
+
+**Gate** (port 49d13acd): `make -j8 INC=1` zero warnings; test-start-at, test-newgame-control,
+test-norender-equal, test-fast-from PASS; `watch_takes.py --check test1` 17212 / 17212; g20: g73 4191 / 4192,
+g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28171; g16 g59..g68 all on the row; g18
+`--steer g41` g42..g58 all on the row; `test_sweep.py` 404 PASS; `test_effect_kinds_reference.py` quick and
+`EM_TEST_FULL=1` PASS.
+
+**Left:** K13 (the 78 rooms, first AREA07 entry 1 and AREA18 entry 1); L13 (the ending's handoff, 66 frames
+short); L14 (50 worker slots no code fills, found by a name scan after 001F6E80: triage); a played comparison
+of AREA01's third conversation; the door sweep's cards cannot reach AREA00 sub 1, AREA07 sub 1 or AREA08 sub 1's room moves (no
+card there; sub 1 of AREA07 / AREA08 is unreachable, AREA00 sub 1 is the short state between the switch's op11
+and AREA15).

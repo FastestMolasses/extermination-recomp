@@ -53,7 +53,9 @@ render draws the background, then the prepared stream, then the group-0
 help line while D_002821B4 == 1. The hub, ITEM and BATTERY adapters share
 the UI texture slot, so the page that draws marks the others' uploads
 stale. X on hover 4 enters ITEM through the page core; hovers 1-3
-(DATABASE, SPR4, MAP) fault there until those pages are translated.
+(DATABASE, SPR4, MAP) enter their pages, 00214020 / 00211970 / 0020F950,
+translated and bound (STATUS_PAGES.md; corrected by lane FIN-E, 2026-11-20:
+the census finds all three executed by the guided takes from g02 / g03 / g05).
 
 The status draw models are live (WP-5, 2026-09-23). The host's
 `hub_models` binds the model workers to `em_status_models`

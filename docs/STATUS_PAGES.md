@@ -540,14 +540,18 @@ under "Unreachable in AREA11".
 - the cold entry is case 0's whole request map (section 1's table, in its
   test order); it faults before any side effect only for request 6
   (00225A00) and, without a request, a nonzero D_008106C5 (the passcode
-  pages); `tools/test_status_page_reference.py` runs every request 1..5, 7
+  pages) [stale since: request 6 enters the BATTERY confirmation and the
+  card screen, and the passcode pages 4 / 5 tick 002072C0; both translated
+  and bound, census-executed (00225A00 in g80, 002072C0 / 00207350 in g08);
+  lane FIN-E, 2026-11-20]; `tools/test_status_page_reference.py` runs every request 1..5, 7
   and 0xFF over the B1 boundaries (every B1 with `EM_TEST_FULL=1`) against
   the original, with t[0x15] starting at a sentinel;
 - phase 3 sub-state 1 loads module 0x1F / 0x1E / 0x2C / 0x24 for page 0..3
   and only advances t[3] for any other page id; sub-state 2 ticks page 0
   (the ITEM root) and pages 1..3 (`EM_STATUS_PAGE_PAGE_TICK`), returns to
-  the hub for any other id, and faults for the passcode pages 4 / 5 and
-  page 8 (phase 2), which AREA11 cannot reach.
+  the hub for any other id; the passcode pages 4 / 5 tick 002072C0 and
+  page 8 enters phase 2 (corrected by lane FIN-E, 2026-11-20: no fault arm
+  is left; `em_status_page.c`).
 
 **Runtime** (`em_status_runtime.c`): `em_status_runtime_bind_pages` binds
 `em_status_pages_live`; the ITEM root's child states 4 / 6 / 7 and the page
@@ -637,7 +641,8 @@ constants, over the world and every module state (full run).
   a part), so Cross is refused; MULTI's D_0081070B (not a canonical byte
   yet) would fault if reached. SELECTOR's entries 0 and 1 are always
   listed: its Yes sets the fire mode (em_weapon).
-- The passcode pages, request 6 and request 5 (section 1).
+- (Closed: the passcode pages, request 6 and request 5 are translated and
+  ran in the guided takes; lane FIN-E, 2026-11-20.)
 
 **Verification:**
 - `make test-status-page-reference`, `test-status-pages-reference` (the

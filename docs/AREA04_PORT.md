@@ -382,13 +382,16 @@ Before 2026-10-30 nothing called these entries. To run them live a host must:
 
 ## Known gaps
 
-- **Not translated**: 0x824320 (NPC [2]'s behaviour, the only caller of
-  0x824490; census: ran in a02_05's exit phase) with its second sub-state
-  0x8245F0, and 0x825510 (the behaviour of lift [62] 0x7B52E0 and of node 0x7B55D0;
-  also ran in a02_05's exit phase). They are outside this lane's 16 and are the next
-  AREA04 translation items; the rest of the overlay (0x823920, 0x8239A0,
+- (Corrected by lane FIN-E, 2026-11-20; this bullet said "not translated".)
+  0x824320 (NPC [2]'s behaviour, `em_area04_port_00824320`), its second
+  sub-state 0x8245F0 (`em_level8_port_008245F0`) and 0x825510 (lift [62] and
+  node 0x7B55D0, `em_area04_port_00825510`) are translated and dispatched by
+  `em_area01_runtime.c`; the other owners named here (0x823920, 0x8239A0,
   0x823A90, 0x823B10, 0x824A40, 0x824A90, 0x824EF0, 0x825040, 0x8251C0,
-  0x825280 / 0x825310) did not run on the route.
+  0x825280) are translated or ledgered live, and the whole-game census
+  (decomp `build/census_all/census.json`) finds every one of them executed by
+  the kept recordings (first: g05_area02, g09_storage_boss, g17_area03_area04,
+  g18_area04).
 - **Stubbed callees' inputs.** Only the RUN helpers are proven not to read
   a register their hook does not pass; for stubbed callees the argument
   lists rest on the callers' instructions (which registers are set) and

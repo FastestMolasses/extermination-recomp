@@ -527,7 +527,10 @@ Overlay functions: 49 (AI 1, AU 3, C 43, NM 2; decomp status at the census commi
   AREA21's (all: em_area21_*, [52] 0x8243B0 included; AREA21_PORT.md)
   is untranslated; the area lanes translate them against captures. The
   twins and the translated owners are bound only in the shared
-  composition's dispatch; of these areas only AREA14 runs there yet.
+  composition's dispatch. [Stale: all six areas now run there; the guided
+  chains g16 / g18 / g20 play AREA14 .. AREA21 and the ending on the row, and
+  the whole-game census lists every reachable owner as ported (its list B
+  holds only 001399F0, row H1); lane FIN-E, 2026-11-20.]
 - AREA17 and AREA18 (lane PORT-A17A18, AREA17_PORT.md, AREA18_PORT.md):
   every AREA17 overlay function but the init and the pad (22, the
   NEARMISS 0x825560 included) is translated in em_area17_overlay /
