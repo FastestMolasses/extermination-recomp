@@ -1213,9 +1213,30 @@ void em_scene_creature_trace(FILE *f, int t, const float pos[3], const float *he
             em_area01_actor_view_snapshot(&s_area01_live.actors, at + 0xB0, sizeof p, p) < 0)
             continue;
         /* Then +0x34 (a creature's HP halfword) and +0x36 (its hit mailbox). */
-        fprintf(f, "%s[%u, \"%08x\", %u, %u, %u, %.4f, %.4f, %.4f, %d, %u]", n++ ? ", " : "", (unsigned)i,
+        fprintf(f, "%s[%u, \"%08x\", %u, %u, %u, %.4f, %.4f, %.4f, %d, %u", n++ ? ", " : "", (unsigned)i,
                 (unsigned)a->callback, h[4], h[5], h[6], p[0], p[1], p[2], (int)(int16_t)(h[0x34] | h[0x35] << 8),
                 (unsigned)(h[0x36] | h[0x37] << 8));
+        /* EM_START_AT_TRACE_SPAN=<off>:<len> (hex, len <= 0x100; lane FIN-H): the record's bytes
+         * [+off, +off + len) as an 11th item, hex (tools/find_compare.py's `span`). */
+        static unsigned span_off, span_len, span_read;
+        if (!span_read) {
+            span_read = 1;
+            const char *sv = getenv("EM_START_AT_TRACE_SPAN");
+            char *e = NULL;
+            if (sv && sv[0]) {
+                span_off = (unsigned)strtoul(sv, &e, 16);
+                if (e && *e == ':') span_len = (unsigned)strtoul(e + 1, NULL, 16);
+                if (span_len > 0x100u || span_off + span_len > EM_ACTOR_RECORD_SIZE) span_len = 0;
+            }
+        }
+        if (span_len) {
+            uint8_t x[0x100];
+            fputs(", \"", f);
+            if (em_area01_actor_view_snapshot(&s_area01_live.actors, at + span_off, span_len, x) == 0)
+                for (unsigned k = 0; k < span_len; ++k) fprintf(f, "%02x", x[k]);
+            fputc('"', f);
+        }
+        fputc(']', f);
     }
     fputs("]}\n", f);
 }

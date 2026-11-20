@@ -161,6 +161,92 @@ static inline int l15f_method(L15F *o, uint32_t self)
  * call. Each returns 0 on
  * success, -1 when skipped or failed. */
 /* BEGIN GENERATED WRAPPERS */
+static inline int l15f_c_001026A0(L15F *o, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_001026A0) return l15f_latch(o, 0x001026A0u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_001026A0(o->h->ctx, a0, a1, a2) < 0) return l15f_latch(o, 0x001026A0u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_001026D0(L15F *o, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_001026D0) return l15f_latch(o, 0x001026D0u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_001026D0(o->h->ctx, a0, a1, a2) < 0) return l15f_latch(o, 0x001026D0u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_00102900(L15F *o, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_00102900) return l15f_latch(o, 0x00102900u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_00102900(o->h->ctx, a0, a1, l15f_float(a2)) < 0) return l15f_latch(o, 0x00102900u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_00102918(L15F *o, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_00102918) return l15f_latch(o, 0x00102918u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_00102918(o->h->ctx, a0, a1, a2) < 0) return l15f_latch(o, 0x00102918u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_00102948(L15F *o, uint32_t a0, uint32_t a1)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_00102948) return l15f_latch(o, 0x00102948u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_00102948(o->h->ctx, a0, a1) < 0) return l15f_latch(o, 0x00102948u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_001029C0(L15F *o, uint32_t a0)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_001029C0) return l15f_latch(o, 0x001029C0u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_001029C0(o->h->ctx, a0) < 0) return l15f_latch(o, 0x001029C0u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_00102B08(L15F *o, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_00102B08) return l15f_latch(o, 0x00102B08u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_00102B08(o->h->ctx, a0, a1, l15f_float(a2)) < 0) return l15f_latch(o, 0x00102B08u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_0011DE90(L15F *o, uint32_t a0, uint32_t *result)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_0011DE90) return l15f_latch(o, 0x0011DE90u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    float out = 0;
+    if (o->h->w_0011DE90(o->h->ctx, l15f_float(a0), &out) < 0) return l15f_latch(o, 0x0011DE90u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    *result = l15f_bits(out);
+    return 0;
+}
+
+static inline int l15f_c_0011E2A8(L15F *o, uint32_t a0, uint32_t *result)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_0011E2A8) return l15f_latch(o, 0x0011E2A8u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    float out = 0;
+    if (o->h->w_0011E2A8(o->h->ctx, l15f_float(a0), &out) < 0) return l15f_latch(o, 0x0011E2A8u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    *result = l15f_bits(out);
+    return 0;
+}
+
+static inline int l15f_c_00122BB8(L15F *o, int32_t *result)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_00122BB8) return l15f_latch(o, 0x00122BB8u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    int32_t out = 0;
+    if (o->h->w_00122BB8(o->h->ctx, &out) < 0) return l15f_latch(o, 0x00122BB8u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    *result = out;
+    return 0;
+}
+
 static inline int l15f_c_00187EC0(L15F *o, int32_t a0, int32_t a1)
 {
     if (l15f_failed(o)) return -1;
@@ -281,6 +367,32 @@ static inline int l15f_c_001C6380(L15F *o, uint32_t a0)
     return 0;
 }
 
+static inline int l15f_c_001CCF70(L15F *o, uint32_t a0, int32_t *result)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_001CCF70) return l15f_latch(o, 0x001CCF70u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    int32_t out = 0;
+    if (o->h->w_001CCF70(o->h->ctx, a0, &out) < 0) return l15f_latch(o, 0x001CCF70u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    *result = out;
+    return 0;
+}
+
+static inline int l15f_c_001CFB50(L15F *o, uint32_t a0, int32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, uint32_t a6, uint32_t a7)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_001CFB50) return l15f_latch(o, 0x001CFB50u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_001CFB50(o->h->ctx, a0, a1, a2, l15f_float(a3), l15f_float(a4), l15f_float(a5), l15f_float(a6), l15f_float(a7)) < 0) return l15f_latch(o, 0x001CFB50u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_001CFBE0(L15F *o, int32_t a0, int32_t a1, uint32_t a2, uint32_t a3, int32_t a4)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_001CFBE0) return l15f_latch(o, 0x001CFBE0u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    if (o->h->w_001CFBE0(o->h->ctx, a0, a1, a2, a3, a4) < 0) return l15f_latch(o, 0x001CFBE0u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
 static inline int l15f_c_001D0C80(L15F *o, uint32_t a0, uint32_t a1, int32_t *result)
 {
     if (l15f_failed(o)) return -1;
@@ -322,6 +434,16 @@ static inline int l15f_c_001EFE00(L15F *o, int32_t a0, uint32_t a1)
     if (l15f_failed(o)) return -1;
     if (!o->h->w_001EFE00) return l15f_latch(o, 0x001EFE00u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
     if (o->h->w_001EFE00(o->h->ctx, a0, a1) < 0) return l15f_latch(o, 0x001EFE00u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    return 0;
+}
+
+static inline int l15f_c_001EFEB0(L15F *o, int32_t a0, uint32_t a1, uint32_t *result)
+{
+    if (l15f_failed(o)) return -1;
+    if (!o->h->w_001EFEB0) return l15f_latch(o, 0x001EFEB0u, EM_LEVEL15_FOUNTAIN_FAULT_NULL_WORKER);
+    uint32_t out = 0;
+    if (o->h->w_001EFEB0(o->h->ctx, a0, a1, &out) < 0) return l15f_latch(o, 0x001EFEB0u, EM_LEVEL15_FOUNTAIN_FAULT_WORKER_FAILED);
+    *result = out;
     return 0;
 }
 

@@ -22,7 +22,7 @@ Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp'
   ../Extermination/.venv/bin/python tools/find_capture.py <job> [<job> ...]
   ../Extermination/.venv/bin/python tools/find_capture.py --list
 """
-import json, shutil, sys, tempfile, time
+import json, os, shutil, sys, tempfile, time
 from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PORT / 'tools'))
@@ -30,6 +30,7 @@ import fina2_capture as fa2  # noqa: E402  (its card_for, Run, FA, the decomp's 
 rgr, rop = fa2.rgr, fa2.rop
 DECOMP = fa2.DECOMP
 OUT = DECOMP / 'build/fork_refs/find'
+GS_ORIG = DECOMP / 'build/gspics/orig'
 POOL, REC = 0x007A5640, 0x2F0
 P = 0x8102B0
 
@@ -75,10 +76,21 @@ JOBS = {
     # L03 kind 2 / C10: AREA01 sub 1 (card g50), the flyers 001383C0 and the Gunners 00147390; stand
     # still: a Gunner's grab (+3 7 -> 00220D30 hold, 00221060 throw) and the death
     'd_g50_idle': dict(card='g50', pad='idle', play=2400, records=(10, 11, 12, 13, 14, 15), kinds='1383c0,147390'),
+    # FIN-H: AREA04 sub 1 entry 2 (card a04c_00), stand still: about 2160 frames on the two fountains
+    # 001BECC0 [21] / [22] are struck, start the emitter 001C1500 (kind 0) and run its step 001C1570 for
+    # ~210 frames (state 2) before they close (state 3). `span` adds each record's emitter block
+    # +0x1F0..+0x22F (p = +0x1F0: +0x20 the radius phase, +0x24 the life, +0x34 the seed, +0x38 the tick,
+    # +0x3C the kind) to 'cr'; `gs` keeps the GS memory at the loop tops R + 1 .. R + 3 of rows R
+    # (decomp build/gspics/orig/<job>/r<R>/, tools/compare_gs_frame.py), under the software renderer.
+    'h_a04c_idle': dict(card='a04c_00', pad='idle', play=2420, records=(21, 22), kinds='1becc0',
+                        span=(0x1F0, 0x40), gs=(2180, 2250, 2330)),
+    # FIN-H: AREA13 sub 9 (card a13c_03, the route beat "blast"), stand still: the player drifts into the
+    # blast effect 0x828F40 [31] whose +0x34 contact word is the empty 0x828F30 (001A8660 calls it)
+    'h_a13c_idle': dict(card='a13c_03', pad='idle', play=900, records=(31,), kinds='828f40'),
 }
 
 
-def cr_spans(records):
+def cr_spans(records, span=None):
     spans = [dict(name='p0d', src='ee', addr=hex(P + 0x0D), len=1),
              dict(name='p1f0', src='ee', addr=hex(P + 0x1F0), len=2),
              dict(name='p25f', src='ee', addr=hex(P + 0x25F), len=1)]
@@ -87,6 +99,8 @@ def cr_spans(records):
         spans += [dict(name=f'r{i}h', src='ee', addr=hex(a), len=0x10),
                   dict(name=f'r{i}hp', src='ee', addr=hex(a + 0x34), len=4),
                   dict(name=f'r{i}p', src='ee', addr=hex(a + 0xB0), len=12)]
+        if span:
+            spans.append(dict(name=f'r{i}x', src='ee', addr=hex(a + span[0]), len=span[1]))
     return spans
 
 
@@ -105,15 +119,20 @@ def run(job):
     t0 = time.time()
     meta = dict(what='FIN-D original capture (title, LOAD GAME of the port\'s start card, a scripted pad)',
                 job=job, spec=spec, state=str(rgr.TITLE), writes=[], latency=fa2.LATENCY)
+    gs = sorted(spec.get('gs', ()))
+    if gs:   # the software renderer keeps the drawn pixels in GS memory (capture_gs_original.py)
+        os.environ['GUIDED_REPLAY_RENDERER'] = '13'
     try:
         with rgr.GuidedSession(rgr.TITLE, scratch, card, 'replay', blocks='canonical') as s:
             c = s._client
             c.call('table_add', name='fa', path='fa.tbl', trigger='tick', spans=fa2.FA)
-            c.call('table_add', name='cr', path='cr.tbl', trigger='tick', spans=cr_spans(spec['records']))
+            c.call('table_add', name='cr', path='cr.tbl', trigger='tick',
+                   spans=cr_spans(spec['records'], spec.get('span')))
             r = fa2.Run(s, out)
             try:
                 r.boot_load()
                 r.note('pad script from control')
+                n0 = r.n
                 # row f is read at frame f from control + the delay (see the docstring)
                 shift = fa2.LATENCY - 1 - spec.get('delay', 0)
                 for k in range(spec['play'] + shift):
@@ -123,6 +142,19 @@ def run(job):
                     s.step(1, buttons=b, lx=0x7F if lx == 128 else lx, ly=0x7F if ly == 128 else ly)
                     r.n += 1
                     r.look()
+                    for R in gs:
+                        k = r.n - n0 - R
+                        if 1 <= k <= 3:
+                            d = GS_ORIG / job / f'r{R}'
+                            d.mkdir(parents=True, exist_ok=True)
+                            rel = f'gsp_{R}_{k}.vram'
+                            c.call('gs_vram', path=rel, timeout=120)
+                            field = c.call('gs_field', path=f'gsp_{R}_{k}.png', timeout=120)
+                            os.replace(s.root / rel, d / f's{k}.vram')
+                            os.replace(s.root / f'gsp_{R}_{k}.png', d / f's{k}.png')
+                            (d / f's{k}.json').write_text(json.dumps(dict(
+                                row=R + k, stop=k, tick=r.n - n0, on_take=True, regs=field.get('regs'),
+                                renderer=field.get('renderer'), psm=field.get('psm')), indent=1) + '\n')
                 r.note('end')
             except BaseException as e:
                 meta['error'] = f'{type(e).__name__}: {e}'
