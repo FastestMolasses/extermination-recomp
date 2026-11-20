@@ -176,6 +176,18 @@ struct EmGsWorld {
     int no_raster;
     uint32_t bands_per_worker;       /* EM_GS_BANDS */
     EmGs parser;                     /* the parsing model (EmGs.list): registers, span, CLUT */
+    /* The frame stream dump (EM_GS_STREAM_DIR, a developer switch for the
+     * GPU model's replay, docs/GS_GPU_DESIGN.md section 18): every
+     * stream_every-th frame the workers run, at most stream_max of them, is
+     * written whole (the parser's registers at its start, the head, the ops,
+     * local memory before and after). NULL: none, and nothing below runs. */
+    void *gpu;                       /* EM_GS_GPU=1: the GPU model (em_gs_world_gpu), which owns mem */
+    char *stream_dir;
+    uint32_t stream_every, stream_max, stream_count, stream_first;
+    uint64_t stream_seq;
+    int stream_pending;
+    uint8_t *stream_before;
+    EmGs *stream_gs;                 /* [2]: the parser as each job's parse began */
     Job *parsing;                    /* the job the parser takes (own_drain) */
     int early;                       /* the game's thread parses while it waits (EM_GS_EARLY_PARSE) */
     size_t early_max;                /* EM_GS_EARLY_OPS (a test switch): always, at most this many ops */
@@ -535,6 +547,7 @@ static void parse_ops(EmGsWorld *w, Job *j, int early)
     if (!p->began) {
         p->began = 1;
         p->prims0 = gs->drawn_prims;
+        if (w->stream_gs) w->stream_gs[j - w->job] = *gs;
         if (j->env_bytes && em_gs_gif(gs, j->env, j->env_bytes) != j->env_bytes) failed = 1;
         if (j->clear_bytes && em_gs_gif(gs, j->clear, j->clear_bytes) != j->clear_bytes) failed = 1;
         publish(w, p);
@@ -1011,10 +1024,32 @@ static void run_parse_only(Worker *k)
     k->cpu_ns = cpu_now_ns() - c0;
 }
 
+/* EM_GS_GPU=1: the worker parses the frame whole, then the GPU model draws
+ * the list (the spans a CLUT load had drawn first, own_drain, were drawn by
+ * worker 0's EmGs into the same memory). */
+static void run_gpu(Worker *k)
+{
+    EmGsWorld *w = k->w;
+    const double c0 = cpu_now_ns();
+    Parse *p = &w->run->p;
+    k->failed = 0;
+    if (!AU_LOAD(p->done)) {
+        p->quiet = 1;
+        parse_ops(w, w->run, 0);
+        p->quiet = 0;
+    }
+    if (!p->failed && em_gs_world_gpu->draw(w->gpu, p->list, p->seg[AU_LOAD(p->predrawn)].first) < 0) k->failed = 1;
+    /* the field, read out as the workers read it after the last segment */
+    if (!k->failed && !p->failed) read_rows(w, w->run, 0, w->run->height ? w->run->height - 1u : 0u);
+    k->cpu_ns = cpu_now_ns() - c0;
+}
+
 static void run_frame(Worker *k)
 {
     if (k->w->no_raster)
         run_parse_only(k);
+    else if (k->w->gpu)
+        run_gpu(k);
     else if (k->w->parse_once)
         run_tasks(k);
     else
@@ -1094,6 +1129,8 @@ static uint32_t worker_count(void)
 #endif
 }
 
+const EmGsWorldGpu *em_gs_world_gpu;
+
 EmGsWorld *em_gs_world_create(void) { return em_gs_world_create_raster(1); }
 
 EmGsWorld *em_gs_world_create_raster(int raster)
@@ -1109,9 +1146,21 @@ EmGsWorld *em_gs_world_create_raster(int raster)
         return NULL;
     }
     w->no_raster = !raster;
+    const char *gpu = getenv("EM_GS_GPU");
+    if (raster && gpu && gpu[0] == '1' && em_gs_world_gpu) {
+        uint8_t *gm = NULL;
+        w->gpu = em_gs_world_gpu->create(&gm);
+        if (w->gpu) {
+            free(w->mem);
+            w->mem = gm;
+            fprintf(stderr, "em_gs_world: EM_GS_GPU=1: the GPU GS model draws the frames (an experiment)\n");
+        } else {
+            fprintf(stderr, "em_gs_world: EM_GS_GPU=1: no GPU model here; the CPU workers draw\n");
+        }
+    }
     /* (the raster skip: one worker thread, which parses the frame while the
      * game builds the next one, as the drawing workers do) */
-    w->workers = w->no_raster ? 1u : worker_count();
+    w->workers = w->no_raster || w->gpu ? 1u : worker_count();
     const char *tc = getenv("EM_GS_TEX_COUNTERS");
     if (tc && tc[0]) {
         w->tc_file = fopen(tc, "w");
@@ -1176,13 +1225,13 @@ EmGsWorld *em_gs_world_create_raster(int raster)
      * early parse runs at every kick, also with no frame being drawn, and
      * parses at most n ops before the workers go on */
     const char *ear = getenv("EM_GS_EARLY_PARSE");
-    w->early = !(ear && ear[0] == '0') && !w->no_raster;
+    w->early = !(ear && ear[0] == '0') && !w->no_raster && !w->gpu;
     const char *eops = getenv("EM_GS_EARLY_OPS");
     if (eops && *eops) {
         const long n = strtol(eops, NULL, 10);
         w->early_max = n > 0 ? (size_t)n : 0;
     }
-    if (w->workers > 1 || (lst && lst[0] == '1') || w->no_raster) {
+    if (w->workers > 1 || (lst && lst[0] == '1') || w->no_raster || w->gpu) {
         int ok = 1;
         for (int i = 0; i < 2; ++i) {
             w->job[i].p.list = em_gs_list_create();
@@ -1192,6 +1241,21 @@ EmGsWorld *em_gs_world_create_raster(int raster)
         if (ok) {
             w->parse_once = 1;
             em_gs_init(&w->parser, w->mem);
+            const char *sd = getenv("EM_GS_STREAM_DIR");
+            if (sd && sd[0]) {
+                const char *se = getenv("EM_GS_STREAM_EVERY"), *sm = getenv("EM_GS_STREAM_MAX");
+                const char *sf = getenv("EM_GS_STREAM_FIRST");
+                w->stream_every = se && atoi(se) > 0 ? (uint32_t)atoi(se) : 600u;
+                w->stream_max = sm && atoi(sm) > 0 ? (uint32_t)atoi(sm) : 16u;
+                w->stream_first = sf && atoi(sf) > 0 ? (uint32_t)atoi(sf) : 0u;
+                w->stream_before = malloc(EM_GS_MEM_BYTES);
+                w->stream_gs = calloc(2, sizeof(EmGs));
+                w->stream_dir = strdup(sd);
+                if (!w->stream_before || !w->stream_gs || !w->stream_dir) {
+                    free(w->stream_before); free(w->stream_gs); free(w->stream_dir);
+                    w->stream_before = NULL; w->stream_gs = NULL; w->stream_dir = NULL;
+                }
+            }
             w->parser.strict = 1;
             w->parser.tc_off = 1;      /* it draws nothing */
             for (int i = 0; i < 2; ++i) {
@@ -1213,7 +1277,8 @@ EmGsWorld *em_gs_world_create_raster(int raster)
         }
     }
 #if GSW_THREADS
-    if (w->workers > 1 || w->no_raster) {
+    if (w->gpu) w->worker[0].gs.tc_off = 1;     /* (its decoded copies would not see the GPU's writes) */
+    if (w->workers > 1 || w->no_raster || w->gpu) {
         pthread_mutex_init(&w->lock, NULL);
         pthread_cond_init(&w->go, NULL);
         pthread_cond_init(&w->done, NULL);
@@ -1295,7 +1360,14 @@ void em_gs_world_destroy(EmGsWorld *w)
     if (w->tcc_file) fclose(w->tcc_file);
     if (w->spc_file) fclose(w->spc_file);
     if (w->lc_file) fclose(w->lc_file);
+    free(w->stream_before);
+    free(w->stream_gs);
+    free(w->stream_dir);
     free(w->pool);
+    if (w->gpu) {
+        em_gs_world_gpu->destroy(w->gpu);
+        w->mem = NULL;
+    }
     free(w->mem);
     free(w->field);
     free(w);
@@ -2162,6 +2234,56 @@ static uint64_t pixels_drawn(const EmGsWorld *w)
 }
 
 /* Hands job[rec] to the workers and makes the other job the recorded one. */
+/* EM_GS_STREAM_DIR: the frame about to be handed to the workers is one to
+ * dump: local memory as it is now (the frame before is drawn). A frame
+ * whose parse already drew spans of its own (own_drain) is passed over. */
+static void stream_begin(EmGsWorld *w, const Job *j)
+{
+    if (!w->stream_dir || !w->parse_once) return;
+    const uint64_t n = w->stream_seq++;
+    w->stream_pending = 0;
+    if (w->stream_count >= w->stream_max || n < w->stream_first || (n - w->stream_first) % w->stream_every) return;
+    if (j->p.own_waits) return;
+    memcpy(w->stream_before, w->mem, EM_GS_MEM_BYTES);
+    w->stream_pending = 1;
+}
+
+/* The dumped frame is drawn: write it (disc-derived, under build/ only). */
+static void stream_end(EmGsWorld *w, const Job *j)
+{
+    if (!w->stream_pending) return;
+    w->stream_pending = 0;
+    if (j->p.own_waits) return;
+    char path[1024];
+    snprintf(path, sizeof path, "%s/k%06llu.gsstream", w->stream_dir, (unsigned long long)(w->stream_seq - 1));
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    struct {
+        char magic[8];
+        uint32_t version, gs_bytes, env_bytes, clear_bytes, height, list, workers, op_bytes;
+        uint64_t seq, op_count, gif_bytes, frame, pixels, prims;
+        double ns, cpu_sum_ns, cpu_max_ns, parse_ns;
+    } h;
+    memset(&h, 0, sizeof h);
+    memcpy(h.magic, "EMGSSTRM", 8);
+    h.version = 1; h.gs_bytes = (uint32_t)sizeof(EmGs); h.env_bytes = (uint32_t)j->env_bytes;
+    h.clear_bytes = (uint32_t)j->clear_bytes; h.height = j->height; h.list = (uint32_t)j->list;
+    h.workers = w->workers; h.op_bytes = (uint32_t)sizeof(Op);
+    h.seq = w->stream_seq - 1; h.op_count = j->op_count; h.gif_bytes = j->gif_used; h.frame = j->frame;
+    h.pixels = w->stats.pixels; h.prims = w->stats.prims;
+    h.ns = w->stats.ns; h.cpu_sum_ns = w->stats.cpu_sum_ns; h.cpu_max_ns = w->stats.cpu_max_ns; h.parse_ns = j->p.ns;
+    int ok = fwrite(&h, sizeof h, 1, f) == 1 && fwrite(&w->stream_gs[j - w->job], sizeof(EmGs), 1, f) == 1;
+    ok = ok && (!j->env_bytes || fwrite(j->env, j->env_bytes, 1, f) == 1);
+    ok = ok && (!j->clear_bytes || fwrite(j->clear, j->clear_bytes, 1, f) == 1);
+    ok = ok && (!j->op_count || fwrite(j->ops, sizeof(Op), j->op_count, f) == j->op_count);
+    ok = ok && (!j->gif_used || fwrite(j->gif, 1, j->gif_used, f) == j->gif_used);
+    ok = ok && fwrite(w->stream_before, EM_GS_MEM_BYTES, 1, f) == 1 && fwrite(w->mem, EM_GS_MEM_BYTES, 1, f) == 1;
+    fclose(f);
+    if (ok) w->stream_count++;
+    fprintf(stderr, "em_gs_world: EM_GS_STREAM_DIR: frame %llu -> %s%s (comparison only)\n",
+            (unsigned long long)h.seq, path, ok ? "" : " (write failed)");
+}
+
 static void start(EmGsWorld *w)
 {
     if (w->tc_file) {
@@ -2173,6 +2295,7 @@ static void start(EmGsWorld *w)
         memset(&w->tc, 0, sizeof w->tc);
     }
     w->tc_frames++;
+    stream_begin(w, &w->job[w->rec]);
     w->run = &w->job[w->rec];
     w->rec ^= 1;
     w->recording = 0;
@@ -2271,6 +2394,7 @@ int em_gs_world_wait(EmGsWorld *w)
         if (w->worker[i].cpu_ns > w->stats.cpu_max_ns) w->stats.cpu_max_ns = w->worker[i].cpu_ns;
         w->stats.cpu_sum_ns += w->worker[i].cpu_ns;
     }
+    stream_end(w, j);
     if (w->zc_file) {
         uint64_t sum[6] = {0};
         for (uint32_t i = 0; i < w->workers; ++i) {

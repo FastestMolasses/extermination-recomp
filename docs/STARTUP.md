@@ -490,7 +490,9 @@ recording-derived and stay in the ignored `build/`.
   `EM_INPUT_TEST` (prints the pad's changes), the disc-drive timing `EM_PS2_DRIVE_REPLAY` (with `EM_START_AT_COUNTER0`) and
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
   `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`,
-  `EM_GS_TEXCACHE`, `EM_GS_THREADS` (the same bytes); the presentation's
+  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_GPU` (the same bytes), the frame stream dump
+  `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`
+  (comparison only); the presentation's
   `EM_HUD_FORCE`, `EM_HUD_HOVER`, `EM_SLOT1_FIELD` (world frames' slot 1 left undrawn, an A/B
   switch: GS_EXACT.md section 9 "Slot 1") and the data path `EM_AIM_FIRE_TABLES`;
   the observers (traces, dumps, counters, captures) `EM_AREA_CHANGE_LOG`,
@@ -1034,6 +1036,31 @@ Added 2026-10-15 (PERFORMANCE.md "Progress" P13). The Original profile's GS
 workers read every texel from GS memory and the CLUT buffer, as before the
 decoded texture cache (GS_EXACT.md 4.8). The same bytes either way
 (`make test-gs-world` compares the two); a comparison and measurement aid.
+
+### EM_GS_GPU=1: the GPU GS model draws the frames (an experiment)
+
+Off by default; the Original profile's default path is the CPU workers and
+is unchanged. With `EM_GS_GPU=1` (macOS, and `make gs-gpu-replay` built:
+the kernel library is `build/gs_gpu/em_gs_gpu.metallib` under the working
+directory) each frame's parsed list is drawn by the Metal tile kernel
+(src/gs/gpu, docs/GS_GPU_DESIGN.md section 18) into local memory shared with
+the GPU: the same bytes as the CPU model. Proof: `make test-gs-gpu`, and a
+run with this switch and `EM_GS_STREAM_DIR` dumps frames whose memory the
+replay compares with the CPU model's. Without the library or a Metal device
+the CPU workers draw and a line says so.
+
+### EM_GS_STREAM_DIR=<dir>: whole GS frames dumped for the GPU model's replay
+
+Comparison only (em_gs_world.c; docs/GS_GPU_DESIGN.md section 18). Every
+`EM_GS_STREAM_EVERY`-th frame the GS frame model draws (default 600, from
+frame `EM_GS_STREAM_FIRST`, at most `EM_GS_STREAM_MAX` frames, default 16) is
+written to `<dir>/k<frame>.gsstream`: the parser's registers at the frame's
+start, the frame's head and ops, and the 4 MiB local memory before and
+after. `build/gs_gpu_replay` (`make test-gs-gpu`) replays them through the
+CPU model and the Metal tile kernel and compares the memories byte for
+byte. A frame whose parse drew spans of its own (a CLUT load from them) is
+passed over. The files are disc-derived: under `build/` only, never
+committed. Nothing drawn changes.
 
 ### EM_GS_SPEC=0, EM_GS_SPEC_CHECK=1, EM_GS_SPEC_COUNTERS=<file>: the GS frame's specialized span loops
 

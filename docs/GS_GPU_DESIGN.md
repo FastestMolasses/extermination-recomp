@@ -1,8 +1,14 @@
 # An exact GS model on the GPU (L2): design
 
 Design, 2026-10-17 (research pass and adversarial review; port HEAD 17c5bf9).
-Status: recorded, not started. The user reviewed it and chose "Not yet" for
-stage 0.5 (2026-10-17): no port code until the user approves it. Decided:
+Status (2026-11-19): **a working demo exists** (section 18): whole frames
+drawn by a Metal compute kernel come out byte-identical to the CPU model on
+every frame tried (82 of 82), and `EM_GS_GPU=1` draws live frames with it
+(an experiment, off by default). Sections 1-17 are the 2026-10-17 design;
+where section 18 differs from them, section 18 is what was built. History:
+the user reviewed the design and chose "Not yet" for
+stage 0.5 (2026-10-17): no port code until the user approves it; approved as
+an experiment / demo on 2026-11-19. Decided:
 15(d), package the exact arithmetic layer as its own documented component
 (yes). `exp*/`, `metal_probe/`, `spike/` and `energy_probe/` mean the
 research pass's local receipts under `build/l2_explore_1017/` (git-ignored,
@@ -1336,6 +1342,220 @@ today, and the measurements are recorded in PERFORMANCE.md.
 **Clean room.** No PCSX2, ARMSX2 or `../pcsx2-fork` source was opened by this
 pass. The only sources were the port's own files and Apple's public
 documentation and forums.
+
+---
+
+## 18. The demo (2026-11-19): what was built, and what it measures
+
+Branch `gpugs`. Everything below was measured on this M1 Pro (10 cores,
+macOS), headless. Receipts: `build/gpugs/logs/` (git-ignored).
+
+### 18.1 What exists
+
+| File | What it is |
+|---|---|
+| `src/gs/gpu/em_gs_gpu_fx.h` | **The exact arithmetic layer** (the reusable component, 18.6): one header for C and MSL |
+| `src/gs/gpu/em_gs_gpu_types.h` | The records the packer and the kernel share (state, primitive, triangle row, dispatch) |
+| `src/gs/gpu/em_gs_gpu_kern.metal` | The tile kernel: one thread a pixel, the fragment pipeline in integers. Built offline with `-fno-fast-math -ffp-contract=off` into `build/gs_gpu/em_gs_gpu.metallib` |
+| `src/gs/gpu/em_gs_gpu_pack.c`, `.h`, `em_gs_gpu_model.h` | The packer: a parsed frame (EmGsList) to the kernel's records. It compiles `em_gs_raster.c` into itself under its own names (`emgp_*`), so every setup value comes from the CPU model's own functions |
+| `src/gs/gpu/em_gs_gpu.m`, `.h` | The Metal runner: local memory as one shared buffer, one compute encoder a frame |
+| `src/gs/gpu/em_gs_gpu_live.m` | `EM_GS_GPU=1`: the model as em_gs_world's drawer |
+| `tests/gs_gpu_replay.m` | The replay and proof tool (`build/gs_gpu_replay`), with a bisect to the first differing primitive |
+| `tools/test_gs_gpu.py` | `make test-gs-gpu`; `--mutants` runs the negative controls |
+| `src/gs/em_gs_world.c` | `EM_GS_STREAM_DIR` (frame stream dumps) and the `EM_GS_GPU` hook (`em_gs_world_gpu`) |
+
+Commands (native arm64 macOS):
+
+```
+make gs-gpu-replay                  # the kernel library and the replay tool
+EM_GS_STREAM_DIR=build/gpugs/streams/x EM_GS_STREAM_EVERY=600 ...   # dump frames from any run (docs/STARTUP.md)
+make test-gs-gpu                    # replay every dumped frame: GPU memory == CPU memory == live memory
+python3 tools/test_gs_gpu.py --mutants
+build/gs_gpu_replay --bisect build/gs_gpu/em_gs_gpu.metallib <frame.gsstream>...
+EM_GS_GPU=1 build/extermination     # live frames through the GPU model (an experiment)
+```
+
+### 18.2 How it differs from the design above
+
+- **CPU: parse, per-primitive setup, per-row setup. GPU: every pixel.** The
+  packer walks the frame's list once and, with the model's own code, computes
+  each triangle's setup and every drawn row's start (the edge solve lo..hi,
+  the colour and fog row starts, the binary64 Z row start), and each sprite's
+  texel coordinate per column and per row. So the float steps that have no
+  closed form or are sequential (section 6.1) never reach the GPU, and the
+  per-row work is done once, not once per tile (the worry of section 6.3).
+- **No threadgroup cooperation.** Each pixel's thread walks its tile's
+  primitive list in list order and runs the whole fragment pipeline itself
+  (scissor is in the packed boxes; SCANMSK, Z test, DATE, texture, TFX, fog,
+  alpha test, blend, COLCLAMP, FBA, FBMSK, the frame word, then the Z word).
+  Order is exact because one thread owns one pixel's two words. Tiles are
+  binned on the CPU (16 x 16 pixels; 8 x 8 measured the same: a tile holds
+  3.7 primitives on average).
+- **Triangle STQ is FX-E** (the exact emulation), not yet FX-C: simpler
+  inputs, and it was exact at once. FX-C is the first optimisation left.
+- **Dispatches, not the suffix rule.** A frame is one command buffer of 5
+  to 17 dispatches. A new dispatch starts where the target (FBP, FBW, ZBP)
+  changes, where a span samples pages the open dispatch wrote, or writes
+  pages it sampled; a `memoryBarrier(buffers)` separates them. A sprite's
+  sampled pages are taken from its real texel rectangle (the depth-of-field
+  copies sample 224 of the texture's 256 rows; the texture's whole extent
+  would have looked like self-feedback).
+- **The CPU model still draws what the kernel does not take**, span by span
+  in list order, on the same shared memory: points and lines (29 of 46,493
+  spans in the frames tried), a span that samples pages it writes itself (1),
+  16-bit frame or Z targets (none met), and the rest of section 8.3.
+
+### 18.3 Exactness
+
+Binary per frame: all 4 MiB of local memory after the frame, GPU against the
+CPU model, and the CPU model's replay against the memory the live game had.
+
+| Frames (dumped by `EM_GS_STREAM_DIR`) | Content | Frames | Identical | Spans on the CPU |
+|---|---|---|---|---|
+| guided chain g20 (card g73 to g77 row 5000) | AREA04, AREA20, AREA21: the deck, the sea and the snow, the final boss's first phase | 34 | 34 | 27 of 30,836 |
+| take test1 | boot, title, the first level (AREA11, AREA01), status pages | 24 | 24 | 3 of 15,657 |
+| take test1 played with `EM_GS_GPU=1` | the same take, the live frames drawn by the GPU | 24 | 24 | 3 of 15,657 |
+
+- The first whole frames were identical on the first run; no GPU mismatch
+  had to be fixed. That is the packer's doing: the kernel is handed the
+  model's own setup values and only repeats integer arithmetic.
+- The third row is the live switch's proof: the memory a GPU-drawn run had
+  after each dumped frame equals the CPU model's replay of that frame, and
+  the take played to its end (17,212 of 17,212 ticks on the recording, no
+  fault).
+- Negative controls (`--mutants`): four planted wrong rules in the kernel (a
+  bilinear weight bit, the colour blocks anchored at the row's start instead
+  of x mod 4, GEQUAL as GREATER, a tile's list walked backwards) are each
+  reported, on 63 or 64 of the 66 dumped frames. A fifth (GREATER as GEQUAL) was not caught: the
+  frames never use ZTST GREATER, so that path is unproven here.
+- Not covered by these frames: the conformance set (906 tests), the random
+  sweep, the level smokes, UV triangles in volume, 16-bit targets, a frame
+  with an own-span CLUT load (the dump passes such frames over), a movie.
+  The proof set of section 3 is still the bar for calling the path proven.
+
+### 18.4 Measurements
+
+Mean per frame, milliseconds. "CPU model, live" is the game's own figure
+(all workers' CPU time for the frame, from the dump's header); "replay" is
+one thread drawing the list with warm decoded-texture copies. The GPU
+figures are the best of four runs of each frame on a quiet machine.
+
+| | g20 (AREA20/21), 34 frames | test1 (first level), 24 frames |
+|---|---|---|
+| CPU model, live: workers' CPU time | 33.2 | 24.3 |
+| CPU model, replay: one thread's draw | 24.1 | 18.4 |
+| Parse (both paths) | 3.0 | 1.8 |
+| GPU path: host CPU (pack, upload, encode, driver, CPU spans) | 5.0 | 3.3 |
+| GPU path: GPU busy (GPUEndTime - GPUStartTime) | 8.8 | 7.5 |
+| GPU path: wall (pack to completion) | 17.3 | 13.2 |
+| GPU path: command buffers a frame (mean, max) | 1.6, 6 | 1.1, 2 |
+| GPU path: per-frame buffers, MiB (mean, max) | 5.8, 9.3 | 4.1, 6.3 |
+
+Live, the take test1 with `EM_GS_GPU=1`: the GS worker's CPU time for the
+same 24 frames is **4.6 ms a frame against 24.3 ms** with the CPU workers
+(parse, pack and encode included; the Metal driver's own threads are not in
+that figure, the replay's process-wide host CPU above is): 81 % less.
+
+- **CPU time** falls by a factor of 5 to 7 (33.2 to 5.0 + 3.0 parse; 24.3
+  to 3.3 + 1.8).
+- **GPU busy time is 7.5 to 8.8 ms a frame** for about 0.8 to 1.25 million
+  drawn pixels: about half of a 16.7 ms tick on this GPU, and far above the
+  spike's coherent-span figures (section 4.3). Cost probes (kernel variants
+  that are not exact, measurement only): without the triangle STQ chain 6.2
+  ms of 9.6, without the texture sample 5.2 of 9.6. So FX-E and the
+  swizzled texel fetch are the two costs to attack. The figure is taken in
+  bursts with the CPU idle in between, so the GPU may not have been at its
+  top clock; it is a busy time, not an energy.
+- **Wall time** (13 to 17 ms) is worse than the CPU path's (6 workers: the
+  busiest worker 3.7 to 5.1 ms, section 1). The frame still fits a tick, but
+  with no margin on this machine, and the pack is serial.
+- **Energy is not measured.** CPU seconds fall 5 to 7 times; the GPU is busy
+  about half the time. Whether that is a net saving needs the protocol of
+  section 12 (`powermetrics` needs sudo: the user's cross-check; the
+  unprivileged IOReport meter of 12.1 is the other route). Until then the
+  energy gate of section 13 is open, and the switch stays an experiment.
+- **RAM.** GPU path: the 4 MiB local memory (shared, not doubled) plus 2 to
+  9 MiB of per-frame buffers, plus the packer's own arrays of the same size
+  (they could be written straight into the buffers). CPU path: the 4 MiB
+  plus decoded texture copies of up to 10.2 MiB per worker (section 10).
+  The replay tool's peak resident size is 124 to 163 MiB, most of it the
+  mapped stream files and three 4 MiB copies. Under `EM_GS_GPU=1` the
+  worker's EmGs keeps no decoded copies.
+
+### 18.5 What is left for a full live GPU path
+
+1. **Energy** (the gate): section 12's protocol on the dumped frames looped,
+   CPU path against GPU path.
+2. **GPU time**: FX-C in place of FX-E; the texel address through the
+   separable tables or a per-texture linear copy made on the GPU; early
+   rejection by a per-tile row mask; the packer's row records in 24 bytes.
+3. **Host time**: pack into the shared buffers (no copy), pack in parallel or
+   during the early parse, skip rows by tile, reuse unchanged setup.
+4. **Presentation**: the field is still de-swizzled by the CPU after the
+   wait (read_rows); section 9's GPU de-swizzle into the slot texture.
+5. **Pipelining**: `EM_GS_GPU=1` runs one worker that parses, packs, commits
+   and waits. The early parse is off under the switch.
+6. **Proof**: a GPU backend for the conformance tests, the random sweep and
+   gs_world_test; a dual-run mode per live frame (section 3, item 6); the
+   start-up self-test; the int64 bounds of section 7 asserted (the packer
+   refuses a triangle whose area needs more than 37 bits, nothing else yet).
+7. **The spans left on the CPU**: points and lines (one command buffer break
+   each today), 16-bit targets, self-feedback spans.
+8. **Failure handling**: a failed command buffer faults the frame today
+   (fail-stop). Section 10's snapshot rule is not built.
+9. **iOS, D3D12, Vulkan**: nothing built. `EM_GS_GPU` exists in the macOS
+   build only; elsewhere the hook is NULL and the CPU workers draw.
+
+### 18.6 The reusable component: the exact arithmetic layer
+
+`src/gs/gpu/em_gs_gpu_fx.h` depends on nothing. In C it needs `<stdint.h>`
+and a 128-bit multiply for `MULHI64`; in MSL it uses `mulhi(ulong)` and
+`clz`. Integer arithmetic carries every result; the one hardware float (the
+quotient estimate in `fx_stq_div`) is corrected by an exact integer test, so
+the GPU's rounding mode, flush-to-zero and fast math cannot change a bit.
+
+| Function | Gives exactly |
+|---|---|
+| `uf_unpack(u32)`, `ud_unpack64(u64)` | a binary32 / binary64 word as (sign, significand, exponent) |
+| `ud_round`, `ud_add`, `ud_mul_f`, `ud_to_f32` | RN64 of a sum, of a binary64 by binary32 product, and RN32 of a binary64, in the normal range |
+| `ud_div_int(N, Recip)` | RN64(N / A) for integers, |N| and |A| below 2^37, from a per-primitive reciprocal |
+| `fx_chain(w0, w1, w2, s0, s1, s2)` | `(float)(w0 * s0 + w1 * s1 + w2 * s2)` as the C model evaluates it in binary64 without contraction |
+| `fx_stq_div(S, Q, size_log2)` | `floor(RN32(S / Q) * 2^(4 + size))` clamped to +-2^40; 0 for Q not above 0 or a non-finite operand |
+| `fx_zpix(zrow, zstep, k)` | `floor(RN64(zrow + RN64(k * zstep)))` clamped to 0 .. 2^32 - 1, k up to 2047 |
+| `fx_cert`, `fx_ypix`, `floordiv128_recip` | the certified fixed-point path (FX-C / FX-P), not used by the kernel yet |
+
+What the caller supplies per triangle (see `pack_triangle`): the area's
+`Recip` (a = |A|, La = its bit length, v = floor(2^(64+La) / a) - 2^64
+clamped, sA = its sign), the edge differences, and each vertex value as a
+24-bit significand, an exponent, a sign and a class (zero, finite,
+non-finite). Limits: the binary64 chain must stay in the normal range (true
+for binary32 inputs), and a value with more than 24 significant bits is
+refused by the packer (never met). Proofs: section 4.3 (random, adversarial
+and exhaustive slices) and, in use, section 18.3.
+
+### 18.7 Weak GPUs and other machines
+
+Nothing here was run on another machine; these are the design's properties.
+
+- **What helps a weak GPU.** Compute only: no raster-order groups, no
+  framebuffer fetch, no 64-bit atomics, no fp64, no dependence on float
+  behaviour. One 4 MiB buffer and under 10 MiB a frame. The CPU keeps the
+  parse and all setup, and the route is per span, so a machine can give the
+  GPU only what it does well and keep the CPU workers for the rest.
+- **What hurts.** 64-bit integers in shaders (FX-E, the Z step, the UV
+  triangle's division) are slow or optional on old integrated GPUs; the
+  kernel is long and branchy; and on a discrete GPU the local memory is not
+  shared, so every CPU span and every upload costs a copy.
+- **The fallback is the default.** The CPU model stays the reference and
+  the default path, so a machine whose GPU is slower than its CPU cores, or
+  fails the start-up self-test (section 3, item 9), simply does not turn
+  the GPU on. On this M1 Pro the GPU path already costs more wall time than
+  six CPU workers; on a two-core machine with any compute-capable GPU the
+  balance is likely the other way (the CPU path there runs at 49 to 78 %
+  speed, section 11), which is the case the GPU path is most worth
+  finishing for.
+- **Cheaper than the GPU for weak machines:** the CPU-side wins in
+  PERFORMANCE.md stay available to every host and need no GPU at all.
 
 ---
 
