@@ -608,6 +608,30 @@ recording-derived and stay in the ignored `build/`.
   `tools/guided_chain.py g21 --set EM_START_AT_CARD_SWAP=27800:<empty folder
   with slot1/ and slot2/>`, docs/AREA21_PORT.md "Ending 2"). The host card
   needs no re-seat of its own: em_memcard answers a formatted card every time.
+  `EM_START_AT_RELOAD=<n>` (a test aid, never evidence; not with
+  EM_START_AT_TEST; the death-and-reload finder of FINISH_LINE.md C01 / C02)
+  sets the pending health damage +0x224 (g.pd_pend_hp) to 1000.0 at the n-th
+  frame after control that the player owns (0x70003B8D clear, +4 = 1; a
+  scene's state 4 runs no 0021C440), as a hit's producer stores it, and
+  repeats it (10 times at most) when another reaction took the hit first (a
+  bug latch); the original stage then runs the death (0021C440's generic arm,
+  +4 = 2, +5 = 1), the game over and 001ADF00's title; on that title the
+  fixture presses LOAD GAME's CROSS at menu tick 15 (the cursor on it after a
+  death) and plays the card screen's slot-0 Yes policy on the same card, then
+  quits 120 ticks after control in the slot's area (`reload: PASS`; every
+  step prints a `reload:` line; no title within 3000 owned frames of the
+  kill, or no control within 20000 frames, fails the run). With
+  `tools/guided_chain.py <chain> --set EM_START_AT_RELOAD=<n>` the death comes
+  mid-route (the chain's pad), and the tool plays on past the title.
+  `EM_START_AT_MENU=quit|load` (with EM_START_AT_RELOAD, whose kill frame
+  can then be out of reach, e.g. 999999; a test aid) taps through the test
+  buttons on engine frames from control (the options screen freezes the
+  world, so no pad script steps there): SELECT at 100, Up to the Quit row and
+  its Yes (Right, CROSS: 0022B420's r == 3, 001AD140), after which the reload
+  steps above run from the title; or Up three times to the Load row, CROSS,
+  then on the card screen the slot-0 Yes policy closed-loop on D_00810040,
+  and `reload: PASS` after 120 frames of play following the game task's area
+  read (0022A650's r == 2), or a failure after 6000 frames.
   `EM_START_AT_DWELL=<n>` (0..14, comparison only; tools/guided_chain.py) makes the
   title hold n more idle ticks before LOAD GAME's CROSS (menu tick 15 + n), so
   every later frame comes n frames later and the loaded game's frame index

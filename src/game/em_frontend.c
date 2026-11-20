@@ -82,6 +82,7 @@ static struct {
     uint32_t options_serial; /* the title's OPTIONS (001AC070 state 6) */
     int load_test;         /* EM_STARTUP_TEST=loadgame: the boot title's LOAD GAME */
     int start_at;          /* EM_START_AT=<name> (em_start_at.h): the same LOAD GAME on a start-point card */
+    int reload;            /* EM_START_AT_RELOAD=<tick> (test aid): a death, the game over, LOAD GAME again */
     const char *capture_dir;
     const char *test;
     char error[512];
@@ -960,6 +961,27 @@ static struct {
     int handback;       /* EM_START_AT_TEST: the handback probe saw its button */
 } lt;
 
+/* EM_START_AT_RELOAD=<tick> (a test aid, never evidence: the port-side
+ * fail-stop finder of FINISH_LINE.md C01 / C02). With EM_START_AT=<name>
+ * (and not EM_START_AT_TEST): <tick> world frames after control in the
+ * loaded area the pending health damage +0x224 (its one storage
+ * g.pd_pend_hp) is set to 1000.0, as a hit's producer stores it; the
+ * original stage's 0021C440 then takes its generic arm (0021C350 floors the
+ * health, +4 = 2, +5 = 1: 0021E240's death), and the death, 001AD140's game
+ * over and 001ADF00's title follow on the original code. On that title the
+ * cursor is on LOAD GAME (001AC480 after a death); the fixture presses its
+ * CROSS and plays the card screen's slot-0 Yes policy (load_test_after_
+ * frame) on the same start-point card, then waits for the placement and
+ * control in the slot's area and quits 120 ticks later. Each step prints a
+ * "reload:" line; a step that never comes fails the run (exit 1). */
+static struct {
+    int stage;          /* 0 before the kill, 1 dying, 2 the title, 3 the second load */
+    int ticks, menu_ticks, crossed, tries;
+    uint32_t kill_tick;
+    int death_seen, gameover_seen;
+    int wall;           /* frames from the kill (every frame, the frame tail) */
+} rl;
+
 /* EM_START_AT_TEST's handback probe button (L3: no use in a first-level
  * area's play, and the run quits 60 ticks after control). */
 #define HANDBACK_PROBE EM_PAD_L3
@@ -1308,6 +1330,52 @@ static void options_test_after_frame(void)
     if (ot.step == 1 && ot.target == 6) ot.target = 7;
 }
 
+/* EM_START_AT_RELOAD's world-frame step (the loaded game's frames after
+ * control, lt.phase 6): the kill, then the death and the game over. */
+static void reload_world_tick(void)
+{
+    const EmPlayerLiveActor *a = player_states_actor();
+    const EmSceneState *sc = em_scene_state();
+    /* The kill waits for frames the player owns (0x70003B8D clear, +4 = 1):
+     * a scene's state 4 does not run 0021C440, so a hit stays pending until
+     * the scene ends; a hit that another reaction took first (a bug latch,
+     * D_0081083C) is repeated, 10 times at most. */
+    const int free_frame = a && sc->spad3B8D == 0 && em_live_u8(a, 4) == 1;
+    if (rl.stage == 1 && !rl.death_seen && free_frame && g.pd_pend_hp == 0.0f && sc->d810858 > 0.0f &&
+        rl.ticks >= 120 && rl.tries < 10) {
+        rl.stage = 0;
+        rl.ticks = (int)rl.kill_tick;
+    }
+    if (rl.stage == 0) {
+        if (!free_frame || (uint32_t)++rl.ticks < rl.kill_tick) return;
+        g.pd_pend_hp = 1000.0f;
+        rl.stage = 1;
+        rl.ticks = 0;
+        ++rl.tries;
+        printf("reload: pending damage 1000 at engine frame %u in area %02X %02X %02X at (%.3f,%.3f,%.3f), "
+               "health %.1f\n", em_frame_counter(), sc->d810700, sc->d810701, sc->d810702, g.pos[0], g.pos[1],
+               g.pos[2], sc->d810858);
+        return;
+    }
+    if (rl.stage != 1) return;
+    if (!rl.death_seen && a && em_live_u8(a, 4) == 2 && em_live_u8(a, 5) == 1) {
+        rl.death_seen = (int)em_frame_counter();
+        printf("reload: the death reaction (+4 2, +5 1) at engine frame %u, health %.1f\n", em_frame_counter(),
+               sc->d810858);
+    }
+    if (!rl.gameover_seen && load_test_task_byte(EM_SCENE_TASK_09) == 2 &&
+        load_test_task_byte(EM_SCENE_TASK_08) == 3) {
+        rl.gameover_seen = (int)em_frame_counter();
+        printf("reload: the game over (task +8 3, +9 2) at engine frame %u\n", em_frame_counter());
+    }
+    if (++rl.ticks % 500 == 0 && a)
+        printf("reload: %d frames after the kill: +0 %u +4 %u +5 %02X +1F0 %02X pending %.1f health %.1f "
+               "3B8D %u task +8 %u +9 %u +B %u\n", rl.ticks, em_live_u8(a, 0), em_live_u8(a, 4), em_live_u8(a, 5),
+               em_live_u8(a, 0x1F0), g.pd_pend_hp, sc->d810858, sc->spad3B8D, load_test_task_byte(EM_SCENE_TASK_08),
+               load_test_task_byte(EM_SCENE_TASK_09), load_test_task_byte(EM_SCENE_TASK_0B));
+    if (rl.ticks > 3000) fail("reload: no title within 3000 frames of the kill");
+}
+
 /* EM_START_AT without EM_START_AT_TEST: the run is the player's after the
  * handoff; the placement and control are only reported, and the frames are
  * paced again at control (or when it does not come). */
@@ -1376,8 +1444,90 @@ void em_frontend_start_at_after_frame(void)
     start_at_pad_stepped = 0;
 }
 
+/* EM_START_AT_MENU=quit|load (with EM_START_AT_RELOAD; a test aid): taps
+ * through the test buttons (ORed into the pad) counted on engine frames
+ * from control, frames no pad script steps (the options screen freezes the
+ * world): SELECT, Up to the Quit row (8) and its Yes, or Up three times to
+ * the Load row (6), CROSS, then the card screen's slot 0 and its Yes. */
+static const struct { int f; uint16_t buttons; } k_menu_quit[] = {
+    {100, EM_PAD_SELECT}, {160, EM_PAD_UP}, {200, EM_PAD_CROSS}, {250, EM_PAD_RIGHT}, {290, EM_PAD_CROSS}, {0, 0}};
+static const struct { int f; uint16_t buttons; } k_menu_load[] = {
+    {100, EM_PAD_SELECT}, {160, EM_PAD_UP}, {190, EM_PAD_UP}, {220, EM_PAD_UP}, {260, EM_PAD_CROSS}, {0, 0}};
+static struct { int on, load, t, next, card_seen, card_done, presses, played; } menu;
+
+/* The card screen of the options' Load row: the slot-0 Yes policy of
+ * load_test_after_frame on the card record D_00810040 (a press, then 20
+ * frames), until the screen's record leaves state 1. */
+static void menu_card(int t)
+{
+    const uint8_t *mc = em_scene_state()->d810040;
+    if (menu.card_done) return;
+    if (mc[0] == 1) menu.card_seen = 1;
+    if (!menu.card_seen) return;
+    if (mc[0] != 1) {
+        menu.card_done = 1;
+        printf("reload: the options' card screen ends at engine frame %u (card %u %u %u %u, result +16 %u) after "
+               "%d presses\n", em_frame_counter(), mc[0], mc[1], mc[2], mc[3], mc[0x16], menu.presses);
+        return;
+    }
+    if (t < menu.next || em_frame_transition()->substate != 0) return;
+    uint16_t b = 0;
+    if (mc[1] == 2 && mc[2] == 0) b = mc[0xA] > 0 ? EM_PAD_UP : EM_PAD_CROSS;
+    else if (mc[1] == 2 && mc[2] == 1 && mc[3] == 1) b = mc[9] == 0 ? EM_PAD_LEFT : EM_PAD_CROSS;
+    if (!b) return;
+    em_input_set_test_buttons(b);
+    menu.next = t + 20;
+    ++menu.presses;
+    printf("reload: card press %04X at engine frame %u (card %u %u %u %u yes %u cur %u)\n", b, em_frame_counter(),
+           mc[0], mc[1], mc[2], mc[3], mc[9], mc[0xA]);
+}
+
+static void menu_tick(void)
+{
+    if (!menu.on || lt.phase != 6 || rl.stage != 0) return;
+    const int t = menu.t++;
+    if (t != menu.next - 19) em_input_set_test_buttons(0);   /* a card press is held two frames */
+    if (menu.load && t > 300) menu_card(t);
+    if (menu.load && menu.card_done && load_test_task_byte(EM_SCENE_TASK_09) == 1 &&
+        load_test_task_byte(EM_SCENE_TASK_0B) == 1 && ++menu.played >= 120) {
+        const EmSceneState *sc = em_scene_state();
+        printf("reload: PASS (the options' Load row: slot 0 read, the area read, 120 frames of play in area %02X %02X "
+               "%02X at (%.2f,%.2f,%.2f), health %.1f)\n", sc->d810700, sc->d810701, sc->d810702, g.pos[0], g.pos[1],
+               g.pos[2], sc->d810858);
+        menu.on = 0;
+        em_frame_request_quit();
+        return;
+    }
+    if (menu.load && t > 6000) {
+        fail("reload: the options' Load row did not return to play within 6000 frames");
+        return;
+    }
+    if (t >= 250 && t % 100 == 0) {
+        const EmSceneState *sc = em_scene_state();
+        const uint8_t *mc = sc->d810040;
+        printf("reload: menu frame %d: task +8 %u +9 %u +B %u, card %u %u %u %u yes %u cur %u, area %02X %02X %02X, "
+               "busy %u at (%.2f,%.2f,%.2f)\n", t, load_test_task_byte(EM_SCENE_TASK_08),
+               load_test_task_byte(EM_SCENE_TASK_09), load_test_task_byte(EM_SCENE_TASK_0B), mc[0], mc[1], mc[2],
+               mc[3], mc[9], mc[0xA], sc->d810700, sc->d810701, sc->d810702, (unsigned)sc->d275BD8, g.pos[0],
+               g.pos[1], g.pos[2]);
+    }
+    for (int i = 0;; ++i) {
+        const int f = menu.load ? k_menu_load[i].f : k_menu_quit[i].f;
+        if (!f) break;
+        if (t == f || t == f + 1) {
+            em_input_set_test_buttons(menu.load ? k_menu_load[i].buttons : k_menu_quit[i].buttons);
+            if (t == f)
+                printf("reload: menu press %04X at engine frame %u (frame %d from control)\n",
+                       menu.load ? k_menu_load[i].buttons : k_menu_quit[i].buttons, em_frame_counter(), t);
+        }
+    }
+}
+
 void em_frontend_start_at_after_tasks(void)
 {
+    menu_tick();
+    if (f.reload && rl.stage >= 1 && rl.stage < 4 && ++rl.wall > 20000)
+        fail("reload: no loaded game's control within 20000 frames of the kill");
     if (!start_at_end_pending) return;
     start_at_end_pending = 0;
     if (!f.start_at || lt.phase != 6) return;
@@ -1420,6 +1570,7 @@ void em_frontend_load_test_before_frame(void)
                e5f ? e5f[1] : 0xEEu, sc->d810858, sc->d81085C, g.pd_infected);
         fflush(stdout);
     }
+    if (f.reload && lt.phase == 6) reload_world_tick();
     if (!load_drive() || f.failed || lt.phase < 3 || lt.phase > 5) return;
     const EmSceneState *sc = em_scene_state();
     const EmPlayerLiveActor *a = player_states_actor();
@@ -1459,8 +1610,11 @@ void em_frontend_load_test_before_frame(void)
                    load_test_f32(a->bytes + 0xA0), load_test_f32(a->bytes + 0xA4), load_test_f32(a->bytes + 0xA8),
                    load_test_f32(a->bytes + 0xC4), sc->d810858);
             if (report) load_test_block("control");
-            if (f.start_at) em_frame_set_unpaced(0);
-            if (f.start_at && !report) {
+            if (f.start_at && !f.reload) em_frame_set_unpaced(0);
+            if (f.reload && rl.stage == 3) {
+                printf("reload: control again in area %02X %02X %02X at engine frame %u, health %.1f\n",
+                       sc->d810700, sc->d810701, sc->d810702, lt.control_counter, sc->d810858);
+            } else if (f.start_at && !report) {
                 lt.phase = 6;
                 em_start_at_pad_control(lt.control_counter);
             }
@@ -1489,6 +1643,16 @@ void em_frontend_load_test_before_frame(void)
                            "D_00810E70: the driven pad is still installed)");
             return;
         }
+    }
+    if (lt.phase == 5 && f.reload && rl.stage == 3) {
+        if (++lt.ticks >= 120) {
+            lt.phase = 6;
+            rl.stage = 4;
+            printf("reload: PASS (death at engine frame %d, game over %d, the title, LOAD GAME into area %02X, "
+                   "120 ticks of play)\n", rl.death_seen, rl.gameover_seen, sc->d810700);
+            em_frame_request_quit();
+        }
+        return;
     }
     if (lt.phase == 5 && ++lt.ticks >= 60) {
         if (f.start_at && report && !lt.handback) {
@@ -1583,6 +1747,21 @@ static void startup_task(void)
         }
         if (options_test() && ot.phase == 0 && f.menu_ticks == 15) input.held = input.pressed = EM_PAD_CROSS;
     }
+    if (f.reload && rl.stage == 2 && f.reinstalled && em_startup_view(&f.flow, &input).interactive) {
+        /* After a death 001AC480 opens the menu on its second entry, LOAD
+         * GAME: its CROSS at the fixture's menu tick 15. */
+        input.held = input.pressed = 0;
+        if (++rl.menu_ticks == 15) {
+            if (em_startup_view(&f.flow, &input).cursor != 1) {
+                fail("reload: the title after a death does not open on LOAD GAME");
+            } else {
+                input.held = input.pressed = EM_PAD_CROSS;
+                rl.crossed = 1;
+                rl.stage = 3;
+                printf("reload: LOAD GAME's CROSS at engine frame %u\n", em_frame_counter());
+            }
+        }
+    }
     em_startup_tick(&f.flow, &input);
     EmStartupView view = em_startup_view(&f.flow, &input);
     f.seen_screens |= 1u << view.screen;
@@ -1665,6 +1844,14 @@ int em_frontend_install_001AC070(void)
     if (!boot_resources()) return -1;
     em_startup_reinstall_001AC070(&f.flow);
     f.reinstalled = 1;
+    if (f.reload && rl.stage <= 1) {
+        /* After the kill's death, or a game over the pad chose (the
+         * options' Quit, Yes: 0022B420's r == 3 runs 001AD140). */
+        rl.stage = 2;
+        rl.ticks = rl.menu_ticks = rl.crossed = 0;
+        memset(&lt, 0, sizeof lt);
+        printf("reload: the title after the game over at engine frame %u\n", em_frame_counter());
+    }
     f.texture_screen = -1;
     f.previous_screen = -1;
     f.attract_serial = 0;
@@ -1742,6 +1929,16 @@ void em_frontend_install(void)
         em_memcard_set_root(rw && rw[0] ? rw : em_start_at_card_root());
         em_memcard_set_read_only(!(rw && rw[0]));
         em_frame_set_unpaced(1);
+        const char *reload = getenv("EM_START_AT_RELOAD");
+        if (reload && reload[0] && !em_start_at_report()) {
+            f.reload = 1;
+            rl.kill_tick = (uint32_t)strtoul(reload, NULL, 10);
+            const char *m = getenv("EM_START_AT_MENU");
+            if (m && (strcmp(m, "quit") == 0 || strcmp(m, "load") == 0)) {
+                menu.on = 1;
+                menu.load = strcmp(m, "load") == 0;
+            }
+        }
     }
     const char *wait = f.test ? getenv("EM_STARTUP_MENU_WAIT") : NULL;
     f.menu_wait = wait ? (unsigned)strtoul(wait, NULL, 10) : 0;

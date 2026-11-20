@@ -1644,6 +1644,10 @@ static int tick_opening(EmActor *actor, Node *node, const EmArea11World *world)
     EmArea11Opening op = {actor->status, actor->u04[0], actor->u04[1], actor->flags2};
     const uint8_t before = op.b05;
     uint32_t at = 0;
+    /* A loaded game's opening (the clear save's New Game+): the timeline's
+     * data before the script's first 0022EC30 (em_opening_runtime.h). */
+    if (op.b04 == 1 && op.b05 == 0)
+        em_opening_runtime_begin_loaded();
     if (em_area11_opening_tick(&op, &w, &at) < 0)
         return em_scene_faulted(s_scene) ? -1
                                          : fault(at, EM_SCENE_FAULT_WORKER_FAILED, "00823E80: a callee faulted");

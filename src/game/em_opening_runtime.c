@@ -34,16 +34,27 @@ void em_opening_runtime_request(void)
     s.failed = 0;
 }
 
+void em_opening_runtime_begin_loaded(void)
+{
+    if (s.requested && !s.finished) return;
+    em_opening_runtime_request();
+    s.ready = 0;
+    em_cinematic_camera_free(&s.camera);
+    em_opening_runtime_scene_ready();
+}
+
 void em_opening_runtime_scene_ready(void)
 {
     if (!s.requested || s.ready || s.failed) return;
     char path[1024];
-    snprintf(path, sizeof path, "%s/opening_camera.emcc", g.scene_dir);
+    /* The opening's data are AREA11's (the scene New Game loads): the
+     * original holds bank 0x98 and D_0026AE00 whatever entered AREA11. */
+    snprintf(path, sizeof path, "%s/opening_camera.emcc", AREA11_SCENE_DIR);
     if (em_cinematic_camera_load(&s.camera, path) != 0) {
         fail("original bank 0x98 camera track");
         return;
     }
-    snprintf(path, sizeof path, "%s/opening.emfx", g.scene_dir);
+    snprintf(path, sizeof path, "%s/opening.emfx", AREA11_SCENE_DIR);
     if (em_cinematic_events_load(&s.events, s.event_words, EVENT_WORDS, EM_CINEMATIC_OPENING_EVENTS, path) != 0) {
         fail("original D_0026AE00 event table (opening.emfx)");
         return;

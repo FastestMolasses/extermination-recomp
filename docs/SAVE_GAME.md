@@ -21,7 +21,7 @@ instruction of the original is reproduced here.
 | The progress block as one storage | D_00810700..D_00810D3F, which 00228B60 reads into and a save's Write reads (section 6.1) | every byte one storage (em_scene_state.h; save2 round 2); 001AF2C0's effect on all 0x640 bytes | test-continue-reset-reference, test-options-card-live |
 | LOAD GAME after the read: the title | 001AC070 state 5's r == 2 (001AF150, D_00275BE0 = 1), state 4's 001AB790(001ACEC0); 001ACEC0 state 0 / 2, 001ADF50 on the block's area, 0x1AE040 state 0's 001B07C0(0) from the load pose, 001B0460's clear (section 6.3) | wired (save2 round 3): the title's LOAD GAME after a death enters the slot's area | the side run dmg_load_game (`make test-level-smoke-damage`) |
 | LOAD GAME on the boot's title | the same 001AC070 states 2 / 5 / 4 and 00225AC0(0) before any game (section 6.4) | wired (save2 round 5): the card screen on the boot title's own binding (the GS memory cleared, module 0x2A's upload applied), then the loaded game's handoff em_game_install_loaded_001AC070 into the slot's area | `make test-title-load-game` |
-| LOAD GAME after the read: the options | 0022A650's r == 2 (001AEBA0, 001AF150, 001D2610, D_00275BE0 = 1, the game task to 3 / 5) | bound (2026-10-28): 001D2610 is the render context's em_rcl_001D2610 (w_001D2610); the game task then runs the area read of the title's load (section 6.3). Not run end to end (no side run loads from the options) | test-scene-frame-reference (the r == 2 arm), test-render-context-live-reference (em_rcl_001D2610) |
+| LOAD GAME after the read: the options | 0022A650's r == 2 (001AEBA0, 001AF150, 001D2610, D_00275BE0 = 1, the game task to 3 / 5) | bound (2026-10-28): 001D2610 is the render context's em_rcl_001D2610 (w_001D2610); the game task then runs the area read of the title's load (section 6.3). Run end to end since lane FIN-A (2026-11-20, the finder `EM_START_AT_MENU=load`, section 6.6): no fault in 16 areas; no original capture of it yet (FINISH_LINE.md K9) | test-scene-frame-reference (the r == 2 arm), test-render-context-live-reference (em_rcl_001D2610) |
 | The boot's card check | 0022A460 and its tree (00229770, 00229C00, 00229A70, 00229A00, 00229960, the no-card screen 00229C90, the full-card screen 0022A020), from 001AB9D0 state 3 | not translated: em_frontend's native_storage_ready (em_memcard_boot_check) stands in; the host card is always present, formatted and roomy, on which the original's check ends with no screen (ledger status boundary; the no-card and full-card screens are unreachable on the host card) | docs/WHOLE_GAME_LEDGER.md section 2 (from the byte-matched C; no original run of 0022A460 yet) |
 | The host card | em_memcard (since save2 round 6 also read-only, for EM_START_AT): GetInfo (the type, the format word 1 and the free count), Sync, and the file commands Open 00114360, Mkdir 00114448, Close 00114480, Write 00114708, Read 00114630, GetDir 00114AC0 (section 5) | answered at host speed on data/memcard/slotN; the options binding routes all nine, Format 00114D18 among them, through em_memcard_call | test-memcard-host, test-options-card-live |
 | The fresh card | a card the fork's sessions create unformatted, on which the game's Format fails (section 6.2) | EM_TEST_CARD_FRESH, test input only: the takes played on those cards replay through the same screens | tools/watch_takes.py, test-memcard-host, test-options-card-live |
@@ -885,6 +885,37 @@ equal, 8 saves; --check test1 17,212 ticks on the recording, 100.0%. Mutants, ea
 failing: 001AF2C0's C74 store dropped and block_copy one byte short
 (test-options-card-live), Format's busy count 100 and its port left at type 2
 (test-memcard-host).
+
+### 6.6 Lane FIN-A's fail-stop finder (2026-11-20)
+
+FINISH_LINE.md C01, C02, L04 and R01 ran on the port headless from the
+start-point and guided cards (docs/STARTUP.md `EM_START_AT_RELOAD`,
+`EM_START_AT_MENU`; test aids, never evidence: a forced pending damage of
+1000 and scripted presses). What each run does: the death (0021C440's
+generic arm), 001AD140's game over, 001ADF00's title, LOAD GAME's CROSS and
+the slot-0 Yes, the loaded area's control and 120 ticks; the options' Quit
+(Yes) to the same title and load; the options' Load row (slot 0, Yes) to the
+game task's area read and 120 frames of play. Two faults were found and fixed:
+
+- **A death on a slide right after a load** (AREA18, card g42, whose arrival
+  slides): the slide 0016C6A0's 00224B80 state 0xB calls 0021D490, whose
+  adapter (em_player_reaction.c helper_binding) required the reaction scene's
+  D_008106F1 view before refreshing the view that binds it; no state-2
+  reaction had run since the load, so it faulted. The view is now refreshed
+  first.
+- **LOAD GAME of the clear save (New Game+)**: the save is AREA11 entry 0
+  with the load pose (0, 0, 0); its load runs 001ACEC0 state 2 and the area
+  read, and AREA11's controller 00823E80 plays the opening's script, whose
+  0022EC30 needs bank 0x98's clip 0 and D_0026AE00's window: the port loaded
+  them only on New Game's request (em_opening_runtime), so the script host
+  faulted at 0022EC30. The controller's start (+4 = 1, +5 = 0) now requests
+  the opening and loads its data when no New Game did
+  (em_opening_runtime_begin_loaded). The opening then completes and control
+  comes at New Game's first-control place (250.8, 229.9, 209.0), yaw 0.61087.
+
+Not covered by the finder: saving at a terminal beyond the first level
+(C03, needs a walk to each terminal), and any comparison with the original
+(the captures K1, K2, K9, K11).
 
 ## 7. Start-point saves (round 6)
 

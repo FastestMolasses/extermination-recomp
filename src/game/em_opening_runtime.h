@@ -29,6 +29,11 @@ void em_opening_runtime_request(void);
 /* Called after New Game's scene and ordinary player resources load: the
  * camera track and the event table. */
 void em_opening_runtime_scene_ready(void);
+/* The controller 00823E80 starts its script (+0x04 = 1, +0x05 = 0) in a
+ * game no New Game requested: a LOAD GAME into AREA11's opening, the clear
+ * save's New Game+ (FINISH_LINE.md R01). The request and the timeline's
+ * data as New Game's; nothing while an opening is already requested. */
+void em_opening_runtime_begin_loaded(void);
 /* The controller 00823E80's state 1 ran its completion (+0x05 = 2): the
  * opening is no longer busy. */
 void em_opening_runtime_complete(void);
