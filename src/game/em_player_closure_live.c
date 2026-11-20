@@ -3522,6 +3522,10 @@ int em_player_closure_live_0015C750(uint32_t d8106C8, int (*table16)(void *, uin
         }
         return -1;
     }
+    /* +0x234 = 0 on the record: the port's g.pd_infected follows it (a
+     * status page's 0015C700 caller re-publishes the record's vitals from
+     * g before the next stage runs; c04_cure_latched row 3245). */
+    player_states_vitals_latch_sync();
     return 0;
 }
 

@@ -1010,6 +1010,17 @@ static void vitals_load(void)
 
 void player_states_vitals_publish(void) { vitals_load(); }
 
+/* An owner outside the stage changed the record's latches (0015C750 clears
+ * +0x234, 0015C700 the +0x235 bit 0): the port's mirrors follow the record,
+ * so a later vitals_load (a status page's 0015C700 caller) or a reader of
+ * g.pd_infected (the pages' D_008104E4, the music's infected cue) does not
+ * re-state the old latch. The original has the one record. */
+void player_states_vitals_latch_sync(void)
+{
+    g.pd_infected = em_live_u8(&live.a, 0x234);
+    g.pd_low = em_live_u8(&live.a, 0x235) & 1;
+}
+
 static void vitals_store(void)
 {
     em_scene_state()->d810858 = em_live_f32(&live.a, 0x220);

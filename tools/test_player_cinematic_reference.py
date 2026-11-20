@@ -42,6 +42,8 @@ static unsigned face_ticks, routine_calls, end_calls;
 static int (*end_extra)(void);
 const EmTransitionFade *em_frame_transition(void) { return &fade; }
 void em_frame_request_quit(void) { abort(); }
+/* em_player.c's mirrors of the record's latches (g.pd_infected / g.pd_low): not in this bridge. */
+void player_states_vitals_latch_sync(void) {}
 PLACEMENT_FUNCTION
 /* The live stage's composition (em_player_stage_live.c): the stage host's
  * callees on the record pose, 00183090 (em_player_stage_commit), the
