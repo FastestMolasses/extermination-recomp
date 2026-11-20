@@ -114,6 +114,11 @@ def main(argv):
     t0 = time.time()
     with session.ForkSession(Path(start['state_abs']), log_dir=out / 'logs', renderer=a.renderer, mtvu=False,
                              upstream_blocks=blocks == 'upstream', align=False,
+                             # [Pad1] bound to nothing (decomp FULL_RUN_PLAN GUIDED-38): the
+                             # timeline is the controller's only writer, so no host-side
+                             # bind can release a held key for a tick
+                             ini_overrides={'InputSources': {'Keyboard': 'false', 'SDL': 'false', 'Mouse': 'false'},
+                                            'Pad1': {k: '' for k in rgr.PAD1_BINDS}},
                              label='capture_sound_original') as s:
         c = s._client
         got0 = c.call('hash_regions', regions=['ee_ram', 'ee_scratch', 'vu0_data', 'vu1_data', 'iop_ram'])['regions']

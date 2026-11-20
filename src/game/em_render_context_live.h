@@ -363,6 +363,15 @@ int em_rcl_001D6B10(int32_t chan, int32_t a1, int32_t a2, int32_t a3, uint32_t *
  * depth-of-field pass, the ramp lists). Taken once: a second call before
  * the next kick returns -1, as it does before any kick. 0, or -1. */
 int em_rcl_page(uint32_t *start, uint32_t passes[EM_CHAIN_PAGE_PASSES_MAX], uint32_t *pass_count);
+/* A CALL target another module inserted into the page this frame that
+ * carries its own draw environment and REFs the frame's back (the AREA16
+ * water grid's 001DB480 chain: 001D6B10's render-to-texture environment,
+ * 001006D8's FRAME_1 / ZBUF_1 / XYOFFSET_1 / SCISSOR_1, then the GS block's
+ * draw environment): kept with the slot-0xFFF targets, so the page consumer
+ * draws it as a pass (its environment its own) with the GS model and the GPU
+ * renderer walks over it. 0, or -1 (more than EM_CHAIN_PAGE_PASSES_MAX in a
+ * frame: a fault). */
+int em_rcl_page_pass(uint32_t address);
 /* The CALL target 001E0D70 appended (id 0xFFC000: the weather's channel-3
  * list, context +0x2520) in the frame of the page em_rcl_page last handed
  * out; 0 when it appended none. */

@@ -218,14 +218,22 @@ comparison and each first visible in every area (the first level included):
    starts at the New Game's registry load. Normalised (section 2).
 6. **00116DB8's swap** of the bank pair's volume with the track's +0x6C is
    not modelled; nothing compared reads them.
-7. **The sound dump faults the run in AREA16.** With `EM_SOUND_DUMP` on,
-   the port stops at g60 row ~1584 (counter ~525336) with "chain page: GIF
-   packet fault at 006673BC", in the continuous run and in chain g16 alike;
-   without the dump chain g16 plays g59..g68 on the row. The serial and the
-   exchanges already differ from 525284. An observer effect of the dump
-   (comparison-only code) or a real difference the dump's run order
-   exposes: not traced. It keeps g60 and every later window of the
-   continuous run (the credits included) from being compared.
+7. **The sound dump faulted the run in AREA16 (fixed, lane PORT-BUGS,
+   2026-11-19).** Not the dump's code: `EM_SOUND_DUMP` names "DUMP", so
+   `em_norender` refuses the no-render switch (em_norender.h) and the run
+   draws the picture, which the chains' runs (EM_NO_RENDER=1) never do. With
+   drawing on, the first AREA16 world frame (g60 row ~1584, script frame
+   3338 of chain g16) walked the AREA16 water grid's chain (001DB480's
+   001CAAC0 insertion) as plain page data and refused its A+D FRAME_1 (GIF
+   fault at 006673BC, register 0x4C): 001D6B10 -> 001D6930 -> 001D6E60
+   writes 001006D8's draw environment (FRAME_1 into a texture page: the
+   ripple texture) and the chain REFs the frame's draw environment back, the
+   shape of a slot-0xFFF pass. The chain is now kept as a pass
+   (`em_rcl_page_pass`) and drawn in pass mode; the window dumps (179 ticks).
+   Every player with the picture on would have hit it. Its comparison with
+   the original window is not clean (b70 / c30 / voices / serial from the
+   load's first exchange: a card-start chain's history, section 2), not
+   followed here.
 8. **0x7E6 and 0x411 are not the tick phase.** With the capture's tick
    (and the sweep of item 2: -48..+48 half-lines) AREA18's 0x7E6 is still
    reset one exchange late and the key-on at 420286 still finds no voice

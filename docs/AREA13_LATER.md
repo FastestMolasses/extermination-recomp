@@ -115,3 +115,10 @@ needs D_0081050C == 3 and was not reached.
   explained; the rest of what is known stays as above. The grid, floor and ripple
   programs' ERLENG keep the fail-stop, so such a fault still names the program's
   page (the fault line's address) if it comes back.
+  Lane PORT-BUGS (2026-11-19): the 2026-10-31 runs drew the picture (EM_NO_RENDER came
+  on 2026-11-16), and every comparison run now skips the picture, so a fault of this
+  kind can only show in a run that draws (the AREA16 water chain's FRAME_1 fault was
+  one: SOUND_SECOND_HALF.md 5.7). Tried again with drawing on
+  (`EM_MID_ROUTE_RENDER=1`, a13c_01 with its path edit removed): door [17] missed
+  (end D_00810702 4, the recording's 9), the pad played to its end, no fault. Not
+  reproduced; the cause is still not known.

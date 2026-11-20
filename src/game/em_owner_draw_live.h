@@ -134,7 +134,9 @@ int em_owner_draw_live_001CAAC0_packet(const uint32_t position[4], uint32_t star
  * (the AREA16 water grid's 001DB480: CNT packets of GIF DIRECT strips
  * ending in RET): only the original's depth insertion into the page
  * (em_anim_rest_001CAAC0 through the context's 001CB760); the page consumer
- * walks the chain itself (em_chain_page: CNT, VIF DIRECT, GIF PACKED). */
+ * walks the chain itself (em_chain_page: CNT, VIF DIRECT, GIF PACKED), as a
+ * pass (em_rcl_page_pass): the chain renders the ripple texture with its own
+ * draw environment (FRAME_1 into a texture page) and REFs the frame's back. */
 int em_owner_draw_live_001CAAC0_chain(const uint32_t position[4], uint32_t start);
 
 /* A draw method of 0x26E310 that builds its own object unit on channel 3:

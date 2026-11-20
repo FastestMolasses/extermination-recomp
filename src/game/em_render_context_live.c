@@ -481,6 +481,14 @@ static int f_001CB760(void *ctx, uint32_t table, int32_t id, uint32_t address)
     if (r == 0 && id == 0xFFC000) R.frame_weather = address & 0x0FFFFFFFu;
     return r;
 }
+int em_rcl_page_pass(uint32_t address)
+{
+    if (!R.loaded || R.fault) return -1;
+    if (R.frame_passes >= EM_CHAIN_PAGE_PASSES_MAX)
+        return fail(0x001CAAC0u, "more own-environment CALLs in one frame than the page consumer takes");
+    R.frame_pass[R.frame_passes++] = address & 0x0FFFFFFFu;
+    return 0;
+}
 static int f_001CB8A0(void *ctx, uint32_t a0, int32_t a1, uint32_t a2, uint32_t a3)
 {
     (void)ctx;

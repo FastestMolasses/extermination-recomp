@@ -124,8 +124,19 @@ Callers:
 - 001860A0, a round on surface 0x5B, calls it at the hit point, a scratch vector
   the area view does not hold: `em_aim_fire_runtime` hands the three words to
   `em_scene_bindings_water_ripple` (`em_area01_flame_services_ripple`). With no
-  area host (AREA11, where D_00275C20 is 0 and the original would read four records
-  from low memory) the call stays a fault.
+  area host (AREA11) the call stays a fault, and so does a read of the records
+  at address 0 in any area: 001E7780 zeroes D_00275C20 at every area load and
+  only the AREA00, 01, 04, 06 and 19 inits set it again, so elsewhere the
+  original would read the EE kernel's memory. Neither is reachable (lane
+  PORT-BUGS, 2026-11-19, `tools/water_surface_census.py`): every water surface
+  a caller can stand on or hit is a grid node of attribute 0x5B (exported
+  grids: AREA00, 01, 04, 06, 21) or a placement of kind 0x5B (AREA16 sub 0,
+  AREA19 sub 0), and AREA16 / AREA21 are the two area bytes 001E8B90 returns
+  on before reading D_00275C20. AREA11's grid has attributes 0x5A, 0x5D and
+  0x78 only, it has no static cell and its placements have no kind of 0x5A or
+  more, so 0019DF10 and 001A2AE0 can never hand 001860A0 a 0x5B record there.
+  Not covered: grids the port has not exported (AREA00 sub 1, AREA07 / AREA08
+  sub 1) and a class-4 actor whose +0x54 code sets to 0x5B at run time.
 - 0015A2C0 calls 001E9E60.
 - The handlers are D_00255434 entries that 001EA240 calls.
 
