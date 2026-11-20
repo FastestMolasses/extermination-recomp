@@ -514,7 +514,9 @@ as measurements.
    (001B7700: D_008106CF = record +0x14 + 0x80). No op 0x11 record exists in
    AREA02.BIN (a full scan of the overlay for op words 0x11) nor in the
    boot ELF's script windows (AREA00.BIN has one, the switch's sub-1
-   request, and AREA04.BIN one, neither run in area 2). So in play the
+   request; the AREA04.BIN match is not a script record: the walk of every
+   module's script chains finds only AREA00's, lane SLOTS 2026-11-20,
+   FINISH_LINE section 19). So in play the
    duct always leads to sub 0 and sub 2 stays unloaded; a save could only
    carry the bit if play had set it. No capture loads sub 2
    (export_area02_common: SUBS = (0, 1)).

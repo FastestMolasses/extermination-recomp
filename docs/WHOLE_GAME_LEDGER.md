@@ -388,3 +388,16 @@ background's scroll phase (the port reaches each picture 2 to 9
 host-speed load differences: L0 x 217 against 216 at p0 ... 76.5 against
 73 at the menu, where the original's layer-1 pulse has already re-armed)
 and the GPU overlay's filtering of the glyphs and sprites.
+
+## 7. Lane SLOTS (2026-11-20): worker slots no host fills
+
+`tools/unfilled_slots.py` (FINISH_LINE L14, section 19) lists the worker slots
+the translations read that no host fills. Two of their addresses had no other
+port code and were counted "bound" only because their call sites name the
+address (the decomp census now blanks a constant on a line naming such an
+empty slot). Both are unreachable in the shipped game: `unreachable` (class D).
+
+| Runtime | Region | Bytes | Group | Status | Port owner | Evidence |
+|---|---|---:|---|---|---|---|
+| 0x001FEFE0 | boot | 72 | stream_cd | unreachable | none (em_scene_frame.c state 6 calls the empty slot `w_001FEFE0`: a fail-stop) | 0x1AE040 state 6 calls it only when D_008106CE != 2 (else 001FF030, bound). D_008106CE's only writer is script op 0x11 (001B7700): modes 0 / 1 store 1, mode 2 stores 2. Every script chain of the boot ELF and the 19 overlays (decomp `route_census.py` `_wg_scripts`) holds one op 0x11 record, AREA00 0x82A600 (script 0x82A540, AREA00's switch), mode 2. Never executed in the 81 recordings |
+| 0x00200360 | boot | 928 | save_memcard | unreachable | none (em_status_scene_original 001FF0D0 state 2 reads the empty slot `w_00200360`: a fail-stop) | 001FF0D0 runs it at state 2 (+8 == 2); only 001FF080(2, 0) requests state 2, and only 001FEFE0 calls that (above); 001FF830 / 001FFCD0 store only 0x63 to +8; no port caller requests state 2. Never executed in the 81 recordings |
