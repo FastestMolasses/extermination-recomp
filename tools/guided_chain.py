@@ -166,14 +166,19 @@ SCENE_WAIT_AT_START = {'g20'}
 RESTORE_AT_TAKES = {'g18': ('g42_area18_area14',)}
 
 
-def load(route, takes):
+def load(route, takes, branch=None):
     """The takes' traces stitched on their counters: (rows, inputs, starts).
     rows[f] is the chain's frame f (each row tagged with its take and local
-    frame); starts[k] the chain frame of take k's row 0."""
+    frame); starts[k] the chain frame of take k's row 0. branch: a trace.json
+    that replaces the last take's (lane HEAVY: tools/heavy_capture.py, the take
+    replayed on the original to a tick, then another pad)."""
     rows, inputs, starts = [], [], []
     base = None
     for k, take in enumerate(takes):
-        t = json.loads((refs.capture(take_route(route, take)) / take / 'trace.json').read_text())
+        path = refs.capture(take_route(route, take)) / take / 'trace.json'
+        if branch is not None and k == len(takes) - 1:
+            path = branch
+        t = json.loads(path.read_text())
         assert not t.get('teleports') and len(t['rows']) == t['frames'] + 1, take
         if base is None:
             base = t['first_counter']
@@ -451,6 +456,10 @@ def main(argv):
     parser.add_argument('--name', help='the output folder under build/guided_chain (default: the chain\'s name; '
                         'a test\'s own run, e.g. tools/test_far_light_readback_reference.py)')
     parser.add_argument('--compare-only', action='store_true', help='compare the last run\'s trace again')
+    parser.add_argument('--branch', metavar='JOB',
+                        help='lane HEAVY: the last take (--until) is replaced by tools/heavy_capture.py JOB\'s '
+                        'original capture (the take replayed to a tick, then the job\'s pad); output '
+                        'build/guided_chain/heavy_JOB/ and the trace lists the job\'s kinds')
     parser.add_argument('--no-drive-replay', dest='drive_replay', action='store_false',
                         help='play with the drive model instead of the original\'s recorded per-read drive timing '
                         '(tools/record_drive_replay_guided.py tables, EM_PS2_DRIVE_REPLAY with EM_START_AT_COUNTER0; '
@@ -503,10 +512,21 @@ def main(argv):
         takes = takes[:cut[0] + 1]
     if not mrb.BIN.exists():
         sys.exit(f'{mrb.BIN} is missing (make all)')
+    branch = None
+    if args.branch:
+        heavy = refs.DECOMP / 'build/fork_refs/heavy' / args.branch     # tools/heavy_capture.py's capture
+        job = json.loads((heavy / 'capture.json').read_text())['spec']
+        if takes[-1] != job['take']:
+            sys.exit(f'guided_chain: --branch {args.branch} replaces {job["take"]}: give --until {job["take"]}')
+        branch = heavy / 'trace.json'
+        args.name = args.name or f'heavy_{args.branch}'
+        args.kinds = args.kinds or ','.join(filter(None, [KINDS.get(args.chain), job['kinds']]))
+        if job.get('span'):
+            args.set.append(f"EM_START_AT_TRACE_SPAN={job['span'][0]:x}:{job['span'][1]:x}")
     name = args.name or args.chain
     out = OUT / name
     out.mkdir(parents=True, exist_ok=True)
-    rows, inputs, starts = load(route, takes)
+    rows, inputs, starts = load(route, takes, branch)
     steer = None
     if args.steer == '*':
         steer = True
@@ -516,6 +536,13 @@ def main(argv):
             sys.exit(f'guided_chain: no take {args.steer!r} in the chain')
         steer = starts[k[0] + 1] if k[0] + 1 < len(starts) else True
     files = write_inputs(out, rows, inputs, starts)
+    if branch is not None:
+        # after the branch the port draws its own rand() (no feed): its stream is compared, not given
+        cut = starts[-1] + job['at']
+        files[1].write_text(''.join(f'{r["f"]} {r["rand"]}\n' for r in rows if r['f'] <= cut))
+        (out / 'branch.json').write_text(json.dumps(dict(job=args.branch, take=takes[-1], start=starts[-1], cut=cut)) + '\n')
+        print(f'branch {args.branch}: chain frame {cut} on ({takes[-1]} row {cut - starts[-1]}); no rand feed after it',
+              flush=True)
     print(f'{args.chain}: card {card}, {" -> ".join(takes)}: {len(rows)} frames; load anchors '
           f'{files[5]}', flush=True)
     if not args.compare_only:
