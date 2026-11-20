@@ -22,8 +22,14 @@ Policies:
   (+4 1, within `range` units); with `square` the fitted LOWER unit's sub-weapon is selected first
   (R1 + SQUARE held 30 ticks each time R1 is drawn: the shotgun, CA6 1 -> sub 3, on the guided cards).
 
+- 'approach' (lane CREATURES2): walk to the nearest record, or to its local point (`side`, `front`) on its
+  heading +0xC4, and stand; `mash` presses CROSS / CIRCLE every 3 ticks while the player is held (+5 0xD).
+- 'route' (lane CREATURES2): a list of steps (go / face / press / idle / control / gountil / spawn; the
+  Route class's docstring).
+
 Tables as find_capture.py ('fa' and 'cr', with the records' span when the job names one). Output decomp
-build/fork_refs/creatures/<job>/ (kept forever; disc-derived: never committed); CREATURES_SCOUT=<dir>
+build/fork_refs/creatures/<job>/ (lane CREATURES2's jobs, dir 'creatures2': build/fork_refs/creatures2/<job>/;
+kept forever; disc-derived: never committed); CREATURES_SCOUT=<dir>
 writes a scouting run there instead (scratch), CREATURES_PLAY=<n> shortens it.
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
@@ -41,6 +47,7 @@ import flyer_capture as fl  # noqa: E402
 rgr, rop = fa2.rgr, fa2.rop
 DECOMP = fa2.DECOMP
 OUT = DECOMP / 'build/fork_refs/creatures'
+OUT2 = DECOMP / 'build/fork_refs/creatures2'   # lane CREATURES2's jobs (dir 'creatures2')
 POOL, REC = fc.POOL, fc.REC
 P = 0x8102B0
 R1, CIRCLE, SQUARE = 0x0800, 0x2000, 0x8000
@@ -67,6 +74,48 @@ JOBS = {
     'c_a19c02_focus': dict(dir='creatures', card='a19c_02', pad='policy', policy='focus', play=9000,
                            records=(25, 26, 27), kinds='1383c0', span=(0x1F0, 0x80), delay=3, wait=100,
                            shift=0),
+    # lane CREATURES2, C10 / L03: AREA19 sub 1 (card a19d_01, the hall), the large creatures 0012E3A0 [12] /
+    # [13] (+0xD 1: bit 1 clear, so 00133640 may start the grab 00130AB0, state 7, within 24 units in its
+    # 45-degree front cone): stand at its local point (side 1.5, front 9), inside the grab's reach quad
+    # 0x244F90. Scouting only (FINISH_LINE section 27): every wind-up missed (bug bites, the sight probes)
+    'c2_a19d01_front': dict(dir='creatures2', card='a19d_01', pad='policy', policy='approach', play=6000,
+                            records=(12, 13), kinds='12e3a0', span=(0x1F0, 0x80), stop=2.0, front=9.0,
+                            side=1.5, wait=20, delay=3, shift=1),
+    # AREA08 (card a08_00, health 100), the large creatures [13] / [14] (+0xD 0: no spit, the grab open),
+    # standing in the reach quad: two grabs (kind 0: 0021FB40, the throw +5 0xF 002202C0), the death
+    'c2_a0800_grab': dict(dir='creatures2', card='a08_00', pad='policy', policy='approach', play=4000,
+                           records=(13, 14), kinds='12e3a0', span=(0x1F0, 0x80), stop=2.0, front=9.0,
+                           side=1.5, wait=20, delay=3, shift=0),
+    # the same, mashing CROSS / CIRCLE while held (the shake count 001754E0 frees: 00130AB0's step 3 sees
+    # D_008106BD 1, the throw 0021FED0 +5 0xE)
+    'c2_a0800_mash': dict(dir='creatures2', card='a08_00', pad='policy', policy='approach', play=4000,
+                          records=(13, 14), kinds='12e3a0', span=(0x1F0, 0x80), stop=2.0, front=9.0,
+                          side=1.5, mash=True, wait=20, delay=3, shift=0),
+    # C10: the first boss (AREA04, card 'boss': the save beside the hall; the shotgun branch's start). The
+    # walk of a04b_g2_reader's path up the conveyor to the reader [50], Use (Cross facing +x), its script,
+    # the creature 0012E3A0 (+0xD 3) spawns at the lift; then down the conveyor below y 47, where it
+    # stands in state 9 (00131510), and back up onto the balcony
+    'c2_boss_conveyor': dict(dir='creatures2', card='boss', pad='policy', policy='route', play=6000,
+                             kind=0x0012E3A0, records=(163,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='12e3a0',
+                             route=[('go', 440.0, 150.1, 2.0), ('go', 431.1, 162.9, 2.0), ('go', 421.5, 175.7, 2.0),
+                                    ('go', 412.7, 188.7, 2.0), ('go', 402.5, 201.1, 2.0), ('go', 393.9, 214.6, 2.0),
+                                    ('go', 391.7, 229.5, 2.0), ('go', 395.3, 245.1, 2.0), ('go', 399.2, 259.6, 2.0),
+                                    ('go', 430.2, 260.8, 2.0), ('go', 478.0, 259.5, 2.0), ('go', 509.7, 261.5, 2.0),
+                                    ('go', 539.1, 272.6, 2.0), ('go', 548.9, 285.2, 1.5), ('go', 555.5, 283.1, 0.8),
+                                    ('face', 91.7), ('idle', 4), ('press', 0x4000, 3), ('spawn', 2400),
+                                    ('control',), ('idle', 120), ('go', 539.1, 272.6, 2.0),
+                                    ('go', 509.7, 261.5, 2.0), ('go', 478.0, 259.5, 2.0), ('go', 446.2, 260.2, 2.0),
+                                    ('idle', 600), ('go', 478.0, 259.5, 2.0), ('go', 509.7, 261.5, 2.0),
+                                    ('idle', 600)]),
+    # C11: the Section A boss 0014D260 (AREA00 sub 2, card k01_02, [91], 1200 HP, waiting in its state 4
+    # until D_00810803 is 2): walk toward it until the arena's script sets the byte, back away beyond 25
+    # units (0014D5F0 then rolls state 1 0014D7C0 or 2 0014DC30 when its 180-tick timer +0x50 ends)
+    'c2_k0102_sectiona': dict(dir='creatures2', card='k01_02', pad='policy', policy='route', play=3000,
+                              kind=0x0014D260, records=(91,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0,
+                              kinds='14d260',
+                              route=[('go', -13.0, -1606.0, 1.0), ('face', -90.0), ('press', 0x4000, 4),
+                                     ('idle', 90), ('gountil', -54.0, -1600.0, 0x00810803, 2), ('control',),
+                                     ('idle', 4000)]),
 }
 
 
@@ -174,18 +223,164 @@ class Focus(fl.Dodge):
         return r
 
 
-POLICIES = dict(flee=Flee, shoot=Shoot, focus=Focus)
+class Approach:
+    """Lane CREATURES2: walk (full stick, camera-relative) to the nearest live record of the job until it is
+    within `stop` units, then stand; the pad is neutral while the player is not in control (+4 != 1:
+    grabbed, hit, down). Logs each record's +0 / +4 / +5 / +6 and the player's +4 / +5 changes."""
+
+    def __init__(self, spec):
+        self.spec, self.events, self.last = spec, [], {}
+
+    def row(self, s, k):
+        px, _, pz = f3(s, 0x00810350)
+        ph = s.read(P, 8)
+        if self.last.get('p') != (ph[4], ph[5]):
+            self.last['p'] = (ph[4], ph[5])
+            self.events.append((k, 'p', ph[4], ph[5]))
+            print(f'  frame {k}: player +4 {ph[4]} +5 {ph[5]}', flush=True)
+        best = None
+        for i in self.spec['records']:
+            a = POOL + i * REC
+            h = s.read(a, 8)
+            x, _, z = f3(s, a + 0xB0)
+            d = math.hypot(x - px, z - pz)
+            key = (h[0], h[4], h[5], h[6])
+            if self.last.get(i) != key:
+                self.last[i] = key
+                self.events.append((k, i, h[0], h[4], h[5], h[6], round(d, 1)))
+                print(f'  frame {k}: [{i}] +0 {h[0]} +4 {h[4]} +5 {h[5]} +6 {h[6]} dist {d:.1f}', flush=True)
+            if h[0] and h[4] == 1 and (best is None or d < best[0]):
+                best = (d, i, x, z, struct.unpack('<f', s.read(a + 0xC4, 4))[0], h[5])
+            if os.environ.get('CREATURES_DEBUG') and h[5] == 7 and h[6] == 2:
+                yw = struct.unpack('<f', s.read(a + 0xC4, 4))[0]
+                lx_ = (px - x) * math.cos(yw) - (pz - z) * math.sin(yw)
+                lz_ = (px - x) * math.sin(yw) + (pz - z) * math.cos(yw)
+                print(f'  frame {k}: grab check [{i}] local ({lx_:.2f}, {lz_:.2f}) +0x20E '
+                      f'{s.read(P + 0x20C, 4)[2:].hex()} +0x236 {s.read(P + 0x234, 4)[2]:02x} '
+                      f'e+0x58 {s.read(a + 0x1F0 + 0x58, 4)[:2].hex()} '
+                      f'360 {[round(v, 1) for v in f3(s, 0x00810360)]}', flush=True)
+        if self.spec.get('mash') and ph[4] == 2 and ph[5] == 0xD:   # held: CROSS / CIRCLE every 3 ticks
+            return (0x4000 if (k // 3) % 2 == 0 else 0x2000, 128, 128)
+        if k < self.spec.get('wait', 0) or best is None or ph[4] != 1:
+            return (0, 128, 128)
+        tx, tz = best[2], best[3]
+        if self.spec.get('front'):
+            # its local point (side, front): forward (sin, cos) of its heading +0xC4 (atan2(dx, dz) as the
+            # player's), side (cos, -sin); the grab's reach quad 0x244F90 is local x -2.75 .. 5.75, z -2 .. 18
+            f, sd, yw = self.spec['front'], self.spec.get('side', 0.0), best[4]
+            tx += f * math.sin(yw) + sd * math.cos(yw)
+            tz += f * math.cos(yw) - sd * math.sin(yw)
+            if math.hypot(tx - px, tz - pz) <= self.spec['stop']:
+                return (0, 128, 128)
+        elif best[0] <= self.spec['stop']:
+            return (0, 128, 128)
+        lx, ly = stick_toward(s, math.degrees(math.atan2(tx - px, tz - pz)))
+        return (0, lx, ly)
+
+
+class Route:
+    """Lane CREATURES2: a closed-loop walk through the job's `route` steps, then stand:
+    ('go', x, z, tol) full stick toward the point until within tol; ('face', bearing) the stick toward a
+    planar bearing (degrees, atan2(dx, dz)) until the player's +0xC4 is within 6 degrees, then neutral;
+    ('press', buttons, n) n ticks; ('idle', n); ('control',) neutral until the player's +4 is 1 and
+    0x70003B8D is 0 again; ('spawn', n) neutral until a record whose behaviour word +0x10 is the job's
+    `kind` exists (a pool scan every 30 ticks; at most n ticks). Logs the player's +4 / +5, the job's
+    records' +0 / +4 / +5 / +6 and the spawned record's index."""
+
+    def __init__(self, spec):
+        self.spec, self.events, self.last, self.i, self.n, self.found = spec, [], {}, 0, 0, None
+
+    def scan(self, s, k):
+        raw = s.read(POOL, 0x100 * REC)
+        for j in range(0x100):
+            if raw[j * REC] and struct.unpack_from('<I', raw, j * REC + 0x10)[0] == self.spec['kind']:
+                self.found = j
+                self.events.append((k, 'spawn', j))
+                print(f'  frame {k}: record [{j}] has behaviour {self.spec["kind"]:08x}', flush=True)
+                return
+
+    def row(self, s, k):
+        px, py, pz = f3(s, 0x00810350)
+        ph = s.read(P, 8)
+        if self.last.get('p') != (ph[4], ph[5]):
+            self.last['p'] = (ph[4], ph[5])
+            self.events.append((k, 'p', ph[4], ph[5], round(px, 1), round(py, 1), round(pz, 1)))
+            print(f'  frame {k}: player +4 {ph[4]} +5 {ph[5]} at ({px:.1f}, {py:.1f}, {pz:.1f})', flush=True)
+        for i in tuple(self.spec.get('records', ())) + ((self.found,) if self.found is not None else ()):
+            h = s.read(POOL + i * REC, 8)
+            key = (h[0], h[4], h[5], h[6])
+            if self.last.get(i) != key:
+                self.last[i] = key
+                self.events.append((k, i, h[0], h[4], h[5], h[6]))
+                print(f'  frame {k}: [{i}] +0 {h[0]} +4 {h[4]} +5 {h[5]} +6 {h[6]}', flush=True)
+        steps = self.spec['route']
+        while self.i < len(steps):
+            st = steps[self.i]
+            if st[0] == 'go':
+                if math.hypot(st[1] - px, st[2] - pz) <= st[3]:
+                    self.i += 1
+                    continue
+                if ph[4] != 1:
+                    return (0, 128, 128)
+                lx, ly = stick_toward(s, math.degrees(math.atan2(st[1] - px, st[2] - pz)))
+                d = math.hypot(st[1] - px, st[2] - pz)
+                if d < 4.0:                      # near the point: a part stick (a walk), at least 0.35
+                    m = max(0.35, d / 4.0)
+                    lx, ly = round(128 + (lx - 128) * m), round(128 + (ly - 128) * m)
+                return (0, lx, ly)
+            if st[0] == 'gountil':       # ('gountil', x, z, byte address, value): walk until the byte is value
+                if s.read(st[3] & ~3, 4)[st[3] & 3] == st[4]:
+                    self.events.append((k, 'byte', hex(st[3]), st[4]))
+                    print(f'  frame {k}: byte {st[3]:08x} is {st[4]}', flush=True)
+                    self.i += 1
+                    continue
+                if ph[4] != 1 or math.hypot(st[1] - px, st[2] - pz) <= 1.0:
+                    return (0, 128, 128)
+                lx, ly = stick_toward(s, math.degrees(math.atan2(st[1] - px, st[2] - pz)))
+                return (0, lx, ly)
+            if st[0] == 'face':
+                yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
+                if abs((st[1] - yaw + 180.0) % 360.0 - 180.0) <= 6.0:
+                    self.i += 1
+                    continue
+                lx, ly = stick_toward(s, st[1])
+                return (0, lx, ly)
+            if st[0] in ('press', 'idle'):
+                if self.n >= st[-1]:
+                    self.i, self.n = self.i + 1, 0
+                    continue
+                self.n += 1
+                return (st[1] if st[0] == 'press' else 0, 128, 128)
+            if st[0] == 'control':
+                if ph[4] == 1 and s.read(0x70003B8C, 4)[1] == 0:
+                    self.i += 1
+                    continue
+                return (0, 128, 128)
+            if st[0] == 'spawn':
+                if self.found is not None or self.n >= st[1]:
+                    self.i, self.n = self.i + 1, 0
+                    continue
+                self.n += 1
+                if self.n % 30 == 0:
+                    self.scan(s, k)
+                return (0, 128, 128)
+            raise ValueError(st)
+        return (0, 128, 128)
+
+
+POLICIES = dict(flee=Flee, shoot=Shoot, focus=Focus, approach=Approach)
+POLICIES['route'] = Route
 
 
 def run(job):
     spec = dict(JOBS[job])
     if os.environ.get('CREATURES_PLAY'):
         spec['play'] = int(os.environ['CREATURES_PLAY'])
-    for key in ('near', 'far', 'range', 'burst', 'creep'):             # scouting overrides
+    for key in ('near', 'far', 'range', 'burst', 'creep', 'front', 'side', 'stop'):             # scouting overrides
         if os.environ.get('CREATURES_' + key.upper()):
             spec[key] = float(os.environ['CREATURES_' + key.upper()])
     scout = os.environ.get('CREATURES_SCOUT')
-    out = Path(scout) / job if scout else OUT / job
+    out = Path(scout) / job if scout else (OUT2 if spec.get('dir') == 'creatures2' else OUT) / job
     if out.exists():
         sys.exit(f'{out} exists (a capture is never overwritten)')
     out.mkdir(parents=True)
@@ -241,7 +436,13 @@ def run(job):
     print(job, 'done in', meta['seconds'], 's ->', out, flush=True)
 
 
+def _term(*_):
+    raise KeyboardInterrupt('SIGTERM')   # the session's exit then shuts its emulator down and frees the lock
+
+
 if __name__ == '__main__':
+    import signal
+    signal.signal(signal.SIGTERM, _term)
     if sys.argv[1:] == ['--list']:
         for k, v in JOBS.items():
             print(k, v)
