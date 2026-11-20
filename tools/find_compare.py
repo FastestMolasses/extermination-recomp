@@ -11,7 +11,7 @@ halfword and position (0.01). Prints the first difference of each field and the 
 
 Usage (port root, native arm64 macOS):
   ../Extermination/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N]
-  (lane FLYER: the jobs of tools/flyer_capture.py too, their captures in fork_refs/flyer/ and their
+  (lane FLYER: the jobs of tools/flyer_capture.py and lane CREATURES' tools/creatures_capture.py too, their captures in fork_refs/flyer/ and their
    pad the capture's pad.ema; --cap <dir> reads a scouting run's <dir>/<job>; --shift defaults to the job's
    `shift`, else 1)
   (runs build/extermination on the job, then compares; the decomp venv for the table reader)
@@ -37,7 +37,8 @@ if job in fc.JOBS:
     spec = fc.JOBS[job]
 else:   # lane FLYER's closed-loop jobs (tools/flyer_capture.py): the pad the capture played is its pad.ema
     import flyer_capture  # noqa: E402
-    spec = flyer_capture.JOBS[job]
+    import creatures_capture  # noqa: E402  (lane CREATURES' closed-loop jobs, the same layout)
+    spec = flyer_capture.JOBS.get(job) or creatures_capture.JOBS[job]
 cap = ROOT / 'Extermination/build/fork_refs' / spec.get('dir', 'find') / job
 if SHIFT is None:   # lane FLYER's a19c_02 card: the port's control row pairs with the original's (no + 1)
     SHIFT = spec.get('shift', 1)
