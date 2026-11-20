@@ -736,9 +736,23 @@ static int world_call(void *context,EmAimFireLive *h,EmAimFireTargetCall *c,Brid
         void *q=em_aim_fire_live_map(h,parent,0x14,0);
         if(!q)return fault(h,c->function,parent+4u);
         b.glow_view[b.glow_views++]=(EmPoseRegion){parent,0x14,q,0};
-        if(!w->actor_snapshot || w->actor_snapshot(w->context,parent+0x70u,0xA0,b.burst_parent)<0)
-            return fault(h,c->function,parent+0x70u);
-        b.glow_view[b.glow_views++]=(EmPoseRegion){parent+0x70u,0xA0,b.burst_parent,0};
+        if(!w->actor_snapshot)return fault(h,c->function,parent+0x70u);
+        if(w->actor_snapshot(w->context,parent+0x70u,0xA0,b.burst_parent)==0)
+            b.glow_view[b.glow_views++]=(EmPoseRegion){parent+0x70u,0xA0,b.burst_parent,0};
+        else {
+            /* AREA11 (no shared actor view; em_aim_fire_runtime's actor_snapshot composes
+             * a projectile parent from its own fields): the three quadwords the burst
+             * reads, +0x70 (mode 1), +0xC0 (mode 0) and +0x100, each one a view when all
+             * its bytes are known; a read of another faults (lane FIN-C). */
+            static const uint32_t at[3]={0x70u,0xC0u,0x100u};
+            unsigned views=0;
+            for(unsigned k=0;k<3;++k)
+                if(w->actor_snapshot(w->context,parent+at[k],16,b.burst_parent+(at[k]-0x70u))==0) {
+                    b.glow_view[b.glow_views++]=(EmPoseRegion){parent+at[k],16,b.burst_parent+(at[k]-0x70u),0};
+                    ++views;
+                }
+            if(!views)return fault(h,c->function,parent+0x70u);
+        }
     }
     if(refresh(&b)<0) {
         fprintf(stderr,"aim/fire world: %08X refresh failed (%u views)\n",

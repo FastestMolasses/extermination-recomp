@@ -91,7 +91,21 @@ static struct {
     union { EmCameraFollowRecord rec; uint32_t words[EM_CAMERA_FOLLOW_RECORD_SIZE / 4]; } cam;
     uint32_t pool[POOL_WORDS];
     EmCamLeftScratch scratch;                     /* 0x700038A0..0x70003A3C */
-    uint32_t s3400[16], s3600[4], s3630[4];        /* 0x70003400, 0x70003600, 0x70003630 */
+    uint32_t s3400[16];                            /* 0x70003400 */
+    /* 0x70003600..0x7000363F as one block, as the shared host binds them (a
+     * collision face's four quadwords): 0x70003620 between them is the
+     * sight drawers' and the radar's temporary (em_sight_live scratch3600;
+     * lane FIN-C: AREA11 had no owner for it). */
+    union {
+        uint32_t s36[16];
+        struct {
+            uint32_t s3600[4];
+            uint32_t s3610[4];    /* 0x70003610: 00198440's bone offset (written by its
+                                   * 001026A0 / 00103230 before every read) */
+            uint32_t s3620[4];
+            uint32_t s3630[4];
+        };
+    };
     EmCamLeftHit hit;                             /* 0x700031B0.. and *0x700031D0 */
     uint32_t tables[TABLES_WORDS];
     int tables_loaded;
@@ -114,8 +128,6 @@ static struct {
     uint32_t s3040[4];        /* 0x70003040: the placement at the aim's start
                                * (00197D20 / 00198650 state 0; only those, 00197870
                                * and 00197490 address it) */
-    uint32_t s3610[4];        /* 0x70003610: 00198440's bone offset (written by its
-                               * 001026A0 / 00103230 before every read) */
     uint8_t sight[4];         /* D_0081C040..43: 001DB800 clears them (no reader in
                                * the boot ELF or the AREA11 overlay) */
     /* What *0x700031D0 / *0x700031D4 name after the last segment query:

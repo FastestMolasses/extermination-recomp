@@ -17,6 +17,7 @@
 #include "em_settings.h"
 #include "game/em_fast.h"
 #include "game/em_frame.h"
+#include "game/em_equipment_live.h"
 #include "game/em_game.h"
 #include "game/em_frontend.h"
 #include "game/em_message_live.h"
@@ -465,6 +466,7 @@ int main(void)
      * (test instrumentation, tools/rand_order.py). */
     em_random_trace_clock(em_frame_counter);
     if (em_scene_bindings_state_trace_install() != 0) return 1;
+    if (em_equipment_live_arsenal_trace_install() != 0) return 1;
     /* 001AAE40's start-up: the SNDN2DRV.IRX bring-up's IOP buffers and the
      * stream files' sectors, then 001F9820 (the stream lanes' initial
      * state; em_stream_live, WP-8b). Without the stream export the game

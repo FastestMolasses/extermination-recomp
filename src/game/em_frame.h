@@ -253,6 +253,8 @@ void em_frame_set_timing_probe(int (*probe)(void *ctx, EmFrameGsCost *out), void
 /* A callback run after every em_frame_step of em_frame_run (EM_STATE_TRACE,
  * em_scene_bindings_state_trace_install); NULL removes it. */
 void em_frame_set_after_step(void (*fn)(void));
+/* The callback em_frame_set_after_step installed (a second trace chains after it). */
+void (*em_frame_after_step(void))(void);
 
 void em_frame_set_step_b(int (*service)(void *context, int32_t index), void *context);
 /* The bytes of D_00810E80 (a halfword, 0 or 1; step W flips it), for the

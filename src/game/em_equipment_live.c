@@ -12,6 +12,7 @@
 #include "game/em_ee_float.h"
 #include "game/em_effect_original.h"
 #include "game/em_effects_live.h"
+#include "game/em_frame.h"
 #include "game/em_locomotion_display.h"
 #include "game/em_owner_draw_live.h"
 #include "game/em_owner_services_original.h"
@@ -29,6 +30,7 @@
 #include "game/em_sfx.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef uint32_t u32;
@@ -1031,4 +1033,42 @@ int em_equipment_live_nodes(EmEquipmentLiveNode *out, int max)
         o->at_node = s->at_node;
     }
     return n;
+}
+
+/* EM_ARSENAL_TRACE (test logging only): see the header. */
+static FILE *s_arsenal_trace;
+static void (*s_arsenal_prev)(void);
+static void arsenal_trace_step(void)
+{
+    if (s_arsenal_prev) s_arsenal_prev();
+    EmSceneState *sc = em_scene_state();
+    const EmPlayerLiveActor *a = player_states_actor_mut();
+    const uint8_t *eq = em_scene_progress_at(sc, 0x00810CA4u, 0x14u);
+    const uint8_t *mag = em_scene_progress_at(sc, 0x00810C62u, 1u);
+    if (!eq || !mag) return;
+    fprintf(s_arsenal_trace, "{\"e\": %u, \"area\": \"%02x%02x%02x\", \"pl\": [%u, %u, %u, %u, %u, %u, %u, %u], "
+            "\"eq\": \"%02x%02x%02x%02x\", \"mag\": %u, \"ammo\": [%d, %d, %d, %d, %d], \"res\": %d, "
+            "\"hp\": %.2f, \"n\": [%d, %d, %d, %d]}\n",
+            (unsigned)em_frame_counter(), sc->d810700, sc->d810701, sc->d810702, em_live_u8(a, 4), em_live_u8(a, 5),
+            em_live_u8(a, 6), em_live_u8(a, 7), em_live_u8(a, 0x1F0), em_live_u8(a, 0x274), em_live_u8(a, 0x275),
+            em_live_u16(a, 0x2E), eq[0], eq[1], eq[2], eq[3], mag[0],
+            (int16_t)(eq[4] | eq[5] << 8), (int16_t)(eq[6] | eq[7] << 8), (int16_t)(eq[8] | eq[9] << 8),
+            (int16_t)(eq[10] | eq[11] << 8), (int16_t)(eq[12] | eq[13] << 8), (int16_t)(eq[16] | eq[17] << 8),
+            sc->d810858, em_scene_bindings_pool_count(0x0018ABA0u), em_scene_bindings_pool_count(0x0018AF50u),
+            em_scene_bindings_pool_count(0x0018B3E0u), em_scene_bindings_pool_count(0x001E3630u));
+}
+
+int em_equipment_live_arsenal_trace_install(void)
+{
+    const char *path = getenv("EM_ARSENAL_TRACE");
+    if (!path || !path[0]) return 0;
+    s_arsenal_trace = fopen(path, "w");
+    if (!s_arsenal_trace) {
+        fprintf(stderr, "em_equipment_live: EM_ARSENAL_TRACE=%s cannot be opened\n", path);
+        return -1;
+    }
+    setvbuf(s_arsenal_trace, NULL, _IOLBF, 0);
+    s_arsenal_prev = em_frame_after_step();
+    em_frame_set_after_step(arsenal_trace_step);
+    return 0;
 }

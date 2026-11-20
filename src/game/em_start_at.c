@@ -258,6 +258,25 @@ static const struct {
     {"g80", 0x15},
 };
 
+/* The area of start point <name>. A constructed test card x_<tag>_<base> (lane FIN-C's arsenal
+ * cards, tools/finc_arsenal.py: a start point's own state with the listed equipment bytes
+ * patched, a test aid, never evidence) has its base's area. 0xFF: no such point. */
+static unsigned point_area(const char *name, const char **canonical)
+{
+    const char *base = name;
+    if (strncmp(name, "x_", 2) == 0) {
+        const char *u = strchr(name + 2, '_');
+        if (!u || u == name + 2 || strlen(name) >= 64) return 0xFFu;
+        base = u + 1;
+    }
+    for (unsigned i = 0; i < sizeof k_points / sizeof k_points[0]; ++i)
+        if (strcmp(k_points[i].name, base) == 0) {
+            if (canonical) *canonical = base == name ? k_points[i].name : name;
+            return k_points[i].area;
+        }
+    return 0xFFu;
+}
+
 static struct {
     int checked, on, report;
     const char *name;
@@ -641,8 +660,7 @@ static int check_card(const char *card)
     if (rc == 0) {
         unsigned sum = 0, area = 0xFFu;
         for (unsigned i = 0; i < BLOCK; ++i) sum += slot[i];
-        for (unsigned i = 0; i < sizeof k_points / sizeof k_points[0]; ++i)
-            if (strcmp(k_points[i].name, s.name) == 0) area = k_points[i].area;
+        area = point_area(s.name, NULL);
         int head_ok = 1;
         for (unsigned i = 0; i < 15; ++i) {
             unsigned v;
@@ -711,8 +729,7 @@ int em_start_at_check(void)
     s.checked = 1;
     const char *v = getenv("EM_START_AT");
     if (!v || !v[0]) return 0;
-    for (unsigned i = 0; i < sizeof k_points / sizeof k_points[0]; ++i)
-        if (strcmp(k_points[i].name, v) == 0) s.name = k_points[i].name;
+    if (point_area(v, &s.name) == 0xFFu) s.name = NULL;
     if (!s.name) {
         s.name = "";
         return refuse("an unknown start point (area01, area00, area01-revisit, area02, a02_01 .. a02_05, "
@@ -721,7 +738,8 @@ int em_start_at_check(void)
                              "a06b_01, a01v, a01v_01, a01v_02, a22b, a22b_01, a04_00 .. a04_05, a04b_00 .. "
                              "a04b_04, boss, area13, a13_01 .. a13_05, a13b_01 .. a13b_05, "
                              "a13c_00 .. a13c_06, a13d_00 .. a13d_07, k01_01 .. k01_05, area14k, g40 .. g48, g49 .. g58, g59 .. g67, g72 .. g80, sight_zoom, sight_night, sight_delta, "
-                             "sight_interceptor, sight_missile, sight_missile_a22, sight_upper)", NULL);
+                             "sight_interceptor, sight_missile, sight_missile_a22, sight_upper; x_<tag>_<point>: a constructed "
+                             "test card)", NULL);
     }
     const char *ng = getenv("EM_NEW_GAME");
     if (ng && ng[0] && strcmp(ng, "0") != 0)
@@ -733,7 +751,8 @@ int em_start_at_check(void)
     s.report = t && strcmp(t, "1") == 0;
     if (t && t[0] && !s.report) return refuse("EM_START_AT_TEST: expected 1", t);
     const char *dir = getenv("EM_START_AT_DIR");
-    if (dir && dir[0] && !s.report) return refuse("EM_START_AT_DIR is test input (EM_START_AT_TEST=1 only)", dir);
+    if (dir && dir[0] && !s.report && strncmp(s.name, "x_", 2) != 0)
+        return refuse("EM_START_AT_DIR is test input (EM_START_AT_TEST=1 or a constructed x_ card only)", dir);
     if ((size_t)snprintf(s.root, sizeof s.root, "%s/%s", dir && dir[0] ? dir : START_SAVES, s.name) >=
         sizeof s.root)
         return refuse("the card path is too long", NULL);
