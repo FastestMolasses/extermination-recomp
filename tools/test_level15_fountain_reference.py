@@ -14,10 +14,22 @@ U,I,F,Q,S=O.U,O.I,O.F,O.Q,O.S
 FUNCS={
     0x001BECC0:('em_level15_fountain_001BECC0',0x6FC,[U],None),
     0x001BF3C0:('em_level15_fountain_001BF3C0',0x1F0,[U],None),
+    0x001C1500:('em_level15_fountain_001C1500',0x6C,[U, I, F, F, F],None),
+    0x001C1570:('em_level15_fountain_001C1570',0x504,[U, S],'i'),
 }
 OVERLAY_OF={}
 OVERLAY_FILES={4:ROOT.parent/'Extermination/extract/OVERLAY/AREA03.BIN'}
 HOOKS=[
+    ('w_001026A0',0x001026A0,[('u', 4), ('u', 5), ('u', 6)],None),
+    ('w_001026D0',0x001026D0,[('u', 4), ('u', 5), ('u', 6)],None),
+    ('w_00102900',0x00102900,[('u', 4), ('u', 5), ('f', 12)],None),
+    ('w_00102918',0x00102918,[('u', 4), ('u', 5), ('u', 6)],None),
+    ('w_00102948',0x00102948,[('u', 4), ('u', 5)],None),
+    ('w_001029C0',0x001029C0,[('u', 4)],None),
+    ('w_00102B08',0x00102B08,[('u', 4), ('u', 5), ('f', 12)],None),
+    ('w_0011DE90',0x0011DE90,[('f', 12)],'f'),
+    ('w_0011E2A8',0x0011E2A8,[('f', 12)],'f'),
+    ('w_00122BB8',0x00122BB8,[],'i'),
     ('w_00187EC0',0x00187EC0,[('i', 4), ('i', 5)],None),
     ('w_001AF890',0x001AF890,[('u', 4)],None),
     ('w_001AFC10',0x001AFC10,[('u', 4)],None),
@@ -32,11 +44,15 @@ HOOKS=[
     ('w_001C1570',0x001C1570,[('u', 4)],'i'),
     ('w_001C62C0',0x001C62C0,[('u', 4)],None),
     ('w_001C6380',0x001C6380,[('u', 4)],None),
+    ('w_001CCF70',0x001CCF70,[('u', 4)],'i'),
+    ('w_001CFB50',0x001CFB50,[('u', 4), ('i', 5), ('u', 6), ('f', 12), ('f', 13), ('f', 14), ('f', 15), ('f', 16)],None),
+    ('w_001CFBE0',0x001CFBE0,[('i', 4), ('i', 5), ('u', 6), ('u', 7), ('i', 8)],None),
     ('w_001D0C80',0x001D0C80,[('u', 4), ('u', 5)],'i'),
     ('w_001D0D40',0x001D0D40,[('u', 4), ('u', 5), ('i', 6), ('i', 7)],None),
     ('w_001D0D60',0x001D0D60,[('u', 4), ('f', 12)],'i'),
     ('w_001EFD90',0x001EFD90,[('i', 4), ('u', 5), ('u', 6)],None),
     ('w_001EFE00',0x001EFE00,[('i', 4), ('u', 5)],None),
+    ('w_001EFEB0',0x001EFEB0,[('i', 4), ('u', 5)],'u'),
     ('w_001FBD50',0x001FBD50,[('u', 4), ('i', 5), ('i', 6), ('f', 12)],None),
  ]
 BEATS=('a19e_07_door25','a03_00_elevator')
@@ -65,6 +81,8 @@ def configure():
     O.RETURN_SITES=O.RETURN_SITES_FULL=()
     O.CONTRACT_UNREACHABLE={};O.LOCAL_STORES=set()
     O.DEFAULT_ARGS={e:[A] for e in FUNCS}
+    O.DEFAULT_ARGS[0x1C1500]=[A,0,O.fbits(20.),O.fbits(20.),O.fbits(10.)]
+    O.DEFAULT_ARGS[0x1C1570]=[A,O.STACK_TOP]
     O.image_for=lambda _:O.CAPTURES[BEAT][0]
     O.CAPTURES.clear();O.CAPTURES.update(O.load_captures(O.read_elf()))
     O.JUMP_TABLES={};O.TABLE_BYTES=frozenset()
@@ -113,9 +131,42 @@ def cases():
         0x1C1570:[O.Scribble(0,[(A+0x64,f(0.005)),(A+0x38,f(0.2))])]})
     add('child/worker/parent',0x1BF3C0,queues={0x1B1020:[O.Scribble(0,
         [(A+0x20,w(B+0x100)),(B+0x104,b(3)),(B+4,b(1)),(B+0x38,f(8.)),(A+0xD,b(2))])]})
+    # the emitter (001C1500 set-up, 001C1570 step; the fountain's burst is kind 0)
+    fb=O.fbits
+    for kind in (0,1,-1,0x7FFFFFFF):
+        for vals in ((20.,20.,10.),(0.,-0.,float('inf')),(1e-40,3.5,-7.25)):
+            out.append((f'emit/setup/{kind}/{vals}',BEAT,0x1C1500,(A,kind)+tuple(fb(v) for v in vals),
+                        common,[],O.Script({0x122BB8:[0x1234567]}),set()))
+    p=A+0x1F0
+    def emit(label,patches,queues=None):
+        out.append((f'emit/step/{label}',BEAT,0x1C1570,(A,O.STACK_TOP),common+[(A+0xB0,O.fw(2.,3.,4.,1.))]+list(patches),
+                    [],O.Script(queues),set()))
+    for kind in (0,):
+        for tick in (0,0x77,0x78,0x79,0x7FFFFFFF,0xFFFFFFFF):
+            for life in (1.0,0.011111111,0.005,0.,-0.):
+                emit(f'k0/{tick:x}/{life}',[(A+0x22C,w(0)),(p+0x38,w(tick)),(p+0x24,f(life)),(p+0x20,f(1.6)),
+                     (p+0x28,f(20.)),(p+0x2C,f(20.)),(p+0x30,f(10.)),(p+0x34,w(0x13579BDF))],{0x1CCF70:[7]})
+        for wrap in (0.,1.5,1.75,1.99,2.0,2.5,-3.0):
+            for seed in (0,0xFFFFFFFF,0x80000000,0x0001FFFF,0x7FFF0000):
+                emit(f'k0/wrap/{wrap}/{seed:x}',[(A+0x22C,w(0)),(p+0x38,w(3)),(p+0x24,f(0.8)),(p+0x20,f(wrap)),
+                     (p+0x28,f(-12.5)),(p+0x2C,f(3.)),(p+0x30,f(0.25)),(p+0x34,w(seed))],{0x1CCF70:[0x7FFFFFFF]})
+        emit('k0/scribble',[(A+0x22C,w(0)),(p+0x38,w(0x80)),(p+0x24,f(0.5)),(p+0x20,f(1.0)),(p+0x34,w(99))],
+             {0x1CFBE0:[O.Scribble(0,[(p+0x20,f(1.98)),(p+0x24,f(2.)),(p+0x28,f(4.)),(p+0x30,f(-1.))])]*4,
+              0x1CFB50:[O.Scribble(0,[(0x250E80,f(9.)),(p+0x2C,f(6.))])]*4})
+    for tick in (0,3,4,5,9,0x3B,0x3C,0x3D,0xFFFFFFFE,0xFFFFFFFB):
+        for ent in (0,B+0x100):
+            emit(f'k1/{tick:x}/{ent:x}',[(A+0x22C,w(1)),(p+0x38,w(tick)),(p+0x28,f(5.)),(p+0x2C,f(2.5)),
+                 (A+0xD0,O.fw(1.,0.,0.,0.)),(A+0xE0,O.fw(0.,1.,0.,0.)),(A+0xF0,O.fw(0.,0.,1.,0.)),(A+0x100,O.fw(10.,20.,30.,1.))],
+                 {0x122BB8:[0x40000000,0x7FFFFFFF,0,0x12345678,0x55555555],0x1EFEB0:[ent],
+                  0x11DE90:[fb(0.5),fb(-0.25)]})
+    emit('k1/scribble',[(A+0x22C,w(1)),(p+0x38,w(4)),(p+0x28,f(5.)),(p+0x2C,f(2.5))],
+         {0x122BB8:[O.Scribble(0x10000000,[(p+0x28,f(-3.))]),1,2,O.Scribble(3,[(p+0x2C,f(8.))]),4],
+          0x1EFEB0:[O.Scribble(B,[(B+0x38,w(5))])]})
+    for kind in (2,0xFFFFFFFF,0x100):
+        emit(f'other/{kind:x}',[(A+0x22C,w(kind)),(p+0x38,w(4))])
     for beat in BEATS:
         ram=O.CAPTURES[beat][0]
-        for entry in FUNCS:
+        for entry in (0x1BECC0,0x1BF3C0):
             for node in O.owners(ram,entry):
                 out.append((f'capture/{beat}/{entry:x}/{node:x}',beat,entry,(node,),[],[],O.Script(),set()))
     return out

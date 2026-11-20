@@ -16,6 +16,16 @@ typedef struct {
     void *ctx;
     uint8_t *(*bytes)(void *ctx, uint32_t address, uint32_t size);
 /* BEGIN GENERATED HOOKS */
+    int (*w_001026A0)(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2);
+    int (*w_001026D0)(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2);
+    int (*w_00102900)(void *ctx, uint32_t a0, uint32_t a1, float a2);
+    int (*w_00102918)(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2);
+    int (*w_00102948)(void *ctx, uint32_t a0, uint32_t a1);
+    int (*w_001029C0)(void *ctx, uint32_t a0);
+    int (*w_00102B08)(void *ctx, uint32_t a0, uint32_t a1, float a2);
+    int (*w_0011DE90)(void *ctx, float a0, float *result);
+    int (*w_0011E2A8)(void *ctx, float a0, float *result);
+    int (*w_00122BB8)(void *ctx, int32_t *result);
     int (*w_00187EC0)(void *ctx, int32_t a0, int32_t a1);
     int (*w_001AF890)(void *ctx, uint32_t a0);
     int (*w_001AFC10)(void *ctx, uint32_t a0);
@@ -30,17 +40,23 @@ typedef struct {
     int (*w_001C1570)(void *ctx, uint32_t a0, int32_t *result);
     int (*w_001C62C0)(void *ctx, uint32_t a0);
     int (*w_001C6380)(void *ctx, uint32_t a0);
+    int (*w_001CCF70)(void *ctx, uint32_t a0, int32_t *result);
+    int (*w_001CFB50)(void *ctx, uint32_t a0, int32_t a1, uint32_t a2, float a3, float a4, float a5, float a6, float a7);
+    int (*w_001CFBE0)(void *ctx, int32_t a0, int32_t a1, uint32_t a2, uint32_t a3, int32_t a4);
     int (*w_001D0C80)(void *ctx, uint32_t a0, uint32_t a1, int32_t *result);
     int (*w_001D0D40)(void *ctx, uint32_t a0, uint32_t a1, int32_t a2, int32_t a3);
     int (*w_001D0D60)(void *ctx, uint32_t a0, float a1, int32_t *result);
     int (*w_001EFD90)(void *ctx, int32_t a0, uint32_t a1, uint32_t a2);
     int (*w_001EFE00)(void *ctx, int32_t a0, uint32_t a1);
+    int (*w_001EFEB0)(void *ctx, int32_t a0, uint32_t a1, uint32_t *result);
     int (*w_001FBD50)(void *ctx, uint32_t a0, int32_t a1, int32_t a2, float a3);
 /* END GENERATED HOOKS */
     int (*w_callback)(void *ctx, uint32_t function, uint32_t self);
 } EmLevel15FountainHooks;
 int em_level15_fountain_001BECC0(const EmLevel15FountainHooks *h, uint32_t a0, EmLevel15FountainFault *fault);
 int em_level15_fountain_001BF3C0(const EmLevel15FountainHooks *h, uint32_t a0, EmLevel15FountainFault *fault);
+int em_level15_fountain_001C1500(const EmLevel15FountainHooks *h, uint32_t a0, int32_t a1, float a2, float a3, float a4, EmLevel15FountainFault *fault);
+int em_level15_fountain_001C1570(const EmLevel15FountainHooks *h, uint32_t a0, uint32_t sp, int32_t *result, EmLevel15FountainFault *fault);
 #ifdef __cplusplus
 }
 #endif

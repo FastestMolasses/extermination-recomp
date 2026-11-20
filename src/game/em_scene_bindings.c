@@ -1213,9 +1213,30 @@ void em_scene_creature_trace(FILE *f, int t, const float pos[3], const float *he
             em_area01_actor_view_snapshot(&s_area01_live.actors, at + 0xB0, sizeof p, p) < 0)
             continue;
         /* Then +0x34 (a creature's HP halfword) and +0x36 (its hit mailbox). */
-        fprintf(f, "%s[%u, \"%08x\", %u, %u, %u, %.4f, %.4f, %.4f, %d, %u]", n++ ? ", " : "", (unsigned)i,
+        fprintf(f, "%s[%u, \"%08x\", %u, %u, %u, %.4f, %.4f, %.4f, %d, %u", n++ ? ", " : "", (unsigned)i,
                 (unsigned)a->callback, h[4], h[5], h[6], p[0], p[1], p[2], (int)(int16_t)(h[0x34] | h[0x35] << 8),
                 (unsigned)(h[0x36] | h[0x37] << 8));
+        /* EM_START_AT_TRACE_SPAN=<off>:<len> (hex, len <= 0x100; lane FIN-H): the record's bytes
+         * [+off, +off + len) as an 11th item, hex (tools/find_compare.py's `span`). */
+        static unsigned span_off, span_len, span_read;
+        if (!span_read) {
+            span_read = 1;
+            const char *sv = getenv("EM_START_AT_TRACE_SPAN");
+            char *e = NULL;
+            if (sv && sv[0]) {
+                span_off = (unsigned)strtoul(sv, &e, 16);
+                if (e && *e == ':') span_len = (unsigned)strtoul(e + 1, NULL, 16);
+                if (span_len > 0x100u || span_off + span_len > EM_ACTOR_RECORD_SIZE) span_len = 0;
+            }
+        }
+        if (span_len) {
+            uint8_t x[0x100];
+            fputs(", \"", f);
+            if (em_area01_actor_view_snapshot(&s_area01_live.actors, at + span_off, span_len, x) == 0)
+                for (unsigned k = 0; k < span_len; ++k) fprintf(f, "%02x", x[k]);
+            fputc('"', f);
+        }
+        fputc(']', f);
     }
     fputs("]}\n", f);
 }
@@ -4936,6 +4957,11 @@ static int area01_contact(void *ctx, uint32_t function, uint32_t entry, uint32_t
      * test_area00_overlay_reference). */
     const int contact = function == 0x001E3D20u || (s_state.d810700 == 6 && function == 0x00823B10u) ||
                         (s_state.d810700 == 0x0D && function == 0x008284E0u) || /* [45]'s thrown piece */
+                        /* AREA13's effect 0x828F40 (the blast's packets; +0x34 = 0x828F30, an
+                         * empty function, byte-matched C func_overlay_AREA13_00828EF0): card
+                         * a13c_03 touches it 482 frames after control, as the original
+                         * (decomp build/fork_refs/find/h_a13c_idle; lane FIN-H) */
+                        (s_state.d810700 == 0x0D && function == 0x00828F30u) ||
                         (s_state.d810700 == 0 && function == 0x008247C0u);
     if (!contact || player != EM_AREA01_PLAYER_BASE || player_b0 != player + 0xB0u) {
         fprintf(stderr, "em_area01: 001A8660: a +0x34 contact %08X (entry %08X, player %08X) with no binding\n",

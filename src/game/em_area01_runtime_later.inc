@@ -3962,6 +3962,29 @@ static int dispatch_later(EmArea01Runtime *r, EmArea01Call *c, int *out)
         code = f.code;
         break;
     }
+    case 0x001C1500u: {
+        EmLevel15FountainHooks h;
+        EmLevel15FountainFault f = {0, 0};
+        if (c->na < 2u || c->nf < 3u || c->sp < 0x30u + EIGHTH_NEST) goto refused;
+        m15f_hooks(r, &h);
+        r->sp = c->sp - 0x30u - EIGHTH_NEST;
+        rc = em_level15_fountain_001C1500(&h, (uint32_t)c->a[0], (int32_t)c->a[1], em_ee_float(c->f[0]), em_ee_float(c->f[1]), em_ee_float(c->f[2]), &f);
+        where = f.address;
+        code = f.code;
+        break;
+    }
+    case 0x001C1570u: {
+        EmLevel15FountainHooks h;
+        EmLevel15FountainFault f = {0, 0};
+        if (c->na < 1u || c->nf < 0u || c->sp < 0x110u + EIGHTH_NEST) goto refused;
+        m15f_hooks(r, &h);
+        r->sp = c->sp - 0x110u - EIGHTH_NEST;
+        rc = em_level15_fountain_001C1570(&h, (uint32_t)c->a[0], c->sp, &out_i, &f);
+        where = f.address;
+        code = f.code;
+        has = 1;
+        break;
+    }
     case 0x001C1A80u: {
         EmArea04PortHooks h;
         EmArea04PortFault f = {0, 0};
@@ -4478,6 +4501,17 @@ static int dispatch_later(EmArea01Runtime *r, EmArea01Call *c, int *out)
         m14_hooks(r, &h);
         r->sp = c->sp - 0x30u - EIGHTH_NEST;
         rc = em_level14_port_001EDE40(&h, (uint32_t)c->a[0], (uint32_t)c->a[1], &f);
+        where = f.address;
+        code = f.code;
+        break;
+    }
+    case 0x001EE190u: {
+        EmLevel14PortHooks h;
+        EmLevel14PortFault f = {0, 0};
+        if (c->na < 2u || c->nf < 0u || c->sp < 0x30u + EIGHTH_NEST) goto refused;
+        m14_hooks(r, &h);
+        r->sp = c->sp - 0x30u - EIGHTH_NEST;
+        rc = em_level14_port_001EE190(&h, (uint32_t)c->a[0], (uint32_t)c->a[1], &f);
         where = f.address;
         code = f.code;
         break;

@@ -43,6 +43,22 @@ def run_port():
     env.update(EM_HEADLESS='1', EM_UNCAPPED='1', EM_MUTE='1', EM_NO_RENDER='1', EM_START_AT=spec['card'],
                EM_START_AT_PAD=str(pad), EM_RELOAD_TRACE=str(work / 'reload.jsonl'),
                EM_START_AT_TRACE=str(work / 'trace.jsonl'), EM_START_AT_TRACE_KINDS=spec.get('kinds', '0'))
+    if '--capture-rands' in sys.argv:
+        # the capture's own rand() state per row from control (a test aid: a card's LOAD GAME counts other
+        # frames than the original's, so the two streams part at the load; comparison only)
+        d = int(sys.argv[sys.argv.index('--capture-rands') + 1])
+        o = orig_rows()
+        co = control(o)
+        (work / 'capture.rands').write_text(''.join(f'{k + d} {o[co + k]["rand"]:08x}\n'
+                                                    for k in range(len(o) - co) if k + d >= 0))
+        env['EM_START_AT_RANDS'] = str(work / 'capture.rands')
+    if spec.get('span'):     # the records' bytes [+off, +off + len) (the capture's r<i>x span)
+        env['EM_START_AT_TRACE_SPAN'] = f"{spec['span'][0]:x}:{spec['span'][1]:x}"
+    if spec.get('gs') and '--gs' in sys.argv:   # the GS fields of the job's rows (tools/compare_gs_frame.py, run finh_<job>)
+        gsd = PORT / 'build/gspics' / f'finh_{job}' / 'port'
+        gsd.mkdir(parents=True, exist_ok=True)
+        env.update(EM_GS_DUMP_AT=','.join(str(R) for R in spec['gs']), EM_GS_DUMP_DIR=str(gsd))
+        (gsd / 'points.json').write_text(json.dumps({f'{job}:{R}': R for R in spec['gs']}) + '\n')
     log = work / 'run.log'
     t0 = time.time()
     with open(log, 'w') as lf:
@@ -75,7 +91,8 @@ def orig_rows():
             h = q[f'r{i}h'].tobytes()
             hp = q[f'r{i}hp'].tobytes()
             recs[i] = dict(st=(h[4], h[5], h[6]), hp=struct.unpack_from('<h', hp, 0)[0],
-                           pos=struct.unpack('<3f', q[f'r{i}p'].tobytes()), alloc=h[0])
+                           pos=struct.unpack('<3f', q[f'r{i}p'].tobytes()), alloc=h[0],
+                           x=q[f'r{i}x'].tobytes().hex() if spec.get('span') else None)
         out.append(dict(c=struct.unpack('<I', b('counter'))[0], t8=task[0], tb=task[3], pl=(head[0], head[4], head[5]),
                         pos=struct.unpack('<3f', b('pos')), hp=struct.unpack_from('<f', b('hp'), 0)[0],
                         rand=struct.unpack('<I', b('rand'))[0], s8d=b('spad')[1],
@@ -91,7 +108,8 @@ def port_rows():
                 j = json.loads(line)
             except ValueError:
                 continue
-            recs[j['c']] = {n[0]: dict(st=(n[2], n[3], n[4]), hp=n[8], pos=tuple(n[5:8])) for n in j['n']}
+            recs[j['c']] = {n[0]: dict(st=(n[2], n[3], n[4]), hp=n[8], pos=tuple(n[5:8]),
+                                       x=n[10] if len(n) > 10 else None) for n in j['n']}
     out = []
     for line in open(work / 'reload.jsonl'):
         j = json.loads(line)
@@ -140,7 +158,8 @@ def main():
                     d = False
                 else:
                     d = orec['st'] != prec['st'] or orec['hp'] != prec['hp'] or \
-                        any(abs(a - b) > 0.01 for a, b in zip(orec['pos'], prec['pos']))
+                        any(abs(a - b) > 0.01 for a, b in zip(orec['pos'], prec['pos'])) or \
+                        (orec['x'] is not None and orec['x'] != prec['x'])
             else:
                 d = o[f] != p[f]
             if d:

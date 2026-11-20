@@ -52,7 +52,7 @@ capture to make, section 7) and the port beyond reading its source.
 
 | Priority | Meaning | Rows |
 |---|---|---:|
-| Critical | a normal playthrough will very likely hit it: a fail-stop, or core behaviour no recording has proven | 14 (3 of them lane PORT-BUGS) |
+| Critical | a normal playthrough will very likely hit it: a fail-stop, or core behaviour no recording has proven | 15 (3 of them lane PORT-BUGS) |
 | Likely | a thorough run can hit it; ported but unproven, or a static fail-stop on a less common path | 13 (1 of them lane PORT-BUGS) |
 | Rare | off the normal path, by-design boundaries, or decisions | 12 |
 
@@ -69,11 +69,12 @@ capture to make, section 7) and the port beyond reading its source.
 | C07 | **AREA11's return visit with the full arsenal** | the AREA11 host's binding table (callbacks it serves); at least the grenade projectile node 0x18B3E0 is absent | AREA17 -> AREA11 entry 3 (story route), then fire a grenade or any weapon whose nodes AREA11's first visit never spawns | **static fail-stop**: AREA11 (area 0x0B) never runs on the shared host (`em_area01_state_supported`), and `em_area11_bindings.c` `k_bindings` faults any callback it does not list; 0x18B3E0 is in no port file but `em_aim_fire_shots.c` | M | port: audit k_bindings against every node callback the shared host serves (effects, projectiles, sights), then a headless run from card g49 firing each weapon; capture K5 | FIN-C |
 | C08 | **Skipping in-engine story scenes with START** | the script host's skip path (spad 3B91 = 2, the fade; AREA_SCRIPT.md "The skip path"), each area's scene scripts; the movie skip 002036E0 is proven | START during any story scene | **FIN-F (section 14)**: 87 skippable scene chains on the disc (op07 subs 1/3/8/10/12, op13 sub 1); the guided run in the port meets 51 of them; the finder skipped scenes from every start card (3 press points) and in the guided chains: no skip faulted; played original captures: AREA20's arrival (g73, a real area change) equal on every skip field, the control row, the story bytes and position / facing / health / rand() for 647 rows to control + 600; AREA15's Cindy scene skipped mid-scene (g56, + 1500) equal the same way for 2,135 rows; AREA17's arrival replayed after a LOAD GAME (card g46) equal on the skip fields, control and story bytes. **Open**: the fade substate's 3 -> 2 one row late (AREA_SCRIPT.md, known); after a LOAD GAME the landing row's record facing +0xC4 one row late; two non-skip faults the sweep found (section 14: card a04c_00's unbound 001C1500, card a13c_03's 001A8734); a line waiting for CROSS not captured | M | decomp build/fork_refs/finf/ (tools/finf_skip_capture.py, finf_skip_compare.py) | FIN-F |
 | C09 | **The heavy beast's other states and its grab** | 00141D20 / 00142070 family: 00143AF0, 00144C20, 001450B0, 00145210, 001453C0, 001455A0, 00145850, 00146AF0 (stalk aim test), 00146F80 (ground probe); the grab 0021BED0, 0021BF90, 0021C040 (player reaction 0x3C / 0x3D) | AREA13 group 0x82A230, AREA14 x2: let it close in | translated + bound; no recorded beat shows reaction 0x3C / 0x3D (AREA13_LATER.md); never live | M | capture K7 | FIN-D **FIN-D 2026-11-20 (section 12): proven** the grab (hit +3 6 -> +0xD 3: 00221630, 002217C0), the throw, the beasts' behaviours and the death against capture d_g43_idle (2402 ticks equal); finder: no fault, every listed state ran but 00144C20 (behaviour 7, the jump aside, only when D_0081050C == 3; its writer is not in the decomp C) |
-| C10 | **Enemy states no recording reached** | flyer 001383C0: 0013B350, 0013B420, 0013B5B0, 0013B790, 0013B9A0, 001399F0; Gunner 00147390: 0014A0D0, 0014A9A0; large creature 0012E3A0 / 0012E840: 00131510 (state 9), 0012F980, 0012FA50; pods and hives 001BECC0 / 001BF6B0: 001C1500, 001C1570; the leapers 0013D2D0's other states (00140760, 001408D0, 00140A90, 0013D980 .. 00140440; a fight in AREA03 is unrecorded, AREA15_PORT.md); AREA08 0x824460, 0x824490, 0x824870, 0x8235E0; AREA07 0x823B40; AREA13 0x824060, 0x828F30; AREA19 0x823770, 0x823CA0 | fighting enemies differently from the guided run (it avoided many) | translated + bound (oracles); never live | M | capture K8 | FIN-D **FIN-D 2026-11-20 (section 12):** no fault in the finder (idle / fight / mash from 10 cards); ran: flyer 0013B350, 0013B420, 0013B5B0, leaper 00140760; Gunner and leaper grabs proven against captures d_g50_idle, d_g55_mash3; **left**: the flyer's death 0013B790, 0013B9A0, 001399F0, Gunner 0014A0D0, 0014A9A0, the large creature 00131510, 0012F980, 0012FA50, pods / hives 001C1500, 001C1570, leaper 001408D0, 00140A90 and the AREA07 / 08 / 13 / 19 overlay owners (not reached by the finder) |
+| C10 | **Enemy states no recording reached** | flyer 001383C0: 0013B350, 0013B420, 0013B5B0, 0013B790, 0013B9A0, 001399F0 (no port code: row H1); Gunner 00147390: 0014A0D0, 0014A9A0; large creature 0012E3A0 / 0012E840: 00131510 (state 9), 0012F980, 0012FA50; pods and hives 001BECC0 / 001BF6B0: 001C1500, 001C1570 (FIN-H: translated, bound, oracle-equal; their played capture is K12); the leapers 0013D2D0's other states (00140760, 001408D0, 00140A90, 0013D980 .. 00140440; a fight in AREA03 is unrecorded, AREA15_PORT.md); AREA08 0x824460, 0x824490, 0x824870, 0x8235E0; AREA07 0x823B40; AREA13 0x824060, 0x828F30; AREA19 0x823770, 0x823CA0 | fighting enemies differently from the guided run (it avoided many) | translated + bound (oracles); never live | M | capture K8 | FIN-D **FIN-D 2026-11-20 (section 12):** no fault in the finder (idle / fight / mash from 10 cards); ran: flyer 0013B350, 0013B420, 0013B5B0, leaper 00140760; Gunner and leaper grabs proven against captures d_g50_idle, d_g55_mash3; **left**: the flyer's death 0013B790, 0013B9A0, 001399F0, Gunner 0014A0D0, 0014A9A0, the large creature 00131510, 0012F980, 0012FA50, pods / hives 001C1500, 001C1570, leaper 001408D0, 00140A90 and the AREA07 / 08 / 13 / 19 overlay owners (not reached by the finder) |
 | C11 | **Boss states no recording reached** | Section A boss 0014D260 / 0014D470: 0014D7C0, 0014DC30; Roger on the roof 00133E30 / 00134090: 001348E0 (beam), 00134DC0, 001352E0; Origin (AREA21) 00150190 / 00151770: 001504D0, 00152040; AREA21's cannon [61] 0x828700: 0x828410, 0x828E80, the projectile 0x828F30; the rounds' code pointer 0x825C60; 0x829F10, 0x829F40 (0x8297C0) | another tactic than the guided run's (longer fights, other positions, other weapons) | translated + bound (AREA17 / AREA21 overlay oracles over the guided states); never live | M | capture K8 (each boss, a different tactic, and a death in each) | FIN-D **FIN-D 2026-11-20 (section 12):** no fault standing still or firing at g46 / g47 (Roger), g77 / g78 / g79 (Origin) and boss (AREA04); none of the listed states reached (Roger ran behaviours 0, 1, 3, 4 only); **left** |
 | PB1 | AREA11: a round on water fail-stops (D_00275C20 = 0) | the water hit path in the AREA11 host | fire at the water in the first level | fail-stop | S-M | the user's takes / a short capture | **lane PORT-BUGS** |
 | PB2 | AREA13 east-room VU1 fault (never reproduced) | VU1 object kernel | AREA13 east room | fault seen once | M | reproduce from the guided AREA13 takes | **lane PORT-BUGS** |
 | PB3 | The replay tool drops a held key for one tick about once per run | port replay (watch_takes / guided_chain) | not the game: it blocks verifying the user's thorough run | tool bug | S | replay both runs | **lane PORT-BUGS** |
+| H1 | **The flyer's attack state 3 has no port code** (FIN-H census fix) | 001399F0 (001386E0's +5 == 3), reached from 00139240 when the player is 50..100 units away, faced within 10 degrees, +0xA bit 7 set and the shot timer +0x32 clear | fight a flyer 001383C0 at mid range (AREA01 sub 1, AREA08, AREA13, AREA19) | **fail-stop**: em_level9_port_exit's state 3 calls it through the runtime, which serves no 001399F0 (unbound worker) | M (1040 bytes; the siblings' oracle tools/test_level13_port_reference.py) | translate into em_level13_port_creature beside 00139240 / 00139E00, the oracle, then K8 | open |
 
 ## 4. Likely
 
@@ -151,6 +152,7 @@ many of them on purpose; whatever it does not cover is a short separate take.
 | K9 | In game: SELECT -> Load -> a slot; SELECT -> Quit -> Yes | L04 |
 | K10 | The fan's second exit on the AREA11 return; AREA01's third conversation; doors the guided run skipped | L07, R12 |
 | K11 | (only if NG+ is in scope) LOAD GAME the clear save, 5 minutes | R01 |
+| K12 | AREA04 sub 1 (card a04c_00 or the guided g72 end): shoot each fountain 001BECC0 until it bursts (its +0x34 60 HP); stay near while it erupts | C10's emitter 001C1500 / 001C1570 played, its particles' draw (section 15) |
 
 ## 8. Appendix A: ported, never executed by any of the 81 recordings
 
@@ -506,3 +508,65 @@ ease's argument is pi*t - pi/2 with t in (0, 1] (all 39 ease records, op00 kind 
 have integral durations 40..480); op01 kind 8 passes the player's facing (-pi..pi) and the boot door
 program 0x24D900 uses it at 0x24DA00, so a door used facing beyond 3pi/4 does reach the other branches,
 through the full sine.
+
+## 15. Lane FIN-H results (2026-11-20): the emitter, AREA13's contact, the census's false "ported"
+
+**1. Card a04c_00: the emitter 001C1500 / 001C1570 (C10).** Cause: the fountain 001BECC0 (AREA04 sub 1,
+records [21] / [22]) starts its particle emitter when struck (+0x34 HP to 0, state 2): 001C1500 sets the
+work block +0x1F0 up, 001C1570 steps it (kind 0: after 120 ticks the life +0x214 falls by 1/90; four
+particles a tick through 001CFB50 / 001CFBE0, the LCG seed +0x224 reloaded every tick; kind 1: a spawn
+0x80000025 every fifth tick). Neither had port code; the runtime stopped at `unbound worker 001C1500`.
+Fix (port 402b44d2): both translated from the byte-matched decomp C into `em_level15_fountain` (14 new
+hooks), bound through the generated later dispatch and the bridge. Proof: the original-instruction oracle
+`tools/test_level15_fountain_reference.py` (1148 cases, 102 of them the emitter's: calls, ordered
+accesses, whole memory, poisoned starts and the fail-stop contract equal; 25 / 25 and 283 / 283 reachable
+words). The card's sweep run now plays on: the fountains erupt and close (state 3) and the game goes on.
+Played capture: `find_capture.py h_a04c_idle` (decomp `build/fork_refs/find/h_a04c_idle/`, LOAD GAME
+of a04c_00, a neutral pad, 2420 ticks, the records' +0x1F0..+0x22F, GS memory at rows 2180 / 2250 /
+2330 under the software renderer: `build/gspics/orig/h_a04c_idle/`): **in the original nothing strikes
+the fountains within 2420 ticks** (the player is never hit); the port, with its own rand() after the
+load, is hit at +1971 and the fountains are struck at +2161 (a different rand() stream after the load,
+allowed by the card rules). Fed the capture's rand() words (`find_compare.py --capture-rands 1`), the port
+matches the original's course: no hit, the fountains stay in state 1, the player's state equal on all
+2422 ticks; health and the fountains' animation word +0x1F0 change one tick earlier in the port (10 and
+46 samples; the load's frame phase, as in the other card captures). So the emitter's played proof and
+its particles' GS frame need the fountains shot on purpose: **capture K12** (section 7). Left: K12.
+
+**2. Card a13c_03: `001AAD00: the collision close-out faulted at 001A8734`.** Real, not a test aid: the
+route beat "blast" places AREA13's effect 0x828F40 (record [31]) whose collision entry's contact word
++0x34 is 0x828F30, an empty function (byte-matched decomp C func_overlay_AREA13_00828EF0); a player who
+stands where the card puts him touches it 482 ticks after control and 001A8660 calls the word. The
+port's contact list (em_scene_bindings.c `area01_contact`) knew AREA13's other empty contact 0x8284E0
+only. Fix: 0x828F30 joins it in AREA13 (one line; the runtime's dispatch_a13 already served it as empty;
+kept minimal beside lane PORT-BUGS's AREA13 work). Proof: `find_capture.py h_a13c_idle` (decomp
+`build/fork_refs/find/h_a13c_idle/`, 900 ticks, a neutral pad): the original's blast reaches the player
+at +482 and kills him (+4 / +5 = 2 / 19, health 0); the port now plays the same: no fault, the same
+death one tick earlier (the load's frame phase; position equal before it, rand() parts at the load).
+
+**3. The census's false "ported".** Cause (decomp `tools/game_census.py`, branch finh d814401a,
+ec8abf78): the port scan counted (a) a call shim, a function named after an address whose body only
+forwards a call to it (`l15f_c_001C1500` calling `o->h->w_001C1500`, `m15f_w_001C1500` building
+`{.function = 0x001C1500u}`), as a translation and its constant as a binding; (b) a bare 00xxxxxx token,
+a call macro's pasted name (`C(001C1500, ...)`), as a binding; (c) sources the Makefile never builds
+(`em_level5_state.c`). Fixed: shims are blanked before both scans, bare tokens are names, only built
+translation units count; em_area01_state's mid_init is the alias of the four area inits the dead module
+named (AREA07 0x823970, AREA14 0x823740, AREA16 0x824420, AREA17 0x823B80). Re-run against the port:
+four rows leave (P): 001C1500 and 001C1570 (now translated: P again), 00117BA0 (the SDK sound range: (C),
+its one caller em_level11_port_00118418 is on no live path), and **001399F0, the flyer 001383C0's state
+3 (its ranged attack: 50..100 units, facing within 10 degrees): no port code, a likely fail-stop: row
+H1**, not translated here (context). WHOLE_GAME_CENSUS.md regenerated: P 2488, B 1 (001399F0), C 546.
+
+**4. The card sweep again** (`tools/finf_skip_finder.py --cards <every build/start_saves folder> 1 10`,
+a neutral pad, 3000 frames, after both fixes, port 54a1cba6): 207 folders; 6 are no start point
+(a02c_00, a02c_01, a04e_00, a04e_01, k00, k01: EM_START_AT refuses them by name); of the 201 cards **none
+fail-stops**: 6 skips PASS, 194 play to the pad's end without a skippable scene (a04c_00 and a13c_03
+among them), and a15b_01 is section 14's known non-result (the scene's end waits on the pad).
+
+**Gate** (both commits): `make -j8 INC=1` zero warnings; test-start-at, test-newgame-control,
+test-norender-equal, test-fast-from PASS; `watch_takes.py --check test1` 17212 / 17212; g20: g73
+4191 / 4192, g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28171; g16 all on the
+row; g18 `--steer g41` g42..g58 all on the row.
+
+**Left:** H1 (001399F0, the flyer's state 3: translate + oracle + K8); K12 (shoot a fountain in AREA04
+sub 1 on the original: the emitter's played proof and its particles' GS frame, with
+`find_capture.py` / `find_compare.py --gs` and `compare_gs_frame.py finh_<job>`).

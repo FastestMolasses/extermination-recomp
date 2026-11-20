@@ -580,7 +580,9 @@ recording-derived and stay in the ignored `build/`.
   area bytes D_00810700..02, vitals, rand() word and creature states per script
   frame, scripted frames included (both comparison only, docs/AREA03X_PORT.md);
   `EM_START_AT_TRACE_KINDS=<hex>,...` names the behaviours whose records it
-  lists (default the bugs and the two creatures).
+  lists (default the bugs and the two creatures); `EM_START_AT_TRACE_SPAN=<off>:<len>`
+  (hex, len <= 0x100) adds each listed record's bytes [+off, +off + len) as hex
+  (tools/find_compare.py's job `span`; lane FIN-H: the emitter block +0x1F0).
   `EM_START_AT_PHASES=<file>` (one f per line): at the end of each of the
   port's load segments (em_replay.c's phase L, or a gap of more than 8 engine
   frames without a step: an area load) the script's clock becomes the
