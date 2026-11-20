@@ -127,6 +127,21 @@ def main():
     os.makedirs(logdir)
     baseline = json.load(open(a.baseline)) if os.path.exists(a.baseline) else {}
 
+    # One sweep at a time across every worktree of this repository: two
+    # parallel sweeps (each oracle runs its own workers) drove the load to ~50
+    # on a 10-core machine and turned tests into timeouts (2026-11-20). The
+    # lock lives in the shared git directory, so every worktree sees it.
+    import fcntl
+    common = subprocess.run(['git', 'rev-parse', '--git-common-dir'], cwd=ROOT,
+                            capture_output=True, text=True).stdout.strip()
+    lock = open(os.path.join(ROOT, common, 'test_sweep.lock') if common else
+                os.path.join(ROOT, 'build', 'test_sweep.lock'), 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('test_sweep: another sweep is running (git-common-dir/test_sweep.lock); waiting for it', flush=True)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+
     results = {}
     with cf.ThreadPoolExecutor(max_workers=a.jobs) as ex:
         futs = [ex.submit(run_one, n, c, t, logdir) for n, c, t in jobs]
