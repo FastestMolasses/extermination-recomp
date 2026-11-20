@@ -1,0 +1,23 @@
+{
+  "EmLevel15ParticlesHooks|w_00102918": "dead: em_level15_particles.c (0015A750) is UNWIRED, no built source calls em_level15_particles_0015A750; the live 0015A750 is em_area08_route_0015A750 through the later runtime dispatch (lane SLOTS 2026-11-20)",
+  "EmLevel15ParticlesHooks|w_001029C0": "dead: as w_00102918 (UNWIRED duplicate of 0015A750)",
+  "EmLevel15ParticlesHooks|w_001CCF70": "dead: as w_00102918 (UNWIRED duplicate of 0015A750)",
+  "EmLevel15ParticlesHooks|w_001CFAE0": "dead: as w_00102918 (UNWIRED duplicate of 0015A750)",
+  "EmLevel15ParticlesHooks|w_001CFBE0": "dead: as w_00102918 (UNWIRED duplicate of 0015A750)",
+  "EmStatusSceneWorkers|w_00200360": "dead: 001FF0D0's state 2 (+8 == 2); only 001FF080(2, 0) sets it, called only by 001FEFE0, which 0x1AE040 state 6 calls only when D_008106CE != 2; D_008106CE's only writer is op 0x11 (001B7700) and the only op 0x11 record in all 20 modules' script chains (decomp route_census _wg_scripts) is AREA00 0x82A600 mode 2 (-> 001FF030); 001FF830 / 001FFCD0 store only 0x63 to +8; no port caller requests state 2 (lane SLOTS)",
+  "struct EmGunRestWorkers|w_001B0FD0": "dead: read only by em_security_gun_rest.c's delegate() relay; its one live caller em_area11_gun_live_tick is entered only for lifecycles 4 and 1 (em_area11_bindings.c tick_gun), which em_gun_rest_tick sends to lifecycle4 / lifecycle1, never to delegate() (lane SLOTS)",
+  "struct EmSceneWorkers|w_001FEFE0": "dead: 0x1AE040 state 6 calls 001FEFE0 when D_008106CE != 2; D_008106CE = 1 is stored only by op 0x11 (001B7700) modes 0 / 1, and the only op 0x11 record in every module's script chains is AREA00 0x82A600 with mode 2 (-> 001FF030, bound) (lane SLOTS)",
+  "struct EmSlgFlowWorkers|w_001AB790": "dead: em_slg_001AC070 (the reference-only 001AC070) has no caller in any built source and no host builds EmSlgFlowWorkers; the live title flow is em_frontend / em_scene_bindings (lane SLOTS)",
+  "struct EmSlgFlowWorkers|w_001AC3B0": "dead: as w_001AB790 (EmSlgFlowWorkers is never built outside tools/test_startup_load_gaps_reference.py)",
+  "struct EmSlgFlowWorkers|w_001AC480": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_001ACA20": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_001AEDB0": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_001AF150": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_001D1EF0": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_001D2830": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_001D2880": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_001FBC50": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_00200A40": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_00225A00": "dead: as w_001AB790",
+  "struct EmSlgFlowWorkers|w_00225AC0": "dead: as w_001AB790"
+}

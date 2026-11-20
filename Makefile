@@ -367,6 +367,12 @@ test-cinematic-camera: tests/cinematic_camera_test.c src/game/em_cinematic_camer
 
 .PHONY: test-script-reference
 
+.PHONY: test-unfilled-slots
+# Worker slots the translations read that no host fills (FINISH_LINE L14, lane SLOTS):
+# exits 1 on a new one not in tools/unfilled_slots.json.
+test-unfilled-slots:
+	python3 tools/unfilled_slots.py
+
 .PHONY: test-opening-face-reference
 test-opening-face-reference:
 	python3 tools/test_opening_face_reference.py
