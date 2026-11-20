@@ -179,6 +179,13 @@ D_00275BDC values and 001AC480 in both contexts against em_startup.
   PCSX2 recording (a running jump into the crevice at full stick, as
   dmg_06 but at full stick) would settle it.
 
+Outside AREA11 (lane FIN-A, 2026-11-20; a finder, not evidence): a forced
+pending damage (`EM_START_AT_RELOAD`, SAVE_GAME.md section 6.6) runs the
+death, the game over and the title's LOAD GAME without fault from 24 start
+cards in 19 areas and along chains g16 / g20; one fault was fixed (a death on
+a slide right after a load, AREA18). No original capture of a death outside
+AREA11 exists yet (FINISH_LINE.md K1).
+
 ## 7a. The fan's hit (dmg_08)
 
 Fan r2 (0x827630, record [2]) hits only on its fast arm (spin +0x38 >=

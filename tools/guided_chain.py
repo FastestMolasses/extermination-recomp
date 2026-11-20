@@ -331,8 +331,9 @@ def run_once(env, log_path, trace, timeout, start, want_bank):
                     break
                 if mrb.FAULT.search(text) or time.time() - start > timeout:
                     break
-                if '001AC070 again' in text:     # back at the title (the player died): nothing more to compare
-                    break
+                if '001AC070 again' in text and not env.get('EM_START_AT_RELOAD'):
+                    break     # back at the title (the player died): nothing more to compare
+                    # (EM_START_AT_RELOAD, the death-and-reload finder, plays on and quits itself)
         finally:
             if proc.poll() is None:
                 proc.terminate()

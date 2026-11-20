@@ -305,7 +305,7 @@ stand-in and leaves zeros. Nothing reads the record before 001AF6F0 /
   The binding keeps those bytes in its own buffer, apart from the script
   host's clock; the two agree if no timeline plays while the card screen
   runs, which no recording shows (SAVE_GAME.md section 6.1).
-- **Quit, Yes** (r == 3 -> 001AD140): bound, not recorded.
+- **Quit, Yes** (r == 3 -> 001AD140): bound, not recorded. Lane FIN-A's finder (2026-11-20, `EM_START_AT_MENU=quit` / `load`, SAVE_GAME.md section 6.6) ran Quit-Yes to the title in 11 areas and the Load row's slot load to play in 16, without fault; no original capture of either yet (FINISH_LINE.md K9).
 - **LOAD GAME on the boot's title** runs since save2 round 5 (SAVE_GAME.md section 6.4), checked against the
   original code's steps only (no recording loads a game).
 

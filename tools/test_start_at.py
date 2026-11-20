@@ -70,6 +70,7 @@ COMPATIBLE = {
     'EM_START_AT_MARKS', 'EM_START_AT_FINE', 'EM_START_AT_PHASES', 'EM_START_AT_CLOCKS', 'EM_START_AT_TRACE_KINDS',
     'EM_START_AT_CARD_RW', 'EM_START_AT_CARD_SWAP',  # comparison only: a scratch card (chain g21's save)
     'EM_START_AT_DWELL',  # comparison only: the title's dwell before LOAD GAME (a chain's bank)
+    'EM_START_AT_RELOAD', 'EM_START_AT_MENU',  # test aid: a forced death, the game over, LOAD GAME again (FINISH_LINE C01 / C02)
     'EM_START_AT_FIELD',  # comparison only: the field bit's relation (a chain's half line)
     'EM_GS_DUMP_AT', 'EM_GS_DUMP_DIR', 'EM_GS_DUMP_MEM',  # comparison only: the exact GS field / memory of chosen frames
     'EM_SOUND_DUMP', 'EM_SOUND_DUMP_AT',  # comparison only: the EE sound state and exchanges of chosen ticks
