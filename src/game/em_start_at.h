@@ -77,6 +77,11 @@ void em_start_at_trace_position(const float pos[3], float heading);
  * The hook then traces these start values and re-seeds the row's word
  * with the draws made since the start replayed on it. */
 void em_start_at_frame_end(unsigned counter, const float pos[3], float heading);
+/* The frontend's call at every engine frame's tail while a pad script may
+ * run (comparison only): notes a load and the ending's task in the frames
+ * between two steps (EM_START_AT_FRAMES counts the ending's frames that
+ * step no hook; docs/FINISH_LINE.md L13). */
+void em_start_at_frame_tail(void);
 /* 1 on every 100th frame of a running pad script (its progress line). */
 int em_start_at_pad_progress(unsigned counter);
 /* The pad script's clock (its frame; it waits for a lagging player). */

@@ -35,7 +35,8 @@ FIXTURES = {
     'camera_interaction_fixture': 'test_camera_interaction_fixture.py',
     # the native SFX driver against an independent SPU2 model (ASan/UBSan build; ~80 s)
     'area11_sfx_runtime': 'test_area11_sfx_runtime.py',
-    # worker slots read but filled by no host, against the triage ledger (FINISH_LINE L14; ~20 s)
+    # worker slots and function-pointer fields read but filled by no host, against the triage
+    # ledgers (FINISH_LINE L14 / R13; ~20 s)
     'unfilled_slots': 'unfilled_slots.py',
 }
 # Oracles that read a log their make target writes from the current binary: the

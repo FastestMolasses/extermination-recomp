@@ -411,6 +411,23 @@ static struct {
      * page closed a frame early (g46 row 2278). */
     int frames, frames_seen;
     unsigned frames_prev;
+    /* What the frames since the last step held (em_start_at_frame_tail,
+     * every engine frame's tail): a load (phase L) and the ending's task
+     * (slot 0 +9 == 3, 001AD740). A gap of more than 8 frames in the ending
+     * with no load is the ending's own frames that draw nothing (state 0
+     * and state 1's 0x30 wait: 49 frames, rows 8244 .. 8292 of take g80),
+     * which the recording has as rows: the clock counts them (lane ENDING,
+     * docs/FINISH_LINE.md L13). Before, EM_START_AT_PHASES read them as a
+     * load it could not anchor, the labels ran 49 behind through the
+     * credits, and the drive replay's counter missed module 0x37's reads. */
+    int gap_load, gap_ending;
+    /* The frame whose start first saw the load over (the tail after the
+     * last load frame, + 1): the recording's first row after its load
+     * stands for that frame. In the ending the first step after module
+     * 0x37's load comes later (picture 1's first draw, two frames on), so
+     * EM_START_AT_PHASES anchors the frame the load ended, not the step. */
+    int tail_load_prev;
+    unsigned load_end_frame;
 } pad;
 
 static int refuse(const char *why, const char *detail)
@@ -1105,6 +1122,7 @@ int em_start_at_pad_frame(unsigned counter, const float pos[3], const float fwd[
     /* With EM_START_AT_SYNC the script's clock is the recording's: the two
      * or three frames the frame machine's state changes step no hook (a
      * status page's open and close) pass on it too. */
+    int ending_gap = 0;
     if (pad.frames) {
         /* The frame this hook's step stands for: its own (a head hook) or
          * the next (an end hook). A gap of up to 8 frames is a status
@@ -1113,6 +1131,12 @@ int em_start_at_pad_frame(unsigned counter, const float pos[3], const float fwd[
         const unsigned frame = counter + (at_frame_end ? 1u : 0u);
         if (pad.frames_seen && frame - pad.frames_prev >= 2u && frame - pad.frames_prev <= 8u)
             pad.t += (int)(frame - pad.frames_prev - 1u);
+        else if (pad.frames_seen && frame - pad.frames_prev > 8u && pad.gap_ending && !pad.gap_load) {
+            printf("startup: EM_START_AT_FRAMES: %u frames of the ending with no step and no load before "
+                   "script frame %d: counted (comparison only)\n", frame - pad.frames_prev - 1u, pad.t);
+            pad.t += (int)(frame - pad.frames_prev - 1u);
+            ending_gap = 1;
+        }
         pad.frames_prev = frame;
         pad.frames_seen = 1;
     }
@@ -1147,7 +1171,7 @@ int em_start_at_pad_frame(unsigned counter, const float pos[3], const float fwd[
          * engine frames (the load segment then ends at the first step after
          * it). A gap of a few frames is not one (a status page's open and
          * close step no hook either: EM_START_AT_SYNC's note). */
-        const int skipped = pad.phase_counter_prev && counter - pad.phase_counter_prev > 8u;
+        const int skipped = pad.phase_counter_prev && counter - pad.phase_counter_prev > 8u && !ending_gap;
         if (skipped && !pad.phase_was_load) {
             printf("startup: EM_START_AT_PHASES: %u engine frames passed without a step before script frame %d\n",
                    counter - pad.phase_counter_prev - 1u, pad.t);
@@ -1168,6 +1192,16 @@ int em_start_at_pad_frame(unsigned counter, const float pos[3], const float fwd[
                 printf("startup: EM_START_AT_PHASES: script frame %d is the recording's %d after a load "
                        "(comparison only)\n", pad.t, f);
                 pad.t = f;
+                /* The ending's load (above): the step stands for a frame
+                 * after the load's end; the clock counts the frames between. */
+                const unsigned step_frame = counter + (at_frame_end ? 1u : 0u);
+                if (pad.gap_ending && pad.load_end_frame && step_frame - pad.load_end_frame < 64u &&
+                    step_frame != pad.load_end_frame) {
+                    printf("startup: EM_START_AT_PHASES: the ending's first step is %u frames after its load's "
+                           "end: script frame %d (comparison only)\n", step_frame - pad.load_end_frame,
+                           f + (int)(step_frame - pad.load_end_frame));
+                    pad.t = f + (int)(step_frame - pad.load_end_frame);
+                }
                 pad.rand_next = 0;
                 pad.clock_next = 0;
             } else {
@@ -1180,6 +1214,7 @@ int em_start_at_pad_frame(unsigned counter, const float pos[3], const float fwd[
                    pad.t);
         pad.phase_was_load = load;
     }
+    pad.gap_load = pad.gap_ending = 0;
     const int t = pad.t;
     head_row = at_frame_end ? -1 : t;
     /* The comparison-only drive replay's counter (EM_START_AT_COUNTER0): the
@@ -1421,6 +1456,21 @@ int em_start_at_pad_frame(unsigned counter, const float pos[3], const float fwd[
         }
     }
     return 0;
+}
+
+void em_start_at_frame_tail(void)
+{
+    if (!pad.active) return;
+    const EmSceneState *st = em_scene_state();
+    const EmTask *t0 = em_task_slot(0);
+    if (st->d275BD8 || (t0 && t0->user[1] == 5)) {
+        pad.gap_load = 1;
+        pad.tail_load_prev = 1;
+    } else if (pad.tail_load_prev) {
+        pad.tail_load_prev = 0;
+        pad.load_end_frame = em_frame_counter() + 1u;
+    }
+    if (t0 && t0->user[1] == 3) pad.gap_ending = 1;
 }
 
 int em_start_at_pad_progress(unsigned counter)

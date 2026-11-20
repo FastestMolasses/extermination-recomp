@@ -24,7 +24,12 @@ def loads(chain):
     rows = [json.loads(ln) for ln in open(ROOT / 'build/guided_chain' / chain / 'trace.jsonl')]
     out = []
     for p, r in zip(rows, rows[1:]):
-        if r['area'][:4] == p['area'][:4] and r['t'] - p['t'] <= 8:
+        ending_start = r.get('t9') == 3 and p.get('t9') != 3 and r['c'] - p['c'] == r['t'] - p['t'] - 1
+        if r['area'][:4] == p['area'][:4] and (r['t'] - p['t'] <= 8 or ending_start):
+            # a status page's few frames; or the ending's first frames (001AD740 states 0 and 1's 0x30 wait
+            # draw nothing: no hook steps; EM_START_AT_FRAMES counts them, lane ENDING, FINISH_LINE L13):
+            # from a world frame's head row to the credits' first end-of-frame row, which stands for the
+            # frame after its counter, so c steps one less than t there
             continue
         out.append((p['t'], r['t'], p['area'], r['area'], r['t'] - p['t'], r['c'] - p['c']))
     return out

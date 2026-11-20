@@ -1937,6 +1937,7 @@ static void save_tick(void)
 
 void em_frontend_start_at_after_tasks(void)
 {
+    if (f.start_at && lt.phase == 6) em_start_at_frame_tail();
     reload_trace_frame();
     save_tick();
     menu_tick();

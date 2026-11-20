@@ -32,6 +32,11 @@ EmEffectManagerWorkers|w_001F6E80 (FINISH_LINE section 18).
 `python3 tools/unfilled_slots.py` prints the unfilled slots and exits 1 when one is not in the
 ledger (a NEW unfilled slot), or a ledger entry is now filled (stale: remove it). `--all` lists
 every slot. It reads the sources only (clang -fsyntax-only, native arm64 macOS); ~20 s.
+
+The same scan covers every other function-pointer field (a hook such as a door runtime's
+`kickoff`, not named `w_<address>`; FINISH_LINE R13, lanes SLOTS / ENDING): read and never
+filled, each must be in tools/unfilled_pointers.json with the same verdict kinds (most are
+NULL-guarded optional hooks: `boundary:`). `--pointers` prints only that half.
 """
 from __future__ import annotations
 
@@ -47,6 +52,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "tools" / "unfilled_slots.json"
+POINTER_LEDGER = ROOT / "tools" / "unfilled_pointers.json"
 SLOT = re.compile(r"^w_([0-9A-Fa-f]{8})$")
 LINE = re.compile(r"^([| `-]*)(\S+)(.*)$")
 QUOTED = re.compile(r"'([^']*)'")
@@ -112,15 +118,20 @@ def scan_tu(src: str) -> dict:
         raise SystemExit(f"clang failed on {src}:\n{p.stderr[:2000]}")
     root = parse(p.stdout)
     records: dict[str, tuple[str, list[str]]] = {}   # ptr -> (key, fields)
+    fnptr: dict[str, set[str]] = {}                  # ptr -> function-pointer fields not named w_<address>
     alias: dict[str, str] = {}                      # type spelling -> record ptr
     for n in walk(root):
         if n.kind == "RecordDecl" and n.rest.rstrip().endswith("definition"):
             ptr = PTR.search(n.rest).group(1)
             fields = []
+            fnptr[ptr] = set()
             for k in n.kids:
                 if k.kind == "FieldDecl":
                     pre = k.rest.split("'")[0].split()
                     fields.append(pre[-1] if pre else "")
+                    if fields[-1] and not SLOT.match(fields[-1]) and any(
+                            "(*)(" in t for t in QUOTED.findall(k.rest)[:2]):
+                        fnptr[ptr].add(fields[-1])
             m = re.search(r"\b(struct|union) (\w+) definition", n.rest)
             key = f"{m.group(1)} {m.group(2)}" if m else ptr
             records[ptr] = (key, fields)
@@ -151,9 +162,16 @@ def scan_tu(src: str) -> dict:
 
     reads, fills = defaultdict(set), defaultdict(set)
     slot_fields: dict[str, list[str]] = {}
+    pointer_fields: dict[str, set[str]] = {}
     for ptr, (key, fields) in records.items():
         if any(SLOT.match(f) for f in fields):
             slot_fields[key] = fields
+        if fnptr.get(ptr):
+            pointer_fields[key] = fnptr[ptr]
+            slot_fields.setdefault(key, fields)
+
+    def is_slot(key: str, f: str) -> bool:
+        return bool(SLOT.match(f)) or f in pointer_fields.get(key, ())
 
     def base_record(member: Node):
         if not member.kids:
@@ -178,14 +196,15 @@ def scan_tu(src: str) -> dict:
                     continue
                 key, fields = r
                 for f, init in zip(fields, n.kids):
-                    if SLOT.match(f) and not is_null(init):
+                    if is_slot(key, f) and not is_null(init):
                         fills[(key, f)].add(host)
             elif n.kind == "BinaryOperator" and n.rest.rstrip().endswith("'='") and n.kids:
                 lhs = n.kids[0]
-                m = re.search(r"(?:->|\.)(w_[0-9A-Fa-f]{8}) 0x", lhs.rest) if lhs.kind == "MemberExpr" else None
+                m = re.search(r"(?:->|\.)(\w+) 0x", lhs.rest) if lhs.kind == "MemberExpr" else None
                 if m and not is_null(n.kids[1] if len(n.kids) > 1 else n):
                     key = base_record(lhs) or "?"
-                    fills[(key, m.group(1))].add(host)
+                    if is_slot(key, m.group(1)):
+                        fills[(key, m.group(1))].add(host)
     # reads: every member access minus the assignment left sides
     lhs_ids = set()
     for n in walk(root):
@@ -193,9 +212,11 @@ def scan_tu(src: str) -> dict:
             lhs_ids.add(id(n.kids[0]))
     for n in walk(root):
         if n.kind == "MemberExpr" and id(n) not in lhs_ids:
-            m = re.search(r"(?:->|\.)(w_[0-9A-Fa-f]{8}) 0x", n.rest)
+            m = re.search(r"(?:->|\.)(\w+) 0x", n.rest)
             if m:
-                reads[(base_record(n) or "?", m.group(1))].add(src)
+                key = base_record(n) or "?"
+                if is_slot(key, m.group(1)):
+                    reads[(key, m.group(1))].add(src)
     return dict(reads={f"{k}|{f}": sorted(v) for (k, f), v in reads.items()},
                 fills={f"{k}|{f}": sorted(v) for (k, f), v in fills.items()},
                 slots={k: [f for f in v if SLOT.match(f)] for k, v in slot_fields.items()})
@@ -220,13 +241,27 @@ def main() -> int:
     ap.add_argument("--json", help="write the scan to this file")
     ap.add_argument("--hosts", action="store_true", help="per struct: the hosts that leave a read slot "
                     "another host fills (by design in most cases; a lead, not a verdict)")
+    ap.add_argument("--pointers", action="store_true", help="only the function-pointer fields not named "
+                    "w_<address> (ledger tools/unfilled_pointers.json)")
     ap.add_argument("-j", type=int, default=os.cpu_count() or 8)
     a = ap.parse_args()
     s = scan(a.j)
-    ledger = json.loads(LEDGER.read_text()) if LEDGER.exists() else {}
+    rc = 0
+    for name, path, want in (("w_<address> slots", LEDGER, False), ("other function pointers", POINTER_LEDGER, True)):
+        if a.pointers and not want:
+            continue
+        print(f"== {name} ({path.name})")
+        part = dict(reads={k: v for k, v in s["reads"].items() if bool(SLOT.match(k.split("|")[1])) != want},
+                    fills={k: v for k, v in s["fills"].items() if bool(SLOT.match(k.split("|")[1])) != want},
+                    tus=s["tus"])
+        rc |= report(a, part, json.loads(path.read_text()) if path.exists() else {}, want)
+    return rc
+
+
+def report(a, s: dict, ledger: dict, pointers: bool) -> int:
     unfilled = sorted(k for k in s["reads"] if k not in s["fills"])
     if a.json:
-        Path(a.json).write_text(json.dumps(dict(
+        Path(a.json + (".pointers" if pointers else "")).write_text(json.dumps(dict(
             unfilled={k: sorted(s["reads"][k]) for k in unfilled},
             filled={k: sorted(v) for k, v in s["fills"].items()}), indent=1))
     if a.all:
