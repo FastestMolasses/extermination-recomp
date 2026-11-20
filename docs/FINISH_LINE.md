@@ -1,0 +1,217 @@
+# Finish line: what is not yet ported or not yet proven, across the whole game
+
+Lane PORT-FINISH, 2026-11-19, against port main `82d40f49`. The user's goal
+(2026-11-19): "take this project to the finish line (besides other platforms and
+the launcher). Once everything is in, I will record my thorough run and then we
+will run both our runs through the port. Once we confirm nothing is missing and
+nothing faults, then we will work on performance."
+
+This is the remaining-work list for that goal. Each row names what a player can
+do that no kept recording has done (or that the port does not do yet), the
+original addresses behind it, how a player gets there, the port's state, the
+effort, how to prove it and a lane. Addresses, behaviour and counts only: no
+original code, data or disassembly. Lanes fix rows from this list; this lane
+fixed nothing.
+
+## 1. Where the list comes from
+
+1. **The whole-game census** (`WHOLE_GAME_CENSUS.md`, decomp
+   `build/census_all/census.json`, port head 860b2442, 81 kept recordings:
+   the guided takes g01..g80 and the user's run1 / test1). Its list (B) is empty:
+   every reachable original function is translated or bound. What it does not
+   say is which ported functions **no recording ever executed**. Read from the
+   same JSON: **191 functions, 99,280 bytes** are ported (class P) and were
+   executed by none of the 81 recordings. They are listed in Appendix A and are
+   the core of sections 3 and 4 below: each is oracle-tested at best, never run
+   live in the port against the original. Some of them are proven another way
+   (the attract demos, 3600/3600 each since port 580c735f: 001ACA20, 001ACE70,
+   001B5BC0, 00122BA8, 0016B790; the title OPTIONS by
+   test-title-options: 00200A40, 00201290); the rest are open.
+2. **Per-take hit lists** (decomp `build/census_all/dynamic/<take>/coverage.json`):
+   which recording ran a function. Findings used below: **no recording dies**
+   (0021E240, 0021D2E0, 001AD140, 001AD4E0 are hit by none of the 81; the
+   only deaths are the first-level DAMAGE side runs dmg_00..08, DAMAGE.md);
+   **no recording loads a game** (00228B60 by none); the save screen 00225AC0
+   runs only in g80 (the clear save) and in run1 / test1; the flamethrower
+   burst 001E3630, the night-vision sight 001DBD50, the radar 0022E7F0 and the
+   infection latch 0015C9D0 / 001643B0 run in none; the projectile 0018AF50
+   only in g79.
+3. **Static reading of the port's fail-stop sites**: the AREA11 host's fixed
+   binding table (`em_area11_bindings.c` `k_bindings`, which faults "callback
+   with no AREA11 binding row"), the world-texture catalog gate
+   (`em_world_textures_live.c` `supported()`), and the explicit untranslated
+   arms the source still names (section 5).
+4. **The area and subsystem docs' open items** (AREA*_PORT.md, SOUND_SECOND_HALF.md
+   section 5, the decomp HANDOFF's open GS / sound items, OPTIONS.md,
+   SAVE_GAME.md, DAMAGE.md section 7, CURIOSITIES.md).
+
+Not run for this list: the original (every question that needs it is a
+capture to make, section 7) and the port beyond reading its source.
+
+## 2. Counts
+
+| Priority | Meaning | Rows |
+|---|---|---:|
+| Critical | a normal playthrough will very likely hit it: a fail-stop, or core behaviour no recording has proven | 14 (3 of them lane PORT-BUGS) |
+| Likely | a thorough run can hit it; ported but unproven, or a static fail-stop on a less common path | 13 (1 of them lane PORT-BUGS) |
+| Rare | off the normal path, by-design boundaries, or decisions | 12 |
+
+## 3. Critical
+
+| ID | What | Original | How a player reaches it | Port status | Effort | How to prove | Lane |
+|---|---|---|---|---|---|---|---|
+| C01 | **Death outside AREA11, the game over and the title after it** | 0021D800 -> 0021E240 (+5 1) -> 0021D2E0 -> 001AEDE0(4); 001AD140, 001AD4E0 (module 0x27), 001ADF00 -> 001AC070 / 001AC480 | health 0 to any enemy, fall or infection in any area but AREA11 | translated and bound; proven only in AREA11 (DAMAGE side runs dmg_00..08, AREA11 host). No kept take dies (deaths are failed tries, FULL_RUN_PLAN rule 6), so the shared host (`em_area01_live`, every area but AREA11) has never run a death or a game over | M | capture K1; port: a headless fail-stop pass from start saves in 3-4 areas with the health forced to 0 (a test aid, not evidence) | FIN-A |
+| C02 | **LOAD GAME of a save made in play** | 001AC070 states 2 / 5 / 4, 00225AC0(0), 00227300, 002283B0, 00228EB0, 00228B60, 00228C90, 00228C50, 001FE7C0, 001FEB00, 001ACEC0, 001ADF50, 001B07C0(0) from the load pose, 001B0460 | the title's LOAD GAME after a death or at boot, in every area that has a save terminal | translated and live (SAVE_GAME.md 6.1-6.4); the card chains start with it, but their first take differs from the continuous take by design (music / effect timers restart), so **no original LOAD GAME was ever compared**; 00228B60 and 00228EB0 ran in no recording | M | capture K1, K2: title -> LOAD GAME -> slot -> 30 s of play, compared tick by tick from the title | FIN-A |
+| C03 | **Saving at the save terminals beyond the first-level areas** | 00159B90 (the terminal), 0020CDC0 phase 6, 00225AC0(1), 00228A90 and its steps, 0020E080, 001AFEB0 | Use a save terminal (AREA00, 01, 02, 06, 07, 08, 13, 15, 16, 19, 21 ...: FULL_RUN_PLAN 3.5) | live; the save screen ran in run1 / test1 and g80 only; one save's card files are byte-identical to the original's (`tools/compare_card_image.py`) | S | capture K2: a save in 3 later areas, card images compared; then load each (C02) | FIN-A |
+| C04 | **Infection reaching 100, the infected state and its cure** | 0015D100 -> 0015C9D0, 001643B0 (+5 0xA: health capped at 60, 0021C120 / 0021C190), 001E7570 (the infection flash, node 0x80000063), 001F0060, the infected music cue (CURIOSITIES 14), the infected menu glow 001CD520, the area drain (D_008106C8 & 0x60), cure 00159620 (bed + MTS) / booster B | bites +10, other hits +15 (FULL_RUN_PLAN 3.1 rule 5): a run that does not cure reaches 100 | translated and bound (0015C9D0 em_player_0015C9D0, 001F0060 since 2026-10-28); **0015C9D0, 001643B0 and 001E7570 ran in no recording**; the glow's pixels never compared (AREA08_PORT.md) | M | capture K3 | FIN-B |
+| C05 | **The sub-weapons: grenade launchers, missile launcher, flamethrower** | the fire machines 00171320, 00171E90, 001723D0, 00172860 (+275); the stance loops 001729A0, 00173000; the one-shot 001872C0 and the grenade projectile 0x18B3E0 (em_aim_fire_shots); 0018AF50 (only g79); the flamethrower 00188630 sub-weapon 4 -> 0x80000039 -> 001E3630; the equipment variants 00188C70, 00189330, 00189A20 | equip any sub-weapon from SWITCH and fire (every unit is picked up on the normal route, FULL_RUN_PLAN 3.4) | translated + bound, oracle-tested (test-aim-fire-machines / -shots / test-player-weapon-states-a/b / test-player-equipment); **none ran live** (0018B3E0 never; 001E3630 never) | M | capture K4 | FIN-C |
+| C06 | **The scopes and sights live** | 001999C0's sights: night vision 001DBD50 (+001DCD40, 001DCF40), delta auto sight 001DBF00 (+001DCFF0), missile sight 001DBE20, tactical advanced 001DC960, 001DB830, 001DB9D0, 001DBCB0, 001DC020, 001DC610 (interceptor), 001DC890; the lock mark 001DD170 / 001DD2F0 / 001DD600; lock acquisition 00199220; 00183B80; 002081A0 | R2 first person with each scope fitted; R1 lock | translated, oracle-tested, packets exact for the five sights (port 51b88ae2); **never live in a recording** | S-M | capture K4 (each scope, a dark room with night vision) | FIN-C |
+| C07 | **AREA11's return visit with the full arsenal** | the AREA11 host's binding table (callbacks it serves); at least the grenade projectile node 0x18B3E0 is absent | AREA17 -> AREA11 entry 3 (story route), then fire a grenade or any weapon whose nodes AREA11's first visit never spawns | **static fail-stop**: AREA11 (area 0x0B) never runs on the shared host (`em_area01_state_supported`), and `em_area11_bindings.c` `k_bindings` faults any callback it does not list; 0x18B3E0 is in no port file but `em_aim_fire_shots.c` | M | port: audit k_bindings against every node callback the shared host serves (effects, projectiles, sights), then a headless run from card g49 firing each weapon; capture K5 | FIN-C |
+| C08 | **Skipping in-engine story scenes with START** | the script host's skip path (spad 3B91 = 2, the fade; AREA_SCRIPT.md "The skip path"), each area's scene scripts; the movie skip 002036E0 is proven | START during any story scene (the guided run never skipped, user rule; a thorough player skips after a reload) | live where recorded: AREA01's one skip (SECOND_LEVEL_ROUTE.md), the intro movie; **every other scene's skip is unrecorded** (AREA00's 62-frame START gate is decoded, CURIOSITIES 34) | M | capture K6 (one skip per scene kind per area); port: headless skip of every scene from the start saves | FIN-F |
+| C09 | **The heavy beast's other states and its grab** | 00141D20 / 00142070 family: 00143AF0, 00144C20, 001450B0, 00145210, 001453C0, 001455A0, 00145850, 00146AF0 (stalk aim test), 00146F80 (ground probe); the grab 0021BED0, 0021BF90, 0021C040 (player reaction 0x3C / 0x3D) | AREA13 group 0x82A230, AREA14 x2: let it close in | translated + bound; no recorded beat shows reaction 0x3C / 0x3D (AREA13_LATER.md); never live | M | capture K7 | FIN-D |
+| C10 | **Enemy states no recording reached** | flyer 001383C0: 0013B350, 0013B420, 0013B5B0, 0013B790, 0013B9A0, 001399F0; Gunner 00147390: 0014A0D0, 0014A9A0; large creature 0012E3A0 / 0012E840: 00131510 (state 9), 0012F980, 0012FA50; pods and hives 001BECC0 / 001BF6B0: 001C1500, 001C1570; the leapers 0013D2D0's other states (00140760, 001408D0, 00140A90, 0013D980 .. 00140440; a fight in AREA03 is unrecorded, AREA15_PORT.md); AREA08 0x824460, 0x824490, 0x824870, 0x8235E0; AREA07 0x823B40; AREA13 0x824060, 0x828F30; AREA19 0x823770, 0x823CA0 | fighting enemies differently from the guided run (it avoided many) | translated + bound (oracles); never live | M | capture K8 | FIN-D |
+| C11 | **Boss states no recording reached** | Section A boss 0014D260 / 0014D470: 0014D7C0, 0014DC30; Roger on the roof 00133E30 / 00134090: 001348E0 (beam), 00134DC0, 001352E0; Origin (AREA21) 00150190 / 00151770: 001504D0, 00152040; AREA21's cannon [61] 0x828700: 0x828410, 0x828E80, the projectile 0x828F30; the rounds' code pointer 0x825C60; 0x829F10, 0x829F40 (0x8297C0) | another tactic than the guided run's (longer fights, other positions, other weapons) | translated + bound (AREA17 / AREA21 overlay oracles over the guided states); never live | M | capture K8 (each boss, a different tactic, and a death in each) | FIN-D |
+| PB1 | AREA11: a round on water fail-stops (D_00275C20 = 0) | the water hit path in the AREA11 host | fire at the water in the first level | fail-stop | S-M | the user's takes / a short capture | **lane PORT-BUGS** |
+| PB2 | AREA13 east-room VU1 fault (never reproduced) | VU1 object kernel | AREA13 east room | fault seen once | M | reproduce from the guided AREA13 takes | **lane PORT-BUGS** |
+| PB3 | The replay tool drops a held key for one tick about once per run | port replay (watch_takes / guided_chain) | not the game: it blocks verifying the user's thorough run | tool bug | S | replay both runs | **lane PORT-BUGS** |
+
+## 4. Likely
+
+| ID | What | Original | How a player reaches it | Port status | Effort | How to prove | Lane |
+|---|---|---|---|---|---|---|---|
+| L01 | The blast reactions | 0021EAD0 (+5 0x12 / 0x13), 0021EF30 (0x14); effect 0x80000023 / 001ED450 | hit requests +0x0F = 7 / 0xA / 0xB: your own grenade or missile close by, an enemy blast | translated + bound (test-player-reaction); never live (DAMAGE.md section 7) | S-M | capture K7 | FIN-B |
+| L02 | Falls and landings the run never made | 0021E830 (+5 3, the heavy landing reset from 0017C580), 00221FC0 (+5 4), 00222580 (+5 5), 00222AD0 (+5 6), 0021D6C0 -> 00223C70 (+5 0xA), 002202C0 (+5 0xF), 0021E650, 0021C200; 0017C580's running landing at 0x17C744 / 0x17C7F4 | a drop below -104 (tower tops), off ladders and ledges, a running jump into a crevice | translated, bound by +5 in `em_player_closure_live.c` (the census marks them "translated" only: the table keys on +5, not on the address); never live | S-M | capture K7 | FIN-B |
+| L03 | The ledge latch's other kinds | 0021FB40 / 0021FED0 ran as kind 0 in a19d_15 only; 00220B50, 00220D30, 00221060, 00221630, 002217C0, 00224FE0, 0017FB90 | ledge grabs in other places and directions | bound (em_player_closure_ledge.inc); never live in a recording | S | capture K7 | FIN-B |
+| L04 | The in-game options' Quit and Load | 0022B420 Yes (r == 3, 001AD140); 0022A650 r == 2 (001AEBA0, 001AF150, 001D2610, the game task to 3 / 5) | SELECT -> Quit -> Yes; SELECT -> Load row -> a slot | bound; Quit Yes in no recording; the load from the options never run end to end (SAVE_GAME.md, OPTIONS.md) | S | capture K9 | FIN-A |
+| L05 | The radar (UPPER U.R.S.) and the lock marks | 0022E7F0, 0022E630 (from 00197D20 / 001999C0) | fit the U.R.S. cover / radar and look at it | translated and bound (port c1dcadde); in no kept take (decomp HANDOFF) | S | capture K4 | FIN-C |
+| L06 | World-texture catalogs for subs and costumes no recording loaded | `em_world_textures_live.c` `supported()`: no catalog for AREA07 sub 1, AREA08 sub 1; the player's packet only for mode <= 2 and costume <= 2 (00200890 takes mode x costume in {0, 1, 2, 3, 0xFF}) | a load into AREA07 / AREA08 with D_00810730[7] / [8] = 1, or a costume value 3 / 0xFF | **static fail-stop** "no verified catalog for this delivery" / "no catalog for the player's texture packet"; whether those subs and costumes are reachable is not established (WORLD_GRAPH lists both subs with placements) | S-M | decomp `route_census.py graph` / WORLD_GRAPH for the writers of D_00810730[7] / [8] and D_00810C60; export the catalogs if reachable | FIN-E |
+| L07 | Rooms, doors and routes no recording took | every door destination (area, sub, entry) of WORLD_GRAPH section 6; known: AREA11 fan [2]'s second exit to AREA01 sub 1 entry 4, AREA01's third conversation branch (script 0x82A660), AREA19 sub 1 and the parts behind entries 0, 1 / 2, 10, AREA15 sub 1's event (flag 0x23, the forced return), AREA22's room behind door [10] at rest, AREA04 overlay owners that ran on no route (AREA04_PORT.md: 0x823920 .. 0x825310) | exploring, backtracking, another order | per room: the load, the arrival script and the owners run on whatever translation exists; unloaded rooms fail-stop on a missing export | M | port: a headless door sweep (every destination from a start save whose progress allows it; first 300 ticks; a fail-stop finder, not evidence); capture K10 for what it finds | FIN-E |
+| L08 | The AREA21 cannon and other AREA21 owners in other states | see C11 | AREA21 outside the guided line | as C11 | S | capture K8 | FIN-D |
+| L09 | New sound items | SOUND_SECOND_HALF.md 5.x: AREA18 0x7E6 reset late and two key-on voices refused (5.8), AREA17 0x411 on track 0, the music refill read phase (5.2), the stale D_00281F30 slot 1 (5.3), bank handle 0 vs 0xFFFF (5.4); the AREA16 / AREA21 / credits windows are unmeasured | everywhere sound plays | measured differences, open | M | `capture_sound_original.py` windows (decomp build/sndpics) | SOUND (after the runs) |
+| PB4 | `EM_SOUND_DUMP` runs fault with a GIF packet fault at 006673BC near g60 row ~1584 | the dump path only (without it g16 is on the row) | a comparison tool, not play; it blocks the AREA16 / AREA21 / credits sound windows | fault | S | the dump run | **lane PORT-BUGS** |
+| L10 | GS picture residuals | 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); pixels never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00) | everywhere | measured differences, open | M | `capture_gs_original.py` + `compare_gs_frame.py` (decomp build/gspics) | GS (after the runs) |
+| L11 | Area-load frame counts against the original | the load chain 001FF080 / 001FFCD0 / the bank transfers | every area load | the recorded drive replay is a comparison aid; the per-load frame count against the original is open (watch_takes writes no trace; use guided_chain's) | S | guided_chain traces over the kept takes | FIN-E |
+| L12 | Stale "not ported" claims to re-check | AREA04_PORT.md "Not translated: 0x824320, 0x8245F0, 0x825510"; AREA13_LATER.md "none of the beasts' callees are bound"; STATUS_HUB.md "DATABASE, SPR4, MAP fault"; STATUS_PAGES.md "passcode pages not translated"; SECOND_HALF_AREAS.md 5 first bullet ("only AREA14 runs there yet") | n/a | the census and the take hit lists say all of these are ported (and the status pages all ran in recordings); the docs predate that | S | read each against the census row and fix the doc | FIN-E (docs) |
+
+## 5. Rare
+
+| ID | What | Original | How a player reaches it | Port status | Effort | How to prove | Lane |
+|---|---|---|---|---|---|---|---|
+| R01 | New Game+ from the clear save | 001AD740's second-playthrough start (D_0081070A: enemies' HP and damage raised, 50 shells, 30 grenades, 10 napalm ... ; the knife and all-tags bonuses) | LOAD GAME on the clear save (the user's NG+ card `g80_area21_ending/card_end.ps2`) | the save is written equal to the original; the second playthrough was never recorded (user 2026-11-16) | M | capture K11 if the user's thorough run includes NG+ | FIN-A |
+| R02 | The kill plane | 0015D460 (y < -200, state 1) | falling out of the world where no floor kills first | translated; never reached (DAMAGE.md 7) | S | capture only if a place is found | FIN-B |
+| R03 | The module loader's bank-set streamer | 00200360 (+8 == 2), from 001FF0D0 | unknown | `em_module_loader.c`: "reaching it faults" (bound in the census's sense only) | S-M | find its trigger in the decomp; capture if reachable | FIN-G |
+| R04 | SPU2 noise (NON != 0) | the SPU2 voice's noise bit | a sample that sets it | `em_spu2_output.h`: returns -1 | S | grep the sound banks for the bit (local, not committed) | FIN-G |
+| R05 | The area script's sine for large angles | 0011C7B0's branches beyond 0x4016CBE3 | a script angle beyond about 2.36 rad | `em_area_script.c` returns -1 (the full SDK sine exists elsewhere in the port) | S | the SDK math oracle | FIN-F |
+| R06 | Fail-stops kept on purpose | 0019DB50's no-span path (AREA03X_PORT.md); a clip lane with exponent 255 (AREA06_PORT.md); ERLENG of zero in the grid / floor / ripple VU1 programs (AREA19_PORT.md 1) | degenerate geometry | fail-stop, never met | S each | only if met | FIN-G |
+| R07 | Owners with no static reference | AREA17 0x8235E0, 0x823860 and the group 0x823580 / 0x8236F0 / 0x823800; AREA08 0x8235E0 (no static ref) | unknown | reachability open (AREA17_PORT.md) | S | decomp static search | FIN-G |
+| R08 | The boot card check's screens | 0022A460 tree: no card 00229C90, full card 0022A020, unformatted | a real card missing or full | boundary by design: the host card is always present and roomy (WHOLE_GAME_LEDGER section 1) | - | - | none |
+| R09 | Vibration on a real controller | 001B61C0 (proven), the host actuator (`em_gamepad_mac.m`) | vibration on in OPTIONS | game side proven (DAMAGE dmg runs); the host rumble never checked on a pad | S | by hand on macOS | platform (out of scope) |
+| R10 | GPU renderer gaps | AREA21's sea grid list +0x1E8, the DOF pass 001DDE10 | `EM_GPU_RENDERER=1` (Enhanced) | the Original profile draws both in the GS model; the GPU path skips them | M | n/a (Enhanced, after the runs) | PORT-GPU-GS / later |
+| R11 | The streak / kind-2 zero-operand primitive | AREA19's VU1 programs (AREA19_PORT.md 1) | AREA19's streak rooms (common, but already handled) | dropped by the orchestrator's choice; user may veto | - | user decision | none |
+| R12 | CURIOSITIES content a player can reach | 22 (AREA01's third conversation branch), 23 (the fan's second exit), 26 (the gun's return visit after a load, "the AREA17 path and a save loaded after it were not traced") | optional content | see L07 / C02 | S | capture K10 | FIN-E |
+
+## 6. Suggested lanes (no file overlap)
+
+Each lane first runs a **port-side fail-stop finder** for its rows (headless,
+`EM_NO_RENDER=1` / `EM_START_AT=<start save>` with scripted input; a state forced
+for the test is a test aid, never evidence), fixes what faults, then proves the
+rows with the captures of section 7 once the user has made them.
+
+| Lane | Rows | Owns (files) | Needs |
+|---|---|---|---|
+| FIN-A death, load, save | C01, C02, C03, L04, R01 | `em_scene_bindings.c` (game-over, title and load arms), `em_frontend.c`, `em_start_at.c`, `em_save_original.c`, `em_card_original.c`, `em_options_live.c`, `em_memcard*` | captures K1, K2, K9 (K11) |
+| FIN-B vitals and falls | C04, L01, L02, L03, R02 | `em_player_major2.c`, `em_player_reaction.c`, `em_player_stage_workers.c`, `em_player_closure_live.c` + `em_player_closure_ledge.inc`, the infection node in `em_effects_live.c`, `em_status_models.c` (glow) | captures K3, K7 |
+| FIN-C arsenal | C05, C06, C07, L05 | `em_aim_fire_*.c`, `em_sight*.c`, `em_player_equipment*.c`, `em_equipment_live.c`, `em_area11_bindings.c` (k_bindings), the radar files | captures K4, K5; touch `em_player_closure_live.c` only through FIN-B |
+| FIN-D enemies and bosses | C09, C10, C11, L08 | the creature and boss translations (`em_level*_port_creature*.c`, `em_level16_beast.c`, `em_area17_creature*.c`, `em_area21_*.c`, `em_mid_route_bridge.inc`, `em_area01_runtime_later.inc` / `_boss.inc`) | capture K8 |
+| FIN-E rooms and routes | L06, L07, L11, L12, R12 | tools (a door-sweep driver over `build/start_saves`), `em_world_textures_live.c`, the exporters, `em_area01_state.c`, docs | capture K10 |
+| FIN-F scene skip | C08, R05 | `em_area01_script_live.c`, `em_area_script.c`, the script host | capture K6 |
+| FIN-G edge arms | R03, R04, R06, R07 | `em_module_loader.c`, `em_spu2_output.c`, decomp static searches | none unless reachable |
+| PORT-BUGS (running) | PB1..PB4 | its worktree | - |
+| SOUND / GS residuals | L09, L10 | `em_sfx*`, `em_iop_stream*`, the GS frame model | after the two runs |
+
+FIN-A, FIN-B and FIN-C are the critical path. FIN-B and FIN-C both reach the
+player stage: `em_player_closure_live.c` belongs to FIN-B.
+
+## 7. Captures to make on the original (short takes for the user)
+
+Each is a short take with `tools/record_original_play.py` (decomp, kept forever),
+started from a save state or the user's own card. The thorough run can cover
+many of them on purpose; whatever it does not cover is a short separate take.
+
+| K | Take | Proves |
+|---|---|---|
+| K1 | Die to an enemy in two later areas (e.g. AREA13, AREA19); the game over; the title; LOAD GAME; a slot; 30 s of play | C01, C02 |
+| K2 | Save at the terminals of three later areas (e.g. AREA15, AREA16, AREA21); title; LOAD GAME each | C02, C03 |
+| K3 | Let bugs bite to infection 100; play 60 s infected (drain, music, the status screen); cure at a bed with an MTS vaccine, then once with booster B | C04 |
+| K4 | From a late save with the full arsenal: equip and fire every weapon and sub-weapon in each stance; R1 lock; R2 with every scope; night vision in a dark room; the radar | C05, C06, L05 |
+| K5 | K4's tour in AREA11 on the return visit (entry 3) | C07 |
+| K6 | START-skip each story scene of a few areas, including an arrival scene and a scene replayed after a reload | C08 |
+| K7 | Be grabbed by the heavy beast and break free; a grenade blast close by; a fall from a tower top; ladder and ledge falls; ledge grabs in other places | C09, L01, L02, L03 |
+| K8 | Fight each enemy type to death with other weapons; each boss with another tactic | C10, C11, L08 |
+| K9 | In game: SELECT -> Load -> a slot; SELECT -> Quit -> Yes | L04 |
+| K10 | The fan's second exit on the AREA11 return; AREA01's third conversation; doors the guided run skipped | L07, R12 |
+| K11 | (only if NG+ is in scope) LOAD GAME the clear save, 5 minutes | R01 |
+
+## 8. Appendix A: ported, never executed by any of the 81 recordings
+
+From decomp `build/census_all/census.json` (class P, `executed` false; port head
+860b2442). Overlay rows are runtime addresses (link vram + 0x40). `*` marks a
+function the census found translated but with no address constant in the port:
+several of those are bound through tables keyed by a state number (the +5
+states in `em_player_closure_live.c`, for example), so `*` is not a fault, only
+"check the binding". Proven another way: the attract demos (001ACA20, 001ACE70,
+001B5BC0, 00122BA8, 0016B790; ATTRACT_DEMO.md, WHOLE_GAME_LEDGER), test-title-options (00200A40,
+00201290), the main loop's reference test (001AAE40, verified-unbound by
+design). Rows of sections 3-5 name the player-reachable groups.
+
+- **AREA06** (1, 64 bytes): 00823B10
+- **AREA07** (1, 220 bytes): 00823B40
+- **AREA08** (4, 824 bytes): 008235E0, 00824460, 00824490, 00824870
+- **AREA13** (2, 132 bytes): 00824060, 00828F30
+- **AREA19** (2, 116 bytes): 00823770, 00823CA0
+- **AREA21** (6, 2,612 bytes): 00825C60, 00828410*, 00828E80, 00828F30, 00829F10*, 00829F40*
+- **boot actor_anim** (19, 6,796 bytes): 00177B80*, 00178440*, 00178620, 0017B420, 0017D040*, 0017D080, 0017E1D0*, 0017FB90, 00180040, 00180200, 00180790, 00183240, 001834E0, 00183B80, 001872C0, 00188180*, 00188C70, 00189330, 00189A20
+- **boot anim_runtime** (1, 48 bytes): 001CAF70
+- **boot area_logic** (20, 18,688 bytes): 0021C040, 0021C200, 0021D6C0*, 0021E650*, 0021E830*, 0021EAD0, 0021EF30, 0021FB40, 0021FED0, 002202C0, 00220B50, 00220D30, 00221060, 00221630, 002217C0, 00221FC0*, 00222580*, 00222AD0*, 00223C70, 00224FE0
+- **boot draw2d** (1, 272 bytes): 002081A0
+- **boot entity_logic** (26, 16,496 bytes): 00131510, 001348E0, 00134DC0, 001352E0, 001399F0, 0013B350, 0013B420, 0013B5B0, 0013B790, 0013B9A0, 00143AF0, 00144C20, 001450B0, 00145210, 001453C0, 001455A0, 00145850, 00146AF0, 00146F80, 0014A0D0, 0014A9A0, 0014D7C0, 0014DC30, 001504D0, 00152040, 0015AAF0
+- **boot entity_sys** (2, 192 bytes): 001AF150, 001B0BA0
+- **boot entity_update** (8, 7,580 bytes): 0016B790*, 0016B8A0*, 00171320, 00171E90, 001723D0, 00172860, 001729A0*, 00173000*
+- **boot frame_main** (13, 5,548 bytes): 001AA8D0*, 001AAE40, 001AB430*, 001AB650, 001AB7E0, 001AB9D0, 001ABC60, 001ABE10, 001AC3B0, 001ACA20, 001ACE70, 001AE900*, 001AEA50*
+- **boot frame_update** (3, 1,088 bytes): 0015C9D0*, 0015D460*, 001643B0*
+- **boot fx_render** (1, 48 bytes): 001F6E80
+- **boot hud_objects** (1, 124 bytes): 001ECE70
+- **boot init_io** (6, 3,948 bytes): 0018B3E0, 0018CA90, 00191530, 00193660, 00199220, 00199770
+- **boot input_io** (2, 220 bytes): 001B5BC0, 001B62A0*
+- **boot lowmem** (11, 3,552 bytes): 00101630*, 00101898*, 00110E58*, 00110F60*, 001110B0*, 00111C28, 00114630, 0011DE60*, 00122BA8, 0012F980, 0012FA50
+- **boot math_vector** (4, 1,456 bytes): 001B1CE0, 001C1500, 001C1570, 001C2420
+- **boot obj_registry** (1, 2,728 bytes): 001D0F20
+- **boot render_vif** (1, 152 bytes): 001D3DA0
+- **boot save_memcard** (8, 4,644 bytes): 00200360, 00200A40, 002288A0, 00228B60, 00228C50, 00228C90, 00228EB0, 00229680
+- **boot sdk_gs** (2, 1,448 bytes): 0022E630, 0022E7F0
+- **boot stream_archive** (1, 296 bytes): 001E7570
+- **boot stream_cd** (3, 468 bytes): 001FE7C0, 001FEB00, 001FEFE0
+- **boot stream_music** (2, 220 bytes): 001FA6A0*, 001FA6E0
+- **boot ui_menu_lib** (2, 776 bytes): 0020BBE0, 0020BC50
+- **boot ui_screens** (8, 3,168 bytes): 00211240, 00211310, 002117D0, 002255C0*, 002267A0, 00226B90, 00226D50, 00227160
+- **boot unknown_01** (1, 616 bytes): 001A9480
+- **boot unknown_02** (1, 708 bytes): 001B73A0
+- **boot unknown_04** (1, 1,156 bytes): 00201290
+- **boot weapon_equip** (26, 12,876 bytes): 001DB830, 001DB9D0, 001DBCB0, 001DBD50, 001DBE20, 001DBF00, 001DC020, 001DC610, 001DC890, 001DC960, 001DCD40, 001DCF40, 001DCFF0, 001DD170, 001DD2F0, 001DD600, 001DDB70, 001DEDE0, 001DEDF0, 001DF600, 001DF9D0, 001E00F0, 001E0240, 001E04E0, 001E3620, 001E3630
+
+## 9. Re-running this list
+
+The never-executed set is a query over the census, native arm64 macOS, decomp
+root (after `tools/game_census.py port` / `report` for a newer port head; after
+`dynamic --takes <new>` when a new recording, such as the user's thorough run,
+is kept):
+
+```
+python3 -c "import json; d=json.load(open('build/census_all/census.json'))['rows']; \
+print('\n'.join(k for k,r in sorted(d.items()) if r['cls']=='P' and not r['executed']))"
+```
+
+Which take ran a function: the `hits` lists of
+`build/census_all/dynamic/<take>/coverage.json` (integer entry addresses per
+600-vsync chunk). Once the user's thorough run is kept, run `dynamic` over its
+takes and strike every row of sections 3-5 whose functions it executed.

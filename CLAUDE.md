@@ -128,6 +128,10 @@ built from one codebase (full rules: `docs/PORT_PROFILES.md`).
   The per-level censuses (FIRST/SECOND/THIRD_LEVEL_CENSUS, CENSUS_STANDINS,
   CENSUS_UNVERIFIED) are its reviewed ledgers; `docs/WHOLE_GAME_LEDGER.md` holds
   the reviewed rows for (B) functions outside the level routes.
+- `docs/FINISH_LINE.md` — the finish-line list (user 2026-11-19): everything a
+  player can reach that no kept recording proved or that still fail-stops,
+  prioritized (critical / likely / rare), with the lanes and the short original
+  captures that prove each row. Strike rows as lanes land them.
 - The decomp's `docs/HANDOFF.md` is the cross-repo entry point; its `docs/INDEX.md`
   says which doc answers what. Coordination: the decomp's project skill
   `orchestrator` (`../Extermination/.claude/skills/orchestrator/SKILL.md`).
