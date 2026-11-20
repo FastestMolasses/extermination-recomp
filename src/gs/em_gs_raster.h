@@ -218,6 +218,12 @@ void em_gs_init(EmGs *gs, uint8_t *mem);
  * No effect on gs. */
 int em_gs_write_ends_span(const EmGs *gs, unsigned reg, uint64_t v);
 void em_gs_flush(EmGs *gs);
+/* Ends the pending span where the reference's span does not end (GS_EXACT.md
+ * 3.7 "Unmeasured boundaries"): the queue is drawn, and the span starts or
+ * extends a chain, so a later span whose grid decision would differ had the
+ * spans been one counts a span fault (strict: a refusal). em_gs_world ends a
+ * span so at a worker barrier (GS_EXACT.md section 9). */
+void em_gs_span_break(EmGs *gs);
 /* em_gs_flush, then frees the queue. The EmGs can be used again. */
 void em_gs_release(EmGs *gs);
 /* One register write in A+D form. A vertex kick queues its primitive; the

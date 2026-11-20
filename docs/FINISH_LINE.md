@@ -75,7 +75,7 @@ capture to make, section 7) and the port beyond reading its source.
 | PB2 | AREA13 east-room VU1 fault (never reproduced) | VU1 object kernel | AREA13 east room | fault seen once | M | reproduce from the guided AREA13 takes | **lane PORT-BUGS** |
 | PB3 | The replay tool drops a held key for one tick about once per run | port replay (watch_takes / guided_chain) | not the game: it blocks verifying the user's thorough run | tool bug | S | replay both runs | **lane PORT-BUGS** |
 | H1 | **The flyer's dodge state 3 had no port code** (FIN-H census fix; it is the dodge dash, not an attack) | 001399F0 (001386E0's +5 == 3), reached from 00139240 when the player is 50..100 units away, faced within 10 degrees, +0xA bit 7 set and the shot timer +0x32 clear | fight a flyer 001383C0 at mid range (AREA01 sub 1, AREA08, AREA13, AREA19) | **fail-stop**: em_level9_port_exit's state 3 calls it through the runtime, which serves no 001399F0 (unbound worker) | M (1040 bytes; the siblings' oracle tools/test_level13_port_reference.py) | translate into em_level13_port_creature beside 00139240 / 00139E00, the oracle, then K8 | **done (lane FLYER, section 17)**: translated, bound, oracle-equal (233 / 233 words); played on the original (capture fl_a19c02_dodge: three dodges) and equal in the port on every tick |
-| C12 | **AREA21 with the flamethrower unit fitted: the GS frame refuses a world frame** (FIN-C finder) | the GS frame model (src/gs/em_gs_world.c span_ends_after_barrier), not game code | fit the flamethrower (LOWER U.R.S. 4) and draw the weapon (R1) in AREA21 (cards g76, g79) | **fail-stop** ~100 frames after R1: "a barrier fell inside a span" (pend_n 1): a triangle strip (PRIM 0x3C) is cut by a kick barrier and restarted after it with a PRIM write of the same attributes and its last two vertices repeated (a VU1 kernel's split strip); the span does not end at the barrier, so the parser refuses. Not in other areas or with other units | S-M (GS model) | end a span at a barrier when the next write is a PRIM (prove pixel-equal: test-gs-*, the GS field captures), then x_flame_g76 / x_delta_g79 | GS lane |
+| C12 | **AREA21 with the flamethrower unit fitted: the GS frame refused a world frame** (FIN-C finder) | the GS frame model (src/gs/em_gs_world.c barrier_in_span), not game code | fit the flamethrower (LOWER U.R.S. 4) and draw the weapon (R1) in AREA21 (cards g76, g79) | **fixed (lane GSSTRIP 2026-11-20, section 21)**: object unit 00C24900 kicks two consecutive strip triangles with TEX0_1 = 0 (the one texel at GS address 0, FBP 0's first pixel); in FBP-0 frames right after R1 each read takes a worker barrier, the second inside the span. A barrier is not a GS event: the model now ends the span there as a chain (the pixels are the unbroken span's, or the frame faults if the grid decision would differ). The four AREA21 flamethrower cards play to the pad's end, drawn and not; the 8 break frames equal the GS's unbroken spans byte for byte. **Open**: a pixel comparison of the break frames with the original (captured) is masked by two other divergences after R1 (section 21) | S-M (GS model) | done; the original comparison of the break frames waits on the R1 camera cut and the radar (new rows) | GS lane |
 | C13 | **The missile launcher's projectile 0018B3E0 has no port code** (FIN-C finder) | 001872C0 (00188630 mode 5) allocates a class-1 record with behaviour 0x18B3E0; 0018B3E0 (byte-matched decomp C, 222 lines): state 0 the model (001C6120(D_0028A56C[0], 0x25), 001CA6E0, 001C6150, 001AF780 per bone, anim_bone_array_setup, bone_init_default_1), the trail 0x80000038, sound 0x5DE, kind by +0xD (D_0081070B); state 1 the flight, the segment 0019A570 / 0019B6C0, the hit 001B41F0 on class-2 kind 1, the matrix and the model draw +0x4C; state 2 the blast 001EFFD0(0x8000006A), sound 0x5DF, D_00810CB6 = 0 | fit the missile launcher (all three parts 0x0C..0x0E, MULTIPLE ATTACHMENT) and fire (Square to sub 5, Circle) | **closed 2026-11-20 (lane MISSILE, section 20)**: translated (em_aim_fire_missile, the model node em_aim_fire_missile_node), oracle-equal on every reachable word (test-aim-fire-missile-reference: 370 / 370, 1500 cases), bound in every area (AREA11 k_bindings row); the finder's missile script flies, strikes, detonates and blasts without a fault in 19 areas, drawn and not; two original captures (m_g50: a flyer killed by the missile; m_g74: a Square detonation and a timer expiry) equal the port on every missile tick (record, state, +0x0D / +0x1F0 / +0x20 / +0x28 / +0x34, position and velocity bits, D_00810CB6, the counter, the blast node) and on the struck creature | M-L (a model-bearing pool node in the aim composition, as the muzzle node 001F5040 / em_aim_fire_flash; em_aim_fire_flash's 001C6120 serves the Roger export's library models 0x07..0x0F only: check that model 0x25 is exported, else an exporter change too) | translate into em_aim_fire_projectile beside 0018AF50, an oracle (tools/test_aim_fire_projectile_reference.py's pattern), bind in em_aim_fire_runtime (settle, pool_field, the model workers) and AREA11's k_bindings; then the finder's x_missile_* cards and K4 | MISSILE (done) |
 
 ## 4. Likely
@@ -98,6 +98,8 @@ capture to make, section 7) and the port beyond reading its source.
 | L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) |
 | L14 | Worker slots that no code fills (a lead) | 50 `w_<address>` worker fields the port's translations call or `NEED` but that no source assigns by name (`->w_X =` / `.w_X =`; a name scan, lane FIN-E): 001002E0 0010BAA0 0010BBC0 0010BBE0 0010BC00 0010F8F8 0010F968 00110B80 00110E58 00110F60 001110B0 00119450 001194B8 001195A8 00119870 001199F0 0011A608 0015C1F0 00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0 001AC3B0 001AC480 001ACA20 001AF8E0 001B0EA0 001B5940 001C1EA0 001CE300 001D0660 001D4750 001D52E0 001D7B30 001D8FD0 001DFE40 001E0DF0 001E2270 001E2280 001F0310 001F9660 001F9CF0 001FCB90 00200360 00200A40 0021B1B0 0021B500 | wherever their caller's arm runs | 001F6E80 was one of this kind (section 18) and faulted; the others may sit on dead modules (em_level5_state.c is not built), on arms no area reaches, or be filled another way (a table copy, a macro) | S-M | triage each: is the struct live, is the arm reachable (decomp C), is the slot filled; bind from the byte-matched C where it is | **SLOTS 2026-11-20 (section 19): closed.** None reachable: 37 are filled positionally (`{NULL, w_001002E0}`: the name scan's false leads), 8 sit in unbuilt files, 5 are dead (below); an AST scan (`tools/unfilled_slots.py`, `make test-unfilled-slots`, in the sweep) finds 22 slots no host fills in any struct, 21 dead (ledgered in `tools/unfilled_slots.json`) and 001AEDE0 in the camera specials bound as a guard; the census no longer counts an empty slot's call site as bound |
 | L15 | AREA17 card g47 drawn: the chain page refuses a GIF packet | the frame's chain page walk (em_chain_page, "GIF packet fault at 0057A5FC (0000004C)", "the page cannot be walked as the original's (at 001CB800)") | EM_START_AT=g47 drawn (not with EM_NO_RENDER), the Roger scene (the player's +4 = 4), about 1000 frames from control | **found by lane MISSILE (section 20), not fixed**: the same on main's binary with the plain g47 card, so not the arsenal; after the fault the headless process does not exit (the finder's 900 s cap ends it); the EM_NO_RENDER run of the same card ends normally | S-M | find the packet the page cannot walk (the scene's drawer at that frame) | next lane |
+| L16 | R1 from a constructed card in AREA21: the camera cut to the aim view one weapon-raise late (lane GSSTRIP, section 21) | the aim camera switch on R1 (0017A970 / 0017AAD0 draw, the camera's aim mode) | R1 from card x_flame_g76 | the original cuts straight to the aim camera; the port shows ~6 frames of the weapon raise in the old camera (f106..f111 match nothing in the original's frames). Not seen in the guided chains (their rows hold no camera words); may be the constructed card's start | S-M | check on a played take first (a guided R1 in AREA21, e.g. g77, drawn, against its GS capture), then the card | next lane |
+| L17 | The AREA21 radar is not drawn in the aim view (lane GSSTRIP, section 21) | the radar drawers 0022E7F0 / 0022E630 (L05) in AREA21 | radar fitted (CA5 = 6), R1 in AREA21 | the original draws the radar in the aim view; the port draws none (constructed card x_flame_g76). FIN-C made the radar run in AREA11, not checked drawn in AREA21 | S | the same capture (decomp build/gspics/orig/gsstrip/x_flame_g76) once L16 lines the frames up | next lane |
 
 ## 5. Rare
 
@@ -959,3 +961,59 @@ fork; not attempted (the missile launcher and the DELTA sight cannot be fitted t
 
 **Left:** K15 (the user's own missile play), K4 / K5 for the other units, L15 (g47 drawn), the
 lock-mark vf23 capture.
+
+## 21. Lane GSSTRIP results (2026-11-20): the barrier inside a span (C12)
+
+**The packets.** `x_flame_g76` faults one frame after R1. The frame's ops (a temporary dump, scratch):
+object unit 00C24900 (an AREA21 model drawn every frame; em_owner_draw_live -> em_gfx_object_unit)
+kicks its strip as the object kernel's template does (PRE PRIM 0x03C, per vertex TEX0 ST RGBAQ XYZF2);
+triangles 250 and 251 of its 290 carry TEX0_1 = 0 (TW = TH = 0: the one texel at GS address 0, the
+first pixel of FBP 0; STATIC_WORLD.md / LEVEL8_PORT.md already show zero TEX0s in the original's vertex
+records). The port writes each strip triangle as PRIM plus its three vertices (PRIM again and the last
+two repeated); for the GS that is one span (a PRIM rewrite and the same TEX0 again end none, GS_EXACT.md
+3.7). In a frame whose field is FBP 0 the recorder orders each of the two reads after the bands that
+drew block 0 (a barrier); when block 0 was drawn since the last barrier (seen in the FBP-0 frames right
+after R1 with the flamethrower unit fitted: 4 frames, then again from about frame 540, R2) the second
+barrier falls with the first triangle queued, and the parser refused ("a barrier fell inside a span").
+
+**The GS behaviour.** The GS has no barrier: the strip goes on, one span. A barrier is the workers'
+ordering only. The model's span decides one thing of its own, the STQ grid (3.7); texels are read from
+memory with every earlier primitive drawn (4.8), whatever the span.
+
+**The fix** (src/gs, port commit below). `barrier_in_span` (em_gs_world.c, used by the direct worker and
+the parse alike): a measured end right after the barrier still ends the span there
+(span_ends_after_barrier, unchanged); otherwise the span ends at the barrier as a boundary of the model's
+own (`em_gs_span_break`, em_gs_raster.c: span_end as an unmeasured boundary, a chain). If the chain's
+grid decision would differ from the unbroken span's, the frame faults (strict: "the grid decision depends
+on") instead of drawing other pixels. The GPU model's stream replay (em_gs_gpu_pack.c) breaks the same
+way; the live GPU path draws the parser's list, so it follows. `make test-gs-world` strip_barrier_case
+(new; it fails on the old code): TEX0_1 = 0 strip triangles reading the field's first block, varying and
+constant Z, the same memory directly, listed and with 3 workers; one Z then another faults.
+
+**Evidence.**
+- The 8 frames dumped around the first breaks (EM_GS_STREAM_DIR, seq 198..205 of `x_flame_g76`, 4 with a
+  break) drawn on one EmGs with every barrier ignored (the GS's unbroken spans; a scratch differential):
+  the 4 MiB local memory equals the live frame's (6 workers, list, breaks) in all 8, 0 words differ, no
+  span fault.
+- The GPU model: those 8 frames identical (gs_gpu_replay; the two TEX0 = 0 triangles go to the CPU as
+  feedback spans) and port main's 66 dumped frames identical.
+- **The original** (tools/gsstrip_capture.py, new: LOAD GAME on the card in the fork, FIN-A2's card
+  policy, FIN-C's pad, software renderer; decomp build/gspics/orig/gsstrip/x_flame_g76/r100..r118 and
+  build/fork_refs/gsstrip/x_flame_g76, kept). The card's bytes over the g75 arrival state: C64..C72 = 1
+  (every unit owned), CA4..CA7 = FF 06 04 07 (flamethrower, radar), CA8..CB0 = 20 / 18 / 5 / 0 / 6
+  (card_start.json). The rand() words align frame for frame (port f<F> = the original's loop top
+  control + 2 + F), and with EM_START_AT_FIELD=0 the fields before R1 (f100..f105) equal on 104,675 ..
+  108,382 of 114,688 pixels (the player's and the NPC's pose and the blinking panel lights differ). The
+  break frames (f107, f109, f111, f113) are **not comparable**: right after R1 the original cuts to the
+  aim camera at once (from loop top control + 104) while the port plays about six frames of the weapon
+  raise in the old camera (f106..f111 match no original stop: at most 5,325 pixels), and in the aim view
+  the original draws the radar (CA5 = 6) where the port draws none (f118 against loop top +116). Both are
+  outside the GS model: new rows for the orchestrator (the R1 aim-camera cut; the radar in AREA21).
+
+**Finder** (`finc_arsenal.py run --bases g76,g79 --variants flame,delta`, drawn and `--norender`): all
+four cards play to the pad's end, no fault (sub 4 fires: 4 / 2 tanks, 001E3630 bursts peak 8 / 5).
+
+**Gate** (the commit): `make -j8 INC=1` zero warnings; test-start-at, test-newgame-control, test-norender-equal, test-fast-from PASS; every test-gs-* target PASS (test-gs-world with the new case); the GPU replay of port main's 66 dumped frames identical; `test_gs_second_half_reference.py` full PASS (13 points pixel for pixel); `watch_takes.py --check test1` 17212 / 17212; g20: g73 4191 / 4192, g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28171, and the same drawn (EM_PICTURE_DUMP=1) with no fault; g16: g59..g68 all on the row; g18 --steer g41: g42..g58 all on the row; test_sweep 404 PASS.
+
+**Left:** the original pixel comparison of a break frame (after the two rows above, or from a state
+where R1 is already held); the two new divergences (R1's aim-camera cut, AREA21's radar).
