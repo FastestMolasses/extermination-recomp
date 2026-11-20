@@ -95,7 +95,7 @@ COMMON  := src/main.c src/em_model.c src/em_input.c src/em_settings.c \
            src/game/em_aim_fire_control.c src/game/em_aim_fire_machines.c src/game/em_aim_fire_pose.c \
            src/game/em_aim_fire_target.c src/game/em_aim_fire_shots.c src/game/em_aim_fire_reticle.c \
            src/game/em_aim_fire_tables.c src/game/em_aim_fire_leaves.c \
-           src/game/em_aim_fire_live.c src/game/em_aim_fire_marker.c src/game/em_aim_fire_projectile.c src/game/em_aim_fire_flash.c src/game/em_aim_fire_trail.c src/game/em_aim_fire_burst.c src/game/em_bone_burst.c src/game/em_effect_001F77B0.c src/game/em_effect_001E3630.c src/game/em_aim_fire_binding.c src/game/em_aim_fire_soft_float.c \
+           src/game/em_aim_fire_live.c src/game/em_aim_fire_marker.c src/game/em_aim_fire_projectile.c src/game/em_aim_fire_missile.c src/game/em_aim_fire_missile_node.c src/game/em_aim_fire_flash.c src/game/em_aim_fire_trail.c src/game/em_aim_fire_burst.c src/game/em_bone_burst.c src/game/em_effect_001F77B0.c src/game/em_effect_001E3630.c src/game/em_aim_fire_binding.c src/game/em_aim_fire_soft_float.c \
            src/game/em_aim_fire_lamp.c \
            src/game/em_aim_fire_render_live.c src/game/em_aim_fire_world_live.c src/game/em_aim_fire_runtime.c \
            src/game/em_aim_fire_sdk_memory.c src/game/em_aim_fire_cable_live.c src/game/em_area11_gun_live.c src/game/em_area06_port_strip.c \
@@ -1960,6 +1960,14 @@ test-aim-fire-marker-reference:
 test-aim-fire-projectile-reference:
 	python3 tools/test_aim_fire_projectile_reference.py
 
+.PHONY: test-aim-fire-missile-reference
+# The missile launcher's projectile 0018B3E0 (em_aim_fire_missile.c, bound
+# beside the projectile with its model node em_aim_fire_missile_node;
+# FINISH_LINE.md C13) against the original instructions over captured
+# AREA11 RAM: every reachable word and branch outcome.
+test-aim-fire-missile-reference:
+	python3 tools/test_aim_fire_missile_reference.py
+
 .PHONY: test-area22-port-reference
 # em_area22_port.c against the original instructions over recorded AREA22
 # RAM. A later-level module, in the default set because the first level's
@@ -2165,7 +2173,7 @@ test-aim-fire-render-reference:
 .PHONY: test-aim-fire-live
 test-aim-fire-live:
 	mkdir -p build/aim-fire
-	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc tests/aim_fire_live_test.c src/game/em_aim_fire_live.c src/game/em_aim_fire_lamp.c src/game/em_aim_fire_marker.c src/game/em_aim_fire_projectile.c src/game/em_aim_fire_control.c src/game/em_aim_fire_pose.c src/game/em_aim_fire_target.c src/game/em_aim_fire_machines.c src/game/em_aim_fire_shots.c -lm -o build/aim-fire/live-test
+	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc tests/aim_fire_live_test.c src/game/em_aim_fire_live.c src/game/em_aim_fire_lamp.c src/game/em_aim_fire_marker.c src/game/em_aim_fire_projectile.c src/game/em_aim_fire_missile.c src/game/em_aim_fire_control.c src/game/em_aim_fire_pose.c src/game/em_aim_fire_target.c src/game/em_aim_fire_machines.c src/game/em_aim_fire_shots.c -lm -o build/aim-fire/live-test
 	./build/aim-fire/live-test
 
 .PHONY: test-aim-fire-world-live

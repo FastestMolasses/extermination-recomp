@@ -135,7 +135,11 @@ int em_equipment_live_nodes(EmEquipmentLiveNode *out, int max);
  * +0x2E, the equipment bytes D_00810CA4..CA7, the magazine C62, the sub-weapon counters
  * D_00810CA8..CB0, the reserve CB4, health, the area bytes, and the pool counts of the
  * arsenal's nodes (the marker 0018ABA0, the projectiles 0018AF50 / 0018B3E0, the flame
- * burst 001E3630). Chains after any other after-step hook. 0: not set or installed. */
+ * burst 001E3630); lane MISSILE: D_00810CB6 ("cb6"), the pool count of 001E4CE0 ("blasts",
+ * the missile's blast 0x8000006A among them) and, while one lives, the first missile record
+ * ("m": em_aim_fire_runtime_missile_view: address, +4, +0x0D, +0x1F0, +0x28, +0x34, +0x20,
+ * +0xB0..+0xB8 and +0x70..+0x78 as bit patterns, the record its last 001B41F0 struck).
+ * Chains after any other after-step hook. 0: not set or installed. */
 int em_equipment_live_arsenal_trace_install(void);
 
 #ifdef __cplusplus

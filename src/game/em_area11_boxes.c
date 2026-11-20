@@ -4,6 +4,7 @@
 #include "game/em_player_closure_live.h"
 #include "game/em_area11_boxes.h"
 #include "game/em_aim_fire_flash.h"
+#include "game/em_aim_fire_missile_node.h"
 #include "game/em_aim_fire_trail.h"
 #include "game/em_bone_burst.h"
 
@@ -960,6 +961,9 @@ int em_area11_boxes_001AF800(void *ctx, EmActor *actor)
     /* The muzzle node (001F5040) keeps its in em_aim_fire_flash. */
     int flash = em_aim_fire_flash_001AF800(actor);
     if (flash != 0) return flash < 0 ? -1 : 0;
+    /* The missile node (0018B3E0) keeps its in em_aim_fire_missile_node. */
+    int missile = em_aim_fire_missile_node_001AF800(actor);
+    if (missile != 0) return missile < 0 ? -1 : 0;
     /* The knife's trail node (001F18C0) keeps its in em_aim_fire_trail. */
     int trail = em_aim_fire_trail_001AF800(actor);
     if (trail != 0) return trail < 0 ? -1 : 0;

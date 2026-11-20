@@ -3,6 +3,7 @@
 #include "game/em_anim_runtime_rest.h"
 #include "game/em_aim_fire_tables.h"
 #include "game/em_aim_fire_sdk_memory.h"
+#include "game/em_aim_fire_missile_node.h"
 #include "game/em_equipment_live.h"
 #include "game/em_player_equipment.h"
 #include "game/em_scene_bindings.h"
@@ -162,9 +163,13 @@ static int aim_fire_binding_call(void *context,EmAimFireTargetCall *f)
         if (!dst) return -1;
         memcpy(dst,q,16);return 0;
     }
-    case 0x001CA6E0u:
-        /* 0022BBC0's model switch of a burning creature (the owner's). */
+    case 0x001CA6E0u: {
+        /* The missile 0018B3E0's model bind (state 0; its node's module),
+         * else 0022BBC0's model switch of a burning creature (the owner's). */
+        const int missile=em_aim_fire_missile_node_call(f);
+        if (missile) return missile<0 ? -1 : 0;
         return em_scene_bindings_owner_model((uint32_t)f->a[0],(uint32_t)f->a[1]);
+    }
     default:return Extension.call ? Extension.call(Extension.context,&B.live,f) : -1;
     }
 }
