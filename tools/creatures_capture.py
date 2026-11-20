@@ -25,7 +25,11 @@ Policies:
 - 'approach' (lane CREATURES2): walk to the nearest record, or to its local point (`side`, `front`) on its
   heading +0xC4, and stand; `mash` presses CROSS / CIRCLE every 3 ticks while the player is held (+5 0xD).
 - 'route' (lane CREATURES2): a list of steps (go / face / press / idle / control / gountil / spawn; the
-  Route class's docstring).
+  Route class's docstring; lane LASTSTATES: 'wall').
+- 'aside' (lane LASTSTATES, K17): stand until a heavy beast stalks, then walk / run on its line (the Aside class's
+  docstring; scouting only: the jump aside was not reached). Parameters are searched with tools/laststates_scout.py.
+- Lane LASTSTATES' jobs (dir 'laststates': build/fork_refs/laststates/<job>/) may name a constructed card x_<variant>_<base>
+  (tools/finc_arsenal.py cards; fina2_capture.card_for and find_compare.py load it from the port's build/finc/cards).
 
 Tables as find_capture.py ('fa' and 'cr', with the records' span when the job names one). Output decomp
 build/fork_refs/creatures/<job>/ (lane CREATURES2's jobs, dir 'creatures2': build/fork_refs/creatures2/<job>/;
@@ -49,7 +53,8 @@ rgr, rop = fa2.rgr, fa2.rop
 DECOMP = fa2.DECOMP
 OUT = DECOMP / 'build/fork_refs/creatures'
 OUT2 = DECOMP / 'build/fork_refs/creatures2'   # lane CREATURES2's jobs (dir 'creatures2')
-OUTS = {'creatures': OUT, 'creatures2': OUT2, 'bosses': DECOMP / 'build/fork_refs/bosses'}   # lane BOSSES: dir 'bosses'
+OUTS = {'creatures': OUT, 'creatures2': OUT2, 'bosses': DECOMP / 'build/fork_refs/bosses',   # lane BOSSES: dir 'bosses'
+        'laststates': DECOMP / 'build/fork_refs/laststates'}                                   # lane LASTSTATES
 POOL, REC = fc.POOL, fc.REC
 P = 0x8102B0
 R1, CIRCLE, SQUARE = 0x0800, 0x2000, 0x8000
@@ -170,6 +175,33 @@ JOBS = {
     'b_g78_deck': dict(dir='bosses', card='g78', pad='policy', policy='route', play=6000, kind=0x00151590,
                        records=(), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='151590',
                        watch=(0x00151590,), route=[('walk', 43.0, 105.0, 2.0), ('idle', 6000)]),
+    # lane LASTSTATES, K17 / C09: the heavy beast's jump aside 00144C20 (behaviour 7), card g43 (AREA14 entry 1,
+    # [16] / [17]): the 'aside' policy (its docstring); parameters found by tools/laststates_scout.py
+    'ls_g43_aside': dict(dir='laststates', card='g43', pad='policy', policy='aside', play=2400,
+                         records=(16, 17), kinds='141d20', span=(0x1F0, 0x80), near=60.0, creep=0.5, burst=8.0,
+                         delay=3, shift=1),
+    # lane LASTSTATES, K19 / C10: the Gunner's swipe 0014A0D0 (+5 8). 00147B50 takes it (not the grab, +5 7) for a
+    # player within 20 in its 89-degree front cone when the infection D_008104D8 is 100 or when one of the three grab
+    # probes 0014C130 (lines from the Gunner to 21 ahead at heights 3 / 10 / 20, table 0x245C30) hits the level: the
+    # player with his back to a wall. Card g50 (AREA01 sub 1, the Gunners [12] .. [15]): walk to a wall and stand
+    # (scouting: east, bearing 90, to the wall at (54.5, 0, -542.5); [15] swipes at about +612)
+    'ls_g50_swipe': dict(dir='laststates', card='g50', pad='policy', policy='route', play=1500, kind=0x00147390,
+                         records=(12, 13, 14, 15), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='147390',
+                         route=[('control',), ('wall', 90.0, 400), ('idle', 3000)]),
+    # lane LASTSTATES, K18 / C10: the leaper's deaths (0013D2D0, AREA03 [6] .. [10], 100 HP: the handgun's 5 a hit
+    # never kills one before the player dies). Lane MISSILE's constructed card on g55 (tools/finc_arsenal.py cards
+    # --bases g55 --variants missile: the missile launcher fitted, 6 missiles; the card's start.json lists every
+    # changed byte): the 'shoot' aim at the nearest leaper, R1 then R1 + SQUARE (sub 5, the missile), CIRCLE fires.
+    # 00141A30 on a lethal hit: +4 2 +5 2 (00140A90) when the leaper's block +0x80 bit 1 is set and the hit has
+    # neither 0x8000 nor 0x2000, else +4 2 +5 1 (001408D0)
+    'ls_g55_missile': dict(dir='laststates', card='x_missile_g55', pad='policy', policy='shoot', square=True,
+                           play=900, records=(6, 7, 8, 9, 10), kinds='13d2d0', span=(0x1F0, 0xA0), range=150.0,
+                           delay=3, wait=20, shift=0),
+    # lane LASTSTATES, C10: the Gunner's other stagger 0014A730 (+4 2 +5 0: 0014BE20 with its +0x81 bit 1 set; 25
+    # damage within its 25-tick window): c_g50_shoot's shotgun (R1 + SQUARE, 25 a hit) at the nearest Gunner
+    'ls_g50_stagger': dict(dir='laststates', card='g50', pad='policy', policy='shoot', square=True, play=600,
+                           records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
+                           wait=20, shift=0),
 }
 
 
@@ -220,6 +252,157 @@ class Flee:
         lx, ly = stick_toward(s, math.degrees(math.atan2(px - best[2], pz - best[3])))
         if best[0] > self.spec.get('burst', 1e9):    # 'creep': walk away slowly until the beast is close
             m = self.spec.get('creep', 1.0)
+            lx, ly = round(128 + (lx - 128) * m), round(128 + (ly - 128) * m)
+        return (0, lx, ly)
+
+
+class Aside:
+    """Lane LASTSTATES (K17: the heavy beast's jump aside 00144C20, behaviour 7). 001429D0 (behaviour 2, the
+    stalk, step 2) takes it when the beast is within 15 units (planar, its +0x1F0 +0x5C), the player inside its
+    45-degree front cone, the gait byte 3 and the player's heading within 45 degrees of the beast's. Within 20
+    units the stalking beast no longer turns, so the player must be ahead of it on its heading when it closes in,
+    and must already be moving (gait 0 within 15 .. 27 makes it charge, step 4). The policy: stand until a beast
+    stalks (+5 2) within `near`; then walk away from it with a part stick `creep` (it turns toward the player
+    while 20 or more away, so he stays in its cone) and, within 20, along its heading +0xC4 (the geometry kept
+    while it closes in); within `burst`, a full stick along its heading (gait 3 about 15 ticks later). With `tap`:
+    the part stick only `tap` ticks (the player turns his back to it), then stand until it is within `go`."""
+
+    def __init__(self, spec):
+        self.spec, self.events, self.last, self.target, self.mode = spec, [], {}, None, 'stand'
+
+    def row(self, s, k):
+        px, _, pz = f3(s, 0x00810350)
+        ph = s.read(P, 8)
+        gait = s.read(GAIT, 4)[0]
+        if self.last.get('p') != (ph[4], ph[5], gait):
+            self.last['p'] = (ph[4], ph[5], gait)
+            self.events.append((k, 'p', ph[4], ph[5], gait))
+            print(f'  frame {k}: player +4 {ph[4]} +5 {ph[5]} gait {gait} ({px:.1f}, {pz:.1f})', flush=True)
+        recs = {}
+        for i in self.spec['records']:
+            a = POOL + i * REC
+            h = s.read(a, 8)
+            x, _, z = f3(s, a + 0xB0)
+            d = math.hypot(x - px, z - pz)
+            yw = struct.unpack('<f', s.read(a + 0xC4, 4))[0]
+            recs[i] = (h, d, yw)
+            key = (h[0], h[4], h[5], h[6])
+            if self.last.get(i) != key:
+                self.last[i] = key
+                self.events.append((k, i, h[0], h[4], h[5], h[6], round(d, 1)))
+                print(f'  frame {k}: [{i}] +0 {h[0]} +4 {h[4]} +5 {h[5]} +6 {h[6]} dist {d:.1f}', flush=True)
+        if ph[4] != 1:
+            return (0, 128, 128)
+        if self.target is None:
+            for i, (h, d, yw) in recs.items():
+                if h[0] and h[4] == 1 and h[5] == 2 and d <= self.spec['near']:
+                    self.target, self.mode = i, 'creep'
+                    self.events.append((k, 'target', i, round(d, 1)))
+                    print(f'  frame {k}: stalked by [{i}] at {d:.1f}', flush=True)
+                    break
+            if self.target is None:
+                return (0, 128, 128)
+        h, d, yw = recs[self.target]
+        if not h[0] or h[4] != 1 or h[5] != 2:
+            if self.mode != 'done':
+                self.events.append((k, 'leaves', self.target, h[5]))
+                print(f'  frame {k}: [{self.target}] leaves the stalk (+5 {h[5]})', flush=True)
+            self.mode = 'done'
+            return (0, 128, 128)
+        if self.mode == 'creep' and self.spec.get('tap'):      # face away first (a short part stick), then stand
+            self.n = getattr(self, 'n', 0) + 1                  # until the beast is within `go` (the player facing
+            if self.n > self.spec['tap'] and d > self.spec['go']:   # away: 001429D0's 35 .. 40 test keeps the stalk)
+                return (0, 128, 128)
+        if self.mode == 'creep' and not self.spec.get('overtake') and d <= self.spec['burst']:
+            self.mode = 'run'
+            self.events.append((k, 'run', round(d, 1)))
+            print(f'  frame {k}: run at {d:.1f}', flush=True)
+        a = POOL + self.target * REC
+        x, _, z = f3(s, a + 0xB0)
+        if self.spec.get('orbit') and self.mode in ('creep', 'run'):
+            # 'orbit': run (full stick) round the stalking beast at about `orbit` units (outside its cone it tests
+            # nothing) until behind it (bearing more than 150 degrees off its heading), then to its tail (`back` along
+            # its heading, `lane` across) and on along its heading in that lane: the player (gait 3, faster than the
+            # stalk) overtakes it and enters its 45-degree cone within 15 units, his heading its heading
+            fx, fz = math.sin(yw), math.cos(yw)
+            al, sd = (px - x) * fx + (pz - z) * fz, (px - x) * fz - (pz - z) * fx
+            phi = math.degrees(math.atan2(sd, al))
+            ph_ = getattr(self, 'ph', 'orbit')
+            if not hasattr(self, 'sgn'):
+                self.sgn = 1.0 if sd >= 0 else -1.0
+            if ph_ == 'orbit' and abs(phi) > 150.0:
+                ph_ = 'tail'
+            if ph_ == 'tail' and al > self.spec['back'] - 1.0 and abs(sd - self.sgn * self.spec['lane']) < 3.0:
+                ph_ = 'pass'
+            if ph_ != getattr(self, 'ph', 'orbit'):
+                self.events.append((k, ph_, round(al, 1), round(sd, 1)))
+                print(f'  frame {k}: {ph_} (along {al:.1f}, side {sd:.1f}, d {d:.1f})', flush=True)
+            self.ph = ph_
+            if ph_ == 'orbit':
+                tang = math.atan2(px - x, pz - z) + self.sgn * math.pi / 2     # bearing from it, turned toward its back
+                rad = self.spec['orbit'] if abs(phi) > self.spec.get('wide_phi', 60.0) else self.spec.get('wide', 46.0)
+                cap = self.spec.get('cap', 0.6) if rad != self.spec['orbit'] else 0.6
+                corr = max(-cap, min(0.6, (d - rad) * 0.08))       # (outside 40 while inside its cone: its 35 .. 40 test)
+                brg = math.degrees(tang + self.sgn * corr)                     # tilted in when farther than `orbit`
+            else:
+                ta = self.spec['back'] if ph_ == 'tail' else al + 25.0
+                ts = self.sgn * self.spec['lane']
+                brg = math.degrees(math.atan2(x + ta * fx + ts * fz - px, z + ta * fz - ts * fx - pz))
+            return (0,) + stick_toward(s, brg)
+        if self.spec.get('zig') and self.mode in ('creep', 'run') and (d <= self.spec['go'] or hasattr(self, 'zh')):
+            # 'zig': from `go` a part stick (a walk, the stalk's own pace) zig-zagging `zig` degrees either side of the
+            # beast's heading (frozen at `go`; within 20 it does not turn), switching sides at `amp` across its line,
+            # so it closes in at about pace * (1 - cos zig); within `burst` a full stick along its heading
+            if not hasattr(self, 'zh'):
+                self.zh, self.zx, self.zz, self.zs = yw, x, z, 1.0
+                self.events.append((k, 'zig', round(d, 1)))
+                print(f'  frame {k}: zig-zag from {d:.1f}', flush=True)
+            fx, fz = math.sin(self.zh), math.cos(self.zh)
+            sd = (px - self.zx) * fz - (pz - self.zz) * fx
+            if self.mode == 'creep' and d <= self.spec['burst']:
+                self.mode = 'run'
+                self.events.append((k, 'run', round(d, 1), round(sd, 1)))
+                print(f'  frame {k}: run at {d:.1f} (side {sd:.1f})', flush=True)
+            if self.mode == 'run':
+                return (0,) + stick_toward(s, math.degrees(self.zh))
+            if sd * self.zs >= self.spec['amp']:
+                self.zs = -self.zs
+            lx, ly = stick_toward(s, math.degrees(self.zh) + self.zs * self.spec['zig'])
+            m = self.spec['creep']
+            return (0, round(128 + (lx - 128) * m), round(128 + (ly - 128) * m))
+        if self.spec.get('circle') and self.mode in ('creep', 'run') and (d <= self.spec['go'] or self.mode == 'run'):
+            # 'circle': from `go` a full stick turning `circle` degrees a tick from the beast's heading then (a loop of
+            # radius about 2.9 * 360 / (2 pi circle) in front of it, the gait byte at 3 from about 15 ticks on): the
+            # player's heading passes within 45 degrees of the beast's each loop while it closes in from ahead
+            if self.mode == 'creep':
+                self.mode, self.h0, self.t0 = 'run', math.degrees(yw), k
+                self.events.append((k, 'circle', round(d, 1)))
+                print(f'  frame {k}: circling from {d:.1f}', flush=True)
+            return (0,) + stick_toward(s, self.h0 + self.spec['circle'] * (k - self.t0))
+        if self.spec.get('overtake') and d <= self.spec.get('go', 1e9):
+            self.going = True
+        if self.spec.get('overtake') and getattr(self, 'going', False) and self.mode in ('creep', 'run'):
+            # 'overtake': from `go` a full stick around the beast to a point behind it (`back` along its heading, `side`
+            # across), then along its heading in a lane `lane` across: the player (gait 3, faster than the stalk) passes
+            # it and runs on ahead of it, in its cone, his heading its heading (it does not turn within 20)
+            fx, fz = math.sin(yw), math.cos(yw)
+            al, sd = (px - x) * fx + (pz - z) * fz, (px - x) * fz - (pz - z) * fx
+            if not hasattr(self, 'sgn'):
+                self.sgn = 1.0 if sd >= 0 else -1.0
+            if self.mode == 'creep' and al < self.spec['back'] + 2.0 and abs(sd) < abs(self.spec['side']) + 3.0:
+                self.mode = 'run'
+                self.events.append((k, 'behind', round(al, 1), round(sd, 1)))
+                print(f'  frame {k}: behind it (along {al:.1f}, side {sd:.1f})', flush=True)
+            if self.mode == 'creep':
+                ta, ts = self.spec['back'], self.sgn * self.spec['side']
+            else:
+                ta, ts = al + 30.0, self.sgn * self.spec['lane']
+            tx, tz = x + ta * fx + ts * fz, z + ta * fz - ts * fx
+            return (0,) + stick_toward(s, math.degrees(math.atan2(tx - px, tz - pz)))
+        brg = math.degrees(yw) if d < 20.0 or self.mode == 'run' else math.degrees(math.atan2(px - x, pz - z))
+        lx, ly = stick_toward(s, brg)
+        if self.mode == 'creep':
+            m = self.spec['creep']
             lx, ly = round(128 + (lx - 128) * m), round(128 + (ly - 128) * m)
         return (0, lx, ly)
 
@@ -465,6 +648,19 @@ class Route:
                 if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0 or math.hypot(x - px, z - pz) <= st[2]:
                     return (0, 128, 128)
                 return (0,) + stick_toward(s, math.degrees(math.atan2(x - px, z - pz)))
+            if st[0] == 'wall':          # lane LASTSTATES: ('wall', bearing, n): a full stick toward the bearing until the
+                self.n += 1              # player has not moved 0.05 in 10 ticks (a wall at his back), at most n ticks
+                self.trail = (getattr(self, 'trail', []) + [(px, pz)])[-11:]
+                self.moved = getattr(self, 'moved', False) or s.read(GAIT, 4)[0] > 0
+                if self.n > st[2] or (self.moved and len(self.trail) == 11 and
+                                      math.hypot(px - self.trail[0][0], pz - self.trail[0][1]) < 0.05):
+                    self.events.append((k, 'wall', round(px, 2), round(pz, 2)))
+                    print(f'  frame {k}: at a wall at ({px:.2f}, {py:.2f}, {pz:.2f}) after {self.n}', flush=True)
+                    self.i, self.n, self.trail, self.moved = self.i + 1, 0, [], False
+                    return (0, 128, 128)
+                if ph[4] != 1:
+                    return (0, 128, 128)
+                return (0,) + stick_toward(s, st[1])
             if st[0] == 'gountil':       # ('gountil', x, z, byte address, value): walk until the byte is value
                 if s.read(st[3] & ~3, 4)[st[3] & 3] == st[4]:
                     self.events.append((k, 'byte', hex(st[3]), st[4]))
@@ -507,6 +703,7 @@ class Route:
 
 POLICIES = dict(flee=Flee, shoot=Shoot, focus=Focus, approach=Approach)
 POLICIES['route'] = Route
+POLICIES['aside'] = Aside   # lane LASTSTATES
 
 
 def run(job):

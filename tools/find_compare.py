@@ -67,6 +67,8 @@ def run_port():
         (work / 'capture.rands').write_text(''.join(f'{k + d} {o[co + k]["rand"]:08x}\n'
                                                     for k in range(len(o) - co) if k + d >= 0))
         env['EM_START_AT_RANDS'] = str(work / 'capture.rands')
+    if spec['card'].startswith('x_'):   # lane LASTSTATES: a constructed card (tools/finc_arsenal.py cards)
+        env['EM_START_AT_DIR'] = str(PORT / 'build/finc/cards')
     if spec.get('drive') or '--drive' in sys.argv:
         # lane BOSSES: the optional disc-drive timing switch (EM_PS2_DISC_DRIVE_TIMING, off by default) for a
         # card whose LOAD GAME replays a cinematic: at host disc speed the port's scene runs ~21 frames ahead and
