@@ -795,6 +795,19 @@ int em_effect_kinds_001F68B0(EmEffectKinds *k)
     return 0;
 }
 
+/* 001F6E80 (byte-matched): p = 001F6D60(); if p: 001F66F0(p). The
+ * effect barrel's 001F6EB0 calls it every frame in AREA07 sub 0 / AREA18 at
+ * entry 1 while the room list's handle is registered (lane FIN-E). */
+int em_effect_kinds_001F6E80(EmEffectKinds *k)
+{
+    if (!ready(k)) return -1;
+    NEED(k, k->globals, 0x00810700u);
+    uint32_t list = em_effect_kinds_001F6D60(k->globals->d810700, k->globals->d810701);
+    if (!list) return 0;
+    CALL(em_effect_kinds_001F66F0(k, list));
+    return 0;
+}
+
 /* 001F6E40: p = 001F6D60(); if p: 001F66F0(p), 001F6640(p). */
 int em_effect_kinds_001F6E40(EmEffectKinds *k)
 {

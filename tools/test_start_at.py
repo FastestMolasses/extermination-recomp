@@ -99,6 +99,7 @@ COMPATIBLE = {
     'EM_LEVEL_SMOKE_PHASE_CAPTURE', 'EM_REPLAY_AUDIO', 'EM_REPLAY_CAPTURE', 'EM_REPLAY_CAPTURE_EVERY',
     'EM_REPLAY_MAX_OVERRUN', 'EM_AUDIO_FILE',                             # only under a refused fixture
     'EM_SKIP_SCENE', 'EM_SKIP_DELAY', 'EM_SKIP_RUN',                      # the cutscene skip fixture (START only)
+    'EM_DOOR_SWEEP', 'EM_DOOR_SWEEP_RUN', 'EM_DOOR_SWEEP_SETTLE', 'EM_DOOR_SWEEP_NEXT',  # test aid: the door sweep (FINISH_LINE L07)
 }
 # Load-time self-tests (em_collision.c's constructor): they run and exit
 # before main, so the switch is never read and no frame runs.

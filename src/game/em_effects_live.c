@@ -2237,6 +2237,8 @@ static int w_m_001F6640(void *ctx, uint32_t record);
 static int w_m_001F66F0(void *ctx, uint32_t record);
 static int w_m_001F6760(void *ctx, uint32_t *record);
 static int w_m_001F6850(void *ctx);
+static int w_m_001F6E40(void *ctx, uint32_t a0, uint32_t a1);
+static int w_m_001F6E80(void *ctx, uint32_t a0, uint32_t a1);
 
 static void wire(EmPacketChain *pc)
 {
@@ -2298,6 +2300,8 @@ static void wire(EmPacketChain *pc)
     mw->w_001F66F0 = w_m_001F66F0;
     mw->w_001F6760 = w_m_001F6760;
     mw->w_001F6850 = w_m_001F6850;
+    mw->w_001F6E40 = w_m_001F6E40;
+    mw->w_001F6E80 = w_m_001F6E80;
     /* The sweep's live entities are not reached in AREA11: NULL. */
     S.mglobals.d275670 = CTX;
     S.m = (EmEffectManager){&S.mtables, &S.mglobals, &S.decals, &S.mview, S.entities, mw, {0, 0}};
@@ -2376,6 +2380,8 @@ static int room_list_call(uint32_t function, uint32_t record)
     EmEffectKinds k = {&S.ktables, &globals, NULL, NULL, &workers, {0, 0}};
     const int rc = function == 0x001F6640u ? em_effect_kinds_001F6640(&k, record)
                  : function == 0x001F66F0u ? em_effect_kinds_001F66F0(&k, record)
+                 : function == 0x001F6E40u ? em_effect_kinds_001F6E40(&k)
+                 : function == 0x001F6E80u ? em_effect_kinds_001F6E80(&k)
                                            : em_effect_kinds_001F6850(&k);
     if (rc < 0) {
         fprintf(stderr, "effects: %08X faulted at %08X (code %d)\n", (unsigned)function,
@@ -2421,6 +2427,19 @@ static int w_m_001F6850(void *ctx)
 {
     (void)ctx;
     return room_list_call(0x001F6850u, 0);
+}
+/* 001F6EB0's two room-list calls (AREA07 sub 0 / AREA18: entry 1 releases
+ * the room's list 001F6E80, any other entry registers it again 001F6E40);
+ * the original functions take no argument (the barrel's are ignored). */
+static int w_m_001F6E40(void *ctx, uint32_t a0, uint32_t a1)
+{
+    (void)ctx; (void)a0; (void)a1;
+    return room_list_call(0x001F6E40u, 0);
+}
+static int w_m_001F6E80(void *ctx, uint32_t a0, uint32_t a1)
+{
+    (void)ctx; (void)a0; (void)a1;
+    return room_list_call(0x001F6E80u, 0);
 }
 
 /* 001D7BB0's tail (src/func_001D7BB0.c): 001F68B0() then 001F6E40() (the
