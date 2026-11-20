@@ -738,6 +738,7 @@ static void *s_timing_probe_ctx;
 static void (*s_after_step)(void);
 
 void em_frame_set_after_step(void (*fn)(void)) { s_after_step = fn; }
+void (*em_frame_after_step(void))(void) { return s_after_step; }
 
 void em_frame_set_timing_probe(int (*probe)(void *ctx, EmFrameGsCost *out), void *ctx)
 {

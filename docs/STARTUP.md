@@ -487,6 +487,7 @@ recording-derived and stay in the ignored `build/`.
   tools/test_start_at.py checks that each is refused or named here): the
   host's `EM_HEADLESS`, `EM_HEADLESS_RASTER`, `EM_UNCAPPED`, `EM_MUTE`, `EM_NO_RENDER` (headless runs
   that read no picture skip the draws, em_norender.h), `EM_STATE_TRACE` (a per-frame state digest file),
+  `EM_ARSENAL_TRACE` (test logging: the arsenal's bytes per frame, tools/finc_arsenal.py),
   `EM_INPUT_TEST` (prints the pad's changes), the disc-drive timing `EM_PS2_DRIVE_REPLAY` (with `EM_START_AT_COUNTER0`) and
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
   `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`,
@@ -531,8 +532,12 @@ recording-derived and stay in the ignored `build/`.
   test buttons, which are ORed into the pad before the outer input layer,
   and requires it in D_00810E70 within 10 ticks: a driven pad still in
   place would erase it), and quits 60 ticks after control;
-  `EM_START_AT_DIR=<dir>` (only with it) reads the card from
-  `<dir>/<name>`. `EM_START_AT_PAD=<file>` (without EM_START_AT_TEST)
+  `EM_START_AT_DIR=<dir>` (only with it, or with a constructed test card)
+  reads the card from `<dir>/<name>`. A constructed test card
+  `x_<tag>_<point>` (lane FIN-C's arsenal cards, tools/finc_arsenal.py: a
+  start point's own state with listed bytes patched, a test aid, never
+  evidence) takes `<point>`'s area and may be read from `EM_START_AT_DIR`
+  without EM_START_AT_TEST. `EM_START_AT_PAD=<file>` (without EM_START_AT_TEST)
   plays a recorded pad script in the level smoke's EMA1 format (for
   example the AREA01 revisit's a01r_00..a01r_02 pads,
   tools/level_smoke_area01r.py) as the whole pad from control, the level

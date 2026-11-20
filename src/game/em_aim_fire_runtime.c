@@ -417,7 +417,26 @@ static int target_regions(void *context,uint32_t node,EmPoseRegion *out,
     return 0;
 }
 static int actor_snapshot(void *context,uint32_t address,uint32_t size,void *out)
-{ (void)context;return em_scene_bindings_actor_snapshot(address,size,out); }
+{
+    (void)context;
+    if (em_scene_bindings_actor_snapshot(address,size,out)==0) return 0;
+    /* AREA11 runs on its own bindings (no shared actor view): a record this
+     * composition allocated (the projectiles, a burst's parent) is composed
+     * from its canonical fields (pool_field), every byte one a field owns
+     * and has written, or the read faults (lane FIN-C). */
+    if (!R.pool || address<EM_ACTOR_POOL_BASE || !size) return -1;
+    const unsigned index=(address-EM_ACTOR_POOL_BASE)/EM_ACTOR_RECORD_SIZE;
+    const unsigned offset=(address-EM_ACTOR_POOL_BASE)%EM_ACTOR_RECORD_SIZE;
+    if (index>=EM_ACTOR_POOL_CAPACITY || offset+size>EM_ACTOR_RECORD_SIZE) return -1;
+    const EmActor *a=&R.pool->records[index];
+    if (!a->allocated || !R.rec[index].used || R.rec[index].generation!=a->generation) return -1;
+    for (uint32_t k=0;k<size;++k) {
+        const uint8_t *p=pool_field(address+k,1,0);
+        if (!p) return -1;
+        ((uint8_t *)out)[k]=*p;
+    }
+    return 0;
+}
 static int written(void *context,uint32_t address,size_t size)
 { (void)context;return em_effects_live_node_written(address,size); }
 typedef struct {
@@ -602,7 +621,24 @@ static int external_call(void *context,EmAimFireLive *live,EmAimFireTargetCall *
         /* 001F3E30's 001CA940(flags, model): a library model's REFs, the
          * unit kept with the frame's units (em_owner_draw_live). */
         return em_owner_draw_live_001CA940_library((int32_t)f->a[0],(uint32_t)f->a[1]);
-    case 0x1CD520: case 0x1E2BA0: case 0x1DD170: case 0x1DD2F0: case 0x1DD600:
+    case 0x1DD170: {
+        /* The stance's lock acquisition 00199220 (D_00810CA4 0 / 1: the DELTA
+         * auto sight, the interceptor unit) draws its lock marks with the
+         * reticle 001DD170, whose vf23 is the ambient register its caller
+         * left. vf23 reaches only the reticle's w lane (the scratch word
+         * 0x7000360C and vf2.w / ACC.w, dropped after the call): the packets
+         * and every other byte are the same for any vf23 (em_sight_lock.h,
+         * make test-sight-lock-reference). As em_sight_lock binds 00199770's
+         * marks: vf23 = the fog quadword *D_00275670 + 0xA0 (lane FIN-C;
+         * the original's ambient value at this call is not measured). */
+        const uint8_t *fog=em_rcl_bytes(EM_RCL_CONTEXT+0xA0u,16);
+        if (!fog) return -1;
+        memcpy(R.vu.vf[23],fog,16);R.vf23_valid=1;
+        const int rc=em_aim_fire_render_live_call(&R.render,f);
+        R.vf23_valid=0;
+        return rc;
+    }
+    case 0x1CD520: case 0x1E2BA0: case 0x1DD2F0: case 0x1DD600:
         /* Untracked render owners run between actor calls. Their last vf23
          * write is not exposed yet, so an ambient reticle input is unknown. */
         R.vf23_valid=0;

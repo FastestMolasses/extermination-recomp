@@ -130,6 +130,14 @@ typedef struct {
 } EmEquipmentLiveNode;
 int em_equipment_live_nodes(EmEquipmentLiveNode *out, int max);
 
+/* EM_ARSENAL_TRACE=<file> (test logging only; lane FIN-C, tools/finc_arsenal.py): one
+ * JSON line per em_frame_step after the step: the player's +4..+7, +0x1F0, +0x274, +0x275,
+ * +0x2E, the equipment bytes D_00810CA4..CA7, the magazine C62, the sub-weapon counters
+ * D_00810CA8..CB0, the reserve CB4, health, the area bytes, and the pool counts of the
+ * arsenal's nodes (the marker 0018ABA0, the projectiles 0018AF50 / 0018B3E0, the flame
+ * burst 001E3630). Chains after any other after-step hook. 0: not set or installed. */
+int em_equipment_live_arsenal_trace_install(void);
+
 #ifdef __cplusplus
 }
 #endif

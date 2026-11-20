@@ -288,7 +288,10 @@ static int leaf(void *ctx, EmAimFireTargetCall *c)
         return 0;
     case 0x00102948u: case 0x001028B8u: case 0x001028D0u: case 0x001026A0u:
     case 0x001029C0u: case 0x00102760u: case 0x00102BB0u: case 0x001026D0u: case 0x001031E0u:
-        return em_aim_fire_sdk_memory_call(NULL, sight_map, c) == 0 ? 0 : refuse(c->function, "an SDK operand");
+        if (em_aim_fire_sdk_memory_call(NULL, sight_map, c) == 0) return 0;
+        if (!L.reported)
+            fprintf(stderr, "em_sight_live: the SDK operands %08X %08X %08X\n", (unsigned)a0, (unsigned)a1, (unsigned)a2);
+        return refuse(c->function, "an SDK operand");
     /* the radar's 2D packets (0022E7F0 / 0022E630) */
     case 0x00207D00u:
         if (!L.services.blend) return refuse(c->function, "no 00207D00 service bound");
