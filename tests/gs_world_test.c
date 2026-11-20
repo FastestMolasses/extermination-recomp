@@ -1158,6 +1158,87 @@ static void span_barrier_case(void)
     free(got);
 }
 
+/* A barrier inside the GS's span (em_gs_world.c barrier_in_span; AREA21's
+ * TEX0_1 = 0 strip triangles, FINISH_LINE C12): the field's first block
+ * drawn (a flat sprite at rows 0..7), then two STQ strip triangles with
+ * TEX0_1 = 0 (TW = TH = 0: the one texel at GS address 0, the field's first
+ * pixel) as the object units write them, PRIM again and the strip's last
+ * two vertices repeated. Each read of block 0 takes a barrier; the second
+ * falls with the first triangle queued in the same span (the same PRIM and
+ * TEX0: GS_EXACT.md 3.7, not a boundary). The model ends the span there as
+ * a chain: with varying Z (g_strip_z 0) or one Z for both triangles (1) the
+ * grid decision is the merged span's, so the pixels are the unbroken span's
+ * (the triangles take the texel: vertex colour 0x80 under MODULATE) and one
+ * worker drawing directly, the list and 3 workers leave the same memory;
+ * one Z in the first triangle and another in the second (2) would decide
+ * the grid otherwise had the spans been one: the frame faults (the
+ * strict refusal of a span fault: "the grid decision depends on"). */
+static int g_strip_z;
+static void body_strip_barrier(EmGsWorld *w, unsigned f)
+{
+    (void)f;
+    em_gs_world_field_declare(w, FRAME_FIELD(0), 224);
+    EmGfxGsPrim p = sprite(1792, 1936, 0, 0, 64, 8, C_TARGET, 0, 0, 0, 0, 0x30000);
+    em_gs_world_prims(w, &p, NULL, 1);
+    const uint32_t z0 = 0x1000, z1 = g_strip_z == 0 ? 0x2000 : g_strip_z == 1 ? 0x1000 : 0x3000;
+    const uint32_t za = g_strip_z == 0 ? 0x1800 : z0, zb = g_strip_z == 0 ? 0x2800 : z1;
+    const EmGfxGsVertex a = vtx(40, 60, z0, 0, 0x80, 0x80, 0x80, 0x80, 0.25f, 0.25f, 1.0f);
+    const EmGfxGsVertex b = vtx(200, 64, za, 0, 0x80, 0x80, 0x80, 0x80, 0.75f, 0.25f, 1.0f);
+    const EmGfxGsVertex c = vtx(48, 180, g_strip_z == 2 ? z0 : za, 0, 0x80, 0x80, 0x80, 0x80, 0.25f, 0.75f, 1.0f);
+    const EmGfxGsVertex d = vtx(210, 190, zb, 0, 0x80, 0x80, 0x80, 0x80, 0.75f, 0.75f, 1.0f);
+    EmGfxGsPrim t[2] = { tri(0x1C, 0, a, b, c), tri(0x1C, 0, b, c, d) };
+    for (unsigned k = 0; k < 2; ++k) {
+        t[k].test = 0x30000;
+        t[k].set = k ? EM_GFX_GS_TEX0 : t[k].set;     /* the unit's form: TEX0 again with each triangle */
+    }
+    em_gs_world_prims(w, t, NULL, 2);
+}
+static unsigned g_strip_px;
+static void strip_barrier_case(void)
+{
+    uint8_t *ref = malloc(EM_GS_MEM_BYTES), *got = malloc(EM_GS_MEM_BYTES);
+    CHECK(ref && got);
+    for (g_strip_z = 0; g_strip_z < 2; ++g_strip_z) {
+        unsigned long long px_ref[1], px[1];
+        run_small(body_strip_barrier, 1, SM_DIRECT, 1, 0, ref, NULL, px_ref);
+        unsigned n = 0;
+        for (uint32_t y = 60; y < 190; ++y)
+            for (uint32_t x = 40; x < 210; ++x)
+                n += (mem_pixel(ref, 0, 8, x, y) & 0xFFFFFFu) == (C_TARGET & 0xFFFFFFu);
+        CHECK(n > 10000u);
+        g_strip_px += n;
+        static const int modes[2] = { SM_LIST, SM_THREADS };
+        for (unsigned i = 0; i < 2; ++i) {
+            ListCounts lc;
+            run_small(body_strip_barrier, 1, modes[i], i ? 3u : 1u, 0, got, &lc, px);
+            CHECK(memcmp(got, ref, EM_GS_MEM_BYTES) == 0 && px[0] == px_ref[0]);
+            CHECK(lc.frames == 1 && lc.segs[0] >= 3u);
+        }
+    }
+    /* one Z, then another: the broken span's grid decision is not the
+     * merged one's, and the frame faults (direct and parsed) */
+    g_strip_z = 2;
+    for (int list = 0; list < 2; ++list) {
+        setenv("EM_GS_THREADS", "1", 1);
+        if (list) setenv("EM_GS_LIST", "1", 1);
+        EmGsWorld *w = em_gs_world_create();
+        unsetenv("EM_GS_LIST");
+        CHECK(w && em_gs_world_memory_load(w, image_all) == 0);
+        uint8_t env[512], clr[512];
+        size_t env_n, clr_n;
+        em_gs_world_begin(w);
+        body_strip_barrier(w, 0);
+        CHECK(!em_gs_world_fault(w));
+        head(env, &env_n, clr, &clr_n, 0, 0);
+        CHECK(em_gs_world_kick(w, env, env_n, clr, clr_n) == 0);
+        CHECK(em_gs_world_wait(w) < 0 && em_gs_world_fault(w) && strstr(em_gs_world_fault(w), "grid decision"));
+        em_gs_world_destroy(w);
+    }
+    unsetenv("EM_GS_THREADS");
+    free(ref);
+    free(got);
+}
+
 /* The CLUT loads from the frame's own spans (body_own_clut, two frames, two
  * loads each): one worker drawing the list (its parse draws the spans so far
  * itself), 3 workers (the parsing worker waits for the others), the frames
@@ -1749,6 +1830,10 @@ int main(void)
     /* the recorder's barriers and the parse's CLUT loads from its own spans */
     barrier_cases(full);
     span_barrier_case();
+    strip_barrier_case();
+    printf("gs_world_test: a barrier inside the GS's span (TEX0_1 = 0 strip triangles reading the field's "
+           "first block): broken as a chain, %u texel pixels, the same memory directly, listed and with 3 "
+           "workers; a grid decision the break would change faults\n", g_strip_px);
     own_clut_cases(full);
     list_stamps();
     refusals();

@@ -586,8 +586,13 @@ int em_gs_gpu_replay_parse(EmGs *gs, const uint8_t *env, size_t env_bytes, const
     for (size_t i = 0; i < op_count; ++i) {
         const EmGsGpuOp *o = &ops[i];
         if (o->op == 3) {
-            if (gs->pend_n && ends_after_barrier(gs, ops, op_count, i)) em_gs_flush(gs);
-            if (gs->pend_n) failed = 1;
+            /* em_gs_world.c's barrier_in_span */
+            if (gs->pend_n) {
+                if (ends_after_barrier(gs, ops, op_count, i))
+                    em_gs_flush(gs);
+                else
+                    em_gs_span_break(gs);
+            }
             continue;
         }
         if (failed) continue;

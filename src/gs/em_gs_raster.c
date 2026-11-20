@@ -3520,6 +3520,12 @@ void em_gs_flush(EmGs *gs)
     if (gs->tee) em_gs_flush(gs->tee);
 }
 
+void em_gs_span_break(EmGs *gs)
+{
+    span_end(gs, 0);
+    if (gs->tee) em_gs_span_break(gs->tee);
+}
+
 void em_gs_release(EmGs *gs)
 {
     em_gs_flush(gs);

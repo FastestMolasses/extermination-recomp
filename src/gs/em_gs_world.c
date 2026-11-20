@@ -70,7 +70,7 @@ typedef struct {
     Seg *seg;                        /* SEG_MAX */
     gsw_au published, segs_closed, done;
     uint32_t last_wake;              /* published at the parser's last wake-up */
-    int failed;                      /* a malformed packet, a barrier inside a span, no memory */
+    int failed;                      /* a malformed packet, no memory */
     int began;                       /* the head was parsed */
     int started;                     /* the frame was handed to the workers */
     int quiet;                       /* early_parse: no worker draws the frame yet (no wake-ups) */
@@ -393,9 +393,29 @@ static int span_ends_after_barrier(const EmGs *gs, const Job *j, size_t i)
     return 0;
 }
 
+/* A barrier with a span queued (GS_EXACT.md section 9). A barrier orders the
+ * workers; the GS has none, and its span goes on through it unless a write
+ * after it ends the span (span_ends_after_barrier: the span ends here as that
+ * write ends it, a measured boundary). Otherwise the barrier falls inside the
+ * GS's span (AREA21's TEX0_1 = 0 strip triangles reading FBP 0's first pixel
+ * while FBP 0 is drawn: one strip, its second triangle's read takes a
+ * barrier), and the model ends the span here as a boundary of its own:
+ * em_gs_span_break, a chain (3.7 "Unmeasured boundaries"). The span's only
+ * decision of its own is the STQ grid (3.7), so the pixels are the unbroken
+ * span's unless the chain's grid decision would differ, and then the frame
+ * faults (a span fault) instead of drawing other pixels. */
+static void barrier_in_span(EmGs *gs, const Job *j, size_t i)
+{
+    if (!gs->pend_n) return;
+    if (span_ends_after_barrier(gs, j, i))
+        em_gs_flush(gs);
+    else
+        em_gs_span_break(gs);
+}
+
 /* One worker alone (direct): the head, every op, the end of the span, then
- * the field. At a barrier no primitive may be queued: the span must have
- * ended there by itself (a flush here would end it where the GS does not). */
+ * the field. At a barrier the queued span ends (barrier_in_span), as in the
+ * parse, so both draw the same spans. */
 static void run_direct(Worker *k)
 {
     EmGsWorld *w = k->w;
@@ -408,8 +428,7 @@ static void run_direct(Worker *k)
     for (size_t i = 0; i < j->op_count; ++i) {
         const Op *o = &j->ops[i];
         if (o->op == OP_BARRIER) {
-            if (gs->pend_n && span_ends_after_barrier(gs, j, i)) em_gs_flush(gs);
-            if (gs->pend_n) k->failed = 1;
+            barrier_in_span(gs, j, i);
             continue;
         }
         if (k->failed) continue;
@@ -557,8 +576,7 @@ static void parse_ops(EmGsWorld *w, Job *j, int early)
         if (early && (i >= stop || (!w->early_max && !(i & 63u) && !AU_LOAD(w->live)))) break;
         const Op *o = &j->ops[i];
         if (o->op == OP_BARRIER) {
-            if (gs->pend_n && span_ends_after_barrier(gs, j, i)) em_gs_flush(gs);
-            if (gs->pend_n) failed = 1;
+            barrier_in_span(gs, j, i);
             if (p->k + 2u < SEG_MAX) close_seg(w, p, p->k++);
             else failed = 1;
             continue;
@@ -2352,10 +2370,10 @@ int em_gs_world_wait(EmGsWorld *w)
      * of memory for the address tables) */
     for (uint32_t i = 0; i < w->workers; ++i)
         if (w->worker[i].failed)
-            return fail(w, "a GIF packet of the frame is malformed, or a barrier fell inside a span", i);
+            return fail(w, "a GIF packet of the frame is malformed", i);
     if (w->parse_once && j->p.failed)
-        return fail(w, "a GIF packet of the frame is malformed, a barrier fell inside a span, or no memory to "
-                       "parse the frame", em_gs_list_spans(j->p.list));
+        return fail(w, "a GIF packet of the frame is malformed, more barriers than a frame holds, or no memory "
+                       "to parse the frame", em_gs_list_spans(j->p.list));
     /* (parsed: the parser's counts at the end of this frame's parse) */
     const EmGs *gs = front(w);
     uint32_t refusals = w->parse_once ? j->p.refusals : gs->refusals;

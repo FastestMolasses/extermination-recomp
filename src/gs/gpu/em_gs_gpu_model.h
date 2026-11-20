@@ -8,6 +8,7 @@
 #define em_gs_init emgp_init
 #define em_gs_write_ends_span emgp_write_ends_span
 #define em_gs_flush emgp_flush
+#define em_gs_span_break emgp_span_break
 #define em_gs_release emgp_release
 #define em_gs_write emgp_write
 #define em_gs_gif emgp_gif

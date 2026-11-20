@@ -617,7 +617,10 @@ The model ends the span at an unmeasured boundary too, but records it: see
   CSM or CSA, and the first CLUT load the model sees while a textured span
   is queued (the reference's previous CBP is unknown);
 - SCANMSK changes;
-- LOCAL -> HOST and LOCAL -> LOCAL transfers (both refused in strict mode).
+- LOCAL -> HOST and LOCAL -> LOCAL transfers (both refused in strict mode);
+- a barrier of em_gs_world's workers that falls inside the span (section 9:
+  the GS's span does not end there; the chain keeps the pixels the
+  unbroken span's or faults).
 
 A span that ends at one of these starts or extends a **chain**. When a
 later span ends, the model checks the chain: if one of its spans has one Z
@@ -1498,9 +1501,9 @@ earlier in the frame (the shadow's target, between its passes), the
 recording inserts a barrier (a buffer is marked as drawn once per stretch
 between barriers: marking it again changes nothing, so a list whose every
 primitive carries FRAME_1 and SCISSOR_1, the load veil's, costs one mark):
-every band before it is drawn before any band after it; it must fall where
-the span has already ended (a parser or worker with queued primitives there
-faults, so a barrier never moves a span boundary), with one exact case: a
+every band before it is drawn before any band after it. A barrier is the
+workers' ordering, not a GS event: the GS's span goes on through it. Where
+the span has already ended there, nothing changes. One exact case: a
 barrier the recorder places just before the register write that ends the
 span (a target marked drawn before its FRAME_1 write is recorded: the
 shadow's target after an object's triangles, met in AREA04's a04_00 event,
@@ -1512,8 +1515,28 @@ writes after the barrier, before any vertex, ends the queued span as a
 measured boundary (section 3.7, em_gs_write_ends_span), the span ends at
 the barrier: the same primitives, the same grid decision
 (em_gs_world.c span_ends_after_barrier; `make test-gs-world`'s
-span_barrier_case, which faults without it). Any other queued span at a
-barrier still faults. After a barrier for a
+span_barrier_case, which faults without it). Otherwise the barrier falls
+inside the GS's span, and the model ends the span there as a boundary of
+its own (em_gs_world.c barrier_in_span, em_gs_span_break: since
+2026-11-20, lane GSSTRIP, FINISH_LINE C12; before, the frame faulted with
+"a barrier fell inside a span"). The case: AREA21's object unit at
+00C24900 kicks two consecutive triangles of one strip with TEX0_1 = 0
+(the per-vertex TEX0 of the unit's template is 0 there: TW = TH = 0, the
+one texel at GS address 0, the first pixel of FBP 0), and in a frame whose
+field is FBP 0 with the field's first block drawn since the last barrier
+(seen right after R1 with the flamethrower unit fitted) each triangle's read takes a
+barrier, the second one with the first queued (the same PRIM, TEX0 again
+with the same value: not a boundary, 3.7). The broken span is a chain
+(3.7 "Unmeasured boundaries"): a span's only decision of its own is the
+STQ grid, so the pixels are the unbroken span's unless the chain's grid
+decision would differ, and then the frame faults (a span fault, strict:
+"the grid decision depends on") rather than draw other pixels. The texel
+reads are not span-scoped (4.8: a primitive reads memory as the GS has it,
+with every earlier primitive drawn). `make test-gs-world`'s
+strip_barrier_case: varying and constant Z drawn alike directly, listed and
+by 3 workers, and one Z then another faults; the GPU model's replay of a
+dumped stream (em_gs_gpu_pack.c em_gs_gpu_replay_parse) breaks the span
+the same way. After a barrier for a
 read, the drawing target's blocks (FRAME_1 and SCISSOR_1 as last written)
 are drawn ones again: the draws after the barrier write them, so a read of
 them later in the stretch needs a barrier too (since 2026-10-15, found by
