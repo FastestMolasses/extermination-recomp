@@ -181,6 +181,7 @@ struct EmGsWorld {
      * stream_every-th frame the workers run, at most stream_max of them, is
      * written whole (the parser's registers at its start, the head, the ops,
      * local memory before and after). NULL: none, and nothing below runs. */
+    void *gpu;                       /* EM_GS_GPU=1: the GPU model (em_gs_world_gpu), which owns mem */
     char *stream_dir;
     uint32_t stream_every, stream_max, stream_count, stream_first;
     uint64_t stream_seq;
@@ -1023,10 +1024,32 @@ static void run_parse_only(Worker *k)
     k->cpu_ns = cpu_now_ns() - c0;
 }
 
+/* EM_GS_GPU=1: the worker parses the frame whole, then the GPU model draws
+ * the list (the spans a CLUT load had drawn first, own_drain, were drawn by
+ * worker 0's EmGs into the same memory). */
+static void run_gpu(Worker *k)
+{
+    EmGsWorld *w = k->w;
+    const double c0 = cpu_now_ns();
+    Parse *p = &w->run->p;
+    k->failed = 0;
+    if (!AU_LOAD(p->done)) {
+        p->quiet = 1;
+        parse_ops(w, w->run, 0);
+        p->quiet = 0;
+    }
+    if (!p->failed && em_gs_world_gpu->draw(w->gpu, p->list, p->seg[AU_LOAD(p->predrawn)].first) < 0) k->failed = 1;
+    /* the field, read out as the workers read it after the last segment */
+    if (!k->failed && !p->failed) read_rows(w, w->run, 0, w->run->height ? w->run->height - 1u : 0u);
+    k->cpu_ns = cpu_now_ns() - c0;
+}
+
 static void run_frame(Worker *k)
 {
     if (k->w->no_raster)
         run_parse_only(k);
+    else if (k->w->gpu)
+        run_gpu(k);
     else if (k->w->parse_once)
         run_tasks(k);
     else
@@ -1106,6 +1129,8 @@ static uint32_t worker_count(void)
 #endif
 }
 
+const EmGsWorldGpu *em_gs_world_gpu;
+
 EmGsWorld *em_gs_world_create(void) { return em_gs_world_create_raster(1); }
 
 EmGsWorld *em_gs_world_create_raster(int raster)
@@ -1121,9 +1146,21 @@ EmGsWorld *em_gs_world_create_raster(int raster)
         return NULL;
     }
     w->no_raster = !raster;
+    const char *gpu = getenv("EM_GS_GPU");
+    if (raster && gpu && gpu[0] == '1' && em_gs_world_gpu) {
+        uint8_t *gm = NULL;
+        w->gpu = em_gs_world_gpu->create(&gm);
+        if (w->gpu) {
+            free(w->mem);
+            w->mem = gm;
+            fprintf(stderr, "em_gs_world: EM_GS_GPU=1: the GPU GS model draws the frames (an experiment)\n");
+        } else {
+            fprintf(stderr, "em_gs_world: EM_GS_GPU=1: no GPU model here; the CPU workers draw\n");
+        }
+    }
     /* (the raster skip: one worker thread, which parses the frame while the
      * game builds the next one, as the drawing workers do) */
-    w->workers = w->no_raster ? 1u : worker_count();
+    w->workers = w->no_raster || w->gpu ? 1u : worker_count();
     const char *tc = getenv("EM_GS_TEX_COUNTERS");
     if (tc && tc[0]) {
         w->tc_file = fopen(tc, "w");
@@ -1188,13 +1225,13 @@ EmGsWorld *em_gs_world_create_raster(int raster)
      * early parse runs at every kick, also with no frame being drawn, and
      * parses at most n ops before the workers go on */
     const char *ear = getenv("EM_GS_EARLY_PARSE");
-    w->early = !(ear && ear[0] == '0') && !w->no_raster;
+    w->early = !(ear && ear[0] == '0') && !w->no_raster && !w->gpu;
     const char *eops = getenv("EM_GS_EARLY_OPS");
     if (eops && *eops) {
         const long n = strtol(eops, NULL, 10);
         w->early_max = n > 0 ? (size_t)n : 0;
     }
-    if (w->workers > 1 || (lst && lst[0] == '1') || w->no_raster) {
+    if (w->workers > 1 || (lst && lst[0] == '1') || w->no_raster || w->gpu) {
         int ok = 1;
         for (int i = 0; i < 2; ++i) {
             w->job[i].p.list = em_gs_list_create();
@@ -1240,7 +1277,8 @@ EmGsWorld *em_gs_world_create_raster(int raster)
         }
     }
 #if GSW_THREADS
-    if (w->workers > 1 || w->no_raster) {
+    if (w->gpu) w->worker[0].gs.tc_off = 1;     /* (its decoded copies would not see the GPU's writes) */
+    if (w->workers > 1 || w->no_raster || w->gpu) {
         pthread_mutex_init(&w->lock, NULL);
         pthread_cond_init(&w->go, NULL);
         pthread_cond_init(&w->done, NULL);
@@ -1326,6 +1364,10 @@ void em_gs_world_destroy(EmGsWorld *w)
     free(w->stream_gs);
     free(w->stream_dir);
     free(w->pool);
+    if (w->gpu) {
+        em_gs_world_gpu->destroy(w->gpu);
+        w->mem = NULL;
+    }
     free(w->mem);
     free(w->field);
     free(w);

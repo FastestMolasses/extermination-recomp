@@ -6,7 +6,8 @@
 committed) through build/gs_gpu_replay: each frame's 4 MiB of GS local memory
 drawn by the Metal tile kernel must equal the CPU model's, and the CPU
 model's replay must equal the memory the live game had. Skips (exit 0) when
-no stream is on this machine. Headless.
+no stream is on this machine. Headless. `--mutants` also builds the kernel's four
+planted wrong rules (EM_GS_GPU_MUTANT) and requires the replay to report each.
 """
 import subprocess
 import sys
@@ -23,7 +24,29 @@ def main():
     cmd = [str(ROOT / 'build/gs_gpu_replay'), '--loops', '1', str(ROOT / 'build/gs_gpu/em_gs_gpu.metallib'), *streams]
     p = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     print('\n'.join(p.stdout.splitlines()[-3:]))
-    return p.returncode
+    if p.returncode or '--mutants' not in sys.argv:
+        return p.returncode
+    # negative controls: each planted wrong rule must be reported on some frame
+    out = ROOT / 'build/gs_gpu/mutants'
+    out.mkdir(parents=True, exist_ok=True)
+    missed = []
+    for m in (1, 2, 3, 4):
+        air, lib = out / f'm{m}.air', out / f'm{m}.metallib'
+        subprocess.run(['xcrun', 'metal', '-std=metal3.0', '-fno-fast-math', '-ffp-contract=off', '-O2',
+                        f'-DEM_GS_GPU_MUTANT={m}', '-Isrc/gs/gpu', '-c', 'src/gs/gpu/em_gs_gpu_kern.metal', '-o',
+                        str(air)], cwd=ROOT, check=True)
+        subprocess.run(['xcrun', 'metallib', str(air), '-o', str(lib)], cwd=ROOT, check=True)
+        q = subprocess.run([cmd[0], '--loops', '0', str(lib), *streams], cwd=ROOT, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True)
+        last = q.stdout.splitlines()[-1] if q.stdout else ''
+        print(f'mutant {m}: {last}')
+        if q.returncode == 0:
+            missed.append(m)
+    if missed:
+        print(f'FAIL: mutants not caught: {missed}')
+        return 1
+    print('PASS: every mutant caught')
+    return 0
 
 
 if __name__ == '__main__':

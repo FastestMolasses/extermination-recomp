@@ -4,6 +4,13 @@
 #include <string.h>
 #include "em_gs_gpu.h"
 
+/* (the game is built without ARC, the replay with it) */
+#if __has_feature(objc_arc)
+#define REL(x) ((void)0)
+#else
+#define REL(x) [(x) release]
+#endif
+
 enum { B_PRIMS, B_STATES, B_ROWS, B_TAB, B_CLUT, B_TOFF, B_TLIST, B_N };
 
 struct EmGsGpu {
@@ -46,8 +53,9 @@ EmGsGpu *em_gs_gpu_create(const char *metallib, char *err, size_t err_bytes)
 void em_gs_gpu_destroy(EmGsGpu *g)
 {
     if (!g) return;
+    for (int i = 0; i < B_N; i++) { REL(g->buf[i]); g->buf[i] = nil; }
+    REL(g->pipe); REL(g->queue); REL(g->mem); REL(g->dev);
     g->pipe = nil; g->queue = nil; g->mem = nil; g->dev = nil;
-    for (int i = 0; i < B_N; i++) g->buf[i] = nil;
     free(g);
 }
 
@@ -59,6 +67,7 @@ static int put(EmGsGpu *g, int i, const void *p, size_t bytes, uint64_t *total)
     if (!g->buf[i] || g->buf[i].length < bytes) {
         size_t cap = 1u << 16;
         while (cap < bytes) cap *= 2;
+        REL(g->buf[i]);
         g->buf[i] = [g->dev newBufferWithLength:cap options:MTLResourceStorageModeShared];
         if (!g->buf[i]) return -1;
     }
@@ -106,7 +115,7 @@ int em_gs_gpu_draw(EmGsGpu *g, const EmGsGpuPack *k, const EmGsList *l, EmGs *cp
                 first = 0;
                 [en setBytes:&d length:sizeof d atIndex:8];
                 [en dispatchThreads:MTLSizeMake(k->steps[i].gw, k->steps[i].gh, 1)
-                    threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+                    threadsPerThreadgroup:MTLSizeMake(GS_TILE, GS_TILE, 1)];
                 t->dispatches++;
             }
             [en endEncoding];

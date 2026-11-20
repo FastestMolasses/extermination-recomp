@@ -140,13 +140,15 @@ COMMON  := src/main.c src/em_model.c src/em_input.c src/em_settings.c \
            src/gs/em_gs_raster.c src/gs/em_gs_frame.c src/gs/em_gs_world.c src/gs/em_gs_display.c
 
 # ---------------------------------------------------------------- macOS
+# (the GPU GS model, EM_GS_GPU=1, an experiment: docs/GS_GPU_DESIGN.md section 18)
+GS_GPU_LIVE_SRC := src/gs/gpu/em_gs_gpu_pack.c src/gs/gpu/em_gs_gpu.m src/gs/gpu/em_gs_gpu_live.m
 ifeq ($(UNAME),Darwin)
 CC        := clang
 SRC       := $(COMMON) \
              src/platform/mac/em_platform_mac.m src/platform/mac/em_gamepad_mac.m \
              src/platform/mac/em_movie_mac.m \
              src/gfx/metal/em_gfx_metal.m \
-             src/audio/mac/em_audio_mac.c
+             src/audio/mac/em_audio_mac.c $(GS_GPU_LIVE_SRC)
 FRAMEWORKS := -framework Cocoa -framework GameController -framework Metal -framework QuartzCore \
               -framework AudioToolbox -framework AVFoundation -framework CoreMedia -framework CoreVideo
 LDFLAGS   := $(FRAMEWORKS)

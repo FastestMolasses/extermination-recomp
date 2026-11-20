@@ -28,6 +28,7 @@ typedef struct {
      * model, the latter by reason */
     uint32_t gpu_prims, gpu_spans, cpu_prims, cpu_spans, dispatches, why[EM_GS_GPU_WHY_N];
     int failed;                        /* no memory */
+    uint32_t first_span;               /* the spans before it are drawn already (set by the caller; 0) */
 } EmGsGpuPack;
 
 /* Packs l (its storage in k is kept and reused). 0, or -1 (no memory). */

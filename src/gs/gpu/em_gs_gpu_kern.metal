@@ -9,6 +9,16 @@ using namespace metal;
 #include "em_gs_gpu_types.h"
 
 #define MEMW 0xFFFFFu
+/* Negative controls (tools/test_gs_gpu.py --mutants): EM_GS_GPU_MUTANT 1..4
+ * each plant one wrong rule; the replay must report every one. */
+/* Cost probes (not exact; measurement only, GS_GPU_DESIGN.md 18.4): 1 no
+ * triangle STQ chain, 2 no texture sample. */
+#ifndef EM_GS_GPU_PROBE
+#define EM_GS_GPU_PROBE 0
+#endif
+#ifndef EM_GS_GPU_MUTANT
+#define EM_GS_GPU_MUTANT 0
+#endif
 
 constant uchar k_blk32[32] = {0, 1, 4, 5, 16, 17, 20, 21, 2, 3, 6, 7, 18, 19, 22, 23,
                               8, 9, 12, 13, 24, 25, 28, 29, 10, 11, 14, 15, 26, 27, 30, 31};
@@ -135,6 +145,9 @@ static uint sample(device const uint *mem, device const uint *clut, device const
     const uint wms = (s.tests >> 19) & 3u, wmt = (s.tests >> 21) & 3u;
     long Ub = U16 - 8, Vb = V16 - 8;
     int iu = (int)(Ub >> 4), iv = (int)(Vb >> 4), fu = (int)(Ub & 15), fv = (int)(Vb & 15);
+#if EM_GS_GPU_MUTANT == 1
+    fu ^= 1;
+#endif
     const int u0 = wrap1(wms, s.tw, s.minu, s.maxu, iu), u1 = wrap1(wms, s.tw, s.minu, s.maxu, iu + 1);
     const int v0 = wrap1(wmt, s.th, s.minv, s.maxv, iv), v1 = wrap1(wmt, s.th, s.minv, s.maxv, iv + 1);
     uint t00 = fetch_rgba(mem, clut, s, u0, v0), t10 = fetch_rgba(mem, clut, s, u1, v0);
@@ -199,7 +212,11 @@ static void shade(device uint *mem, device const uint *clut, device const long *
         if (ztst >= 2u) {
             uint zb = mem[zaddr];
             if (z24) zb &= 0xFFFFFFu;
+#if EM_GS_GPU_MUTANT == 3
+            if (zval <= zb) return;                  /* (GEQUAL as GREATER) */
+#else
             if (ztst == 2u ? zval < zb : zval <= zb) return;
+#endif
         }
     }
     const uint faddr = addr32(s.fbp, s.fbw, (uint)x, (uint)y, false) & MEMW;
@@ -211,7 +228,11 @@ static void shade(device uint *mem, device const uint *clut, device const long *
     /* the attributes */
     if (p.kind == 1u) {
         const int xr = rw.lo & ~3, jd = rw.lo - xr;
+#if EM_GS_GPU_MUTANT == 2
+        const int kb = (x - rw.lo) >> 2, j = (x - xr) & 3, ld = j - jd;      /* (anchored at the row's start) */
+#else
         const int kb = (x - xr) >> 2, j = (x - xr) & 3, ld = j - jd;
+#endif
         if ((fl & GF_IIP) != 0u) {
             int c[4];
             for (int q = 0; q < 4; q++) {
@@ -233,7 +254,7 @@ static void shade(device uint *mem, device const uint *clut, device const long *
             if ((fl & GF_FST) != 0u) {
                 fr.U16 = (long)p.ua0 + floordiv64(p.unx * px + p.uny * py, p.area);
                 fr.V16 = (long)p.va0 + floordiv64(p.vnx * px + p.vny * py, p.area);
-            } else {
+            } else if (EM_GS_GPU_PROBE != 1) {
                 Recip rc; rc.a = p.ra; rc.v = p.rv; rc.La = p.La; rc.sA = p.sA;
                 const long N1 = px * p.dY20 - py * p.dX20, N2 = p.dX10 * py - p.dY10 * px;
                 UD w1 = ud_div_int(N1, rc), w2 = ud_div_int(N2, rc);
@@ -256,7 +277,7 @@ static void shade(device uint *mem, device const uint *clut, device const long *
     /* the source colour */
     int r, g, b, a;
     if ((fl & GF_TME) != 0u) {
-        uint t = sample(mem, clut, s, fr.U16, fr.V16);
+        uint t = EM_GS_GPU_PROBE == 2 ? 0x80808080u : sample(mem, clut, s, fr.U16, fr.V16);
         int tr = (int)(t & 255u), tg = (int)((t >> 8) & 255u), tb = (int)((t >> 16) & 255u), ta = (int)(t >> 24);
         int af = fr.a >> 7;
         const bool tcc = (fl & GF_TCC) != 0u;
@@ -351,12 +372,17 @@ kernel void k_tile(device uint *mem [[buffer(0)]], device const GPrim *prims [[b
                    device const uint *tile_off [[buffer(6)]], device const uint *tile_list [[buffer(7)]],
                    constant GDisp &dp [[buffer(8)]], uint2 gid [[thread_position_in_grid]])
 {
-    const uint t = dp.tile_base + (gid.y >> 4) * dp.tiles_w + (gid.x >> 4);
+    const uint t = dp.tile_base + (gid.y >> GS_TILE_SHIFT) * dp.tiles_w + (gid.x >> GS_TILE_SHIFT);
     const int x = dp.ox + (int)gid.x, y = dp.oy + (int)gid.y;
     const uint i1 = tile_off[t + 1u];
     for (uint i = tile_off[t]; i < i1; i++) {
-        if (tile_list[i] >= dp.prim_limit) break;
-        device const GPrim &p = prims[tile_list[i]];
+#if EM_GS_GPU_MUTANT == 4
+        const uint pi = tile_list[tile_off[t] + (i1 - 1u - i)];              /* (the tile's list backwards) */
+#else
+        const uint pi = tile_list[i];
+#endif
+        if (pi >= dp.prim_limit) break;
+        device const GPrim &p = prims[pi];
         if (y < p.y0 || y > p.y1 || x < p.x0 || x > p.x1) continue;
         shade(mem, clut, tab, rows, p, states[p.state], x, y);
     }

@@ -72,7 +72,13 @@ typedef struct {
     u32 pad;
 } GRow;
 
-/* One dispatch: a grid of 16 x 16 pixel tiles from (ox, oy). */
+/* The tile: GS_TILE x GS_TILE pixels (a threadgroup). */
+#ifndef GS_TILE_SHIFT
+#define GS_TILE_SHIFT 4
+#endif
+#define GS_TILE (1 << GS_TILE_SHIFT)
+
+/* One dispatch: a grid of tiles from (ox, oy). */
 typedef struct {
     u32 tile_base, tiles_w;
     i32 ox, oy;

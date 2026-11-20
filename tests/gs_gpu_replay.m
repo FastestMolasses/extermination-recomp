@@ -155,6 +155,7 @@ int main(int argc, char **argv)
             printf("%-22s %6u %5u %5u | %7.2f %7.2f %7.2f | %6.2f %6.2f %6.2f %6.2f %6.2f | %s", name, pk.nprims, ns,
                    pk.dispatches, h.cpu_sum_ns / 1e6, cpu_draw / 1e6, parse / 1e6, pack / 1e6, best.upload_ns / 1e6,
                    best.encode_ns / 1e6, best.gpu_ns / 1e6, wall / 1e6, res);
+            printf(" [tile entries %u in %u tiles]", pk.ntile_list, pk.ntile_off - pk.dispatches);
             printf(" [cpu-spans %u/%u prims %u: kind %u frame %u z %u tex %u alias %u feedback %u stq %u; cmdbufs %u; "
                    "host-cpu %.2f ms; buffers %.2f MiB]\n", pk.cpu_spans, pk.cpu_spans + pk.gpu_spans, pk.cpu_prims,
                    pk.why[0], pk.why[1], pk.why[2], pk.why[3], pk.why[4], pk.why[5], pk.why[6], best.command_buffers,

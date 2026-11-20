@@ -333,10 +333,10 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
 static int band_range(const EmGsGpuPack *k, const GPrim *g, int ty, int *tx0, int *tx1)
 {
     if (g->kind == 0) {
-        *tx0 = g->x0 >> 4; *tx1 = g->x1 >> 4;
+        *tx0 = g->x0 >> GS_TILE_SHIFT; *tx1 = g->x1 >> GS_TILE_SHIFT;
         return 1;
     }
-    const int ya = g->y0 > ty * 16 ? g->y0 : ty * 16, yb = g->y1 < ty * 16 + 15 ? g->y1 : ty * 16 + 15;
+    const int ya = g->y0 > ty * GS_TILE ? g->y0 : ty * GS_TILE, yb = g->y1 < ty * GS_TILE + GS_TILE - 1 ? g->y1 : ty * GS_TILE + GS_TILE - 1;
     int lo = INT_MAX, hi = INT_MIN;
     for (int y = ya; y <= yb; y++) {
         const GRow *rw = &k->rows[g->tab_u + (uint32_t)(y - g->y0)];
@@ -345,7 +345,7 @@ static int band_range(const EmGsGpuPack *k, const GPrim *g, int ty, int *tx0, in
         if (rw->hi > hi) hi = rw->hi;
     }
     if (lo > hi) return 0;
-    *tx0 = lo >> 4; *tx1 = hi >> 4;
+    *tx0 = lo >> GS_TILE_SHIFT; *tx1 = hi >> GS_TILE_SHIFT;
     return 1;
 }
 
@@ -362,7 +362,7 @@ static int close_dispatch(EmGsGpuPack *k, uint32_t p0, uint32_t p1, uint32_t s0,
         if (g->y0 < y0) y0 = g->y0;
         if (g->y1 > y1) y1 = g->y1;
     }
-    const int tx0 = x0 >> 4, ty0 = y0 >> 4, tw = (x1 >> 4) - tx0 + 1, th = (y1 >> 4) - ty0 + 1;
+    const int tx0 = x0 >> GS_TILE_SHIFT, ty0 = y0 >> GS_TILE_SHIFT, tw = (x1 >> GS_TILE_SHIFT) - tx0 + 1, th = (y1 >> GS_TILE_SHIFT) - ty0 + 1;
     const uint32_t nt = (uint32_t)(tw * th), base = k->ntile_off;
     GROW(k, tile_off, ntile_off, ctile_off, base + nt + 1u);
     uint32_t *off = k->tile_off + base;
@@ -371,7 +371,7 @@ static int close_dispatch(EmGsGpuPack *k, uint32_t p0, uint32_t p1, uint32_t s0,
     for (int pass = 0; pass < 2; pass++) {
         for (uint32_t i = p0; i < p1; i++) {
             const GPrim *g = &k->prims[i];
-            for (int ty = g->y0 >> 4; ty <= g->y1 >> 4; ty++) {
+            for (int ty = g->y0 >> GS_TILE_SHIFT; ty <= g->y1 >> GS_TILE_SHIFT; ty++) {
                 int a, b;
                 if (!band_range(k, g, ty, &a, &b)) continue;
                 for (int tx = a; tx <= b; tx++) {
@@ -404,8 +404,8 @@ static int close_dispatch(EmGsGpuPack *k, uint32_t p0, uint32_t p1, uint32_t s0,
     EmGsGpuStep *st = &k->steps[k->nsteps++];
     memset(st, 0, sizeof *st);
     st->gpu = 1; st->s0 = s0; st->s1 = s1; st->p0 = p0; st->p1 = p1;
-    st->disp.tile_base = base; st->disp.tiles_w = (uint32_t)tw; st->disp.ox = tx0 * 16; st->disp.oy = ty0 * 16;
-    st->gw = (uint32_t)tw * 16u; st->gh = (uint32_t)th * 16u;
+    st->disp.tile_base = base; st->disp.tiles_w = (uint32_t)tw; st->disp.ox = tx0 * GS_TILE; st->disp.oy = ty0 * GS_TILE;
+    st->gw = (uint32_t)tw * GS_TILE; st->gh = (uint32_t)th * GS_TILE;
     k->dispatches++;
     return 0;
 }
@@ -445,7 +445,7 @@ int em_gs_gpu_pack(EmGsGpuPack *k, const EmGsList *l)
     uint64_t clut_serial = 0;
     uint32_t clut_at = 0;
     const uint32_t ns = em_gs_list_spans(l);
-    for (uint32_t s = 0; s < ns; s++) {
+    for (uint32_t s = k->first_span; s < ns; s++) {
         const LsSpan *sp = ls_span(l, s);
         if (!sp->n) continue;
         /* the span's route */
