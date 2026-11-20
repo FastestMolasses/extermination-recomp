@@ -116,7 +116,8 @@ in (3, 1) and (4, 1).
   with an original frame.
 - The chains a03b and a04c (they stop where the single beats stop).
 - 0019DB50's no-span path (the original walks its caller's registers) returns -1, as
-  0019D770 does.
+  0019D770 does; it needs a corner-to-corner segment of the area's collision box
+  (FINISH_LINE.md section 24, R06a).
 - AREA03 sub 2's registry has 49 ids `unbound bank`, and they do no harm. Their records
   (0x2603A8..0x260417) are not sound records: sub 2's remap points past the real table
   into other data, so `group` and `bank` are junk. 00119EA0's own checks, evaluated over

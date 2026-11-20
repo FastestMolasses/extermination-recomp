@@ -672,8 +672,8 @@ at 0x4513113C (module 2, code 4: a float read as an object address).
 - The other live-only bindings AREA14 needed (AREA14_PORT.md "Pieces the
   live run needed") but the muzzle node 001F5040 are not checked for AREA17.
 - 0x8235E0 and 0x823860, and the group holding 0x823580 / 0x8236F0 /
-  0x823800, have no static reference in the overlay or its code; whether any
-  path reaches them is open.
+  0x823800, are **unreachable** (FINISH_LINE.md section 24, R07: no word, constant,
+  record or script names them; the group's deferred item is on no list).
 
 ## Sound against the original
 
