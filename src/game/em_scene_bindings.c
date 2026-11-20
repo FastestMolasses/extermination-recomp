@@ -4957,6 +4957,11 @@ static int area01_contact(void *ctx, uint32_t function, uint32_t entry, uint32_t
      * test_area00_overlay_reference). */
     const int contact = function == 0x001E3D20u || (s_state.d810700 == 6 && function == 0x00823B10u) ||
                         (s_state.d810700 == 0x0D && function == 0x008284E0u) || /* [45]'s thrown piece */
+                        /* AREA13's effect 0x828F40 (the blast's packets; +0x34 = 0x828F30, an
+                         * empty function, byte-matched C func_overlay_AREA13_00828EF0): card
+                         * a13c_03 touches it 482 frames after control, as the original
+                         * (decomp build/fork_refs/find/h_a13c_idle; lane FIN-H) */
+                        (s_state.d810700 == 0x0D && function == 0x00828F30u) ||
                         (s_state.d810700 == 0 && function == 0x008247C0u);
     if (!contact || player != EM_AREA01_PLAYER_BASE || player_b0 != player + 0xB0u) {
         fprintf(stderr, "em_area01: 001A8660: a +0x34 contact %08X (entry %08X, player %08X) with no binding\n",
