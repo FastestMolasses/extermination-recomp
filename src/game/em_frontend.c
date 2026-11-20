@@ -1482,6 +1482,13 @@ static void menu_card(int t)
            mc[0], mc[1], mc[2], mc[3], mc[9], mc[0xA]);
 }
 
+/* EM_START_AT_RELOAD_PLAY for the options' Load row (default 120 frames). */
+static int menu_play(void)
+{
+    const char *v = getenv("EM_START_AT_RELOAD_PLAY");
+    return v && atoi(v) > 0 ? atoi(v) : 120;
+}
+
 static void menu_tick(void)
 {
     if (!menu.on || lt.phase != 6 || rl.stage != 0) return;
@@ -1489,10 +1496,10 @@ static void menu_tick(void)
     if (t != menu.next - 19) em_input_set_test_buttons(0);   /* a card press is held two frames */
     if (menu.load && t > 300) menu_card(t);
     if (menu.load && menu.card_done && load_test_task_byte(EM_SCENE_TASK_09) == 1 &&
-        load_test_task_byte(EM_SCENE_TASK_0B) == 1 && ++menu.played >= 120) {
+        load_test_task_byte(EM_SCENE_TASK_0B) == 1 && ++menu.played >= menu_play()) {
         const EmSceneState *sc = em_scene_state();
-        printf("reload: PASS (the options' Load row: slot 0 read, the area read, 120 frames of play in area %02X %02X "
-               "%02X at (%.2f,%.2f,%.2f), health %.1f)\n", sc->d810700, sc->d810701, sc->d810702, g.pos[0], g.pos[1],
+        printf("reload: PASS (the options' Load row: slot 0 read, the area read, %d frames of play in area %02X %02X "
+               "%02X at (%.2f,%.2f,%.2f), health %.1f)\n", menu_play(), sc->d810700, sc->d810701, sc->d810702, g.pos[0], g.pos[1],
                g.pos[2], sc->d810858);
         menu.on = 0;
         em_frame_request_quit();
@@ -1523,8 +1530,85 @@ static void menu_tick(void)
     }
 }
 
+/* EM_RELOAD_TRACE=<file> (comparison only, lane FIN-A2's captures with
+ * EM_START_AT_RELOAD / EM_START_AT_MENU; tools/fina2_compare.py): one JSON
+ * line per engine frame at its very end, what the original capture's tick
+ * table samples at the next loop top: the fixture's phases, the title's
+ * state, the game task record slot 0 (+8..+0x1F), the card record
+ * D_00810040, the transition D_0028A9A0, the player's +0 / +4 / +5, the
+ * position, health D_00810858, the pending damage +0x224, the rand() word,
+ * 0x70003B8D, the area bytes, the pad word D_00810E70 and the frame index
+ * D_00810E80; and the whole progress block at each control in a loaded
+ * area. */
+static void reload_trace_frame(void)
+{
+    static FILE *tf;
+    static int opened, last_phase;
+    if (!opened) {
+        const char *path = getenv("EM_RELOAD_TRACE");
+        opened = 1;
+        tf = path && *path ? fopen(path, "w") : NULL;
+    }
+    if (!tf) return;
+    const EmSceneState *sc = em_scene_state();
+    const EmPlayerLiveActor *a = player_states_actor();
+    unsigned major = 0, sub = 0;
+    em_frontend_title_state(&major, &sub);
+    uint16_t e80 = 0, e88 = 0;
+    em_frame_loop_top(&e80, &e88, NULL);
+    /* EM_RELOAD_SEED2=<hex> (comparison only): the rand() state at the
+     * second control (a LOAD GAME after a death or the options' Quit / Load
+     * does not reseed rand(), so the loaded game's stream depends on how
+     * many frames the title and the load took, which the port's host-speed
+     * disc shortens): set at the end of the frame whose sample first shows
+     * control again, the original capture's word one row before its own
+     * control row (the player's +0 / +4 there, FINISH_LINE.md C02). */
+    static int controls, was_control;
+    const int is_control = sc->spad3B8D == 0 && load_test_task_byte(EM_SCENE_TASK_08) == 3 &&
+                           load_test_task_byte(EM_SCENE_TASK_0B) == 1 && a && em_live_u8(a, 4) == 1;
+    if (is_control && !was_control && ++controls == 2 && getenv("EM_RELOAD_SEED2")) {
+        em_random_seed((uint32_t)strtoul(getenv("EM_RELOAD_SEED2"), NULL, 16));
+        printf("reload: EM_RELOAD_SEED2: rand() state %08x at engine frame %u (comparison only)\n",
+               (unsigned)em_random_peek(), em_frame_counter());
+    }
+    was_control = is_control;
+    fprintf(tf, "{\"e\": %u, \"ph\": %d, \"rs\": %d, \"mt\": %d, \"tm\": %u, \"tsub\": %u, \"task\": \"",
+            em_frame_counter(), lt.phase, rl.stage, menu.t, major, sub);
+    for (unsigned o = EM_SCENE_TASK_FIRST; o < EM_SCENE_TASK_END; ++o) fprintf(tf, "%02x", load_test_task_byte(o));
+    fputs("\", \"mc\": \"", tf);
+    for (unsigned i = 0; i < 0x18; ++i) fprintf(tf, "%02x", sc->d810040[i]);
+    fprintf(tf, "\", \"fd\": [%d, %d], ", em_frame_transition()->substate, em_frame_transition()->level);
+    if (a) fprintf(tf, "\"pl\": [%u, %u, %u], ", em_live_u8(a, 0), em_live_u8(a, 4), em_live_u8(a, 5));
+    fprintf(tf, "\"pos\": [%.5f, %.5f, %.5f], \"hp\": %.3f, \"pend\": %.3f, \"rand\": %u, \"s8d\": %u, "
+            "\"area\": [%u, %u, %u], \"pad\": %u, \"e80\": %u}\n", g.pos[0], g.pos[1], g.pos[2], sc->d810858,
+            g.pd_pend_hp, (unsigned)em_random_peek(), sc->spad3B8D, sc->d810700, sc->d810701, sc->d810702,
+            (unsigned)sc->d810E70, e80);
+    /* EM_RELOAD_HOLD=<EM_PAD_* word, hex> (comparison only): hold that pad from
+     * the first card screen's end (lt.phase 3) until 300 frames after the
+     * first control, so the first moving frame after a LOAD GAME can be
+     * compared with the original's. */
+    static int hold_word = -1, hold_after;
+    if (hold_word < 0) {
+        const char *v = getenv("EM_RELOAD_HOLD");
+        hold_word = v ? (int)strtol(v, NULL, 16) : 0;
+    }
+    if (hold_word && hold_after < 300) {
+        if (lt.phase >= 6 || (lt.phase == 5 && last_phase >= 5)) ++hold_after;
+        em_input_set_test_buttons(lt.phase >= 3 && hold_after < 300 ? (uint16_t)hold_word : 0);
+    }
+    if (lt.phase >= 5 && last_phase == 4) {
+        const uint8_t *b = em_scene_progress_at((EmSceneState *)sc, 0x00810700u, 0x640u);
+        fprintf(tf, "{\"block_at\": %u, \"block\": \"", em_frame_counter());
+        for (unsigned i = 0; b && i < 0x640u; ++i) fprintf(tf, "%02x", b[i]);
+        fputs("\"}\n", tf);
+    }
+    last_phase = lt.phase;
+    fflush(tf);
+}
+
 void em_frontend_start_at_after_tasks(void)
 {
+    reload_trace_frame();
     menu_tick();
     if (f.reload && rl.stage >= 1 && rl.stage < 4 && ++rl.wall > 20000)
         fail("reload: no loaded game's control within 20000 frames of the kill");
@@ -1645,11 +1729,18 @@ void em_frontend_load_test_before_frame(void)
         }
     }
     if (lt.phase == 5 && f.reload && rl.stage == 3) {
-        if (++lt.ticks >= 120) {
+        /* EM_START_AT_RELOAD_PLAY=<ticks> (comparison only; default 120):
+         * the loaded game's play before the run quits. */
+        static int play = -1;
+        if (play < 0) {
+            const char *v = getenv("EM_START_AT_RELOAD_PLAY");
+            play = v && atoi(v) > 0 ? atoi(v) : 120;
+        }
+        if (++lt.ticks >= play) {
             lt.phase = 6;
             rl.stage = 4;
             printf("reload: PASS (death at engine frame %d, game over %d, the title, LOAD GAME into area %02X, "
-                   "120 ticks of play)\n", rl.death_seen, rl.gameover_seen, sc->d810700);
+                   "%d ticks of play)\n", rl.death_seen, rl.gameover_seen, sc->d810700, play);
             em_frame_request_quit();
         }
         return;

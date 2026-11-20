@@ -917,6 +917,19 @@ Not covered by the finder: saving at a terminal beyond the first level
 (C03, needs a walk to each terminal), and any comparison with the original
 (the captures K1, K2, K9, K11).
 
+### 6.7 Lane FIN-A2's original captures (2026-11-20)
+
+The finder's runs of 6.6 compared with the original (docs/FINISH_LINE.md section 11;
+`tools/fina2_capture.py`, `tools/fina2_compare.py`, captures in decomp
+`build/fork_refs/fina2/`): a death in AREA16, AREA18 (on the slide) and AREA20, the game over,
+the title and LOAD GAME; the options' Quit and Load rows; LOAD GAME of the clear save. All equal
+tick by tick but for the disc-read lengths and one open divergence: after a LOAD GAME's
+placement the port shows the player record's +0 / +4 = 1 one frame before the original (the
+original's 0015C420 sets them at the next stage). A LOAD GAME from the title after a death or
+the options' Quit does not reseed rand() (the boot's load does, to 1). The fork sessions run
+with slot 2 disabled: the card choice then opens with D_00810042 = 1 (the port: 0). Saving at a
+terminal beyond the first level (C03, K2) is not compared yet.
+
 ## 7. Start-point saves (round 6)
 
 What `EM_START_AT` loads (docs/STARTUP.md "Developer switches", since save2 round 6): one memory card

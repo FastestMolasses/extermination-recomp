@@ -632,6 +632,18 @@ recording-derived and stay in the ignored `build/`.
   then on the card screen the slot-0 Yes policy closed-loop on D_00810040,
   and `reload: PASS` after 120 frames of play following the game task's area
   read (0022A650's r == 2), or a failure after 6000 frames.
+  Lane FIN-A2's comparison aids for these runs (tools/fina2_capture.py /
+  tools/fina2_compare.py, FINISH_LINE.md section 11): `EM_START_AT_RELOAD_PLAY=<n>`
+  (the loaded game's frames before the run quits, default 120, also for the
+  options' Load row); `EM_RELOAD_TRACE=<file>` (one JSON line per engine frame
+  at its end: the fixture's phases, the title state, the game task record,
+  D_00810040, the fade, the player's +0 / +4 / +5, position, health, pending
+  damage, rand() word, 0x70003B8D, the area bytes, D_00810E70, D_00810E80; and
+  the progress block at each control); `EM_RELOAD_HOLD=<EM_PAD_* word, hex>`
+  (that pad held from the first card screen's end to 300 frames after
+  control); `EM_RELOAD_SEED2=<hex>` (the rand() state at the second control:
+  a LOAD GAME after a death or the options does not reseed rand(), so the
+  loaded game's stream depends on the title's and the load's lengths).
   `EM_START_AT_DWELL=<n>` (0..14, comparison only; tools/guided_chain.py) makes the
   title hold n more idle ticks before LOAD GAME's CROSS (menu tick 15 + n), so
   every later frame comes n frames later and the loaded game's frame index
