@@ -141,6 +141,7 @@ FUNCS = {
     0x829A70: ('em_level13_port_00829A70', 0x320, [U], None),
     # boot: 001386E0's behaviours 2 / 3 / 4 and the tendrils
     0x139240: ('em_level13_port_00139240', 0x7A8, [U, U], None),
+    0x1399F0: ('em_level13_port_001399F0', 0x410, [U, U], None),   # lane FLYER
     0x139E00: ('em_level13_port_00139E00', 0x5A4, [U, U], None),
     0x13A3B0: ('em_level13_port_0013A3B0', 0xF98, [U, U], None),
     0x1545B0: ('em_level13_port_001545B0', 0x108, [U, F, F], I),
@@ -179,6 +180,8 @@ HOOKS = [
     ('w_001026A0', 0x1026A0, [(U, 4), (U, 5), (U, 6)], None),
     ('w_00102760', 0x102760, [(U, 4), (U, 5)], None),
     ('w_001028B8', 0x1028B8, [(U, 4), (U, 5), (U, 6)], None),
+    ('w_001028D0', 0x1028D0, [(U, 4), (U, 5), (U, 6)], None),
+    ('w_001028E8', 0x1028E8, [(U, 4), (U, 5), (U, 6)], None),
     ('w_00102918', 0x102918, [(U, 4), (U, 5), (U, 6)], None),
     ('w_00102948', 0x102948, [(U, 4), (U, 5)], None),
     ('w_00102958', 0x102958, [(U, 4), (U, 5)], None),
@@ -197,6 +200,7 @@ HOOKS = [
     ('w_0013C8C0', 0x13C8C0, [(U, 4), (U, 5)], None),
     ('w_0018D7B0', 0x18D7B0, [(U, 4), (I, 5)], None),
     ('w_001916C0', 0x1916C0, [(U, 4), (U, 5), (I, 6)], None),
+    ('w_0019A440', 0x19A440, [(U, 4), (U, 5), (I, 6)], I),
     ('w_0019A570', 0x19A570, [(U, 4), (U, 5), (I, 6), (I, 7)], I),
     ('w_0019AD00', 0x19AD00, [(U, 4), (U, 5), (I, 6)], I),
     ('w_0019C6F0', 0x19C6F0, [(I, 4), (I, 5)], None),
@@ -247,6 +251,7 @@ HOOKS = [
     ('w_001D8C20', 0x1D8C20, [(I, 4)], None),
     ('w_001EFD90', 0x1EFD90, [(I, 4), (U, 5), (U, 6)], None),
     ('w_001EFEB0', 0x1EFEB0, [(I, 4), (U, 5)], None),
+    ('w_001EFF10', 0x1EFF10, [(I, 4), (U, 5), (U, 6), (U, 7), (U, 8), (U, 9), (F, 12)], U),
     ('w_001F02C0', 0x1F02C0, [(U, 4), (I, 5), (F, 12)], None),
     ('w_001F0460', 0x1F0460, [(I, 4), (U, 5)], None),
     ('w_001F1110', 0x1F1110, [(U, 4), (I, 5)], None),
@@ -272,7 +277,7 @@ BY_ADDRESS = {address: (name, args, result) for name, address, args, result in H
 # the native side). Pure helpers only: none of them reaches hardware; each
 # is first rehearsed with the argument registers its hook does not pass
 # poisoned (Oracle.rehearse).
-RUN = {0x1026A0, 0x102760, 0x1028B8, 0x102918, 0x102948, 0x102958, 0x1029C0, 0x102B08, 0x102BB0, 0x102C58,
+RUN = {0x1026A0, 0x102760, 0x1028B8, 0x1028D0, 0x1028E8, 0x102918, 0x102948, 0x102958, 0x1029C0, 0x102B08, 0x102BB0, 0x102C58,
        0x103230, 0x11DE90, 0x11DF78, 0x11E2A8, 0x1281C0, 0x1B1240, 0x1B1270, 0x1B12B0, 0x1B1470, 0x1B1560,
        0x1B15D0}
 
@@ -1646,6 +1651,7 @@ def case_list(elf):
     overlay_cases(add, rng)
     lift_cases(add, rng)
     creature_cases(add, rng)
+    flyer_cases(add, rng)
     grab_cases(add, rng)
     tendril_cases(add, rng)
     boot_cases(add, rng)
@@ -2001,6 +2007,45 @@ def creature_cases(add, rng):
             base + [(n + 6, b8(3)), (e + 0x81, b8(f81)), (e + 0x20, h16(c20)), (e + 0x44, f32b(s44))],
             queues={0x122BB8: [0x7FFFFFFF]})
     add('cr 139E00 s4', B, 0x139E00, [n, e], base + [(n + 6, b8(4))])
+
+
+def flyer_cases(add, rng):
+    """001399F0 (behaviour 3, the dodge dash; lane FLYER) on a19c_02's
+    creature: every +6 value, the heading's sign and the probe's hit, the
+    trail's spawn, the speed's end on both sides of 0 and the blocked step.
+    0019A570, 0019A440 (Scribble: the blocked point 0x700031B0), 001C67E0
+    and 001EFF10 are scripted; the vector helpers run as original code."""
+    B = B2
+    n, e = CR, CR + 0x1F0
+    base = bones(n)
+    trail = 0x7A5000          # a writable word block for the trail's +4
+    blocked = [(0x700031B0, fw(812.5, 233.0, 950.25, 1.0))]
+    for st in (2, 3, 0xFF):
+        add('fl 1399F0 s%X' % st, B, 0x1399F0, [n, e], base + [(n + 6, b8(st))])
+    # +6 0: the heading from (rand >> 18) & 0xFF; a negative one probes
+    for v in (0, 64, 127, 128, 200, 255):
+        for probe in ((0, 1) if v >= 128 else (0,)):
+            for blk in (0, 1):
+                if blk and v not in (0, 200):
+                    continue
+                add('fl 1399F0 s0 %d %d %d' % (v, probe, blk), B, 0x1399F0, [n, e],
+                    base + [(n + 6, b8(0)), (n + 0xC4, f32b(0.75)), (n + 0x20, w32(0))],
+                    queues={0x122BB8: [v << 18 | 0x3FFFF if v == 127 else v << 18], 0x19A570: [probe],
+                            0x1EFF10: [trail],
+                            0x19A440: [Scribble(blk, blocked)]})
+    # the sign-extended rand word (bit 31 set): the mask still takes 8 bits
+    add('fl 1399F0 s0 neg rand', B, 0x1399F0, [n, e], base + [(n + 6, b8(0))],
+        queues={0x122BB8: [-0x1234567], 0x19A570: [1], 0x1EFF10: [trail]})
+    # +6 1: the speed against 0, the step and the block
+    for speed, fall in ((0.0, -1.7), (-0.0, -1.7), (-1.2, -1.7), (0.5, -1.7), (9.0, -1.7), (1e-45, 0.0)):
+        for blk in ((0, 1) if speed > 0 else (0,)):
+            add('fl 1399F0 s1 %r %r %d' % (speed, fall, blk), B, 0x1399F0, [n, e],
+                base + [(n + 6, b8(1)), (e + 0x44, f32b(speed)), (e + 0x48, f32b(fall)), (e + 0x58, f32b(-2.5)),
+                        (n + 0xC4, f32b(1.25)), (n + 0x20, w32(trail))],
+                queues={0x19A440: [Scribble(blk, blocked)]})
+    # the end with the trail word 0 (the original writes byte 4)
+    add('fl 1399F0 s1 end no trail', B, 0x1399F0, [n, e],
+        base + [(n + 6, b8(1)), (e + 0x44, f32b(-0.5)), (n + 0x20, w32(0))])
 
 
 def grab_cases(add, rng):
@@ -2736,6 +2781,16 @@ def hook_contract_site(site):
 # with the capture cases the default run reaches every word the whole set
 # reaches (greedy, cheapest first); SURVIVORS are the mutation sweep's cases.
 DEFAULT_KEEP = frozenset([
+   # lane FLYER: 001399F0 (the coverage pass's five + the speed's bounds)
+   'fl 1399F0 s0 200 0 0',
+   'fl 1399F0 s0 200 1 0',
+   'fl 1399F0 s0 neg rand',
+   'fl 1399F0 s1 9.0 -1.7 1',
+   'fl 1399F0 s1 0.0 -1.7 0',
+   'fl 1399F0 s1 -0.0 -1.7 0',
+   'fl 1399F0 s1 1e-45 0.0 0',
+   'fl 1399F0 s1 end no trail',
+   'fl 1399F0 sFF',
    'bound 13A3B0 s2 3F4CCCCE',
    'bound 823D10 end 409FAE15',
    'bt 194240 0 1 1',

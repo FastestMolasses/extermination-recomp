@@ -11,6 +11,9 @@ halfword and position (0.01). Prints the first difference of each field and the 
 
 Usage (port root, native arm64 macOS):
   ../Extermination/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N]
+  (lane FLYER: the jobs of tools/flyer_capture.py too, their captures in fork_refs/flyer/ and their
+   pad the capture's pad.ema; --cap <dir> reads a scouting run's <dir>/<job>; --shift defaults to the job's
+   `shift`, else 1)
   (runs build/extermination on the job, then compares; the decomp venv for the table reader)
 """
 import json, os, struct, subprocess, sys, time
@@ -27,18 +30,29 @@ job = args[0]
 ticks = int(sys.argv[sys.argv.index('--ticks') + 1]) if '--ticks' in sys.argv else None
 # the port's control row is one engine frame after the original's (FIN-A2: its control sample comes a
 # rand() frame later): port row cp + SHIFT + k pairs with original row co + k
-SHIFT = int(sys.argv[sys.argv.index('--shift') + 1]) if '--shift' in sys.argv else 1
+SHIFT = int(sys.argv[sys.argv.index('--shift') + 1]) if '--shift' in sys.argv else None   # None: the job's, else 1
 # the creature rows (EM_START_AT_TRACE, written at the script step) joined on the engine counter + RSHIFT
 RSHIFT = int(sys.argv[sys.argv.index('--rshift') + 1]) if '--rshift' in sys.argv else 1
-spec = fc.JOBS[job]
-cap = ROOT / 'Extermination/build/fork_refs/find' / job
+if job in fc.JOBS:
+    spec = fc.JOBS[job]
+else:   # lane FLYER's closed-loop jobs (tools/flyer_capture.py): the pad the capture played is its pad.ema
+    import flyer_capture  # noqa: E402
+    spec = flyer_capture.JOBS[job]
+cap = ROOT / 'Extermination/build/fork_refs' / spec.get('dir', 'find') / job
+if SHIFT is None:   # lane FLYER's a19c_02 card: the port's control row pairs with the original's (no + 1)
+    SHIFT = spec.get('shift', 1)
+if '--cap' in sys.argv:   # a scouting run's folder (FLYER_SCOUT) in place of the kept capture
+    cap = Path(sys.argv[sys.argv.index('--cap') + 1]) / job
 work = PORT / 'build/find_compare' / job
 
 
 def run_port():
     work.mkdir(parents=True, exist_ok=True)
     pad = work / 'pad.ema'
-    fc.write_ema1(spec['pad'], spec['play'], pad)
+    if spec['pad'] == 'policy':
+        pad.write_bytes((cap / 'pad.ema').read_bytes())
+    else:
+        fc.write_ema1(spec['pad'], spec['play'], pad)
     env = {k: v for k, v in os.environ.items() if not k.startswith('EM_')}
     env.update(EM_HEADLESS='1', EM_UNCAPPED='1', EM_MUTE='1', EM_NO_RENDER='1', EM_START_AT=spec['card'],
                EM_START_AT_PAD=str(pad), EM_RELOAD_TRACE=str(work / 'reload.jsonl'),

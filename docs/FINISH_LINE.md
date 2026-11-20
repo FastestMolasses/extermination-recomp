@@ -69,12 +69,12 @@ capture to make, section 7) and the port beyond reading its source.
 | C07 | **AREA11's return visit with the full arsenal** | the AREA11 host's binding table (callbacks it serves); at least the grenade projectile node 0x18B3E0 is absent | AREA17 -> AREA11 entry 3 (story route), then fire a grenade or any weapon whose nodes AREA11's first visit never spawns | **static fail-stop**: AREA11 (area 0x0B) never runs on the shared host (`em_area01_state_supported`), and `em_area11_bindings.c` `k_bindings` faults any callback it does not list; 0x18B3E0 is in no port file but `em_aim_fire_shots.c` | M | port: audit k_bindings against every node callback the shared host serves (effects, projectiles, sights), then a headless run from card g49 firing each weapon; capture K5 | FIN-C |
 | C08 | **Skipping in-engine story scenes with START** | the script host's skip path (spad 3B91 = 2, the fade; AREA_SCRIPT.md "The skip path"), each area's scene scripts; the movie skip 002036E0 is proven | START during any story scene | **FIN-F (section 14)**: 87 skippable scene chains on the disc (op07 subs 1/3/8/10/12, op13 sub 1); the guided run in the port meets 51 of them; the finder skipped scenes from every start card (3 press points) and in the guided chains: no skip faulted; played original captures: AREA20's arrival (g73, a real area change) equal on every skip field, the control row, the story bytes and position / facing / health / rand() for 647 rows to control + 600; AREA15's Cindy scene skipped mid-scene (g56, + 1500) equal the same way for 2,135 rows; AREA17's arrival replayed after a LOAD GAME (card g46) equal on the skip fields, control and story bytes. **Open**: the fade substate's 3 -> 2 one row late (AREA_SCRIPT.md, known); after a LOAD GAME the landing row's record facing +0xC4 one row late; two non-skip faults the sweep found (section 14: card a04c_00's unbound 001C1500, card a13c_03's 001A8734); a line waiting for CROSS not captured | M | decomp build/fork_refs/finf/ (tools/finf_skip_capture.py, finf_skip_compare.py) | FIN-F |
 | C09 | **The heavy beast's other states and its grab** | 00141D20 / 00142070 family: 00143AF0, 00144C20, 001450B0, 00145210, 001453C0, 001455A0, 00145850, 00146AF0 (stalk aim test), 00146F80 (ground probe); the grab 0021BED0, 0021BF90, 0021C040 (player reaction 0x3C / 0x3D) | AREA13 group 0x82A230, AREA14 x2: let it close in | translated + bound; no recorded beat shows reaction 0x3C / 0x3D (AREA13_LATER.md); never live | M | capture K7 | FIN-D **FIN-D 2026-11-20 (section 12): proven** the grab (hit +3 6 -> +0xD 3: 00221630, 002217C0), the throw, the beasts' behaviours and the death against capture d_g43_idle (2402 ticks equal); finder: no fault, every listed state ran but 00144C20 (behaviour 7, the jump aside, only when D_0081050C == 3; its writer is not in the decomp C) |
-| C10 | **Enemy states no recording reached** | flyer 001383C0: 0013B350, 0013B420, 0013B5B0, 0013B790, 0013B9A0, 001399F0 (no port code: row H1); Gunner 00147390: 0014A0D0, 0014A9A0; large creature 0012E3A0 / 0012E840: 00131510 (state 9), 0012F980, 0012FA50; pods and hives 001BECC0 / 001BF6B0: 001C1500, 001C1570 (FIN-H: translated, bound, oracle-equal; their played capture is K12); the leapers 0013D2D0's other states (00140760, 001408D0, 00140A90, 0013D980 .. 00140440; a fight in AREA03 is unrecorded, AREA15_PORT.md); AREA08 0x824460, 0x824490, 0x824870, 0x8235E0; AREA07 0x823B40; AREA13 0x824060, 0x828F30; AREA19 0x823770, 0x823CA0 | fighting enemies differently from the guided run (it avoided many) | translated + bound (oracles); never live | M | capture K8 | FIN-D **FIN-D 2026-11-20 (section 12):** no fault in the finder (idle / fight / mash from 10 cards); ran: flyer 0013B350, 0013B420, 0013B5B0, leaper 00140760; Gunner and leaper grabs proven against captures d_g50_idle, d_g55_mash3; **left**: the flyer's death 0013B790, 0013B9A0, 001399F0, Gunner 0014A0D0, 0014A9A0, the large creature 00131510, 0012F980, 0012FA50, pods / hives 001C1500, 001C1570, leaper 001408D0, 00140A90 and the AREA07 / 08 / 13 / 19 overlay owners (not reached by the finder) |
+| C10 | **Enemy states no recording reached** | flyer 001383C0: 0013B350, 0013B420, 0013B5B0, 0013B790, 0013B9A0, 001399F0 (no port code: row H1); Gunner 00147390: 0014A0D0, 0014A9A0; large creature 0012E3A0 / 0012E840: 00131510 (state 9), 0012F980, 0012FA50; pods and hives 001BECC0 / 001BF6B0: 001C1500, 001C1570 (FIN-H: translated, bound, oracle-equal; their played capture is K12); the leapers 0013D2D0's other states (00140760, 001408D0, 00140A90, 0013D980 .. 00140440; a fight in AREA03 is unrecorded, AREA15_PORT.md); AREA08 0x824460, 0x824490, 0x824870, 0x8235E0; AREA07 0x823B40; AREA13 0x824060, 0x828F30; AREA19 0x823770, 0x823CA0 | fighting enemies differently from the guided run (it avoided many) | translated + bound (oracles); never live | M | capture K8 | FIN-D **FIN-D 2026-11-20 (section 12):** no fault in the finder (idle / fight / mash from 10 cards); ran: flyer 0013B350, 0013B420, 0013B5B0, leaper 00140760; Gunner and leaper grabs proven against captures d_g50_idle, d_g55_mash3; **left**: the flyer's death 0013B790, 0013B9A0, 001399F0, Gunner 0014A0D0, 0014A9A0, the large creature 00131510, 0012F980, 0012FA50, pods / hives 001C1500, 001C1570, leaper 001408D0, 00140A90 and the AREA07 / 08 / 13 / 19 overlay owners (not reached by the finder) **FLYER 2026-11-20 (section 17):** 001399F0 translated (row H1) and played: the original's dodges equal in the port (capture fl_a19c02_dodge); the hit 0013B420 / flinch 0013B5B0 (six hits), a flyer grab and dive played and equal (fl_a19c02_kill, 5999 ticks); **left (flyer)**: the death 0013B790 / 0013B9A0 (40 HP at 5 a hit: no kill in 6000 ticks of the scripted fire; capture K13) |
 | C11 | **Boss states no recording reached** | Section A boss 0014D260 / 0014D470: 0014D7C0, 0014DC30; Roger on the roof 00133E30 / 00134090: 001348E0 (beam), 00134DC0, 001352E0; Origin (AREA21) 00150190 / 00151770: 001504D0, 00152040; AREA21's cannon [61] 0x828700: 0x828410, 0x828E80, the projectile 0x828F30; the rounds' code pointer 0x825C60; 0x829F10, 0x829F40 (0x8297C0) | another tactic than the guided run's (longer fights, other positions, other weapons) | translated + bound (AREA17 / AREA21 overlay oracles over the guided states); never live | M | capture K8 (each boss, a different tactic, and a death in each) | FIN-D **FIN-D 2026-11-20 (section 12):** no fault standing still or firing at g46 / g47 (Roger), g77 / g78 / g79 (Origin) and boss (AREA04); none of the listed states reached (Roger ran behaviours 0, 1, 3, 4 only); **left** |
 | PB1 | AREA11: a round on water fail-stops (D_00275C20 = 0) | the water hit path in the AREA11 host | fire at the water in the first level | fail-stop | S-M | the user's takes / a short capture | **lane PORT-BUGS** |
 | PB2 | AREA13 east-room VU1 fault (never reproduced) | VU1 object kernel | AREA13 east room | fault seen once | M | reproduce from the guided AREA13 takes | **lane PORT-BUGS** |
 | PB3 | The replay tool drops a held key for one tick about once per run | port replay (watch_takes / guided_chain) | not the game: it blocks verifying the user's thorough run | tool bug | S | replay both runs | **lane PORT-BUGS** |
-| H1 | **The flyer's attack state 3 has no port code** (FIN-H census fix) | 001399F0 (001386E0's +5 == 3), reached from 00139240 when the player is 50..100 units away, faced within 10 degrees, +0xA bit 7 set and the shot timer +0x32 clear | fight a flyer 001383C0 at mid range (AREA01 sub 1, AREA08, AREA13, AREA19) | **fail-stop**: em_level9_port_exit's state 3 calls it through the runtime, which serves no 001399F0 (unbound worker) | M (1040 bytes; the siblings' oracle tools/test_level13_port_reference.py) | translate into em_level13_port_creature beside 00139240 / 00139E00, the oracle, then K8 | open |
+| H1 | **The flyer's dodge state 3 had no port code** (FIN-H census fix; it is the dodge dash, not an attack) | 001399F0 (001386E0's +5 == 3), reached from 00139240 when the player is 50..100 units away, faced within 10 degrees, +0xA bit 7 set and the shot timer +0x32 clear | fight a flyer 001383C0 at mid range (AREA01 sub 1, AREA08, AREA13, AREA19) | **fail-stop**: em_level9_port_exit's state 3 calls it through the runtime, which serves no 001399F0 (unbound worker) | M (1040 bytes; the siblings' oracle tools/test_level13_port_reference.py) | translate into em_level13_port_creature beside 00139240 / 00139E00, the oracle, then K8 | **done (lane FLYER, section 17)**: translated, bound, oracle-equal (233 / 233 words); played on the original (capture fl_a19c02_dodge: three dodges) and equal in the port on every tick |
 
 ## 4. Likely
 
@@ -152,6 +152,7 @@ many of them on purpose; whatever it does not cover is a short separate take.
 | K9 | In game: SELECT -> Load -> a slot; SELECT -> Quit -> Yes | L04 |
 | K10 | The fan's second exit on the AREA11 return; AREA01's third conversation; doors the guided run skipped | L07, R12 |
 | K11 | (only if NG+ is in scope) LOAD GAME the clear save, 5 minutes | R01 |
+| K13 | AREA19 sub 0 (card a19c_02, the three flyers): kill a flyer (8 hits of the handgun; it dodges a laser at 50..100 units, so shoot it close); let one fall to the floor and vanish | C10's flyer death 0013B790 (the fall) and 0013B9A0 (the free), section 17 |
 | K12 | AREA04 sub 1 (card a04c_00 or the guided g72 end): shoot each fountain 001BECC0 until it bursts (its +0x34 60 HP); stay near while it erupts | C10's emitter 001C1500 / 001C1570 played, its particles' draw (section 15) |
 
 ## 8. Appendix A: ported, never executed by any of the 81 recordings
@@ -570,3 +571,50 @@ row; g18 `--steer g41` g42..g58 all on the row.
 **Left:** H1 (001399F0, the flyer's state 3: translate + oracle + K8); K12 (shoot a fountain in AREA04
 sub 1 on the original: the emitter's played proof and its particles' GS frame, with
 `find_capture.py` / `find_compare.py --gs` and `compare_gs_frame.py finh_<job>`).
+
+## 17. Lane FLYER results (2026-11-20): the flyer's dodge 001399F0 (H1), its played states (C10)
+
+**1. 001399F0 (H1): translated, bound, oracle-equal.** What it is: the flyer 001383C0's behaviour 3
+(001386E0's +5 == 3) is a **dodge dash**, not an attack: 00139240 (behaviour 2, +6 1) takes it when
+the player is 50..100 units away (planar), the R1 laser is on the flyer (+0xA bit 7, set by 00185760),
+its shot timer ent +0x32 is clear and it faces the player within 10 degrees. +6 0 picks a random
+heading (2 pi ((rand >> 18) & 0xFF) / 255, a negative one turned by pi when the probe 0019A570 10 below
+it hits), speed 9 falling by 1.7 a tick, clip 5 and the trail 0x8000000D (001EFF10); +6 1 moves the
+flyer by (speed, 0, 3.5) turned by (0, +0xC4, heading), a blocked step (0019A440) stops at the blocked
+point less half the unit step; at speed <= 0 back to behaviour 2, shot timer 120, clip 4, the trail
+ended. Port: `em_level13_port_001399F0` in em_level13_port_creature.c from the byte-matched decomp C
+(the access order read from its instructions), four new hooks (001028D0, 001028E8, 0019A440,
+001EFF10), bound through the regenerated `em_mid_route_bridge.inc` (tools/gen_mid_route_bridge.py) and
+`em_area01_runtime_later.inc` (tools/gen_later_dispatch.py: the new case 0x001399F0; both generated
+files regenerated, no hand edit). Proof: tools/test_level13_port_reference.py, 26 new designed cases
+(`flyer_cases`, 9 in the default run): 233 / 233 reachable words, calls, ordered accesses, whole
+memory, poisoned starts and the fail-stop contract equal (default 492 cases, EM_TEST_FULL=1 861, all
+identical). A mutation that swaps two of the trail vectors' stores fails 13 of 26 cases. The census
+(decomp tools/game_census.py port + report against this worktree): no B row left; the flyer's static
+call tree (304 functions from 001383C0) is P except three SDK host services (C).
+
+**2. Played on the original, equal in the port.** `tools/flyer_capture.py` (new): find_capture.py's
+session (title, LOAD GAME of the port's start card, the card screen policy, control; hidden, the run
+lock) with a **closed-loop pad**: the policy reads the player, the camera (D_008105D0 / E0: the stick
+is camera-relative), the flyers and the laser lock D_008106E0 after every tick and picks the row (snap
+the heading toward the target with the stick, hold R1, steer the gun's yaw / pitch (pitch inverted)
+until the lock, then let 0017AF70 steer; `kill` also fires CIRCLE). Played, not constructed: no memory
+written; the rows it pressed are the capture's pad.ema, which `find_compare.py <job>` replays in the
+port (find_compare: lane FLYER jobs, their `dir` and `shift`; `--cap <dir>` for a scouting run).
+Alignment on card a19c_02 (measured): **no rand feed and no + 1 shift**: the port's rand() stream and
+control row already pair with the original's (FIN-D's + 1 and FIN-H's `--capture-rands 1` misalign
+this card: every creature parted by tick 150).
+
+| Job (decomp build/fork_refs/flyer/) | Card, policy | Ticks | Result |
+|---|---|---:|---|
+| fl_a19c02_dodge | a19c_02 (AREA19 sub 0, flyers [25] .. [27]), `dodge` | 2199 | **equal on every tick** (health, the player's +0 / +4 / +5, position, rand(), pad, each flyer's +4 / +5 / +6, HP, position and its behaviour block +0x1F0 .. +0x26F): three dodges (+5 3) at +1266 and +1436 ([26]) and +1794 ([27]), each 7 ticks, back to behaviour 2 with the shot timer 120; no fault |
+| fl_a19c02_kill | a19c_02, `kill` | 5999 | **equal on every tick**: six hits (+4 2: 0013B420 then the flinch 0013B5B0, HP 40 -> 35 / 30 / 25), three grabs (+5 5) with one hold and throw of the player (+4 2, +5 13 / 14, grab kind 1), a dive (+5 4); no fault |
+
+Scouting runs (scratch, deleted): the first policies held R1 without steering the gun (the laser
+stays level: no lock on a flyer 50..100 above) and ignored the camera (the stick walked the player
+into a wall); a 60-unit `kill` variant hit less (two hits in 6000 ticks).
+
+**Left:** the flyer's death 0013B790 / 0013B9A0 (8 hits on one flyer; the scripted fire hit six times
+in 6000 ticks, spread over the three): **capture K13** (or the user's thorough run). C10's other
+creatures (Gunner 0014A0D0, 0014A9A0; the large creature 00131510, 0012F980, 0012FA50) were not
+attempted (context).

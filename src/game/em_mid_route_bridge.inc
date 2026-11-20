@@ -8695,6 +8695,28 @@ static int m13_w_001028B8(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2)
     return rc;
 }
 
+static int m13_w_001028D0(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    EmArea01Runtime *r = ctx;
+    EmArea01Call c = {.function = 0x001028D0u, .sp = r->sp, .na = 3, .nf = 0};
+    c.a[0] = (uint64_t)(int64_t)(int32_t)a0;
+    c.a[1] = (uint64_t)(int64_t)(int32_t)a1;
+    c.a[2] = (uint64_t)(int64_t)(int32_t)a2;
+    int rc = em_area01_runtime_call(r, &c);
+    return rc;
+}
+
+static int m13_w_001028E8(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2)
+{
+    EmArea01Runtime *r = ctx;
+    EmArea01Call c = {.function = 0x001028E8u, .sp = r->sp, .na = 3, .nf = 0};
+    c.a[0] = (uint64_t)(int64_t)(int32_t)a0;
+    c.a[1] = (uint64_t)(int64_t)(int32_t)a1;
+    c.a[2] = (uint64_t)(int64_t)(int32_t)a2;
+    int rc = em_area01_runtime_call(r, &c);
+    return rc;
+}
+
 static int m13_w_00102918(void *ctx, uint32_t a0, uint32_t a1, uint32_t a2)
 {
     EmArea01Runtime *r = ctx;
@@ -8876,6 +8898,18 @@ static int m13_w_001916C0(void *ctx, uint32_t a0, uint32_t a1, int32_t n2)
     c.a[1] = (uint64_t)(int64_t)(int32_t)a1;
     c.a[2] = (uint64_t)(int64_t)n2;
     int rc = em_area01_runtime_call(r, &c);
+    return rc;
+}
+
+static int m13_w_0019A440(void *ctx, uint32_t a0, uint32_t a1, int32_t n2, int32_t *result)
+{
+    EmArea01Runtime *r = ctx;
+    EmArea01Call c = {.function = 0x0019A440u, .sp = r->sp, .na = 3, .nf = 0};
+    c.a[0] = (uint64_t)(int64_t)(int32_t)a0;
+    c.a[1] = (uint64_t)(int64_t)(int32_t)a1;
+    c.a[2] = (uint64_t)(int64_t)n2;
+    int rc = em_area01_runtime_call(r, &c);
+    if (rc == 0 && result) *result = (int32_t)c.v0;
     return rc;
 }
 
@@ -9412,6 +9446,22 @@ static int m13_w_001EFEB0(void *ctx, int32_t n0, uint32_t a1)
     return rc;
 }
 
+static int m13_w_001EFF10(void *ctx, int32_t n0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, float f6, uint32_t *result)
+{
+    EmArea01Runtime *r = ctx;
+    EmArea01Call c = {.function = 0x001EFF10u, .sp = r->sp, .na = 6, .nf = 1};
+    c.a[0] = (uint64_t)(int64_t)n0;
+    c.a[1] = (uint64_t)(int64_t)(int32_t)a1;
+    c.a[2] = (uint64_t)(int64_t)(int32_t)a2;
+    c.a[3] = (uint64_t)(int64_t)(int32_t)a3;
+    c.a[4] = (uint64_t)(int64_t)(int32_t)a4;
+    c.a[5] = (uint64_t)(int64_t)(int32_t)a5;
+    c.f[0] = em_ee_bits(f6);
+    int rc = em_area01_runtime_call(r, &c);
+    if (rc == 0 && result) *result = (uint32_t)c.v0;
+    return rc;
+}
+
 static int m13_w_001F02C0(void *ctx, uint32_t a0, int32_t n1, float f2)
 {
     EmArea01Runtime *r = ctx;
@@ -9607,6 +9657,8 @@ static inline void m13_hooks(EmArea01Runtime *r, EmLevel13PortHooks *h)
     h->w_001026A0 = m13_w_001026A0;
     h->w_00102760 = m13_w_00102760;
     h->w_001028B8 = m13_w_001028B8;
+    h->w_001028D0 = m13_w_001028D0;
+    h->w_001028E8 = m13_w_001028E8;
     h->w_00102918 = m13_w_00102918;
     h->w_00102948 = m13_w_00102948;
     h->w_00102958 = m13_w_00102958;
@@ -9625,6 +9677,7 @@ static inline void m13_hooks(EmArea01Runtime *r, EmLevel13PortHooks *h)
     h->w_0013C8C0 = m13_w_0013C8C0;
     h->w_0018D7B0 = m13_w_0018D7B0;
     h->w_001916C0 = m13_w_001916C0;
+    h->w_0019A440 = m13_w_0019A440;
     h->w_0019A570 = m13_w_0019A570;
     h->w_0019AD00 = m13_w_0019AD00;
     h->w_0019C6F0 = m13_w_0019C6F0;
@@ -9675,6 +9728,7 @@ static inline void m13_hooks(EmArea01Runtime *r, EmLevel13PortHooks *h)
     h->w_001D8C20 = m13_w_001D8C20;
     h->w_001EFD90 = m13_w_001EFD90;
     h->w_001EFEB0 = m13_w_001EFEB0;
+    h->w_001EFF10 = m13_w_001EFF10;
     h->w_001F02C0 = m13_w_001F02C0;
     h->w_001F0460 = m13_w_001F0460;
     h->w_001F1110 = m13_w_001F1110;

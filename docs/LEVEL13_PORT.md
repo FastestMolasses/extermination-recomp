@@ -20,7 +20,7 @@ it runs. Nothing is bound: no port code calls these entries yet.
 | `src/game/em_level13_port.h` | public API: 31 entries, the hook table (88 hooks and the indirect-call callback), fault codes |
 | `src/game/em_level13_port_internal.h` | memory view, fault latch, EE float helpers (with the MULA / MADD pair), one typed wrapper per hook (written from the test's HOOKS table; section 1, Hooks), the internal entry points |
 | `src/game/em_level13_port_area19.c` | AREA19 0x823780, 0x823D10, 0x824A90, 0x826570, 0x826840, 0x826C10, 0x827430, 0x827550, 0x8279E0, 0x827B10, 0x827B20, 0x827B60, 0x829840, 0x829A70 |
-| `src/game/em_level13_port_creature.c` | 001386E0's behaviours 00139240, 00139E00, 0013A3B0; the tendrils 001545B0, 00154F00 |
+| `src/game/em_level13_port_creature.c` | 001386E0's behaviours 00139240, 001399F0 (lane FLYER), 00139E00, 0013A3B0; the tendrils 001545B0, 00154F00 |
 | `src/game/em_level13_port_boot.c` | 00194240, 00197390, 001B2B80, 001B3250, 001B34F0, 001B37D0, 001CB140, 001CB1F0, 001D42E0, 001D4430, 001F6AC0, 001F6B90 |
 | `tools/test_level13_port_reference.py` | original-instruction oracle and comparison |
 
@@ -47,9 +47,10 @@ C, NM NEARMISS, AW word assembly, C byte-identical overlay C).
 | overlay 0x829840 | 132 | C | a19c_01 f8 | none (AREA19 has no port module at this address) | translated |
 | 00139240 | 1,960 | NM | a19c_02 f58 | hook slot (`em_level9_port.h` w_00139240: 001386E0's behaviour 2) | translated |
 | overlay 0x824A90 | 328 | C | a19c_02 f405 | none | translated |
-| 00139E00 | 1,444 | NM | a19c_03 f207 | hook slot (`em_level9_port.h` w_00139E00: behaviour 3) | translated |
+| 00139E00 | 1,444 | NM | a19c_03 f207 | hook slot (`em_level9_port.h` w_00139E00: behaviour 4, +5 == 4) | translated |
+| 001399F0 | 1,040 | BM | none (no recording reached it; lane FLYER 2026-11-20) | hook slot (`em_level9_port.h` w_001399F0: behaviour 3, +5 == 3); before lane FLYER the runtime served no 001399F0 (a fail-stop, FINISH_LINE H1) | translated, bound by the generated later dispatch |
 | 001545B0, 00154F00 | 264, 676 | BM, AW | a19c_03 f913 | hook slots (`em_level9_port.h` w_001545B0, w_00154F00: 001549C0's tendrils) | translated |
-| 0013A3B0 | 3,992 | BM | a19c_04 f1 | hook slot (`em_level9_port.h` w_0013A3B0: behaviour 4) | translated |
+| 0013A3B0 | 3,992 | BM | a19c_04 f1 | hook slot (`em_level9_port.h` w_0013A3B0: behaviour 5, +5 == 5) | translated |
 | 001CB140, 001CB1F0, 001D42E0, 001D4430 | 164, 8, 332, 16 | BM, BM, NM, BM | a19c_04 f9 | 001CB1F0 named in `em_status_models.c`'s method table (0x26E310 kind 10), no translation | translated |
 | 001B34F0 | 140 | BM | a19c_04 f113 | none | translated |
 | 001B2B80, 001B3250, 001B37D0 | 100, 156, 536 | BM, AW, NM | a19c_05 f1144 | hook slots: w_001B3250 (`em_level8_port.h`, `em_level10_port.h`), w_001B37D0 (`em_level8_port.h`, `em_level11_port.h`) | translated |
@@ -165,9 +166,10 @@ sources gives the field-level behaviour; in short:
 
 | Entry | Behaviour |
 |---|---|
-| 00139240 (behaviour 2) | 0013C8C0 first; +6 0 rolls the side's row of D_002451A0 (end / speed 0.4 / 0.8); +6 1 near the player (within 50, 0021BE40 clear, facing within 0.1745) rolls D_002451C0 (5: within 20 ends, else behaviour 5; others behaviour 4), far (beyond 100) counts to 241, between 50 and 100 with +0xA bit 7 goes to behaviour 3; the speed ease, the re-aim count, the wander heading (mirrored by the floor probe 001B2F70 or the height), the 301-frame life count back to behaviour 1, the yaw and turn eases, 0013BBB0, 0013BA20 |
-| 00139E00 (behaviour 3) | the 300-frame charge with the sound 0x817: speed to 0.8, the pitch toward the player's head height (001B1270), the grab when 0021BE40 is clear and 001A7B80 set (damage D_008104D4 25 / 22 / 20 / 18, D_008102B0 \|= 2, the knock direction D_00810320, clip 5, the hit effect 0x80000006); state 2 waits for the clip end (0x1000) and backs off (-0.4); state 3 counts 80; the end returns to behaviour 1 |
-| 0013A3B0 (behaviour 4, the grab) | a 10-way switch: settle (clip 6) until the pose word is 7 (clip 8, sound 0x818); the circle within the 1.4835 cone and the lunge box (001B34F0 over (4, 9)) to the grab (0021BF90, D_00810374, the creature 3.7 behind the player, clip 9); the hold 8 above the player, every 60 frames the sound 0x819 and the health drain toward a floor (15 / 12 / 10 by +0xD bit 7 and D_0081070A); the throw (sound 0x81A, effect 0x80000029, D_008104DC 60 / 48 / 40, 0021C040); recover (clip 0xD), cooldown, retreat (state 9, pushed by 0019AD00); D_008106BD cancels the hold; the reset; the eases of +0x50, +0xC8, the yaw |
+| 00139240 (behaviour 2) | 0013C8C0 first; +6 0 rolls the side's row of D_002451A0 (end / speed 0.4 / 0.8); +6 1 near the player (within 50, 0021BE40 clear, facing within 0.1745) rolls D_002451C0 (5: within 20 ends, else behaviour 5; others behaviour 4), far (beyond 100) counts to 241, between 50 and 100 with +0xA bit 7 (the R1 laser on it, 00185760), the shot timer +0x32 clear and the facing test goes to behaviour 3 (001399F0); the speed ease, the re-aim count, the wander heading (mirrored by the floor probe 001B2F70 or the height), the 301-frame life count back to behaviour 1, the yaw and turn eases, 0013BBB0, 0013BA20 |
+| 001399F0 (behaviour 3, the dodge dash; lane FLYER) | +6 0: speed ent +0x44 = 9, its fall +0x48 = -1.7, clip 5, a random heading +0x58 = 001B1470(2 pi ((rand >> 18) & 0xFF) / 255), a negative heading probes 0019A570 10 below the position and turns by pi on a hit, the trail 0x8000000D (001EFF10, the bone +0x120 + 0x90) into +0x20; +6 1: each tick the creature moves by (speed, 0, 3.5) turned by (0, +0xC4, +0x58) and the speed falls by 1.7, a blocked step (0019A440) puts it at the blocked point less half the unit step; the speed at or below 0 ends: behaviour 2, the shot timer +0x32 = 120, clip 4, the trail's +4 = 3 |
+| 00139E00 (behaviour 4) | the 300-frame charge with the sound 0x817: speed to 0.8, the pitch toward the player's head height (001B1270), the grab when 0021BE40 is clear and 001A7B80 set (damage D_008104D4 25 / 22 / 20 / 18, D_008102B0 \|= 2, the knock direction D_00810320, clip 5, the hit effect 0x80000006); state 2 waits for the clip end (0x1000) and backs off (-0.4); state 3 counts 80; the end returns to behaviour 1 |
+| 0013A3B0 (behaviour 5, the grab) | a 10-way switch: settle (clip 6) until the pose word is 7 (clip 8, sound 0x818); the circle within the 1.4835 cone and the lunge box (001B34F0 over (4, 9)) to the grab (0021BF90, D_00810374, the creature 3.7 behind the player, clip 9); the hold 8 above the player, every 60 frames the sound 0x819 and the health drain toward a floor (15 / 12 / 10 by +0xD bit 7 and D_0081070A); the throw (sound 0x81A, effect 0x80000029, D_008104DC 60 / 48 / 40, 0021C040); recover (clip 0xD), cooldown, retreat (state 9, pushed by 0019AD00); D_008106BD cancels the hold; the reset; the eases of +0x50, +0xC8, the yaw |
 | 001545B0 | the tendril reach: inside the ellipse of D_00248120[+0xD] (semi-axes 0.92 rec +8 / +0) in the bearing to (x, z) |
 | 00154F00 | the 12 tendril pieces: position / velocity halfwords (gravity 8 or 1 by the target's +0x80 above 0.5, the bounce off 100 with a random velocity, the damping of 0x80-range pieces), each drawn by moving the actor to the piece (+0x60 / +0x64 / +0x68 / +0x8C scales, 001C6380, the +0x4C method), the position restored |
 
@@ -269,7 +271,14 @@ here, with:
   live sub-1 placement with its own entry (0x823780, 0x823D10, 0x826570,
   0x826840, 0x826C10, 0x827430, 0x829A70 in both; [34] 0x8279E0 and the 11
   0x827B60 objects in a19c_06).
-- **Designed** (533, the bound and survivor cases included): every state and sub-state
+- **001399F0** (lane FLYER, `flyer_cases`, 26 designed cases, 9 in the default run): +6 0 / 1 and the
+  others; the heading from rand values 0 / 64 / 127 / 128 / 200 / 255 and a sign-extended word, the
+  probe 0019A570 hit and miss for a negative heading, the speed 0 / -0 / negative / the smallest
+  positive / 9 with the step blocked or free (0019A440 scripted with the blocked point 0x700031B0
+  written), the end with the trail word 0; the vector helpers 001028D0 / 001028E8 run as original
+  code (RUN). 233 / 233 reachable words; a mutation that swaps two of the trail vectors' stores is
+  caught (the access order).
+- **Designed** (563, the bound and survivor cases included): every state and sub-state
   of every function with each callee result on both sides of its test, on
   the captured nodes with the state bytes patched or on designed records in
   the free area 0x1C00000: the story bytes (D_0081077B / 778 / 779 / 7F8 /
