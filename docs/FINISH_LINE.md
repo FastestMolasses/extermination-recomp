@@ -61,8 +61,8 @@ capture to make, section 7) and the port beyond reading its source.
 | ID | What | Original | How a player reaches it | Port status | Effort | How to prove | Lane |
 |---|---|---|---|---|---|---|---|
 | C01 | **Death outside AREA11, the game over and the title after it** | 0021D800 -> 0021E240 (+5 1) -> 0021D2E0 -> 001AEDE0(4); 001AD140, 001AD4E0 (module 0x27), 001ADF00 -> 001AC070 / 001AC480 | health 0 to any enemy, fall or infection in any area but AREA11 | translated and bound; proven only in AREA11 (DAMAGE side runs dmg_00..08, AREA11 host). No kept take dies (deaths are failed tries, FULL_RUN_PLAN rule 6), so the shared host (`em_area01_live`, every area but AREA11) has never run a death or a game over **FIN-A 2026-11-20 (finder, not evidence):** a forced death (`EM_START_AT_RELOAD`, SAVE_GAME.md 6.6) then the game over, the title and LOAD GAME run without fault from 24 start cards in 19 areas and at 8 + 8 points along chains g16 / g20 (moving, sliding, in AREA06, 16, 20, 21); one fault fixed: a death on a slide right after a load (AREA18 g42; em_player_reaction.c helper_binding). Not proven: capture K1 not made **FIN-A2 2026-11-20: proven (constructed death, section 11)**: k1b_g63 (AREA16 sub 1) and k1b_g42 (AREA18, the death on the arrival slide) equal on every tick from the load through the death, the game over and the title, and k1_g74 (AREA20) to the title, but for the disc-read lengths | M | capture K1; port: a headless fail-stop pass from start saves in 3-4 areas with the health forced to 0 (a test aid, not evidence) | FIN-A |
-| C02 | **LOAD GAME of a save made in play** | 001AC070 states 2 / 5 / 4, 00225AC0(0), 00227300, 002283B0, 00228EB0, 00228B60, 00228C90, 00228C50, 001FE7C0, 001FEB00, 001ACEC0, 001ADF50, 001B07C0(0) from the load pose, 001B0460 | the title's LOAD GAME after a death or at boot, in every area that has a save terminal | translated and live (SAVE_GAME.md 6.1-6.4); the card chains start with it, but their first take differs from the continuous take by design (music / effect timers restart), so **no original LOAD GAME was ever compared**; 00228B60 and 00228EB0 ran in no recording **FIN-A 2026-11-20 (finder):** the title's LOAD GAME after a death runs in all the areas above; no capture compared yet (K1, K2) **FIN-A2 2026-11-20 (section 11): proven** for g63 / g42 / g74 (the card screen, the load, 1800 ticks of play equal with rand() seeded at the second control, the loaded blocks equal but the clock D_00810750); left: one open divergence, the player's +0 / +4 one frame early in the placement frame (behaviour-neutral in every run), and K2 | M | capture K1, K2: title -> LOAD GAME -> slot -> 30 s of play, compared tick by tick from the title | FIN-A |
-| C03 | **Saving at the save terminals beyond the first-level areas** | 00159B90 (the terminal), 0020CDC0 phase 6, 00225AC0(1), 00228A90 and its steps, 0020E080, 001AFEB0 | Use a save terminal (AREA00, 01, 02, 06, 07, 08, 13, 15, 16, 19, 21 ...: FULL_RUN_PLAN 3.5) | live; the save screen ran in run1 / test1 and g80 only; one save's card files are byte-identical to the original's (`tools/compare_card_image.py`) **FIN-A 2026-11-20:** not run by the finder (it needs a walk to each terminal); the terminals' places (decomp build/s87/areaNN/overview.json placements): AREA13 s0 [21] (1090.9, 160.1, 857.8), [22] (707.6, 171.0, 1202.4, 22 units from card a13_01); AREA15 s0 [15] (915.5, 247.0, 871.3); AREA16 s1 [5] (169.0, 130.5, 217.3); AREA18 s0 [20] (472.9, 100.0, 172.1); AREA21 s0 [37] (160.4, 43.0, 233.0); AREA06 s0 [43], AREA07 s0 [19], AREA08 s0 [33], AREA02 s1 [3], AREA00 s2 [22] **FIN-A2 2026-11-20: left** (the terminal walk and K2 not started; the capture / compare tools of section 11 take a save job once the walk exists) | S | capture K2: a save in 3 later areas, card images compared; then load each (C02) | FIN-A |
+| C02 | **LOAD GAME of a save made in play** | 001AC070 states 2 / 5 / 4, 00225AC0(0), 00227300, 002283B0, 00228EB0, 00228B60, 00228C90, 00228C50, 001FE7C0, 001FEB00, 001ACEC0, 001ADF50, 001B07C0(0) from the load pose, 001B0460 | the title's LOAD GAME after a death or at boot, in every area that has a save terminal | translated and live (SAVE_GAME.md 6.1-6.4); the card chains start with it, but their first take differs from the continuous take by design (music / effect timers restart), so **no original LOAD GAME was ever compared**; 00228B60 and 00228EB0 ran in no recording **FIN-A 2026-11-20 (finder):** the title's LOAD GAME after a death runs in all the areas above; no capture compared yet (K1, K2) **FIN-A2 2026-11-20 (section 11): proven** for g63 / g42 / g74 (the card screen, the load, 1800 ticks of play equal with rand() seeded at the second control, the loaded blocks equal but the clock D_00810750); left: one open divergence, the player's +0 / +4 one frame early in the placement frame (behaviour-neutral in every run), and K2 **FIN-A3 2026-11-20 (section 12): the +0 / +4 divergence fixed** (the area build withholds them, the first stage's 0015C420 publishes them: the placement frame shows 0 on both sides); re-proven on k1b_g63 / k1b_g42 (L2 1802 ticks equal), k9b_load_g74 / k9b_quit_g74 (L2 600 / 602 equal but the frame-index parity); K2 (a save at three terminals, LOAD GAME of it): L2 1802 ticks equal each | M | capture K1, K2: title -> LOAD GAME -> slot -> 30 s of play, compared tick by tick from the title | FIN-A |
+| C03 | **Saving at the save terminals beyond the first-level areas** | 00159B90 (the terminal), 0020CDC0 phase 6, 00225AC0(1), 00228A90 and its steps, 0020E080, 001AFEB0 | Use a save terminal (AREA00, 01, 02, 06, 07, 08, 13, 15, 16, 19, 21 ...: FULL_RUN_PLAN 3.5) | live; the save screen ran in run1 / test1 and g80 only; one save's card files are byte-identical to the original's (`tools/compare_card_image.py`) **FIN-A 2026-11-20:** not run by the finder (it needs a walk to each terminal); the terminals' places (decomp build/s87/areaNN/overview.json placements): AREA13 s0 [21] (1090.9, 160.1, 857.8), [22] (707.6, 171.0, 1202.4, 22 units from card a13_01); AREA15 s0 [15] (915.5, 247.0, 871.3); AREA16 s1 [5] (169.0, 130.5, 217.3); AREA18 s0 [20] (472.9, 100.0, 172.1); AREA21 s0 [37] (160.4, 43.0, 233.0); AREA06 s0 [43], AREA07 s0 [19], AREA08 s0 [33], AREA02 s1 [3], AREA00 s2 [22] **FIN-A2 2026-11-20: left** (the terminal walk and K2 not started; the capture / compare tools of section 11 take a save job once the walk exists) **FIN-A3 2026-11-20 (section 12): proven** — the finder (`tools/fina3_save_finder.py`, EM_START_AT_SAVE) saves at all 12 terminals (AREA00, 01, 02, 06, 07, 08, 13 x2, 15, 16, 18, 21; AREA19 has none) and loads each save: 12/12, no fault; K2 on the original at AREA15, AREA16, AREA02: the walk, the save and the return to play position-equal on every row, the card files byte-identical (all eight files, the slot's pose, clock and charge included), the loaded game 1802 ticks equal | S | capture K2: a save in 3 later areas, card images compared; then load each (C02) | FIN-A |
 | C04 | **Infection reaching 100, the infected state and its cure** | 0015D100 -> 0015C9D0, 001643B0 (+5 0xA: health capped at 60, 0021C120 / 0021C190), 001E7570 (the infection flash, node 0x80000063), 001F0060, the infected music cue (CURIOSITIES 14), the infected menu glow 001CD520, the area drain (D_008106C8 & 0x60), cure 00159620 (bed + MTS) / booster B | bites +10, other hits +15 (FULL_RUN_PLAN 3.1 rule 5): a run that does not cure reaches 100 | translated and bound (0015C9D0 em_player_0015C9D0, 001F0060 since 2026-10-28); **0015C9D0, 001643B0 and 001E7570 ran in no recording**; the glow's pixels never compared (AREA08_PORT.md) | M | capture K3 | FIN-B: lane FIN-B 2026-11-20 (section 10): no fault; the latch, its 0021E490 reaction, the drain (first at +430, then every 240, 0x80000063 / 001E7570), the infection death (0021E830, 0021D2E0) and the game over equal a constructed original capture tick by tick (health, infection, height, the frame machine); FIN-B2 2026-11-20: the cure from the latched state equals the capture for all 3259 rows of g66 once the port gets the constructed run's own rand() words (the +146 drift was the comparison aid); it found and fixed one port fault: the bed's heal re-latched +0x234 from a stale g.pd_infected (section 10); **open**: 0015C9D0 (not reached: +0x235 bit 0 already set), cue 24, the glow's pixels, booster B |
 | C05 | **The sub-weapons: grenade launchers, missile launcher, flamethrower** | the fire machines 00171320, 00171E90, 001723D0, 00172860 (+275); the stance loops 001729A0, 00173000; the one-shot 001872C0 and the grenade projectile 0x18B3E0 (em_aim_fire_shots); 0018AF50 (only g79); the flamethrower 00188630 sub-weapon 4 -> 0x80000039 -> 001E3630; the equipment variants 00188C70, 00189330, 00189A20 | equip any sub-weapon from SWITCH and fire (every unit is picked up on the normal route, FULL_RUN_PLAN 3.4) | translated + bound, oracle-tested (test-aim-fire-machines / -shots / test-player-weapon-states-a/b / test-player-equipment); **none ran live** (0018B3E0 never; 001E3630 never) | M | capture K4 | FIN-C |
 | C06 | **The scopes and sights live** | 001999C0's sights: night vision 001DBD50 (+001DCD40, 001DCF40), delta auto sight 001DBF00 (+001DCFF0), missile sight 001DBE20, tactical advanced 001DC960, 001DB830, 001DB9D0, 001DBCB0, 001DC020, 001DC610 (interceptor), 001DC890; the lock mark 001DD170 / 001DD2F0 / 001DD600; lock acquisition 00199220; 00183B80; 002081A0 | R2 first person with each scope fitted; R1 lock | translated, oracle-tested, packets exact for the five sights (port 51b88ae2); **never live in a recording** | S-M | capture K4 (each scope, a dark room with night vision) | FIN-C |
@@ -310,7 +310,7 @@ What differs, and why (none is a fault):
   the original (D->T 752 against 701 ticks, S->L2 ~610 against ~330); the screens' own lengths
   (the game over's 177 ticks, the fades' 63) are equal. The disc answers at host speed (user
   decision 2026-09-27).
-- **The player's +0 / +4 one frame early after a LOAD GAME's placement (open, C02)**: on the
+- **The player's +0 / +4 one frame early after a LOAD GAME's placement (fixed by FIN-A3, section 12)**: on the
   original the placement frame (001B07C0(0), task +0xB = 1, the fade-in's start) leaves the player
   record's +0 and +4 at 0 and they become 1 the next frame (0015C420 at the first stage); the port
   shows them at 1 in the placement frame. Every other byte compared, the rand() stream and the
@@ -327,3 +327,70 @@ What differs, and why (none is a fault):
   card choice with D_00810042 = 1 where the port (two host cards) has 0; one CROSS more leads to
   the same slot list. With slot 2 enabled the original's check of port 0 ended on error screen 0
   (a fork-session question, not followed).
+
+## 12. Lane FIN-A3 results (2026-11-20)
+
+**C03, the finder (port only; test aids, never evidence).** `EM_START_AT_SAVE=<x>,<y>,<z>,<rot>[,<charge>]`
+(docs/STARTUP.md; src/game/em_frontend.c save_tick) walks from a start card's control to the
+terminal's use place (8.8 units in front: 00157CE0's 001B6F00 alignment), faces it, presses CROSS,
+answers the prompts closed-loop (the BATTERY page's Yes / No in the message block's mode 4, the card
+screen's slot 0 and Yes), and after 60 frames of control runs the options' Quit, the title and LOAD
+GAME of slot 0 of the read-write card copy. `tools/fina3_save_finder.py` runs every terminal and
+checks the slot the save wrote (only the pose D_00810710..72F, the clock D_00810750, the charge
+D_00810CB2 4 half-units less, the check byte, and play's vitals differ from the card's; all bytes sum
+to zero), the other files unchanged, and the loaded game placed at the stored pose:
+
+| Terminal | Card | Aids |
+|---|---|---|
+| AREA00 s2 [22] | k01_01 | move to the 16-unit place (a wall) |
+| AREA01 s0 [20] | a01_05 | move |
+| AREA02 s1 [3] | g51 | none |
+| AREA06 s0 [43] | a06_02 | charge 8 (every AREA06 card has 0) |
+| AREA07 s0 [19] | a07_00 | move |
+| AREA08 s0 [33] | a08_00 | move |
+| AREA13 s0 [21] | g72 | move |
+| AREA13 s0 [22] | a13_01 | charge 8 |
+| AREA15 s0 [15] | a15_00 | none |
+| AREA16 s1 [5] | g67 | none |
+| AREA18 s0 [20] | g44 | move |
+| AREA21 s0 [37] | g79 | move; the first Use went to the recharger [38], the second to the terminal |
+
+12/12 PASS, no fault: the save path (0020CDC0 phase 6, 00225AC0(1), 00228A90) and its load hold at
+every terminal. What the finder learnt about the original's screens: the terminal's Use opens a
+text, then the status page with request 6 (D_008106B0 = 6) and the BATTERY confirmation (message
+mode 4, phase 1, the cursor on No: LEFT, CROSS), then the card screen; a CROSS with nothing in reach
+can open a DATABASE page (request 3) that closes on TRIANGLE.
+
+**K2 (original captures; decomp `build/fork_refs/fina3/<job>/`, kept).** `tools/fina3_capture.py`
+boots the title with the card, replays the port finder's walk and Use open loop (its `save: pad`
+lines; pad of port frame f before original step f - 2, the aid's move after step f + 1, measured on
+k2b_a21), then mirrors the prompt policy on the original's memory (its presses land two ticks after
+the port's: the decision reads the state after the step), the options' Quit, the title, LOAD GAME
+and 1800 ticks; the card image after the run is kept (card_after.ps2). Compared with
+`FINA_LANE=fina3 tools/fina2_compare.py` (port trace from the finder with EM_RELOAD_TRACE,
+EM_RELOAD_SEED2 = the original's word at its row before the second control) and
+`tools/compare_card_image.py`:
+
+| Job | Terminal | Result |
+|---|---|---|
+| k2c_a15 | AREA15 [15] (a15_00) | position equal on every row from control through the walk, the save, the return to play and the Quit; card files byte-identical (8 of 8); L2 1802 ticks equal but the frame-index parity |
+| k2c_a16 | AREA16 [5] (g67) | the same; L2 1802 ticks equal but the parity |
+| k2c_a02 | AREA02 [3] (g51) | the same; L2 1802 ticks equal |
+
+Not compared row for row: the prompt segment's rand() and screen bytes (the presses are two ticks
+apart by construction, and the status module's load is shorter at host speed). Kept but not used:
+k2_a15 (before the C02 fix: the pad mapping one row off), k2b_* (the walk's pad one row late),
+k2b_a21 / k2c_a21 (the Use went to the recharger; the mirror does not re-use the terminal as the
+port's finder does). Expected differences, as section 11: D_00810750 (the clock) one frame apart at
+each control, disc-read lengths, the frame-index parity after a title (it follows the load lengths).
+
+**C02's +0 / +4 (fixed).** The original's area build (001AF5C0's wipe) leaves the player record's +0
+and +4 at 0 until the first stage's 0015C420 (+4 = 1 with its spawn values, +0 = 1 at 0015C6A4); the
+port published them at the build. Now the build withholds them (player_states_spawn_withhold in
+state0_001AF8E0) and w_0015BCF0's first call publishes them (player_states_spawn_publish) before the
+entry stance. Re-proven on FIN-A2's captures (port C2's placement frame (0, 0, 0) on both sides):
+k1b_g63 (EM_START_AT_RELOAD=60) and k1b_g42 (30): L2 1802 ticks equal; k9b_quit_g74 / k9b_load_g74:
+L1 equal (rand 676 of 677), L2 602 / 600 ticks equal but the parity. The port's kill count is now
+the original's minus one (its control comes on the original's row). The comparison seed
+EM_RELOAD_SEED2 is now set at the end of the placement frame (the first stage's draws use it).
+

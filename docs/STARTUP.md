@@ -643,7 +643,28 @@ recording-derived and stay in the ignored `build/`.
   (that pad held from the first card screen's end to 300 frames after
   control); `EM_RELOAD_SEED2=<hex>` (the rand() state at the second control:
   a LOAD GAME after a death or the options does not reseed rand(), so the
-  loaded game's stream depends on the title's and the load's lengths).
+  loaded game's stream depends on the title's and the load's lengths; since
+  FIN-A3 (2026-11-20) it is set at the end of the second load's placement
+  frame, the row before control, as the first stage's draws need it).
+  `EM_START_AT_SAVE=<x>,<y>,<z>,<rot>[,<charge>]` (a test aid, never
+  evidence; with EM_START_AT_RELOAD=999999, EM_START_AT_MENU=quit and
+  EM_START_AT_CARD_RW: lane FIN-A3's save-terminal finder of FINISH_LINE.md
+  C03, `tools/fina3_save_finder.py`): from control the pad walks the player
+  to 16 units in front of the save terminal placed at (x, y, z) with
+  rotation rot, then toward it to its use place 8.8 units out (00157CE0's
+  alignment), turns it to face the terminal with one-frame stick taps and
+  presses CROSS; a wall that stops the first walk for 90 frames puts the
+  player at the 16-unit place (y + 2), and <charge> sets D_00810CB2 first
+  (both test aids, printed as `save: test aid`). The prompts are answered
+  closed-loop (30 stable frames per press; a Yes / No prompt, the message
+  block in mode 4 phase 1, gets LEFT then CROSS; the card screen the
+  slot-0 Yes policy; an unchanged screen the round LEFT, CROSS, TRIANGLE,
+  CIRCLE; back in play with no card screen, the terminal is used again);
+  60 frames of control after the card screen start EM_START_AT_MENU's Quit,
+  and the reload steps load slot 0 of the read-write card, now the save just
+  made. Every pad change prints a `save: pad <frame> <buttons> <lx> <ly>`
+  line (tools/fina3_capture.py replays the walk on the original).
+  `EM_SAVE_VERBOSE=1` prints the prompt policy's key at each change.
   `EM_START_AT_DWELL=<n>` (0..14, comparison only; tools/guided_chain.py) makes the
   title hold n more idle ticks before LOAD GAME's CROSS (menu tick 15 + n), so
   every later frame comes n frames later and the loaded game's frame index

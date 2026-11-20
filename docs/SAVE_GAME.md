@@ -913,9 +913,8 @@ game task's area read and 120 frames of play. Two faults were found and fixed:
   (em_opening_runtime_begin_loaded). The opening then completes and control
   comes at New Game's first-control place (250.8, 229.9, 209.0), yaw 0.61087.
 
-Not covered by the finder: saving at a terminal beyond the first level
-(C03, needs a walk to each terminal), and any comparison with the original
-(the captures K1, K2, K9, K11).
+Not covered by the finder then: saving at a terminal beyond the first level
+(C03; lane FIN-A3's finder, 6.8) and any comparison with the original (FIN-A2's captures, 6.7).
 
 ### 6.7 Lane FIN-A2's original captures (2026-11-20)
 
@@ -925,10 +924,27 @@ The finder's runs of 6.6 compared with the original (docs/FINISH_LINE.md section
 the title and LOAD GAME; the options' Quit and Load rows; LOAD GAME of the clear save. All equal
 tick by tick but for the disc-read lengths and one open divergence: after a LOAD GAME's
 placement the port shows the player record's +0 / +4 = 1 one frame before the original (the
-original's 0015C420 sets them at the next stage). A LOAD GAME from the title after a death or
+original's 0015C420 sets them at the next stage; fixed by FIN-A3, 6.8). A LOAD GAME from the title after a death or
 the options' Quit does not reseed rand() (the boot's load does, to 1). The fork sessions run
 with slot 2 disabled: the card choice then opens with D_00810042 = 1 (the port: 0). Saving at a
-terminal beyond the first level (C03, K2) is not compared yet.
+terminal beyond the first level (C03, K2): 6.8.
+
+### 6.8 Lane FIN-A3: every save terminal, K2 and the placement frame (2026-11-20)
+
+Saving beyond the first level (docs/FINISH_LINE.md C03, section 12): the finder
+`tools/fina3_save_finder.py` (docs/STARTUP.md `EM_START_AT_SAVE`, a test aid) walks to each of the
+12 save terminals 00159B90 from a start card, uses it, answers the BATTERY confirmation and the card
+screen (slot 0, Yes), quits through the options and loads the slot again: 12/12, no fault; each
+slot differs from the card's only in the load pose, the clock D_00810750, the charge (4 half-units
+spent), the check byte and play's vitals, and loads at the stored pose. Original captures K2
+(decomp `build/fork_refs/fina3/k2c_a15`, `k2c_a16`, `k2c_a02`): the same walk and save on the
+original give **byte-identical card files** (all eight, compared with `tools/compare_card_image.py`
+against the card image kept after each run), positions equal on every row through the save, and the
+loaded game equal for 1802 ticks.
+
+The placement frame (C02): the area build no longer shows the player record's +0 / +4 = 1; the
+first stage's 0015C420 sets them, as on the original (player_states_spawn_withhold /
+player_states_spawn_publish). FIN-A2's captures re-proven (FINISH_LINE.md section 12).
 
 ## 7. Start-point saves (round 6)
 

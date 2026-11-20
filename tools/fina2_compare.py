@@ -16,16 +16,18 @@ play), the fade, the pad word and the frame index's parity; the length of each s
 event) is listed for both. The loaded progress blocks (block_<n>.bin against the trace's) are compared
 byte for byte.
 
-Usage: python3 tools/fina2_compare.py <job> <port trace.jsonl> [--from-event C2 --ticks N]
+The placement frame (the row before each control) is printed for both sides: the player's +0 / +4 / +5.
+
+Usage: python3 tools/fina2_compare.py <job> <port trace.jsonl>   (FINA_LANE=fina3 for lane FIN-A3's captures)
 """
-import json, struct, sys
+import json, os, struct, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'pcsx2-fork/extermination/python'))   # the fork's table reader (python client only)
 from pcsx2dbg.tables import Table  # noqa: E402
 
 job, trace = sys.argv[1], sys.argv[2]
-d = ROOT / 'Extermination/build/fork_refs/fina2' / job
+d = ROOT / 'Extermination/build/fork_refs' / os.environ.get('FINA_LANE', 'fina2') / job   # FINA_LANE=fina3: K2
 
 
 def orig_rows():
@@ -107,10 +109,10 @@ def events(rows):
     if 'C1' in ev and last_seed(ev['C1']) is not None:
         ev['L1'] = last_seed(ev['C1'])
     if 'C2' in ev:
-        # the second load does not reseed: the port's row C2 stands for the original's C2 - 1 (the
-        # player's +0 / +4 come a frame later in the original; the first load's reseed shows it), and
-        # the port run seeds rand() there with EM_RELOAD_SEED2 = the original's word at C2 - 1
-        ev['L2'] = ev['C2'] - (1 if rows and rows[0]['title'] is None else 0)
+        # the second load does not reseed: the port run seeds rand() at the end of its placement frame
+        # (the row before C2) with EM_RELOAD_SEED2 = the original's word at its row C2 - 1; since
+        # FIN-A3's C02 fix both sides show the player's +0 / +4 = 0 there and 1 from C2 on
+        ev['L2'] = ev['C2'] - 1
     return ev
 
 
@@ -135,6 +137,9 @@ def main():
     eo, ep = events(orig), events(port)
     print(f'{job}: original {len(orig)} rows, port {len(port)} rows')
     print('  events (row): original', eo, ' port', ep)
+    for c in ('C1', 'C2'):
+        if c in eo and c in ep:
+            print(f'  the placement frame before {c} (+0 / +4 / +5): original {orig[eo[c] - 1]["pl"]}  port {port[ep[c] - 1]["pl"]}')
     names = [n for n in ('L1', 'D', 'T', 'S', 'L2') if n in eo and n in ep]
     for a, b in zip(names, names[1:]):
         print(f'  {a}->{b}: original {eo[b] - eo[a]} ticks, port {ep[b] - ep[a]} ticks')

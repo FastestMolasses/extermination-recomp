@@ -3253,6 +3253,9 @@ static int state0_001AF8E0(void *ctx)
      * em_area11_interaction_host_clear freed it). */
     em_camera_live_store_block(b->status + 0xB0, b->d81060C);
     player_states_spawn_values();
+    /* The wipe's +0 / +4 = 0 stand until the first stage's 0015C420
+     * (w_0015BCF0 publishes them): the placement frame shows them 0. */
+    if (world_scene()) player_states_spawn_withhold();
     if (em_player_stage_live_bind() < 0)
         return state0_fault(b, 0x0015BA50u, EM_SCENE_FAULT_NULL_WORKER);
     /* Census L13..L16: the live camera over the area's collision world
@@ -5300,6 +5303,9 @@ static int w_0015BCF0(void *ctx, uint32_t actor)
          * only; a legacy_world scene keeps its legacy frame). */
         if (s_player_init_pending) {
             s_player_init_pending = 0;
+            /* 0015C420's +4 = 1 and 0015C6A4's +0 = 1 (withheld since the
+             * build); its +0xE switch (the entry stance) follows in the stage. */
+            player_states_spawn_publish();
             if (s_pool_mode == POOL_ROSTER) {
                 if (em_area11_spawn_player_children_0015C420() < 0)
                     return -1;
