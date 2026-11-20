@@ -57,6 +57,7 @@
 #include "game/em_aim_fire_runtime.h"
 #include "game/em_aim_fire_binding.h"
 #include "game/em_aim_fire_flash.h"
+#include "game/em_aim_fire_missile_node.h"
 #include "game/em_aim_fire_trail.h"
 #include "game/em_bone_burst.h"
 #include "game/em_area11_bindings.h"
@@ -2330,6 +2331,8 @@ static const Binding k_bindings[] = {
      NULL},
     {0x0018ABA0u, "impact marker: em_aim_fire_marker 0018ABA0 (em_aim_fire_runtime)", tick_aim_record, NULL},
     {0x0018AF50u, "projectile: em_aim_fire_projectile 0018AF50 (em_aim_fire_runtime)", tick_aim_record, NULL},
+    {0x0018B3E0u, "missile: em_aim_fire_missile 0018B3E0 (em_aim_fire_missile_node, em_aim_fire_runtime)",
+     tick_aim_record, NULL},
     {0x001F5040u, "muzzle node: em_area00_fx 001F5040 (em_aim_fire_flash, em_aim_fire_runtime)", tick_aim_record,
      NULL},
     {0x001C5680u, "indicator child: 001C5680 (em_indicator_child)", tick_indicator, NULL},
@@ -2479,7 +2482,8 @@ int em_area11_bindings_effects_attach(void)
 {
     if (em_effects_live_attach(s_pool, s_scene, bind_spawned) < 0 ||
         em_equipment_live_attach(s_pool, s_scene) < 0 || em_indicator_bind_live_attach(s_pool) < 0 ||
-        em_aim_fire_flash_attach(s_pool, s_scene) < 0 || em_aim_fire_trail_attach(s_pool, s_scene) < 0 ||
+        em_aim_fire_flash_attach(s_pool, s_scene) < 0 || em_aim_fire_missile_node_attach(s_pool, s_scene) < 0 ||
+        em_aim_fire_trail_attach(s_pool, s_scene) < 0 ||
         em_bone_burst_attach(s_pool, s_scene) < 0)
         return -1;
     if (em_aim_fire_runtime_effects_attach() < 0) return -1;

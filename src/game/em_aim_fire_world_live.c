@@ -675,7 +675,7 @@ static int world_call(void *context,EmAimFireLive *h,EmAimFireTargetCall *c,Brid
        c->function!=0x001C6200u && c->function!=0x001F1F60u &&
        c->function!=0x001E2E80u && c->function!=0x001F02C0u && c->function!=0x001F6FB0u &&
        c->function!=0x001DEE80u && c->function!=0x001DEEC0u && c->function!=0x001DF5A0u &&
-       c->function!=0x001DF9D0u)return -1;
+       c->function!=0x001DF9D0u && c->function!=0x001EFFD0u)return -1;
     Bridge b;memset(&b,0,sizeof b);b.world=w;b.live=h;
     b.views=v->views;b.math=v->math;b.hit=v->hit;b.side=v->side;b.fx=v->fx;b.misc=v->misc;b.hud=v->hud;
     v->bridge=&b;
@@ -922,6 +922,11 @@ static int world_call(void *context,EmAimFireLive *h,EmAimFireTargetCall *c,Brid
         else if(c->function==0x001F2BA0u)
             /* A box's debris node (em_aim_fire_trail holds its slots). */
             status=em_area00_fx_001F2BA0(&s,c->a[0]);
+        else if(c->function==0x001EFFD0u)
+            /* The missile's blast (0018B3E0 state 2's 001EFFD0(0x8000006A,
+             * +0xB0, 0x700038A0, +0x0D; 0.0)): em_area00_fx, its one
+             * translation; its 001EF9D0 comes back through the composition. */
+            status=em_area00_fx_001EFFD0(&s,c->a[0],c->a[1],c->a[2],c->a[3],c->f[0],&c->v0);
         else if(c->function==0x001EFF10u)
             /* The knife's effect spawn (00189D30's 001EFF10). */
             status=em_area00_fx_001EFF10(&s,c->a[0],c->a[1],c->a[2],c->a[3],c->a[4],c->a[5],c->f[0],&c->v0);

@@ -28,6 +28,15 @@ void em_aim_fire_runtime_set_bind(int (*bind)(EmActor *));
 /* The pool behaviour of such a record: 0018ABA0 (em_aim_fire_marker)
  * through the binding. 1 ran, -1 fault. */
 int em_aim_fire_runtime_tick(EmActor *actor);
+/* EM_ARSENAL_TRACE (test logging only): the first live missile 0018B3E0 in
+ * pool order: 1 and *v filled, or 0. */
+typedef struct {
+    uint32_t address, trail, struck;   /* struck: the record its last 001B41F0 hit, or 0 */
+    uint8_t state, kind, track;
+    uint16_t timer, blast;
+    float pos[4], vel[3];
+} EmAimFireMissileView;
+int em_aim_fire_runtime_missile_view(EmAimFireMissileView *v);
 /* A muzzle node another composition allocated (class 0xC, 001F4F40): adopt
  * the record (its bytes become em_aim_fire_flash's), then, once its +0x10
  * holds 001F5040, bind it to its behaviour. 0, or -1. */

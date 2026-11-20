@@ -5,6 +5,8 @@
  * for and calls that callee's one translation. */
 #include "game/em_equipment_live.h"
 
+#include "game/em_aim_fire_runtime.h"
+
 #include "game/em_area11_boxes.h"
 #include "game/em_area11_roger.h"
 #include "game/em_coll_segment_walkers.h"
@@ -1048,7 +1050,7 @@ static void arsenal_trace_step(void)
     if (!eq || !mag) return;
     fprintf(s_arsenal_trace, "{\"e\": %u, \"area\": \"%02x%02x%02x\", \"pl\": [%u, %u, %u, %u, %u, %u, %u, %u], "
             "\"eq\": \"%02x%02x%02x%02x\", \"mag\": %u, \"ammo\": [%d, %d, %d, %d, %d], \"res\": %d, "
-            "\"hp\": %.2f, \"n\": [%d, %d, %d, %d]}\n",
+            "\"hp\": %.2f, \"n\": [%d, %d, %d, %d]",
             (unsigned)em_frame_counter(), sc->d810700, sc->d810701, sc->d810702, em_live_u8(a, 4), em_live_u8(a, 5),
             em_live_u8(a, 6), em_live_u8(a, 7), em_live_u8(a, 0x1F0), em_live_u8(a, 0x274), em_live_u8(a, 0x275),
             em_live_u16(a, 0x2E), eq[0], eq[1], eq[2], eq[3], mag[0],
@@ -1056,6 +1058,23 @@ static void arsenal_trace_step(void)
             (int16_t)(eq[10] | eq[11] << 8), (int16_t)(eq[12] | eq[13] << 8), (int16_t)(eq[16] | eq[17] << 8),
             sc->d810858, em_scene_bindings_pool_count(0x0018ABA0u), em_scene_bindings_pool_count(0x0018AF50u),
             em_scene_bindings_pool_count(0x0018B3E0u), em_scene_bindings_pool_count(0x001E3630u));
+    /* The first live missile 0018B3E0 (lane MISSILE): its +4, +0x0D, +0x1F0,
+     * +0x28, +0x34, +0x20, +0xB0..+0xB8 and +0x70..+0x78 as bit patterns,
+     * D_00810CB6, and the pool count of 001E4CE0 (its blast 0x8000006A). */
+    EmAimFireMissileView m;
+    const uint8_t *cb6 = em_scene_progress_at(sc, 0x00810CB6u, 1u);
+    fprintf(s_arsenal_trace, ", \"cb6\": %u, \"blasts\": %d", cb6 ? *cb6 : 0xFFu,
+            em_scene_bindings_pool_count(0x001E4CE0u));
+    if (em_aim_fire_runtime_missile_view(&m)) {
+        uint32_t w[7];
+        memcpy(w, m.pos, 12);
+        memcpy(w + 3, m.vel, 12);
+        fprintf(s_arsenal_trace, ", \"m\": [%u, %u, %u, %u, %u, %u, %u, \"%08x %08x %08x\", \"%08x %08x %08x\", %u]",
+                (unsigned)m.address, m.state, m.kind, m.track, m.timer, m.blast, (unsigned)m.trail,
+                (unsigned)w[0], (unsigned)w[1], (unsigned)w[2], (unsigned)w[3], (unsigned)w[4], (unsigned)w[5],
+                (unsigned)m.struck);
+    }
+    fputs("}\n", s_arsenal_trace);
 }
 
 int em_equipment_live_arsenal_trace_install(void)

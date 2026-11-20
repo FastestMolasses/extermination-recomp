@@ -5,6 +5,8 @@
 #include "game/em_aim_fire_binding.h"
 #include "game/em_aim_fire_cable_live.h"
 #include "game/em_aim_fire_flash.h"
+#include "game/em_aim_fire_missile.h"
+#include "game/em_aim_fire_missile_node.h"
 #include "game/em_aim_fire_trail.h"
 #include "game/em_aim_fire_burst.h"
 #include "game/em_effect_001E3630.h"
@@ -95,6 +97,10 @@ typedef struct {
      * (build_trs_matrix), each written before it is read. */
     uint8_t b24[4], b2A[2], b38[4], d0[64];
     uint8_t w24[4], w2A[2], w38[4], wd0[64];
+    /* The missile 0018B3E0's (001872C0's record): +0x1F0 its flight
+     * sound's track byte (state 0 stores it, the stops read it); its
+     * +0x28 / +0xA0 / +0xD0 are the fields above. */
+    uint8_t b1F0[1], w1F0[1];
 } AimRecord;
 
 static struct {
@@ -114,6 +120,10 @@ static struct {
     int piece_model;
     uint32_t d28A56C;                    /* D_0028A490[0x37], read-only */
     uint32_t d28A59C;                    /* D_0028A490[0x43], the world bank's word */
+    /* EM_ARSENAL_TRACE only: the missile whose behaviour runs (index + 1)
+     * and, per record, the record its last 001B41F0 struck. */
+    unsigned missile_ticking;
+    uint32_t missile_struck[EM_ACTOR_POOL_CAPACITY];
 } R;
 
 int em_aim_fire_runtime_scratch_3600_bind(uint32_t *words16)
@@ -182,8 +192,12 @@ static void *pool_field(uint32_t address,size_t size,int write)
             else if ((p=span(address,size,base+0x24,4,r->b24))) { bytes=p; mask=r->w24+(address-base-0x24); }
             else if ((p=span(address,size,base+0x2A,2,r->b2A))) { bytes=p; mask=r->w2A+(address-base-0x2A); }
             else if ((p=span(address,size,base+0x38,4,r->b38))) { bytes=p; mask=r->w38+(address-base-0x38); }
-            else if (a->callback==0x0018AF50u && (p=span(address,size,base+0xD0,64,r->d0))) {
+            else if ((a->callback==0x0018AF50u || a->callback==EM_AIM_FIRE_MISSILE_CALLBACK) &&
+                     (p=span(address,size,base+0xD0,64,r->d0))) {
                 bytes=p; mask=r->wd0+(address-base-0xD0);
+            }
+            else if (a->callback==EM_AIM_FIRE_MISSILE_CALLBACK && (p=span(address,size,base+0x1F0,1,r->b1F0))) {
+                bytes=p; mask=r->w1F0;
             }
             if (bytes) {
                 if (write) { memset(mask,1,size); return bytes; }
@@ -232,6 +246,7 @@ static void *external_map(void *context,uint32_t a,size_t n,int write)
     (void)context;
     if (!n || n>UINT32_MAX || (uint64_t)a+n>UINT64_C(0x100000000)) return NULL;
     void *p=em_aim_fire_flash_field(a,n,write);
+    if (!p) p=em_aim_fire_missile_node_field(a,n,write);
     if (!p) p=em_aim_fire_trail_field(a,n,write);
     if (!p) p=em_bone_burst_field(a,n,write);
     if (!p) {
@@ -553,7 +568,13 @@ static const uint8_t *piece_resource(void *ctx,uint32_t a,uint32_t n)
 static int external_call(void *context,EmAimFireLive *live,EmAimFireTargetCall *f)
 {
     (void)context;
+    if (R.missile_ticking && f->function==0x1B41F0u) R.missile_struck[R.missile_ticking-1]=(uint32_t)f->a[0];
     {
+        /* The missile node's model workers (its own node or its tick only;
+         * before the muzzle node's, which serve their own the same ids). */
+        const int missile=em_aim_fire_missile_node_call(f);
+        if (missile<0) return -1;
+        if (missile>0) return 0;
         const int flash=em_aim_fire_flash_call(f);
         if (flash<0) return -1;
         if (flash>0) return 0;
@@ -944,9 +965,12 @@ static int settle(void *context)
         unsigned i=(unsigned)(a-R.pool->records);
         if (!a->allocated || R.rec[i].generation!=a->generation) continue;   /* freed again */
         const int flash=em_aim_fire_flash_owns(a);
+        const int missile=!flash && a->callback==EM_AIM_FIRE_MISSILE_CALLBACK;
         const int known=flash ? a->callback==EM_AIM_FIRE_FLASH_CALLBACK
-                              : a->callback==0x0018ABA0u || a->callback==0x0018AF50u;
-        if (!known || !R.bind || R.bind(a)<0) {
+                              : a->callback==0x0018ABA0u || a->callback==0x0018AF50u || missile;
+        /* The missile (001872C0's record): its model bytes become
+         * em_aim_fire_missile_node's. */
+        if (!known || (missile && em_aim_fire_missile_node_claim(a)<0) || !R.bind || R.bind(a)<0) {
             rc=-1;continue;
         }
         R.rec[i].bound=1;
@@ -955,6 +979,33 @@ static int settle(void *context)
     return rc;
 }
 void em_aim_fire_runtime_set_bind(int (*bind)(EmActor *)) { R.bind=bind; }
+/* EM_ARSENAL_TRACE (test logging only): the first live missile record in
+ * pool order, its original bytes as the composition holds them (a byte
+ * nobody wrote reads as 0xFF). */
+int em_aim_fire_runtime_missile_view(EmAimFireMissileView *v)
+{
+    if (!R.pool || !v) return 0;
+    for (unsigned i=0;i<EM_ACTOR_POOL_CAPACITY;++i) {
+        const EmActor *a=&R.pool->records[i];
+        if (!a->allocated || a->callback!=EM_AIM_FIRE_MISSILE_CALLBACK || !R.rec[i].used ||
+            R.rec[i].generation!=a->generation) continue;
+        const uint32_t at=em_actor_pool_address(R.pool,a);
+        memset(v,0,sizeof *v);
+        v->address=at;
+        const uint8_t *p;
+        v->state=(p=pool_field(at+4,1,0)) ? *p : 0xFF;
+        v->kind=(p=pool_field(at+0xD,1,0)) ? *p : 0xFF;
+        v->track=(p=pool_field(at+0x1F0,1,0)) ? *p : 0xFF;
+        v->timer=(p=pool_field(at+0x28,2,0)) ? (uint16_t)(p[0]|p[1]<<8) : 0xFFFF;
+        v->blast=(p=pool_field(at+0x34,2,0)) ? (uint16_t)(p[0]|p[1]<<8) : 0xFFFF;
+        v->trail=(p=pool_field(at+0x20,4,0)) ? (uint32_t)(p[0]|p[1]<<8|p[2]<<16|(uint32_t)p[3]<<24) : 0xFFFFFFFFu;
+        memcpy(v->pos,a->pos,sizeof v->pos);
+        memcpy(v->vel,&a->f60[4],sizeof v->vel);
+        v->struck=R.missile_struck[i];
+        return 1;
+    }
+    return 0;
+}
 /* A muzzle node (001F4F40's class 0xC record running 001F5040) that another
  * composition allocated (the AREA01 revisit's 0x826010 -> 001B0CD0): this
  * runtime adopts the record as 001AFA90 here would, its bytes become
@@ -999,6 +1050,19 @@ int em_aim_fire_runtime_tick(EmActor *actor)
         em_aim_fire_flash_set_current(actor);
         const int rc=em_aim_fire_binding_run_bones(actor->callback,address,address+0x110u);
         em_aim_fire_flash_set_current(NULL);
+        return rc<0 ? -1 : 1;
+    }
+    if (actor->callback==EM_AIM_FIRE_MISSILE_CALLBACK) {
+        /* 0018B3E0 with D_00275B40 = its own +0x110, as the walk's 001CB590
+         * sets it before the callback (its state 0 pops the slots, its
+         * states 0 and 1 write the first slot through *D_00275B40). */
+        if (!R.rec[i].used || !em_aim_fire_missile_node_owns(actor)) return -1;
+        if (!actor->u04[0]) R.missile_struck[i]=0;
+        em_aim_fire_missile_node_set_current(actor);
+        R.missile_ticking=i+1;
+        const int rc=em_aim_fire_binding_run_bones(actor->callback,address,address+0x110u);
+        R.missile_ticking=0;
+        em_aim_fire_missile_node_set_current(NULL);
         return rc<0 ? -1 : 1;
     }
     if (!R.rec[i].used || (actor->callback!=0x0018ABA0u && actor->callback!=0x0018AF50u)) return -1;

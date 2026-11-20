@@ -22,7 +22,8 @@ projectiles 0018AF50 / 0018B3E0 and the flame burst 001E3630.
 Usage (port root, native arm64 macOS; build/extermination first):
   python3 tools/finc_arsenal.py inventory
   python3 tools/finc_arsenal.py cards [--bases g49,g72] [--variants flame,missile]
-  python3 tools/finc_arsenal.py run [--bases ...] [--variants ...] [--norender] [-j 4]
+  python3 tools/finc_arsenal.py run [--bases ...] [--variants ...] [--norender] [-j 4] [--pad missile]
+(--pad missile: the missile script, pad_rows_missile.)
 Output: build/finc/arsenal/<card>/ (run.log, arsenal.jsonl, pad.ema; disc-derived: never committed).
 """
 import json
@@ -84,8 +85,25 @@ def pad_rows():
     return rows, 1300
 
 
+def pad_rows_missile():
+    """The missile script (lane MISSILE, --pad missile), from frame 200 (some start points' player is
+    still in a move of its own, +5 = 0x1C, when control comes: AREA07, AREA08, AREA18): R1, Square to
+    sub 5, a missile detonated by Square (taps 20 and 46 frames after launch: the mask D_70003B74, the
+    pad word's Square, sets D_00810CB6 1 -> 2 once the fire machine 001723D0 is in its state 12), Square
+    again and a second missile left to fly (it hits or its timer ends); R1 released."""
+    rows = [(0, 0, 128, 128), (200, R1, 128, 128), (230, R1 | SQ, 128, 128), (260, R1, 128, 128),
+            (290, R1 | CI, 128, 128), (294, R1, 128, 128), (314, R1 | SQ, 128, 128), (318, R1, 128, 128),
+            (340, R1 | SQ, 128, 128), (344, R1, 128, 128),
+            (560, R1 | SQ, 128, 128), (590, R1, 128, 128), (620, R1 | CI, 128, 128), (624, R1, 128, 128),
+            (1000, 0, 128, 128)]
+    return rows, 1100
+
+
+PAD = 'arsenal'
+
+
 def write_pad(path):
-    rows, last = pad_rows()
+    rows, last = (pad_rows_missile if PAD == 'missile' else pad_rows)()
     path.write_text('\n'.join([f'EMA1 1 {last} 1'] + [f'{f} {b:x} {x} {y}' for f, b, x, y in rows]) + '\n')
 
 
@@ -200,6 +218,8 @@ def run(argv):
         print(f'finc_arsenal: build the cards first (missing {len(missing)}: {missing[:4]}...)')
         return 2
     jobs = int(opt(argv, '-j', ['4'])[0])
+    global PAD
+    PAD = opt(argv, '--pad', ['arsenal'])[0]
     render = '--norender' not in argv
     results = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
