@@ -1,5 +1,6 @@
 #include "game/em_opening_control_test.h"
 #include "game/em_aim_fire_test.h"
+#include "game/em_door_sweep_test.h"
 #include "em_input.h"
 #include "game/em_frame.h"
 #include "game/em_game_internal.h"
@@ -317,6 +318,7 @@ static void skip_after_frame(void)
 void em_opening_control_test_begin(void)
 {
     skip_begin();
+    em_door_sweep_test_begin();
     memset(&test,0,sizeof test);
     const char *value=getenv("EM_STARTUP_TEST");
     test.active=value && strcmp(value,"newgame-control")==0;
@@ -366,6 +368,7 @@ void em_opening_control_test_before_frame(void)
 
 void em_opening_control_test_after_frame(void)
 {
+    em_door_sweep_test_after_frame();
     skip_after_frame();
     if (!test.active || test.failed) return;
     if (test.phase==7) {
@@ -567,6 +570,7 @@ void em_opening_control_test_after_frame(void)
 
 void em_opening_control_test_scene_stopped(void)
 {
+    em_door_sweep_test_scene_stopped();
     if (skip.active && !skip.failed && !skip.passed) {
         char reason[96];
         snprintf(reason, sizeof reason, "the scene coordinator faulted at %08X during the skip",
@@ -594,5 +598,6 @@ int em_opening_control_test_failed(void)
                 "(phase %d)\n", g.frame_no, test.phase);
         test.failed = 1;
     }
-    return test.failed || (skip.active && !skip.passed);
+    const int sweep_failed = em_door_sweep_test_failed();
+    return sweep_failed || test.failed || (skip.active && !skip.passed);
 }

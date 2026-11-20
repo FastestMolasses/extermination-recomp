@@ -93,6 +93,8 @@ void em_scene_bindings_fixture_loaded(EmTask *record);
  * room b, entry c; b = 0xFF takes the room from D_00810730[a]). 0, or -1
  * with the scene fault latched. */
 int em_scene_request_area_change_001B0C60(int a, int b, int c);
+/* TEST AID for the door sweep (em_door_sweep_test.h): a room move's request. */
+int em_scene_request_room_move_test_aid(int entry);
 
 /* The message service's stream workers (em_message_live.h, WP-8):
  * 001FD470(mask) and 001FA790(lane, cue) on the stream lanes

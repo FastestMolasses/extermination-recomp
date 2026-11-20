@@ -275,6 +275,8 @@ int em_effect_kinds_001F66F0(EmEffectKinds *k, uint32_t list);
 int em_effect_kinds_001F6850(EmEffectKinds *k);
 int em_effect_kinds_001F68B0(EmEffectKinds *k);
 int em_effect_kinds_001F6E40(EmEffectKinds *k);
+/* 001F6E80: p = 001F6D60(); if p: 001F66F0(p). */
+int em_effect_kinds_001F6E80(EmEffectKinds *k);
 
 #ifdef __cplusplus
 }

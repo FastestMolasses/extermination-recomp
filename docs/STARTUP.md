@@ -517,7 +517,12 @@ recording-derived and stay in the ignored `build/`.
   (`tools/test_cutscene_skip.py`, docs/AREA_SCRIPT.md "The skip path"): in
   a loaded game it presses only START, through the test buttons, which the
   pad script's filter ORs into its command, and quits `EM_SKIP_RUN` frames
-  after control. `EM_CARRY_TEST` and
+  after control; and the door sweep's test aid `EM_DOOR_SWEEP`,
+  `EM_DOOR_SWEEP_RUN`, `EM_DOOR_SWEEP_SETTLE` and `EM_DOOR_SWEEP_NEXT`
+  (`tools/fine_door_sweep.py`, `src/game/em_door_sweep_test.h`, FINISH_LINE.md
+  section 18): at control it posts a door's area-change request, 001B0C60,
+  into the scene state (never the pad) and quits `EM_DOOR_SWEEP_RUN` frames
+  after the arrival. `EM_CARRY_TEST` and
   `EM_BLOCKER_TEST` are load-time self-tests (em_collision.c's
   constructor): they run and exit before main, so the switch is never read.
 - **Test instrumentation:** `EM_START_AT_TEST=1` (headless) prints the

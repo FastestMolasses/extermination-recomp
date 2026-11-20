@@ -6483,6 +6483,20 @@ int em_scene_request_area_change_001B0C60(int a, int b, int c)
     return 0;
 }
 
+/* TEST AID (EM_DOOR_SWEEP, em_door_sweep_test.c; never on a live path): the
+ * bytes 001BC150 posts for a door id without bit 7 (a room move): 001AEDE0(4,
+ * 0), B8 = 2, B7 = entry, after the door program's op16 has set 3B8D = 3. */
+int em_scene_request_room_move_test_aid(int entry)
+{
+    bindings_init();
+    s_state.spad3B8D = 3;
+    if (ac_001AEDE0(NULL, 4, 0) < 0)
+        return em_scene_fault(&s_state, 0x001AEDE0u, EM_SCENE_FAULT_WORKER_FAILED);
+    s_state.req[EM_SCENE_REQ_B8] = 2;
+    s_state.req[EM_SCENE_REQ_B7] = (uint8_t)entry;
+    return 0;
+}
+
 int em_scene_bindings_pool_census(void)
 {
     if (s_pool_mode != POOL_ROSTER)

@@ -66,6 +66,11 @@ int em_world_textures_live_player_packet(unsigned mode, unsigned costume)
         mode = 2u;
         costume = 0u;
     }
+    /* Below mode 2, 00200890 (byte-matched) tests D_00810C60 against 2 and
+     * 1 only: any other value sends the costume-0 packet of the mode
+     * (D_0028A4B0 / D_0028A4C0), so it uses the costume-0 catalog. (The
+     * writers 001AF2C0 / 001B07C0 / 00214570 store only 0, 1 and 2.) */
+    if (costume != 1u && costume != 2u) costume = 0u;
     if (mode == S.mode && costume == S.costume) return S.failed ? -1 : 0;
     S.mode = mode;
     S.costume = costume;

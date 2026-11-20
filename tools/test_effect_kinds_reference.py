@@ -14,7 +14,7 @@ config/SCUS_971.12) for
   001F5640 001F5CA0 001F6760 001F6D60   the room list selectors
   001F5940 001F5C20                     the glow markers
   001F0310 001F03D0 001F3FA0            the effect-pool resets
-  001F6640 001F66F0 001F6850 001F68B0 001F6E40   the room point-light lists
+  001F6640 001F66F0 001F6850 001F68B0 001F6E40 001F6E80   the room point-light lists
   001029C0                              the identity leaf they reach
 
 COP1 and VU0 arithmetic come from tools/ee_float_model.py (the imported EE
@@ -98,7 +98,7 @@ FUNCS = {  # address: size in bytes (FUNCTIONS.csv / the split listing)
     0x1F54E0: 0x15C,
     0x1F5640: 0x2F8, 0x1F5940: 0x2DC, 0x1F5C20: 0x80, 0x1F5CA0: 0x2BC, 0x1F0310: 0x4C,
     0x1F03D0: 0x90, 0x1F3FA0: 0x64, 0x1F6640: 0xA4, 0x1F66F0: 0x64, 0x1F6760: 0xE8,
-    0x1F6850: 0x60, 0x1F68B0: 0x208, 0x1F6D60: 0xD4, 0x1F6E40: 0x3C, 0x1029C0: 0x28,
+    0x1F6850: 0x60, 0x1F68B0: 0x208, 0x1F6D60: 0xD4, 0x1F6E40: 0x3C, 0x1F6E80: 0x30, 0x1029C0: 0x28,
     0x1CFB50: 0x8C, 0x1D0540: 0x11C}
 SPAD3660, SPAD3AC0 = 0x70003660, 0x70003AC0
 
@@ -228,7 +228,7 @@ def build_lib():
     lib.em_effect_kinds_001F03D0.argtypes = [K, i32]
     lib.em_effect_kinds_001F6640.argtypes = [K, u32]
     lib.em_effect_kinds_001F66F0.argtypes = [K, u32]
-    for name in ('001F5C20', '001F0310', '001F3FA0', '001F6850', '001F68B0', '001F6E40'):
+    for name in ('001F5C20', '001F0310', '001F3FA0', '001F6850', '001F68B0', '001F6E40', '001F6E80'):
         getattr(lib, 'em_effect_kinds_' + name).argtypes = [K]
     lib.em_effect_kinds_001CFB50.argtypes = [K, P(XfState), P(Xf), i32, FP, u32, u32, u32, u32, u32]
     lib.em_effect_kinds_001D0540.argtypes = [K, P(XfState), FP, FP, u32, FP]
@@ -595,7 +595,7 @@ def light_cases(lib, elf, ee, counts):
     keys = sorted(set(KEYS[0x1F6760] + KEYS[0x1F6D60] + [0x0B00, 0x0B01, 0x0300, 0x1301, 0x1302, 0x0F00]))
     cases = []
     for key in keys:
-        for fn in (0x1F68B0, 0x1F6E40, 0x1F6850):
+        for fn in (0x1F68B0, 0x1F6E40, 0x1F6E80, 0x1F6850):
             for variant in range(pick(24, 3)):
                 cases.append((fn, key, variant))
     cases = select(cases, pick(len(cases), 150), 0x1F68B0, axes=(lambda c: (c[0], c[1]),),
@@ -614,13 +614,14 @@ def light_cases(lib, elf, ee, counts):
         for a in LATCHES:   # variant 0: every latch 0xFF, variant 1: none, else random
             ee.store(a, 0xFF if variant == 0 else 0 if variant == 1 else
                      rng.choice([0xFF, 0xFF, 0, rng.getrandbits(8)]), 1)
-        if fn in (0x1F68B0, 0x1F6E40, 0x1F6850):
+        if fn in (0x1F68B0, 0x1F6E40, 0x1F6E80, 0x1F6850):
             ee.store(0x810700, arg >> 8, 1)
             ee.store(0x810701, arg & 0xFF, 1)
         w.pull()
         K = C.byref(w.kinds)
         native = {0x1F68B0: lambda: lib.em_effect_kinds_001F68B0(K),
                   0x1F6E40: lambda: lib.em_effect_kinds_001F6E40(K),
+                  0x1F6E80: lambda: lib.em_effect_kinds_001F6E80(K),
                   0x1F6850: lambda: lib.em_effect_kinds_001F6850(K),
                   0x1F6640: lambda: lib.em_effect_kinds_001F6640(K, arg),
                   0x1F66F0: lambda: lib.em_effect_kinds_001F66F0(K, arg)}[fn]
