@@ -285,6 +285,14 @@ port's logic (AREA19_PORT.md, "Segment 940 and the g41 push"):
   chain from the title is exact through segment 1056 (AREA19_PORT.md, "The drive replay of
   the guided takes").
 
+## The beasts' grab against the original (lane FIN-D, 2026-11-20)
+
+From card g43 (entry 1, a beast 47 units away) with a neutral pad, the beast closes in, grabs the
+player (its +3 6: 0021BF90 kind 3, 00221630 then 002217C0's throw), lets go and kills him; the port
+equals the original capture d_g43_idle on every tick for 2402 ticks (health, the player's state and
+position, both beasts' state bytes, HP and position; rand() until the game-over module's load).
+Tools and the other grab kinds: FINISH_LINE.md section 12.
+
 ## Sound against the original
 
 g40 rows 4000..4600: every exchange equal; open: a voice reset a tick apart (the SFX-side IOP tick phase) and the music refill read phase. Tools, results and open items: SOUND_SECOND_HALF.md (lane PORT-SND2, 2026-11-19).

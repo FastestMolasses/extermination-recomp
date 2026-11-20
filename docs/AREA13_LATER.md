@@ -90,10 +90,12 @@ a13c_05's corner on [44]'s platform); no pad byte changes.
 
 ## Fail-stops that remain
 
-None of the beasts' callees: 00146F80 (00144040 state 4's ground probe), 00146AF0 (the
+None for the beasts. Their callees 00146F80 (00144040's ground probe), 00146AF0 (the
 stalk's aim test) and 0021BED0, 0021BF90, 0021C040 (the grab that holds the player,
-reaction 0x3C) are bound. No recorded AREA13 beat shows reaction 0x3C or 0x3D (the rows
-hold no such action), so the live path rests on their oracles.
++1F0 0x3C) are bound, and lane FIN-D ran them live from AREA14's cards (the same
+00141D20 family) without a fault: the grab, the throw and the death equal the original
+capture d_g43_idle tick by tick (FINISH_LINE.md section 12). Behaviour 7 (00144C20)
+needs D_0081050C == 3 and was not reached.
 
 ## Open items
 
