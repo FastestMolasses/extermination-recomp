@@ -72,7 +72,8 @@ def run_port():
         gsd = PORT / 'build/gspics' / f'finh_{job}' / 'port'
         gsd.mkdir(parents=True, exist_ok=True)
         env.update(EM_GS_DUMP_AT=','.join(str(R) for R in spec['gs']), EM_GS_DUMP_DIR=str(gsd))
-        (gsd / 'points.json').write_text(json.dumps({f'{job}:{R}': R for R in spec['gs']}) + '\n')
+        take = fc.gs_take(job) if job in fc.JOBS else job
+        (gsd / 'points.json').write_text(json.dumps({f'{take}:{R}': R for R in spec['gs']}) + '\n')
     log = work / 'run.log'
     t0 = time.time()
     with open(log, 'w') as lf:

@@ -785,7 +785,8 @@ static int caac0_packet(const uint32_t position[4], uint32_t start, EmObjectUnit
  * haze 001E04E0 (decomp src/func_001E04E0.c) is one: its list begins with
  * what its 001D6B10, 001D1F80, 001D6BA0 and 001D1FF0 (channel 3) put at the
  * cursor, then 15 CNT rows of one VIF DIRECT each, 001D1F20 / 001D1FF0's
- * packets and the closing RET. */
+ * packets and the closing RET; it sets its own draw environment, so it is
+ * also a pass (own_environment). */
 static int object_unit_start(uint32_t start)
 {
     const uint8_t *u=em_rcl_bytes(start,16);
@@ -794,6 +795,45 @@ static int object_unit_start(uint32_t start)
     memcpy(&tag,u,4);
     return ((tag>>28)&7u)==1u && (tag&0xFFFFu)==5u;
 }
+/* 1 when the list at start opens with its own draw environment: its first
+ * CNT carries a VIF DIRECT whose GIF packet (PACKED, A+D) writes FRAME_1
+ * (register 0x4C), as 001D6B10's 001D6930 leaves it at channel 3's cursor
+ * (render to a texture page; the list REFs the frame's draw environment
+ * back at its end). 0 when it does not, -1 (reported) when it cannot be
+ * read. AREA17's creature haze 001E04E0 is one (001D6B10(3, 0x258000, 8,
+ * 8) first). The page consumer draws such a list as a pass
+ * (em_rcl_page_pass), as AREA16's water chain (001CAAC0_chain). */
+static int own_environment(uint32_t start)
+{
+    const uint8_t *t=em_rcl_bytes(start,16);
+    if (!t) return report(start,"001CAAC0's list is outside the render context");
+    uint32_t tag; memcpy(&tag,t,4);
+    const uint32_t qwc=tag&0xFFFFu;
+    if (((tag>>28)&7u)!=1u || !qwc) return 0;                 /* a CNT with data */
+    const uint8_t *d=em_rcl_bytes(start,16u+16u*qwc);
+    if (!d) return report(start,"001CAAC0's first CNT is outside the render context");
+    /* the VIF codes: the data's words (the tag's upper half is not
+     * transferred: the page's DMA runs without TTE, em_chain_page) */
+    uint32_t vif[4*64]; const uint32_t nv=4u*(qwc<64u?qwc:64u);
+    for (uint32_t i=0;i<nv;++i) memcpy(&vif[i],d+16u+4u*i,4);
+    for (uint32_t i=0;i<nv;++i) {
+        const uint32_t cmd=(vif[i]>>24)&0x7Fu;
+        if (cmd==0x00u || cmd==0x10u || cmd==0x11u || cmd==0x13u) continue;   /* NOP, FLUSHE / FLUSH / FLUSHA */
+        if (cmd!=0x50u) return 0;                                  /* DIRECT only */
+        /* the GIF data starts at the next quadword boundary */
+        const uint32_t off=16u+4u*(i+1u), gif=(off+15u)&~15u, size=16u*(vif[i]&0xFFFFu);
+        if (gif+size>16u+16u*qwc || size<16u) return 0;
+        uint64_t g; memcpy(&g,d+gif,8);
+        uint64_t regs; memcpy(&regs,d+gif+8u,8);
+        const uint32_t nloop=(uint32_t)(g&0x7FFFu), flg=(uint32_t)(g>>58)&3u, nreg=(uint32_t)(g>>60)&15u;
+        if (flg!=0u || nreg!=1u || (regs&15u)!=0xEu || 16u+16u*nloop>size) return 0;
+        for (uint32_t k=0;k<nloop;++k)
+            if (d[gif+16u+16u*k+8u]==0x4Cu) return 1;
+        return 0;
+    }
+    return 0;
+}
+
 int em_owner_draw_live_001CAAC0_packet(const uint32_t position[4], uint32_t start,
                                       EmObjectUnitResolve resolver, void *ctx)
 {
@@ -822,6 +862,12 @@ static int caac0_packet(const uint32_t position[4], uint32_t start, EmObjectUnit
     if (em_anim_rest_001CAAC0(&rest,0x7F000000u,start,NULL)<0)
         return report(rest.fault.address,"raw-model depth insertion faulted");
     if (unit) L.page_address[L.page_count++]=start;
+    else {
+        const int own=own_environment(start);
+        if (own<0) return -1;
+        if (own && em_rcl_page_pass(start)<0)
+            return report(0x001CAAC0u,"raw-model depth insertion: no pass slot left");
+    }
     return 0;
 }
 

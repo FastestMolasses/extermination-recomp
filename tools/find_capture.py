@@ -16,7 +16,8 @@ player's head, vitals, position, area bytes, health, 0x70003B8C, rand(), the pad
 and 'cr' per tick: the creature records the job names (actor pool 0x007A5640 + i * 0x2F0: the head
 +0..+0xF, the HP halfword +0x34 and the mailbox +0x36, the position +0xB0..+0xBB), and the player's
 +0x0D / +0x1F0 / +0x25F (the grab's kind and latch). Output decomp build/fork_refs/find/<job>/ (kept
-forever; disc-derived: never committed). Compare with tools/find_compare.py.
+forever; disc-derived: never committed; a job's `dir` puts it in fork_refs/<dir>/ and its GS memory in
+gspics/orig/<dir>/<job>/). Compare with tools/find_compare.py.
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
   ../Extermination/.venv/bin/python tools/find_capture.py <job> [<job> ...]
@@ -87,7 +88,22 @@ JOBS = {
     # FIN-H: AREA13 sub 9 (card a13c_03, the route beat "blast"), stand still: the player drifts into the
     # blast effect 0x828F40 [31] whose +0x34 contact word is the empty 0x828F30 (001A8660 calls it)
     'h_a13c_idle': dict(card='a13c_03', pad='idle', play=900, records=(31,), kinds='828f40'),
+    # lane PAGEWALK (FINISH_LINE L15): AREA17 (card g47, the Roger scene), stand still: the creature
+    # 00133E30 [58] about 108 units away opens its haze 001E04E0 (a list with its own draw environment,
+    # the texture 0x258000, drawn as a pass) ~1045 frames from control in the port; the fields drawn
+    # with it. Kept in decomp build/fork_refs/pagewalk/ and build/gspics/orig/pagewalk/.
+    'pw_g47_idle': dict(card='g47', pad='idle', play=1200, records=(58,), kinds='133e30', dir='pagewalk',
+                        gs=(1000, 1050, 1080, 1110)),
+    # the same, longer (the original's course with its own rand() opens no haze in pw_g47_idle's 1200
+    # ticks): its rand() words feed the port (find_compare --capture-rands) to find the haze rows
+    'pw_g47_long': dict(card='g47', pad='idle', play=3000, records=(58,), kinds='133e30', dir='pagewalk'),
 }
+
+
+def gs_take(job):
+    """The job's folder under decomp build/gspics/orig (its `dir` first, as its capture's)."""
+    d = JOBS[job].get('dir')
+    return f'{d}/{job}' if d else job
 
 
 def cr_spans(records, span=None):
@@ -106,7 +122,7 @@ def cr_spans(records, span=None):
 
 def run(job):
     spec = JOBS[job]
-    out = OUT / job
+    out = DECOMP / 'build/fork_refs' / spec.get('dir', 'find') / job
     if out.exists():
         sys.exit(f'{out} exists (a capture is never overwritten)')
     out.mkdir(parents=True)
@@ -145,7 +161,7 @@ def run(job):
                     for R in gs:
                         k = r.n - n0 - R
                         if 1 <= k <= 3:
-                            d = GS_ORIG / job / f'r{R}'
+                            d = GS_ORIG / gs_take(job) / f'r{R}'
                             d.mkdir(parents=True, exist_ok=True)
                             rel = f'gsp_{R}_{k}.vram'
                             c.call('gs_vram', path=rel, timeout=120)
