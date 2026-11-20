@@ -30,7 +30,8 @@ Policies:
 Tables as find_capture.py ('fa' and 'cr', with the records' span when the job names one). Output decomp
 build/fork_refs/creatures/<job>/ (lane CREATURES2's jobs, dir 'creatures2': build/fork_refs/creatures2/<job>/;
 kept forever; disc-derived: never committed); CREATURES_SCOUT=<dir>
-writes a scouting run there instead (scratch), CREATURES_PLAY=<n> shortens it.
+writes a scouting run there instead (scratch), CREATURES_PLAY=<n> shortens it, CREATURES_RANDLOG=1 logs every
+rand() call (a probe on 00122BB8 from control: randlog.bin, the fork's 64-byte call records).
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
   ../Extermination/.venv/bin/python tools/creatures_capture.py <job> [<job> ...]
@@ -48,10 +49,23 @@ rgr, rop = fa2.rgr, fa2.rop
 DECOMP = fa2.DECOMP
 OUT = DECOMP / 'build/fork_refs/creatures'
 OUT2 = DECOMP / 'build/fork_refs/creatures2'   # lane CREATURES2's jobs (dir 'creatures2')
+OUTS = {'creatures': OUT, 'creatures2': OUT2, 'bosses': DECOMP / 'build/fork_refs/bosses'}   # lane BOSSES: dir 'bosses'
 POOL, REC = fc.POOL, fc.REC
 P = 0x8102B0
 R1, CIRCLE, SQUARE = 0x0800, 0x2000, 0x8000
 GAIT = 0x0081050C   # the player record +0x25C
+M1F0 = P + 0x1F0     # the player's action byte (0x41: a scene holds him; 8 / 0x10 / 0x11: a ledge climb)
+
+# AREA17's way from the arrival to the disc (decomp tools/guided_run/segments.py: g46_ring, A17_DISC_TO_RAMP; the
+# arc's first point (240, 410) replaced: the arc narrows to a strip at (246.4, 421.7) whose edges stop a walk
+# (246.1, 420.9 and 245.1, 421.9 in the scouting plays); g46 stuck there too, released the stick (he slid back to
+# (244.14, 417.45)) and crossed it on the line to (259.6, 439.7) once a missile had broken the breakable fixture
+# 00156620 at (248.2, 258, 429.6) in the way (pool [25]; the arc's fixtures [17], [19], [20], [22], [23], [25] were
+# all broken by g46's end); here the handgun breaks [25], [23] and [22] (the 'shoot' step), then the walk)
+A17_RING = [(160.0, 330.0), (175.0, 360.0), (195.0, 385.0), (205.0, 392.0)]
+A17_ARC = [(259.6, 439.7), (300.0, 440.0), (360.0, 434.0), (380.0, 430.0)]
+A17_RAMP = [(372.0, 400.0), (366.5, 376.5)]
+A17_RAMP_DISC = [(361.0, 357.0), (370.0, 335.0), (390.0, 300.0)]
 
 JOBS = {
     # C09: AREA14 entry 1 (card g43, FIN-D's d_g43_idle), the heavy beasts [16] / [17]: face away and walk
@@ -116,6 +130,46 @@ JOBS = {
                               route=[('go', -13.0, -1606.0, 1.0), ('face', -90.0), ('press', 0x4000, 4),
                                      ('idle', 90), ('gountil', -54.0, -1600.0, 0x00810803, 2), ('control',),
                                      ('idle', 4000)]),
+    # lane BOSSES, C11: Roger on the roof 00133E30 / 00134090 (AREA17, card g47, [58], 1000 HP). Far mode (the
+    # player more than 94 from the disc centre (340, 270)): when he stands opposite the player across the centre
+    # (within 45 degrees) and his timer +0x50 runs out, 00134500 picks the next state from the 16-byte table
+    # 0x245190 (state 2, the beam 001348E0, 4 of 16; state 3, 00134DC0, 4 of 16; state 4, 00134FF0, 8 of 16).
+    # Stand still from the card (the arrival scene plays out, ~2900 ticks): the rolls run on their own
+    'b_g47_idle': dict(dir='bosses', card='g47', pad='policy', policy='route', play=9000, kind=0x00133E30,
+                       records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30', drive=True,
+                       route=[('idle', 9000)]),
+    # Near mode (the player within 94 of the centre): with +0x50 out, state 5 (001352E0, the lunge) when the
+    # player is within 50 of him (ctl+0x34) and rand() bit 19 is clear, else state 6. g46's way to the disc: the
+    # intro skipped (START once action 0x41 runs), the ring, two ledge climbs, the north arc, the ramp, the disc
+    'b_g47_disc': dict(dir='bosses', card='g47', pad='policy', policy='route', play=2600, kind=0x00133E30,
+                       watch=(0x00156620,), drive=True,
+                       records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30',
+                       route=[('skip', 60), ('control',)]
+                       + [('walk', x, z, 2.0) for x, z in A17_RING]
+                       + [('walk', 205.8, 393.1, 0.6, 1), ('face', 140.0), ('climb', 140.0),   # g46's rows 954 / 1118
+                          ('walk', 219.8, 396.8, 0.6, 1), ('face', 48.0), ('climb', 48.0)]
+                       + [('walk', 240.0, 412.0, 1.0, 1), ('idle', 10), ('shoot', 25, 600), ('idle', 20),
+                          ('unstick', 259.6, 439.7, 2.0), ('shoot', 23, 600), ('shoot', 22, 600), ('idle', 20)]
+                       + [('walk', x, z, 2.0) for x, z in A17_ARC[1:] + A17_RAMP + A17_RAMP_DISC]
+                       + [('chase', 58, 30.0)]),
+    # lane BOSSES, K21: the Section A boss 0014D260 (card k01_02, [91]): c2_k0102_sectiona's route after a walk to
+    # the `detour` point, whose footsteps (00179B90 draws rand()) move the draw of 0014D5F0's first pick (bit 7:
+    # state 1 or 2) to another value (standing first does not: the boss wakes on the same frame either way);
+    # the player stands beyond 25 units, so state 3 is not picked
+    'b_k0102_state2': dict(dir='bosses', card='k01_02', pad='policy', policy='route', play=2400,
+                           kind=0x0014D260, records=(91,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0,
+                           kinds='14d260', detour=(15.0, -1640.0),
+                           route=[('go', -13.0, -1606.0, 1.0), ('face', -90.0), ('press', 0x4000, 4),
+                                  ('idle', 90), ('gountil', -54.0, -1600.0, 0x00810803, 2), ('control',),
+                                  ('idle', 4000)]),
+    # lane BOSSES, C11: Origin's second form 00151590 / 00151770 (AREA21, card g78: the player on the deck after
+    # phase 1). Its state 1 (00151E50, the turn) starts when 00153180 clamps it at its z bounds (80 / 200; x 85 ..
+    # 105) while it walks; at the turn's end it takes state 2 (00152040) when the player is below y 75 (+0x58 0) and
+    # 100 or more from it, else state 0. The guided run fought it from the Gatling seat (y >= 75): never state 2.
+    # Stand on the deck's south-west corner (about 116 from the north bound)
+    'b_g78_deck': dict(dir='bosses', card='g78', pad='policy', policy='route', play=6000, kind=0x00151590,
+                       records=(), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='151590',
+                       watch=(0x00151590,), route=[('walk', 43.0, 105.0, 2.0), ('idle', 6000)]),
 }
 
 
@@ -284,7 +338,11 @@ class Route:
     planar bearing (degrees, atan2(dx, dz)) until the player's +0xC4 is within 6 degrees, then neutral;
     ('press', buttons, n) n ticks; ('idle', n); ('control',) neutral until the player's +4 is 1 and
     0x70003B8D is 0 again; ('spawn', n) neutral until a record whose behaviour word +0x10 is the job's
-    `kind` exists (a pool scan every 30 ticks; at most n ticks). Logs the player's +4 / +5, the job's
+    `kind` exists (a pool scan every 30 ticks; at most n ticks). Lane BOSSES: ('walk', x, z, tol[, part]) as
+    'go' with a knockback or a scene waited out; ('skip', n) n ticks after the player's action byte is 0x41
+    (a scene), START (the intro skip); ('climb', bearing) Cross until a ledge climb starts, the stick toward
+    the bearing while hanging, until control; ('chase', record, dist) walk toward the record while it is
+    farther than dist (the last step); ('shoot', record, n) the 'kill' aim at one record until it breaks; ('unstick', x, z, tol) as 'walk', the stick released 40 ticks when stuck. Logs the player's +4 / +5, the job's
     records' +0 / +4 / +5 / +6 and the spawned record's index."""
 
     def __init__(self, spec):
@@ -306,7 +364,12 @@ class Route:
             self.last['p'] = (ph[4], ph[5])
             self.events.append((k, 'p', ph[4], ph[5], round(px, 1), round(py, 1), round(pz, 1)))
             print(f'  frame {k}: player +4 {ph[4]} +5 {ph[5]} at ({px:.1f}, {py:.1f}, {pz:.1f})', flush=True)
-        for i in tuple(self.spec.get('records', ())) + ((self.found,) if self.found is not None else ()):
+        if self.spec.get('watch') and k % 300 == 0:     # lane BOSSES: log records of these behaviours too
+            raw = s.read(POOL, 0x100 * REC)
+            self.watched = [j for j in range(0x100) if raw[j * REC] and
+                            struct.unpack_from('<I', raw, j * REC + 0x10)[0] in self.spec['watch']]
+        for i in tuple(self.spec.get('records', ())) + ((self.found,) if self.found is not None else ()) + \
+                tuple(getattr(self, 'watched', ())):
             h = s.read(POOL + i * REC, 8)
             key = (h[0], h[4], h[5], h[6])
             if self.last.get(i) != key:
@@ -328,6 +391,80 @@ class Route:
                     m = max(0.35, d / 4.0)
                     lx, ly = round(128 + (lx - 128) * m), round(128 + (ly - 128) * m)
                 return (0, lx, ly)
+            if st[0] == 'walk':          # lane BOSSES: as 'go', a knockback or a scene waited out (a17_walk)
+                if math.hypot(st[1] - px, st[2] - pz) <= st[3]:
+                    self.i += 1
+                    continue
+                if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0 or s.read(M1F0, 4)[0] in (0x3E, 0x41):
+                    return (0, 128, 128)
+                lx, ly = stick_toward(s, math.degrees(math.atan2(st[1] - px, st[2] - pz)))
+                d = math.hypot(st[1] - px, st[2] - pz)
+                if d < 4.0 and len(st) > 4:      # an optional part stick near the point (a narrow floor)
+                    m = max(0.35, d / 4.0)
+                    lx, ly = round(128 + (lx - 128) * m), round(128 + (ly - 128) * m)
+                return (0, lx, ly)
+            if st[0] == 'unstick':       # lane BOSSES: ('unstick', x, z, tol): 'walk', but when the player has not
+                if math.hypot(st[1] - px, st[2] - pz) <= st[3]:   # moved 0.05 in 15 ticks, the stick is released
+                    self.i, self.hold = self.i + 1, 0             # 40 ticks (g46 rows 1513 .. 1548: an edge of the
+                    continue                                      # arc stops a walk; released, he slides back)
+                if getattr(self, 'hold', 0):
+                    self.hold -= 1
+                    return (0, 128, 128)
+                if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0 or s.read(M1F0, 4)[0] in (0x3E, 0x41):
+                    self.trail = []
+                    return (0, 128, 128)
+                self.trail = (getattr(self, 'trail', []) + [(px, pz)])[-16:]
+                if len(self.trail) == 16 and math.hypot(px - self.trail[0][0], pz - self.trail[0][1]) < 0.05:
+                    self.hold, self.trail = 40, []
+                    self.events.append((k, 'unstick', round(px, 2), round(pz, 2)))
+                    print(f'  frame {k}: stuck at ({px:.2f}, {pz:.2f}): the stick released', flush=True)
+                    return (0, 128, 128)
+                return (0,) + stick_toward(s, math.degrees(math.atan2(st[1] - px, st[2] - pz)))
+            if st[0] == 'shoot':         # lane BOSSES: ('shoot', record, n): flyer_capture's 'kill' aim at one
+                a = POOL + st[1] * REC   # record until it is broken or freed (+0 0 or +4 != 1), at most n ticks
+                h = s.read(a, 8)
+                self.n += 1
+                if not h[0] or h[4] != 1 or self.n > st[2]:
+                    self.events.append((k, 'shot', st[1], h[0], h[4], self.n))
+                    print(f'  frame {k}: shoot [{st[1]}] ends: +0 {h[0]} +4 {h[4]} after {self.n}', flush=True)
+                    self.i, self.n, self.aim = self.i + 1, 0, None
+                    return (0, 128, 128)
+                if getattr(self, 'aim', None) is None:
+                    self.aim = fl.Dodge(dict(policy='kill', records=(st[1],), wait=0))
+                return self.aim.row(s, k)
+            if st[0] == 'skip':          # lane BOSSES: ('skip', wait): when the player's action is 0x41 (a scene),
+                a = s.read(M1F0, 4)[0]  # `wait` ticks, then START twice (g46_skip's intro skip)
+                if self.n == 0 and a != 0x41:
+                    return (0, 128, 128)
+                self.n += 1
+                if self.n > st[1] + 2:
+                    self.i, self.n = self.i + 1, 0
+                    self.events.append((k, 'skip'))
+                    continue
+                return (0x0008 if self.n > st[1] else 0, 128, 128)
+            if st[0] == 'climb':         # lane BOSSES: ('climb', yaw): Cross until the ledge climb (+1F0 8 / 0x10)
+                a = s.read(M1F0, 4)[0]  # starts, the stick forward while hanging (0x10), until control (l19_climb)
+                self.n += 1
+                if a in (8, 0x10, 0x11):
+                    self.started = True
+                if getattr(self, 'started', False):
+                    if a not in (8, 0x10, 0x11) and ph[4] == 1:
+                        self.i, self.n, self.started = self.i + 1, 0, False
+                        self.events.append((k, 'climbed', round(py, 1)))
+                        print(f'  frame {k}: climbed to y {py:.1f}', flush=True)
+                        continue
+                    if a == 0x10:
+                        return (0,) + stick_toward(s, st[1])
+                    return (0, 128, 128)
+                if self.n > 200:
+                    raise RuntimeError(f'no ledge climb at ({px:.1f}, {py:.1f}, {pz:.1f})')
+                return (0x4000 if self.n % 40 in (4, 5) else 0, 128, 128)
+            if st[0] == 'chase':         # lane BOSSES: ('chase', record, dist): walk toward the record while it
+                a = POOL + st[1] * REC   # is farther than dist, else stand; the last step (never ends)
+                x, _, z = f3(s, a + 0xB0)
+                if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0 or math.hypot(x - px, z - pz) <= st[2]:
+                    return (0, 128, 128)
+                return (0,) + stick_toward(s, math.degrees(math.atan2(x - px, z - pz)))
             if st[0] == 'gountil':       # ('gountil', x, z, byte address, value): walk until the byte is value
                 if s.read(st[3] & ~3, 4)[st[3] & 3] == st[4]:
                     self.events.append((k, 'byte', hex(st[3]), st[4]))
@@ -376,11 +513,16 @@ def run(job):
     spec = dict(JOBS[job])
     if os.environ.get('CREATURES_PLAY'):
         spec['play'] = int(os.environ['CREATURES_PLAY'])
+    if spec.get('detour') is not None:   # lane BOSSES: CREATURES_DETOUR=x,z (scouting) / the job's `detour`:
+        if os.environ.get('CREATURES_DETOUR'):   # walk there first (its footsteps draw rand(): 00179B90)
+            spec['detour'] = tuple(float(v) for v in os.environ['CREATURES_DETOUR'].split(','))
+        if spec['detour']:
+            spec['route'] = [('go', spec['detour'][0], spec['detour'][1], 1.5)] + list(spec['route'])
     for key in ('near', 'far', 'range', 'burst', 'creep', 'front', 'side', 'stop'):             # scouting overrides
         if os.environ.get('CREATURES_' + key.upper()):
             spec[key] = float(os.environ['CREATURES_' + key.upper()])
     scout = os.environ.get('CREATURES_SCOUT')
-    out = Path(scout) / job if scout else (OUT2 if spec.get('dir') == 'creatures2' else OUT) / job
+    out = Path(scout) / job if scout else OUTS[spec.get('dir', 'creatures')] / job
     if out.exists():
         sys.exit(f'{out} exists (a capture is never overwritten)')
     out.mkdir(parents=True)
@@ -403,6 +545,9 @@ def run(job):
             r = fa2.Run(s, out)
             try:
                 r.boot_load()
+                if os.environ.get('CREATURES_RANDLOG'):   # scouting: every rand() call (00122BB8) from control
+                    c.call('probe_add', pc=0x00122BB8, action='log', path='randlog.bin')
+                    r.note(f"rand log from tick {c.call('state').get('tick')}")
                 r.note('closed-loop pad from control')
                 shift = fa2.LATENCY - 1 - spec.get('delay', 0)
                 for k in range(spec['play'] + shift):
@@ -420,12 +565,16 @@ def run(job):
                 meta['error'] = f'{type(e).__name__}: {e}'
                 print('  ERROR', meta['error'], flush=True)
             meta['steps'], meta['log'], meta['events'] = r.n, r.log, policy.events
+            if os.environ.get('CREATURES_RANDLOG'):
+                c.call('probe_remove', all=True)
             for t in ('fa', 'cr'):
                 c.call('table_remove', name=t)
             rop.disarm(c, s.root, out)
             for t in ('fa', 'cr'):
                 for ext in ('.tbl', '.tbl.json'):
                     shutil.copyfile(s.root / f'{t}{ext}', out / f'{t}{ext}')
+            if (s.root / 'randlog.bin').exists():
+                shutil.copyfile(s.root / 'randlog.bin', out / 'randlog.bin')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(scratch, ignore_errors=True)
