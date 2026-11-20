@@ -6,6 +6,7 @@
 #include "game/em_equipment_live.h"
 
 #include "game/em_aim_fire_runtime.h"
+#include "game/em_camera_live.h"
 
 #include "game/em_area11_boxes.h"
 #include "game/em_area11_roger.h"
@@ -1065,6 +1066,13 @@ static void arsenal_trace_step(void)
     const uint8_t *cb6 = em_scene_progress_at(sc, 0x00810CB6u, 1u);
     fprintf(s_arsenal_trace, ", \"cb6\": %u, \"blasts\": %d", cb6 ? *cb6 : 0xFFu,
             em_scene_bindings_pool_count(0x001E4CE0u));
+    /* Lane AIMVIEW: the pad words D_00810E70 / E74, the player's +0x230 and
+     * +0x236, and the camera block's D_008101E0..E7 (action, state). */
+    const uint8_t *cam = em_camera_live_bytes(0x008101E0u, 8u);
+    fprintf(s_arsenal_trace, ", \"pad\": [%u, %u], \"code\": [%u, %u], \"cam\": \"%02x%02x%02x%02x%02x%02x%02x%02x\"",
+            sc->d810E70, sc->d810E74, (unsigned)em_live_u32(a, 0x230), em_live_u8(a, 0x236),
+            cam ? cam[0] : 0xFFu, cam ? cam[1] : 0xFFu, cam ? cam[2] : 0xFFu, cam ? cam[3] : 0xFFu,
+            cam ? cam[4] : 0xFFu, cam ? cam[5] : 0xFFu, cam ? cam[6] : 0xFFu, cam ? cam[7] : 0xFFu);
     if (em_aim_fire_runtime_missile_view(&m)) {
         uint32_t w[7];
         memcpy(w, m.pos, 12);

@@ -138,7 +138,9 @@ int em_equipment_live_nodes(EmEquipmentLiveNode *out, int max);
  * burst 001E3630); lane MISSILE: D_00810CB6 ("cb6"), the pool count of 001E4CE0 ("blasts",
  * the missile's blast 0x8000006A among them) and, while one lives, the first missile record
  * ("m": em_aim_fire_runtime_missile_view: address, +4, +0x0D, +0x1F0, +0x28, +0x34, +0x20,
- * +0xB0..+0xB8 and +0x70..+0x78 as bit patterns, the record its last 001B41F0 struck).
+ * +0xB0..+0xB8 and +0x70..+0x78 as bit patterns, the record its last 001B41F0 struck); lane
+ * AIMVIEW: the pad words D_00810E70 / E74 ("pad"), the player's +0x230 and +0x236 ("code") and
+ * the camera block D_008101E0..E7 ("cam": action, state, ...).
  * Chains after any other after-step hook. 0: not set or installed. */
 int em_equipment_live_arsenal_trace_install(void);
 
