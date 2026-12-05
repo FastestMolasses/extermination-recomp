@@ -3337,7 +3337,8 @@ current remaining-work list is `FINISH_LINE.md`. Still true: no reverb or
 core master volumes in the Original output, and no Windows or Linux
 renderer.
 
-- audio output: no SPU2 reverb, Gaussian interpolation or master volumes;
+- audio output (on the roadmap since 2026-12-05: `FINISH_LINE.md` section 33, row S01):
+  no SPU2 reverb, Gaussian interpolation or master volumes;
   sounds are not compared in the smoke;
 - visuals: pixels not compared with the reference frames (no harness);
   the GS-exact renderer is queued (the clean-room GS model of `GS_EXACT.md`

@@ -55,6 +55,7 @@ capture to make, section 7) and the port beyond reading its source.
 | Critical | a normal playthrough will very likely hit it: a fail-stop, or core behaviour no recording has proven | 17 (3 of them lane PORT-BUGS) |
 | Likely | a thorough run can hit it; ported but unproven, or a static fail-stop on a less common path | 15 (1 of them lane PORT-BUGS) |
 | Rare | off the normal path, by-design boundaries, or decisions | 13 (R13 added by lane SLOTS) |
+| Sound (added 2026-12-05) | the SPU2 core stage: reverb, effect return, master volumes, core routing; heard in every playthrough | 1 (S01, section 33) |
 
 ## 3. Critical
 
@@ -1653,3 +1654,42 @@ Found by reading, not by a run; none is fixed here. Each is one line; the owning
 - **The EE float model's vectors were recorded on PCSX2 v2.6.3 and never re-recorded on the fork** (EE_FLOAT_MODEL.md section 1; the decomp's `docs/PCSX2_FORK.md` lists them under "Fork runs not made yet").
 - **`tools/reference_mode.parallel_map` defaults to min(8, cores - 2) workers whatever the load.** The decomp's `docs/PIPELINE_PERF.md` section 4 proposed a cap by `os.getloadavg()`; it was not implemented (`EM_TEST_JOBS` is the only control; the sweep sets it to 2).
 - **The slide oracle answers sine, cosine and atan2 with the host libm on both sides** (`tools/test_player_slide_reference.py`: the original's SDK routines are hooked to `sinf` / `cosf` / `atan2f`, and the native side is handed the same functions), the pattern ITEM_SDK_MATH.md and SDK_MATH_ORIGINAL.md replaced elsewhere: that test does not prove the trigonometric values, only the code around them.
+
+## 33. Sound: the SPU2 core stage is back on the roadmap (user, 2026-12-05)
+
+**Row S01, priority Critical (every playthrough hears it).** The Original profile's sound has no
+SPU2 core stage: no reverb, no effect return, no core master volumes, no routing between the two
+cores. The port's sound is exact at the command level (what the game asks the sound hardware to
+do), but the last stage that turns those commands into what the player hears is the port's own
+dry mix, not the original's.
+
+**Why it was missing.** A first core stage was written on 2026-10-20 in the review lane from
+Sony's SPU2 manual and removed the next day, before that lane was merged, under a source rule
+("no leaked/NDA documentation") that an agent had inferred from a project goal. The user was not
+aware of the removal, has withdrawn the rule ("it's ok if it references Sony manuals, that means
+it's basing it off hard facts") and asked for the work to be put back on the roadmap.
+
+**Where the removed work is.** Local branches in this repository, kept so nothing has to be
+rewritten: `archive/codex2-spu2-core-stage` (`2fea21d3`: `em_spu2_output_core` and its unit test,
+the stage bridge's core stage / VMIX router / two-core MMIX chain, `tools/spu2_stage_route.py`,
+the compare tool's cores experiment, the measure tool's `--cores`, the register decodes in
+`tools/spu2_stage_state.py`) and `archive/codex2-spu2-removal` (`d7335c3a`: its diff is the
+removal). `SPU2_OUTPUT.md` "Sources and clean-room boundary" has the detail; its "Integration
+still required on main" list is the rest of the work.
+
+**Steps.**
+1. Restore the archived core-stage code and tools onto main (re-apply the removed parts of
+   `d7335c3a` against today's tree; the lane's other six commits are already on main as the
+   squash `6c045348`). Keep it behind the comparison-only switch until step 4.
+2. Check every decode and the mixer order against Sony's SPU2 manual, citing the sections
+   (MMIX / ATTR bits, AVOL / BVOL, effect area, master volumes, core 0 into core 1 routing).
+3. Reverb: the effect settings the game sets (`tools/export_spu2_effects.py`), the reverb work
+   area and its history, the effect-return volume commands at their sample boundary.
+4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where
+   the tap allows, whole mix otherwise), then wire the core stage into the Original output and
+   drop the dry mix. Re-measure the two result rows that were withdrawn with the code.
+5. Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
+   Original output") and `LAUNCHER_OPTIONS.md` with the evidence.
+
+**Done when** the Original profile's output goes through the core stage, the comparison with the
+original's SPU2 output is recorded with its residual, and the three fidelity entries are updated.

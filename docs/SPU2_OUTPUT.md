@@ -2,6 +2,7 @@
 
 > **What is applied and what is a proposal (status 2026-12-05, checked against the tree).**
 > - **Applied (on main):** the DSP modules `src/game/em_spu2_dsp.*`, `em_spu2_reverb.*`, `em_spu2_effects.*` and `em_spu2_output.*`; the comparison-only switch `EM_SPU2_OUTPUT_TEST=voice` (recorded in STARTUP.md "Developer switches" and LAUNCHER_OPTIONS.md "Not launcher options"); the tests `make test-spu2-output` and `make test-spu2-a2-tools`. None of it changes the Original output: reverb and core master volumes are not enabled.
+> - **Back in scope (user, 2026-12-05): the SPU2 core stage.** The source rule that kept it out is withdrawn (Sony's SDK manuals are permitted sources now); the first version of it, removed on 2026-10-21, is preserved on two local branches. See "Sources" below and `FINISH_LINE.md` section 33.
 > - **Proposal only, NOT applied:** the code patch under "Exact observation patch for main (not applied)" (`em_iop_stream_set_output_observers` and the rest of that diff are not in `src/`), and the six items of "Integration still required".
 > - **Proposal only, superseded:** the documentation diff under "Proposed audit wording" was never applied as written. On 2026-12-05 the statements it targets were corrected in place in other words (FIDELITY_FEATURES.md, FIRST_LEVEL_AUDIT.md 1b item 1, LEVEL_SMOKE.md); do not apply the diff.
 > - **Measured, not certified:** Parts A and A2 measured the port's mixed output against fork recordings of the original (whole mix, alignment uncertainty, no per-voice comparison). Their receipts were removed with the lane's worktree, so the numbers are a record, not re-readable evidence.
@@ -49,25 +50,36 @@ Only public hardware descriptions informed the DSP:
 - [PS2SDK register reference](https://ps2dev.github.io/ps2sdk/spu2regs_8h.html):
   SPU2 register names and offsets, not an emulator implementation.
 
-**Leaked, confidential or NDA material is not a permitted source** (user
-rule): Sony SDK manuals, overviews or headers, including copies posted in
-third-party repositories, must not be read or cited, and nothing may be
-derived from them. Only genuinely public documentation (the three above), the
-decomp's own C, original captures and black-box measurements of the fork
-are permitted.
+**Source rule changed (user, 2026-12-05).** Sony's SDK manuals (the SPU2
+overview and library references among them) are permitted sources of hardware
+facts; cite the manual and section. Until this date a rule of 2026-10-21
+excluded them ("leaked, confidential or NDA material is not a permitted
+source"); that rule was an inference from a project goal the user has since
+dropped, and it is withdrawn. The public sources above, the decomp's own C,
+original captures and measurements on the fork remain sources as before.
 
-An intermediate revision in the review lane (never on main) consulted a
-non-permitted source for the core stage. Everything derived from it was
-removed before the merge (2026-10-20), not re-derived, and is deliberately
-not described here: a core-stage function and its unit test, the stage
-bridge's core and routing stages, a routing tool and the compare and measure
-tools' core inputs, a synthetic core-chain test, the register decodes in
-`tools/spu2_stage_state.py` (its words are now raw, by PS2SDK name, schema
-`spu2-normalized-initial-state-v2`), and the two stage results that code
-produced. No permitted public source documents the SPU2 core stage, and no
-isolating black-box measurement exists yet (the fork's tap gives only the
-post-master mix), so nothing in this document or in the code describes how
-the cores mix, route or apply their master volumes.
+**What the old rule removed, and where it is.** The review lane's revision of
+2026-10-20 (commit `2fea21d3`, never on main) built a first SPU2 core stage
+from Sony's SPU2 manual: a core-stage function (`em_spu2_output_core`) with
+its unit test, the stage bridge's core stage, VMIX router and two-core MMIX
+chain, `tools/spu2_stage_route.py`, the compare tool's "cores" experiment and
+the measure tool's `--cores` input, a synthetic core-chain test, and the
+MMIX / ATTR / AVOL / BVOL / effect-area decodes in `tools/spu2_stage_state.py`
+(its words are raw, by PS2SDK name, since then; schema
+`spu2-normalized-initial-state-v2`), plus two stage results that code
+produced. Commit `d7335c3a` (2026-10-21) removed all of it before the lane was
+squash-merged, so main has never had it. Both commits are kept on local
+branches so the work can be restored instead of rewritten:
+`archive/codex2-spu2-core-stage` (`2fea21d3`, with the code) and
+`archive/codex2-spu2-removal` (`d7335c3a`; `git show archive/codex2-spu2-removal`
+is exactly what was taken out, about 660 lines, most of it comparison tooling
+and tests around a small core function). It was comparison tooling: none of
+it was ever in the port's live sound path.
+
+**State of the output today.** Main has no core stage, so the Original
+profile plays without SPU2 reverb, effect return, core master volumes and
+core routing. That is an audible gap against the original, and closing it is
+on the roadmap (`FINISH_LINE.md` section 33).
 
 What remains uses only the public sources: the voice stages (Gaussian, ADSR,
 voice volume, from PSX-SPX), the per-core dry/wet voice sums (24 voices per
@@ -75,9 +87,9 @@ core from the PS2SDK register layout; EON from PSX-SPX's reverb mode), the
 reverb equations with a reverb-buffer write enable (PSX-SPX's SPUCNT bit 7, the PS1 reverb master
 enable; nothing here maps it to an SPU2 register) and the signed effect-return (EVOL)
 output gain, and register names/offsets from PS2SDK. The PS1-to-SPU2 correspondence of the PSX-SPX parts is unmeasured
-(below). The core stage, master volumes and core routing need a permitted
-source, normally a black-box measurement against the fork's SPU2 tap, before
-any of them is implemented again.
+(below). The core stage, master volumes and core routing are to be restored
+from the archived revision and checked against Sony's SPU2 manual and against
+the fork's SPU2 tap (`FINISH_LINE.md` section 33).
 
 No PCSX2, ARMSX2 or `pcsx2-fork` implementation source was opened. The fork is
 used through the permitted decomp session/video-comparison interfaces as a
@@ -108,7 +120,7 @@ establish any of those as fork-exact.
 
 `em_spu2_output.{c,h}` separates the 48 voices into two cores' dry and wet buses.
 It has no core stage: effect return, core clipping, master volumes and routing
-between the cores are not implemented (see the clean-room boundary above).
+between the cores are not implemented yet (see "Sources" above; `FINISH_LINE.md` section 33).
 Noise is refused by the experimental path (no tone in the game's banks sets it: FINISH_LINE.md section 24, R04). Samples still come from the existing registry,
 including its predecoded repeat body; repeated ADPCM history is not newly
 proved here.
@@ -431,10 +443,10 @@ each DSP primitive independently of those inputs.
 The Gaussian change reduces RMS modestly; ADSR and gains explain very little
 of this prefix's residual error. Two further rows, "core routing and restored
 master volumes" and "game effect settings, conditional zero-history reverb",
-and the matching window columns are **withdrawn**: the code that produced
-them was built from the non-permitted source and has been removed (clean-room
-boundary above). Their receipts under ignored `build/spu2-a2/offline/` are
-not evidence and are not cited. Core-0 PMON/NON fields not written by the
+and the matching window columns were **withdrawn** on 2026-10-21 with the code that
+produced them (see "Sources" above; that code is on `archive/codex2-spu2-core-stage`).
+Their receipts under ignored `build/spu2-a2/offline/` went with the lane's worktree, so
+the rows have to be measured again when the core stage is restored. Core-0 PMON/NON fields not written by the
 initialization oracle also remain unknown; the experiment retains the
 captured native nonmodulated sources.
 
@@ -476,7 +488,7 @@ the additional request-to-hardware latency still need direct evidence.
 | Gaussian | Independent decoder history across every consumed source sample, loop and DMA boundary; establish startup phase against original output. |
 | ADSR | An independent voice lifetime and original applied key timing; reconcile ENVX feedback with unchanged driver assertions. |
 | Voice gain | Apply signed fixed/sweep controls at their sample boundary, preserving integer rounding. |
-| Core/master | Not modelled. First establish the mixer order, MMIX/ATTR meaning, master stage and any routing between the cores from a permitted source (black-box measurement against the fork's SPU2 tap or the original code); then retain initialization, movie mute/restore and runtime controls. |
+| Core/master | Not on main (roadmap: `FINISH_LINE.md` section 33). Restore the archived core stage (`archive/codex2-spu2-core-stage`), check the mixer order, MMIX/ATTR meaning, master stage and core routing against Sony's SPU2 manual (a permitted source since 2026-12-05) and against the fork's SPU2 tap; then retain initialization, movie mute/restore and runtime controls. |
 | Reverb | Needs the core stage above. Establish RAM/cursor/FIR history and effect changes; measure SPU2 filter phase and clipping before replacing the current dry output. |
 
 ### Reproduction and unchanged native gates
@@ -580,11 +592,11 @@ applied yet:
    feedback differences against unchanged sound assertions before replacing
    the legacy ENVX owner. The offline ADSR experiments retain native source
    histories and lifetimes; they do not validate new lifetime/feedback logic.
-5. Establish the core stage from a permitted source before implementing it:
-   the mixer order, the MMIX/ATTR bit meanings, the master stage and any
-   routing between the cores, by black-box measurement against the fork's
-   SPU2 tap (or the original code). Leaked or NDA SDK material may not be
-   used. Then apply it from the measured register state and re-run the
+5. Restore the core stage (`archive/codex2-spu2-core-stage`; `FINISH_LINE.md`
+   section 33): the mixer order, the MMIX/ATTR bit meanings, the master stage
+   and any routing between the cores, from Sony's SPU2 manual (permitted since
+   2026-12-05; cite the section) and checked against the fork's SPU2 tap.
+   Then apply it from the measured register state and re-run the
    comparison on the whole route, including independently isolated sounds
    and effect tails.
 6. If ordinary input replay is to support comparison-only drive replay, add

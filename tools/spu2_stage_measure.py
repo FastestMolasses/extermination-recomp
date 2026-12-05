@@ -7,7 +7,7 @@ the clock-origin receipt. Baseline reconstruction is checked against the actual
 native WAV before interpreting the stage differences. Errors are diagnostics;
 alignment uncertainty and missing original per-voice isolation prohibit PASS.
 Voice stages only: there is no core routing, master or core effect stage
-(docs/SPU2_OUTPUT.md "Sources and clean-room boundary").
+(docs/SPU2_OUTPUT.md "Sources and clean-room boundary": removed 2026-10-21, to be restored, FINISH_LINE.md section 33).
 """
 from __future__ import annotations
 

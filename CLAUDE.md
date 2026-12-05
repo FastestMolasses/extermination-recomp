@@ -90,8 +90,12 @@ built from one codebase (full rules: `docs/PORT_PROFILES.md`).
 - **Stay isolated from the user's other code/repos** (esp. the separate
   commercial game). The only permitted cross-repo relationship is the sibling
   `Extermination/` decomp.
-- The north-star is a scrupulously clean, original codebase strong enough to
-  someday pitch Sony a remake. Keep it that way.
+- **Sources (user, 2026-12-05).** Sony's SDK manuals (GS, VU, SPU2, library
+  references) are permitted sources of hardware and library facts: "it's ok if it
+  references Sony manuals, that means it's basing it off hard facts". Cite the
+  manual and section a table or rule comes from. The earlier "no leaked/NDA
+  documentation" rule is withdrawn. Unchanged: no code copied from emulators, and
+  nothing disc-derived committed.
 - Never edit or commit the user's own uncommitted files (currently `README.md`
   edits and `tests/run_suite.sh`).
 

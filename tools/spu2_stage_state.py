@@ -6,7 +6,7 @@ original-instruction oracle are used. No guessed reset constants or emulator
 implementation is involved. Words are recorded raw, by register name and
 offset only: no permitted public source documents the bit layout of MMIX or
 ATTR, the meaning of the external-input volumes or the mixer order, so none of
-them is decoded here (docs/SPU2_OUTPUT.md "Sources and clean-room boundary").
+them is decoded here (docs/SPU2_OUTPUT.md "Sources and clean-room boundary": removed 2026-10-21, to be restored, FINISH_LINE.md section 33).
 The asymmetric set-switch probe establishes mask halfword ordering using the
 user's resident original LIBSD; raw register values remain private files.
 """
