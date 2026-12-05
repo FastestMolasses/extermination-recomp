@@ -371,6 +371,44 @@ player pressed New Game on: both outcomes are original.
   port's relation is the other one than the canonical recording's, because
   the port's loads run at host speed (the code's rule applied to each run).
 
+**Movies framed as the original's display shows them**
+
+The movies fill the screen as they do on the PS2: the original shows the
+central 512 x 384 of each 640 x 480 picture, one field half at a time,
+stretched to the 448 display lines, so the picture is about 1.25 times the
+size of a plain fit and its outer edges are off screen. Before 2026-12-05
+the port fitted the whole picture to the display (smaller, with wider
+black bands), which the run video's opening showed against the original.
+
+- How: `em_frontend.c` `draw_movie` builds the field the display shows from
+  the decoded picture (field h: the picture's lines of parity h, columns
+  64..575 one to one, half lines 24..216 stretched over 224 rows with
+  bilinear weights, the field-0 half one row lower) and draws each field
+  row over its two display lines (the movie's draw offset is 0: the whole
+  line). All the movies are 640 x 480 and go through the one driver
+  (00203350 -> 00205050, 00205240), so all are framed so.
+- Evidence: measured on the PCSX2 fork's capture of the New Game movie
+  (decomp `build/youtube_video/native/g01_title_newgame`) against the
+  decoded pictures (GS_EXACT.md section 11, "The movie picture inside the
+  field"), and the port's re-recorded take against that capture at the
+  movie's own frame offset (24 vsyncs; every other offset from 21 to 27
+  scores worse): over port frames 1000..2999 and 7000..8999 the mean absolute
+  difference per channel has median 1.58 and 1.30 levels (36.1 before the
+  fix), pixels off by more than 8 levels median 4.3 % and 3.2 % (59.2 %
+  before); the take's frames outside the movies are unchanged, byte for
+  byte.
+- Status: **PARTIAL**. The field's drawing (00205240) is an asm body, read
+  only through the capture; it reads the SCREEN ADJUST offsets
+  0x70003B94 / 0x70003B96, which no capture has varied, so a moved screen
+  is not covered. The pictures are the platform decoder's, not the IPU's,
+  so the pixels still differ by its rounding. In the take the capture's
+  movie starts 24 vsyncs after the port's (the emulated disc set-up before
+  the gate, above, is not reproduced). The sound is the same PCM
+  (correlation 1.0), but measured against the capture it lags the picture
+  by about 9.4 vsyncs in the movie and 4.1 in play after it; whether that
+  is the fork's audio tap or the movie's IOP stream start (not translated)
+  is open (decomp FULL_RUN_PLAN.md 8.9 "The movies' framing").
+
 **The game's own random-number generator, bit-exact**
 
 Random effects such as flickering lights, snow puffs and sprite variations

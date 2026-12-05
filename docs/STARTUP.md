@@ -518,7 +518,7 @@ recording-derived and stay in the ignored `build/`.
   `EM_LEVEL_SMOKE_HUB_CAPTURE`, `EM_LEVEL_SMOKE_MESSAGE_CAPTURE`,
   `EM_LEVEL_SMOKE_PAGES_CAPTURE`, `EM_LEVEL_SMOKE_PAGES_DEBUG`,
   `EM_LEVEL_SMOKE_PAGE_CAPTURE`, `EM_LEVEL_SMOKE_PHASE_CAPTURE`,
-  `EM_REPLAY_AUDIO`, `EM_REPLAY_CAPTURE`, `EM_REPLAY_CAPTURE_EVERY`,
+  `EM_REPLAY_AUDIO`, `EM_REPLAY_CAPTURE`, `EM_REPLAY_CAPTURE_EVERY`, `EM_REPLAY_CAPTURE_ALL`,
   `EM_REPLAY_MAX_OVERRUN`, `EM_AUDIO_FILE`; and the cutscene skip
   fixture's `EM_SKIP_SCENE`, `EM_SKIP_DELAY` and `EM_SKIP_RUN`
   (`tools/test_cutscene_skip.py`, docs/AREA_SCRIPT.md "The skip path"): in
@@ -1027,6 +1027,30 @@ the same process with the same state:
 - `tools/watch_takes.py --from <take>` / `--at H:MM:SS` / `--chapters` map a take
   or a chapter time to the pair (see FIDELITY_FEATURES.md "Watching Claude's run").
   Not with `EM_START_AT` (both drive the pacing).
+
+### EM_REPLAY_CAPTURE_ALL=1 and EM_CAPTURE_DISPLAY=1: the run video recorded from the port
+
+Added 2026-12-05 (lane PORT-VIDEO; user: the guided run's video is to be recorded from the
+port, as part of showing the recomp). Recording aids, never profile or launcher options.
+
+- `EM_REPLAY_CAPTURE_ALL=1` (with `EM_INPUT_PLAY` and `EM_REPLAY_CAPTURE`, em_replay.c):
+  one capture per main-loop step of the playback, whatever its phase (title, movie, load,
+  cutscene, play), in step order: every displayed field, where `EM_REPLAY_CAPTURE` alone
+  captures game ticks only (no movie or title steps; `EM_REPLAY_CAPTURE_EVERY` is then
+  ignored). The playback log's `cap` column numbers them. Not during an `EM_FAST_UNTIL`
+  fast phase.
+- `EM_CAPTURE_DISPLAY=1` (em_gfx_metal.m, read at create): the render target is the PS2
+  display itself, 512 x 448, and the game rectangle fills it (non-square pixels; shown at
+  4:3 it is the Original picture). A field frame's f_gsfield then maps each target pixel to
+  one display pixel (the 512x224 field line-doubled at its interlaced height, the same
+  nearest rule as at any window size), and a frame the GPU draws (a movie, the title, a page
+  not yet in the GS model) is drawn into the display's own pixels. A capture is so the
+  Original picture before any scaling to a window. As an `EM_CAPTURE*` name it makes the
+  run headless and drawn, and `EM_START_AT` refuses it.
+- Nothing the game computes changes: the decomp's `tools/youtube_video/port_run.py` plays
+  the guided chain with both switches and `EM_REPLAY_AUDIO`, and its `EM_STATE_TRACE`
+  digests and playback log equal a `watch_takes.py --check` (EM_NO_RENDER) run's of the
+  same ticks (the decomp's FULL_RUN_PLAN 8.9 "The base video from the port" has the numbers).
 
 ### EM_HEADLESS_RASTER=0/1 and headless pacing (EM_UNCAPPED=0/1): faster headless runs
 
