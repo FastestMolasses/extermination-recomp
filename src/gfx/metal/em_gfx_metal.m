@@ -12,10 +12,10 @@
  * autoreleased objects (the drawable, command buffer, render-pass
  * descriptor) are bounded by an NSAutoreleasePool spanning begin/end_frame.
  *
- * Currently clear-and-present only — no custom shaders, so the offline Metal
- * shader toolchain is not required. When the translated PS2 draw pipeline
- * needs shaders they will be compiled at runtime from source via
- * -newLibraryWithSource:options:error: (no offline .metallib step).
+ * No longer clear-and-present only (that was the first shell): this file is
+ * the port's GPU renderer and the presenter of the GS field. The offline Metal
+ * shader toolchain is not required: shaders are compiled at runtime from source
+ * via -newLibraryWithSource:options:error: (no offline .metallib step).
  */
 #include <TargetConditionals.h>
 #import <Metal/Metal.h>

@@ -7,8 +7,8 @@
  * 6.1), which answers its libmc callees through em_memcard_call
  * (docs/SAVE_GAME.md section 5): live in load mode through LOAD GAME's
  * read (00228B60) of the slot into the progress block (one storage since
- * save2 round 2), the done message and the fade; the save mode is not
- * reachable live.
+ * save2 round 2), the done message and the fade; live in save mode from the
+ * save terminals (since 2026-11-01) and the ending's clear save (001AD740).
  *
  * The record is the card screen's, D_00810040 (docs/OPTIONS.md): +3 the
  * writer's state, +4 its step, +5, +0xA the save slot (0..4, the file

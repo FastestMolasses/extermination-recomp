@@ -3242,8 +3242,9 @@ room's spawn); the track and voice indices (00119EA0 and 00117428 pick
 from what the history holds); a sound's end one tick apart when it ends
 unstopped (the IOP driver's tick drifts 13 half-lines a field against the
 frame and the two runs' phases differ: SFX_SEQUENCER.md "Measured";
-counted in the report, one in fence_door); the audible stages (no WAV of
-the original: FIRST_LEVEL_AUDIT.md item 1).
+counted in the report, one in fence_door); the audible stages (not
+compared here; a fork recording of the original was measured once against
+the whole mix, uncertified: SPU2_OUTPUT.md, FIRST_LEVEL_AUDIT.md item 1).
 
 ## What the full route does not yet compare (re-read 2026-10-08, chain step ROUTE)
 

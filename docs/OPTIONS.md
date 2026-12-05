@@ -26,7 +26,7 @@ original's; no instruction of the original is reproduced here.
 | Closing | r == 1: 001AF1C0 (the settings into the progress block, 001AF470), the cue 0xD, 001FAE70(0) | live | test-options-reference; opt_00..08 |
 | The title's LOAD GAME after a death | 001AC070 state 2's 00225A00 and D_00275BE0 = 1, state 5's 00225AC0(0) every tick, its r == 2: 001AF150 and state 4's loaded game | live (section 4.3; the loaded game: SAVE_GAME.md section 6.3); on the boot's title too, on the title's own binding (SAVE_GAME.md section 6.4) | test-title-menu-reference, test-options-reference; dmg_load, dmg_load_game; test-title-load-game |
 | The title's OPTIONS | 001AC070 state 6: 00200A40 every tick (its list 00201290, the row screens 00201720 / 00201C50 / 00201F70 / 00202BA0 / 00202D10 over the seven-row table D_00264EC0, screen module 0x2B at its entry), back to the menu when it returns 1 | live since lane PORT-OPTIONS (2026-11-18; section 4.5); its moving background since lane PORT-TITLE-BG | test-options-reference (group title), test-title-options (the fork capture build/options_ref) |
-| Saving | 00225AC0(1) from 0020CDC0 (request 6) and 001AD740 | unreachable in AREA11 (section 7); live from a save terminal since 2026-11-01 (SAVE_GAME.md section 6.5); 001AD740 not wired | test-options-card-live; the original's own save (SAVE_GAME.md 6.2) |
+| Saving | 00225AC0(1) from 0020CDC0 (request 6) and 001AD740 | unreachable in AREA11 (section 7); live from a save terminal since 2026-11-01 (SAVE_GAME.md section 6.5); 001AD740 (the ending's clear save) live too (`em_scene_bindings.c` `w_00225A00` / `w_00225AC0`; SAVE_GAME.md's table; this said "not wired" until 2026-12-05) | test-options-card-live; the original's own save (SAVE_GAME.md 6.2) |
 
 ## 2. Opening and closing
 

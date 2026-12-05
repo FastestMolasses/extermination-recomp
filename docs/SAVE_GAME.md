@@ -505,8 +505,10 @@ bytes, the vitals and C61 / C62 / CB4 (per call or the frame's pointers, the
 same storage in the game) and views the rest of the block; the options
 binding views the whole block.
 
-The save mode is reached from the save terminal's Yes (section 6.5);
-001AD740 (AREA21's end-of-game save) is not wired. 002267A0 is dispatched and
+The save mode is reached from the save terminal's Yes (section 6.5) and,
+since the ending was ported, from 001AD740 (AREA21's end-of-game save:
+`em_scene_bindings.c` `w_00225A00` / `w_00225AC0`, the table at the top;
+this said "not wired" until 2026-12-05). 002267A0 is dispatched and
 runs only on the fresh card: the host card always reports a PS2 card, and
 em_memcard faults on a missing one.
 
@@ -1061,7 +1063,8 @@ area01-revisit is placed at its load pose, then faults at 00823CD0, both
 areas still being finished on port main): a side run of LOAD GAME from
 the options (0022A650's r == 2 is bound since 2026-10-28, never run end to
 end); the save mode's other caller 001AD740 (AREA21's end-of-game save, with
-00225D20 state 0's prompt); a save made over a card that already holds one,
+00225D20 state 0's prompt; done since this list was written: live, the table
+at the top, "The ending's clear save"); a save made over a card that already holds one,
 and a load of it, in the fork, against em_memcard's GetDir answers (section 5);
 the takes recorded on formatted cards (their start.json has a "card" key), which
 tools/compare_card_image.py compares with the port's card when they end.

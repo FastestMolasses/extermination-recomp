@@ -5,13 +5,13 @@
  * that frame, and when it is unplugged the keyboard takes over again with no
  * state carried across.
  *
- * Why it matters beyond convenience — three decoded engine behaviours are
- * unusable without a pad:
+ * Why it matters beyond convenience — these engine behaviours need a pad
+ * (the middle one is an old claim that nothing establishes):
  *   * force feedback (func_001B1E20, byte-matched: a 4-byte-stride effect
  *     table into {big motor, small motor, default duration}, negative
  *     duration = stop),
- *   * pressure-sensitive buttons (the DualShock 2 reports 8 bits per button;
- *     the engine reads them for the aim-stance bands),
+ *   * pressure-sensitive buttons: UNVERIFIED. No backend reads pressure, and
+ *     the captured pad mode is 0x73, which has no pressure bytes (em_input.h),
  *   * the analog gait rings (raw 48 / 88 / 122 of 127 — em_input.h "GAIT HOLD
  *     TIERS"), which a keyboard can only approximate with three fixed steps.
  *
@@ -41,7 +41,13 @@ int  em_gamepad_present(void);
  * (em_pad_actuator), whose duration is the game's own countdown 001B5B70.
  *
  * Safe to call with no pad attached; the request is recorded either way so
- * callers never have to branch on presence. */
+ * callers never have to branch on presence.
+ *
+ * UNVERIFIED (2026-12-05): the names `big` / `small` may be swapped.
+ * em_pad_actuator passes the actuator write's on/off byte as `big` and its
+ * 0..255 level byte as `small`; on a DualShock 2 with the usual actuator
+ * alignment the on/off motor is the small one and the level drives the large
+ * one. The game's alignment call was not read, so nothing is renamed. */
 void em_gamepad_rumble(float big, float small, int frames);
 
 /* Read back the current rumble request — what the game last asked for, not

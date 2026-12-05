@@ -1,5 +1,10 @@
 # An exact GS model on the GPU (L2): design
 
+> **Which part is which (banner added 2026-12-05).**
+> - **Sections 1-17 and the "Review notes" are the 2026-10-17 design and its review**, kept as written. They describe an architecture that was not built.
+> - **Section 18 is what was built** (the 2026-11-19 demo, `EM_GS_GPU=1`, off by default). It did not follow the design: the CPU does the parse and all per-primitive and per-row setup and the GPU every pixel; there is no threadgroup cooperation; triangle STQ is the exact emulation (FX-E), not FX-C; frames are split into dispatches instead of the suffix rule; the CPU model still draws the spans the kernel does not take (section 18.2).
+> - **The design's estimates are withdrawn or overtaken; do not quote them.** The D3D12 / Vulkan "3-6 weeks per API" was withdrawn by the review (section 11; review note 15). The "about 1-4 ms" GPU time for an AREA11 frame (section 12) was overtaken by the demo's measurement, 7.5 to 8.8 ms of GPU busy time a frame (section 18.4). The staged plan's effort figures (section 13; review note 15) were made for the design's architecture, not the demo's. Energy is still not measured, so the energy gate is open.
+
 Design, 2026-10-17 (research pass and adversarial review; port HEAD 17c5bf9).
 Status (2026-11-19): **a working demo exists** (section 18): whole frames
 drawn by a Metal compute kernel come out byte-identical to the CPU model on
@@ -19,6 +24,8 @@ Paths are relative to the port repository. `file:line` points at HEAD 17c5bf9.
 ---
 
 ## 1. Goal and principle
+
+> Sections 1-17 are the 2026-10-17 design, not what was built: section 18 is the demo that exists, and it differs from this design (section 18.2). The estimates in sections 11, 12 and 13 are withdrawn or overtaken by section 18.4's measurements (the banner at the top).
 
 **Goal.** Run the Original profile's GS model as GPU compute and keep the output
 **bit-exact with the CPU GS model**: every byte of the 4 MiB local memory after
@@ -191,7 +198,10 @@ Every measurement below was made on this M1 Pro, headless.
 ### 4.1 The CPU model is mostly integer; the float steps are few and known
 
 PERFORMANCE.md:264 says the pixel pipeline is integer arithmetic. That is close
-but not true, and the doc should be corrected.
+but not true, and the doc should be corrected. (Done in the same commit as
+this design, 2f9cf6cc: PERFORMANCE.md "L2" now says the pipeline is mostly
+integer and names the binary64 steps, the triangle STQ chain and the
+triangle Z step.)
 
 **Integer steps.** These are exact on any GPU with 32- and 64-bit integers:
 - coverage and edges (int64, em_gs_raster.c:2341-2355, 2421-2445);
@@ -1322,7 +1332,8 @@ today, and the measurements are recorded in PERFORMANCE.md.
   a few ms, the early parse's share of the parse will shrink. Whether the
   parse then moves onto the critical path of the tick is measured in stage 2.
 - **Doc fix pending approval:** PERFORMANCE.md:264 ("integer arithmetic") should
-  name the float steps (section 4.1).
+  name the float steps (section 4.1). Done (2f9cf6cc): PERFORMANCE.md "L2"
+  names them.
 
 ---
 

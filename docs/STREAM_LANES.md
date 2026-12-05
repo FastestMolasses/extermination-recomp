@@ -263,6 +263,16 @@ Moving a native store past a worker call is not observable, because workers do n
 
 ## Boundaries (stated, not modelled)
 
+> Reconciled 2026-12-05 with IOP_STREAM.md and the code. These are the boundaries of the lanes module
+> (`em_stream_lanes_original`), written before the IOP stream backend existed. Three things this section calls
+> unread or untranslated are translated since then in `src/game/em_iop_stream.{h,c}` (IOP_STREAM.md "What was
+> read", "EE side (translated)"): the IOP driver's stream part, including the status word behind `D_00281880` /
+> 0011A730 (the driver's `+0x28`); the voice allocator 0011A2B0 (`em_iop_stream_0011A2B0`); and
+> `sub_O_STREAM_MUSIC_DAT_1` (`em_iop_stream_sub_O_STREAM_MUSIC_DAT_1`, run at boot by `em_stream_live`). They are
+> still outside the lanes module, which reaches them as workers. Not translated in either doc: the disc drive
+> behind 00113280 / 00112610 / 00112D18 / 00113478 (a stated model, IOP_STREAM.md "Stated models") and the SPU's
+> sound output.
+
 - **IOP/SPU.** Commands go into 001157F0's queue. The draining of that queue, what the IOP driver does with
   0x16/0x40/0x42/0x43, the SPU voices and the sound output are all outside this module. `D_00281880` (0011A730) is
   written by the IOP status path, which was not read.

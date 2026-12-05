@@ -75,9 +75,10 @@ it through `em_module_loader_failed` and never substitutes a result.
   slot 1 → 2 in the same pass as the request, and slot 2 runs after slot 0.
 - Does nothing while D_00282157 != 0.
 - +8 == 0 runs the bank streamer 001FF830.
-- +8 == 1 runs 001FFCD0 (the area streamer, section 1.9: translated, not
-  bound in the live loader, so it faults there) and +8 == 2 runs 00200360
-  (untranslated: it faults). After 001FFCD0 reports 0x63, 001FEF70 picks
+- +8 == 1 runs 001FFCD0 (the area streamer, section 1.9: translated, and
+  bound in the live loader since chain step H7, `w_001FFCD0` in
+  `em_module_loader.c`; this line said "not bound ... it faults" until
+  2026-12-05) and +8 == 2 runs 00200360 (untranslated: it faults). After 001FFCD0 reports 0x63, 001FEF70 picks
   the inventory's bank module 0x32..0x35 over D_00810CA4 / D_00810CA6 and
   restarts the record on it (+8..+0xC cleared); every AREA11 capture holds
   CA4 = 0xFF, CA6 = 0, so the first level never chains.
@@ -258,7 +259,10 @@ area files of D_0028A3C0 (file 0x10 + area in the table).
 The loader reads cursors that earlier loads left behind: D_0028A5A0,
 D_0028A738, D_0028A73C, D_0028A744 and D_0028A748. The earlier loads are
 the boot loader 001FF1E0, the New Game module-3 load and the area streamer
-001FFCD0, and the port runs none of them through this loader. Every bank
+001FFCD0. When this section was written the port ran none of them through
+this loader; since chain step H7 the module-3 load and the area streamer
+run through it, and only the boot loader's D_0028A738 is not recomputed
+(the end of this section; section 5). Every bank
 load writes D_00275C70 and D_00275C74 before it reads them.
 
 For module 0x21 (kind 1, the default case of 001FF830 state 0) the only
@@ -679,7 +683,9 @@ first dispatch, the sound-bank step's and the later ones included (since
 before; the old 8-call script is refuted by the capture: the state
 (2, 1, 4, 2, 2) on frame 31 against the capture's 32). A pinned case
 with D_00810CA6 = 1 checks the 001FEF70 chaining. The run takes about 8 s
-in all.
+in all. (Unresolved 2026-12-05: section 6 says ~2.2 s for the quick run and
+~7 s for the full one; the three figures were taken at different dates, and
+the quick run took 21 s in the 2026-12-05 sweep on a loaded host.)
 
 **I. The page modules (chain step PAGELOADS).** `check_page_modules`:
 for each of the 13 page modules (0x21 included), a whole load over route
@@ -862,20 +868,26 @@ contain the load, with these names:
   Only the New Game's reads of module 3 and AREA11 and module 0x21's are
   measured; any other read is answered at host speed and counted.
 - **The area load after New Game.** Area changes (the level exit, the
-  area-change test's reload) run the same loader. Only AREA11 is exported:
-  another area's reads fault (fail-stop). A reload of AREA11 frees the
+  area-change test's reload) run the same loader. Corrected 2026-12-05:
+  this said "Only AREA11 is exported". The exporter's `DEFAULT_AREAS`
+  (`tools/export_module_loader.py`) now lists 35 (area, room) pairs across
+  the whole game; the reads of an area and room outside that list fault
+  (fail-stop). A reload of AREA11 frees the
   bank's handle through 001195A8, which reads the SFX driver's published
   voice records.
 - **Other untranslated loader paths**, each a fault if reached (none is on
   the first-level route): 00200360, the bank-set streamer (+8 = 2);
   001FF1E0 / 00200700, the boot-time synchronous loader. The kind-3
   modules 0x32..0x35 reach 001FB370 through 001FF830 state 6, which is now
-  bound too, but none is exported (their reads fault).
+  bound too. Corrected 2026-12-05: this said "none is exported"; the
+  exporter's `ATTACHMENT_MODULES` now holds 0x32..0x35.
 - **The cursor seeds are exported** (section 1.8). The New Game's loads
   now recompute every one but D_0028A738 (the boot loader 001FF1E0's,
   which the port does not run); the exporter computes them from the disc
   with the loads' rules (`disc_seeds`, DISC_TEXTURES.md 9.1), equal to the
-  values every first-level capture shows. They hold for AREA11 only.
+  values every first-level capture shows. They hold for AREA11 only
+  (Unresolved 2026-12-05: written when only AREA11 was exported; whether
+  the later areas' loads depend on these seeds was not re-checked here).
 - **00200970** is translated and verified but has no consumer (001CCB10 is
   untranslated). 00200890 runs live in the area load (state 7) and, since
   lane g1 (2026-10-28), during play for the player closure's 0015C1F0
@@ -915,7 +927,9 @@ contain the load, with these names:
 
 ```
 python3 tools/export_module_loader.py                 # assets/module_loader/modules.emml (disc only)
-python3 tools/test_module_loader_reference.py         # ~2.2 s (make test-module-loader-reference)
+# (the checkout's top-level module_loader/, streams/ and levels/ hold only empty directories
+#  named like export files, untracked leftovers that nothing reads; the exports are under assets/)
+python3 tools/test_module_loader_reference.py         # ~2.2 s when written (make test-module-loader-reference); 21 s quick on a loaded host, 2026-12-05; section 3 H says "about 8 s"
 EM_TEST_FULL=1 python3 tools/test_module_loader_reference.py   # ~7 s
 python3 tools/test_status_scene_reference.py          # the area streamer (section 3 F), ~2.5 s
 python3 tools/test_sound_bank_reference.py            # 001FB370's chain (IOP_STREAM.md), ~3 s

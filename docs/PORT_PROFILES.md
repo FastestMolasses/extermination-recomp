@@ -7,7 +7,7 @@ from **one codebase**:
 |---|---|---|
 | Purpose | Faithful to the PS2 game in every way that can be measured | The user's improvements |
 | Game logic | The translated original code | **The same code.** Differences are opt-in switches, listed below |
-| Resolution | The exact framebuffer the GS draws, shown at 4:3. First level (measured 2026-09-26, decomp docs/CAPTURES_C7.md 5/5b): each field is one 512x224 PSMCT32 buffer (two buffers alternate) shown as 448 lines in field mode (SMODE2 FFMD=1, DISPLAY2 512x448, draw offset alternating by half a line with the field). How the Original profile presents the fields without CRT simulation (line-doubling each field vs combining the pair) is an open user decision | Native / higher resolution, any aspect ratio |
+| Resolution | The exact framebuffer the GS draws, shown at 4:3. First level (measured 2026-09-26, decomp docs/CAPTURES_C7.md 5/5b): each field is one 512x224 PSMCT32 buffer (two buffers alternate) shown as 448 lines in field mode (SMODE2 FFMD=1, DISPLAY2 512x448, draw offset alternating by half a line with the field). How the Original profile presents the fields without CRT simulation was decided by the user on 2026-10-09 (choice (a), built): each field line-doubled and placed at its interlaced height, with SCREEN ADJUST moving the picture (`LAUNCHER_OPTIONS.md` "Field presentation"; `GS_EXACT.md` section 11) | Native / higher resolution, any aspect ratio |
 | Scaling | Nearest-neighbour integer or aspect-correct scaling, **no smoothing** | Filtering and AA of the user's choosing |
 | Colours | GS-exact: the same blend, fog, alpha test, dither and clamp arithmetic, so the pixels match | May differ |
 | CRT / scanline simulation | **None** (user: "no simulating CRT") | Not planned |
@@ -86,10 +86,13 @@ from **one codebase**:
    slot-1 REFs and glyph runs drawn in its order); it remains for the
    frames the GPU still draws and is the Enhanced profile's path for these
    effects (the GPU renderer has no field).
-   Only the Metal backend (macOS) presents the field today: on the d3d12
-   and Vulkan backends the Original profile refuses to start, and
-   EM_GPU_RENDERER=1 (the GPU renderer) is needed there (GS_EXACT.md
-   section 9, "Backends").
+   Only the Metal backend (macOS, iOS) presents the field on a screen
+   today: on the d3d12 and Vulkan backends (skeletons) the Original profile
+   refuses to start, and EM_GPU_RENDERER=1 (the GPU renderer) is needed
+   there (GS_EXACT.md section 9, "Backends"). The offscreen backend
+   (`src/gfx/offscreen`, the display-free Linux build, added 2026-10-29,
+   after this was written) accepts the GS frame and draws its fields with
+   the same CPU model, but has no presenter: nothing is shown.
 3. **Profile switch plumbing.** One settings struct with an Original value for
    every switch, chosen at launch. Started 2026-09-27: `src/em_settings.{h,c}`
    (`EmSettings`, `em_settings_original`, `em_settings()`), read from the
@@ -120,5 +123,6 @@ from **one codebase**:
 ## Options and pending decisions
 
 Every option, with its Original value, and every decision the user still has
-to review (for example the presentation of the 512x224 fields) are listed in
+to review (for example the VU1 zero-operand streak choice; the presentation
+of the 512x224 fields was decided on 2026-10-09) are listed in
 `docs/LAUNCHER_OPTIONS.md`, the registry for the future launcher.

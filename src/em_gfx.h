@@ -4,10 +4,10 @@
  * macOS, Direct3D 12 on Windows, Vulkan on Linux). NO third-party libraries.
  * Implementation files live under src/gfx/<api>/.
  *
- * This is intentionally minimal for now — create/destroy + a clear-and-present
- * frame. The real draw API (vertex/index buffers, textures, the translated PS2
- * GS/VU1 draw pipeline) grows on top of this as the game's renderer is
- * reverse-engineered in the decomp repo and reimplemented here.
+ * It began as create/destroy + a clear-and-present frame; it now carries the
+ * whole draw API below (meshes, textures, overlays, fog, rigs and the GS-frame
+ * hooks the CPU GS model draws through). Metal implements all of it; the
+ * offscreen backend draws GS fields only; d3d12 and Vulkan are skeletons.
  */
 #ifndef EM_GFX_H
 #define EM_GFX_H

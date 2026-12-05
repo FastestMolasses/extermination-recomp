@@ -1,6 +1,6 @@
 /* em_gamepad_mac.m — real gamepad input + force feedback on macOS.
  *
- * WHY THIS EXISTS. em_input.h has said "keyboard is the only source today;
+ * WHY THIS EXISTS. em_input.h said "keyboard is the only source today;
  * gamepad backends are future" since the port began, and that single gap was
  * blocking three decoded engine features from being usable at all:
  *
@@ -8,9 +8,9 @@
  *     4-byte-stride effect table into {big motor, small motor, default
  *     duration}, with a negative duration meaning stop. The decode was done
  *     and unusable: there was no device to send it to.
- *   * PRESSURE-SENSITIVE BUTTONS. The DualShock 2 reports an 8-bit analog
- *     value per face/shoulder button, which the engine reads for the aim
- *     stance bands. A keyboard key is 0 or 1.
+ *   * PRESSURE-SENSITIVE BUTTONS. UNVERIFIED claim: this backend reads no
+ *     pressure (a button is pressed or not), and the captured pad mode is
+ *     0x73, which carries no pressure bytes (em_input.h, em_pad_raw).
  *   * ANALOG STICK BANDS. The engine quantizes stick deflection into the
  *     gait rings (raw 48 / 88 / 122 of 127 — em_input.h "GAIT HOLD TIERS").
  *     The keyboard emulates three fixed deflections; a real stick produces

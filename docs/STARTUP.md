@@ -211,6 +211,12 @@ samples including lookahead, and advances 0.5 per ordinary tick.
   takes the vblanks its code waits for (em_movie_field.h; FIRST_LEVEL_EXIT.md
   section 7); the skip gate is the decoder's count (002036E0: D_002DF740 +8
   >= 11, pictures 0..11 shown with START held from the start).
+  Resolved (2026-12-05): the field is the completed MPEG picture index. The
+  decomp's C for the writers (`func_00109FD0` / `func_00109E68`) stores the
+  global picture counter minus the decoder state's base into it, once per
+  completed picture; it is not a queue depth (the decomp's `docs/STARTUP.md`
+  and `docs/FINDINGS.md` "The START skip" now say the same; an old header
+  comment in the decomp's `src/func_002036E0.c` still says "queue-depth").
 - The fixture `loadgame` (`make test-title-load-game`, docs/SAVE_GAME.md
   section 6.4) presses Down at title menu tick 13 and CROSS at tick 15 (the
   boot title's LOAD GAME), then plays the card screen's slot 0 / Yes on the
@@ -979,9 +985,13 @@ Added 2026-10-11 for windowed measurements while other audio plays
 audio device stays open and the game's mixer runs at the device's pull
 cadence exactly as when audible, so nothing the game computes and none of
 its timing changes. The backend zeroes the mixed samples before they reach
-the speakers (macOS and iOS), and the movie player is muted (it keeps its
-audio clock, which paces the video). Headless runs have always been muted
-this way.
+the speakers (macOS and iOS), and a movie's sound is silenced with them: it
+is one more producer on the shared output (em_movie_sound.h). Corrected
+2026-12-05: this said the movie player "keeps its audio clock, which paces
+the video". It has no clock of its own: the game asks the decoder for the
+next picture when its field clock shows it and for the PCM when its field
+sounds (`src/em_movie.h`, em_movie_field.h; "Behavior and verification"
+above). Headless runs have always been muted this way.
 
 ### EM_FAST_UNTIL=<segment>:<offset>: a playback that fast-forwards to a point, then plays normally
 

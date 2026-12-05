@@ -163,6 +163,8 @@ at launch from `EM_PS2_DISC_DRIVE_TIMING=1` until the launcher sets it; `em_stre
 
 ## Drive model (measured, 2026-09-27)
 
+> **Open (recorded 2026-12-05):** this model was measured from PCSX2 v2.6.3 captures. The debugging fork's drive completes reads on other frames at loads, and the decomp's `docs/PCSX2_FORK.md` ("Lead for whoever re-measures the port's disc-drive timing switch") asks for the seek classes and the 17-field rule to be re-derived on the fork; no record of that re-measurement exists. The per-read "Drive replay" tables below are fork recordings, but they are a comparison aid, not this model.
+
 The model runs only with the PS2 disc-drive timing switch on (previous section). The timing of the drive behind 00113280 / 00112610 / 00112D18 / 00113478, from the decomp's C7 stream capture
 (`docs/CAPTURES_C7.md` section 1, `build/s87/c7cap/stream/`). The capture holds the lanes' bytes at every main-loop
 top of four stretches (the New Game opening's stream request; routes 10, 11 and 13 around the voiced lines 0x7F,
@@ -202,8 +204,9 @@ What the capture shows, and the model:
   the AREA01 voice data (|d| about 102,000, beyond the measured full-seek range, so served as full seeks) take 6
   busy polls on 7 reads and 7 on 9, with no pattern in distance, field parity or idle time; the model serves 6,
   and a01_03 diverges at row 957. Served the fork's measured value per read (a private diagnostic build, never
-  committed), a01_03 passes all 992 rows. How the harnesses match this spread is a pending user decision
-  (LEVEL2_BINDING.md "State (2026-10-19)"; LAUNCHER_OPTIONS.md "Decisions for the user to review"). The model is unchanged.
+  committed), a01_03 passes all 992 rows. How the harnesses match this spread was a pending user decision
+  (LEVEL2_BINDING.md "State (2026-10-19)"); decided the same day, "Comparison-only replay": the developer switch
+  `EM_PS2_DRIVE_REPLAY` ("Drive replay" below; LAUNCHER_OPTIONS.md "Decisions for the user to review", DECIDED, BUILT). The model is unchanged.
 - **Unmeasured distances.** A distance outside every measured range takes the class of the nearest measured
   distance. `stats.unmeasured` counts these reads, and the level smoke reports them. On the route they are
   Roger's music cue 29 read and the cue 25 resume after it (d = +3026 and -4394, served as fast seeks): 2 of the

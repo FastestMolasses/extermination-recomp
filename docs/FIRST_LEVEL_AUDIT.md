@@ -2032,7 +2032,10 @@ pool's free list (item 5): those are port work that needs no new recording
    has no oracle (AM-19; its listener D_00810360 is the original's since
    AUDIO). The UI cues 2 / 5 / 0xD are in no captured window. What removes
    it: an audio recording of the route (a user decision: decomp
-   CAPTURES_AUDIO.md, PCSX2 records audio only from its visible UI), then
+   CAPTURES_AUDIO.md, PCSX2 records audio only from its visible UI;
+   superseded: the debugging fork records SPU2 output headlessly in emulated
+   time, and SPU2_OUTPUT.md Part A / A2 measured the whole mix against such
+   a recording, uncertified and not per voice), then
    the SPU2 reverb, interpolation and volume stages translated from the IOP
    driver's own tables and an output comparison in the smoke.
 2. **Look: the GS frame's remaining stages** (port work). Since chain step

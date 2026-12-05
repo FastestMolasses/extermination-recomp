@@ -1668,12 +1668,16 @@ still shows its buffer's picture is not made (no picture to compare).
 Every pixel test (the status pages, fb2, presentation, the video compare)
 sets one of those variables and draws.
 
-**Backends.** Only the Metal backend presents the field
+**Backends.** Only the Metal backend presents the field on a screen
 (`em_gfx_gs_world_enable`); the d3d12 and Vulkan backends refuse it, so on
 them the game does not start in the Original profile (the default) unless
 EM_GPU_RENDERER=1 selects the GPU renderer. The Original profile currently
-needs the Metal backend (macOS); the field presentation on the other
-backends is not built.
+needs the Metal backend (macOS, iOS) to be seen; the field presentation on
+the other backends is not built. Added after this paragraph (2026-10-29):
+the offscreen backend (`src/gfx/offscreen/em_gfx_offscreen.c`, the
+display-free Linux build) accepts `em_gfx_gs_world_enable` and draws the
+same fields with the CPU model, with a null presenter: nothing is shown,
+and a presented-image read fail-stops.
 
 **The depth-of-field pass and the workers.** The pass reads the field the
 body is drawing (each copy) and the buffer it has just drawn (each blend),
@@ -2642,7 +2646,8 @@ with EM_GPU_RENDERER=1 for comparison (2026-10-03, after the review fix):
   under step DOF above is now the live code. The bytes are the same: the
   GS proof set gives P5's results, a 60,000-sprite random differential
   against the previous code (UV and STQ, 1, 3 and 8 bands) leaves equal
-  local memory, and so does the DOF pass in all 8 captures. Offline the
+  local memory, and so does the DOF pass in all 8 captures (the 7 captured
+  frames plus the repeat run of one, open_w0300_run1). Offline the
   DOF pass is 7.5 % cheaper (8 captures, best of 30: 170.6 -> 157.9 ms in
   all); with one worker the GS frame takes 51.5 instead of 53.6 ms of CPU
   in the cinematic. At 6 workers (idle 71-77 % before each run) the

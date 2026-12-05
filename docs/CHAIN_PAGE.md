@@ -240,7 +240,7 @@ arithmetic is the model the background renderer already uses for ERLENG
 (em_background_gs.h): ERLENG = 1 / sqrt(x^2 + y^2 + z^2) and ERCPR = 1 / x
 (VDIV's quotient), each evaluated exactly enough (double) and truncated to
 binary32 with denormals flushed; a zero operand is not established, and the
-port drops that one primitive (the user's decision, AREA19_PORT.md open item 1). P is written 12 (ERCPR) or 24 (ERLENG) cycles after issue; WAITP
+port drops that one primitive (not the user's decision: the orchestrator's choice, and an OPEN decision for the user, LAUNCHER_OPTIONS.md "Decisions for the user to review"; AREA19_PORT.md open item 1). P is written 12 (ERCPR) or 24 (ERLENG) cycles after issue; WAITP
 and a following EFU op stall for it, MFP does not (each program leaves
 exactly the latency before its MFP). Bit-for-bit equality with the
 hardware is unproven (AIM_FIRE.md section 10.7 names the capture).

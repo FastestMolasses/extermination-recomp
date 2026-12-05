@@ -118,9 +118,9 @@ bool em_window_poll(EmWindow *win, EmEvent *out);
 void em_window_drawable_size(EmWindow *win, int *w, int *h);
 
 /* Opaque native handle the gfx backend attaches to:
- *   macOS   -> NSView pointer (layer-backed; its layer is a CAMetalLayer)
- *   Windows -> HWND
- *   Linux   -> platform-specific struct ptr (Xlib Display+Window, or wl_surface)
+ *   macOS   -> NSView pointer (layer-backed; its layer is a CAMetalLayer); iOS -> the CAMetalLayer
+ *   Windows -> planned: HWND. Skeleton today: src/platform/win returns NULL
+ *   Linux   -> planned: Xlib Display+Window or wl_surface. Today the display-free layer returns NULL
  * The gfx backend for a platform knows how to interpret it. */
 void *em_window_native_handle(EmWindow *win);
 

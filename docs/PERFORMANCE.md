@@ -187,7 +187,7 @@ Run the proof set with EM_TEST_FULL=1 for each item.
 - *Gain:* measured offline at -6 % of the pass (24.5 -> 22.9 ms single-thread, about 0.25 ms of busiest worker). Estimated 15-30 % of the snow and fire STQ sprite pixel cost.
 - *Effort:* about 1 day. *Risk:* very low.
 - *Proof:* the GS proof set.
-- *Done (Progress P6):* the same bytes (the proof set, a 60,000-sprite HEAD-against-Q3 differential, the 8 DOF captures). The DOF pass is 7.5 % cheaper offline, and one worker's GS frame 2.1 ms cheaper in the cinematic. At 6 workers the busiest worker is 0.26 ms cheaper in the AREA11 cinematic and calm, 0.57 ms in the slide, and 1.1-1.8 ms in AREA01. AREA01's ticks over the period fall by about half.
+- *Done (Progress P6):* the same bytes (the proof set, a 60,000-sprite HEAD-against-Q3 differential, the 8 DOF captures: here and below, the 7 captured frames plus the repeat run of one, so "7 frames" in GS_EXACT.md and "8 captures" here are the same set). The DOF pass is 7.5 % cheaper offline, and one worker's GS frame 2.1 ms cheaper in the cinematic. At 6 workers the busiest worker is 0.26 ms cheaper in the AREA11 cinematic and calm, 0.57 ms in the slide, and 1.1-1.8 ms in AREA01. AREA01's ticks over the period fall by about half.
 
 **Q4. Fast path for trivial-state sprites** (the clears, gsw_alpha_clear).
 - *Gain:* about 1.5 ms of all-worker CPU per frame, about 0.2 ms of busiest worker.

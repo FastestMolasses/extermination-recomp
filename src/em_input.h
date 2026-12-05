@@ -18,8 +18,8 @@
  * convention's directions: -1 = left/up, +1 = right/down, 0 = centered
  * (raw 0x00/0x80/0xFF map to -1/0/+1).
  *
- * DEFAULT KEYBOARD MAP (the only source today; gamepad backends are future
- * work). This is verbatim the user's PCSX2 binding, so muscle memory carries
+ * DEFAULT KEYBOARD MAP (the always-available source; a gamepad overlays it on
+ * macOS and iOS, em_gamepad.h). It is the user's PCSX2 binding, so muscle memory carries
  * over from the emulator to the port:
  *   W/A/S/D     left stick up/left/down/right (digital, full deflection)
  *   T/F/G/H     right stick up/left/down/right (same layout, home row)
@@ -99,11 +99,11 @@
  * module never needs the swapped layout — it is recorded here as the
  * authoritative decode of the engine's default control scheme.
  *
- * FUTURE WORK (deliberately not in the struct yet): DualShock 2 buttons are
- * pressure-sensitive (8-bit analog value per button) and real gamepad
- * backends (GameController.framework / XInput / evdev) will replace this
- * keyboard map as the primary source. When pressure values are needed they
- * will be added alongside `buttons` without disturbing the existing fields.
+ * NOT IN THE STRUCT: button pressure. A DualShock 2 can report an 8-bit value
+ * per button, but the pad buffer the port builds is mode 0x73 (em_pad_raw), the
+ * mode the original's captures show, and that mode carries no pressure bytes.
+ * A real gamepad overlays this keyboard map on macOS and iOS (GameController,
+ * em_gamepad.h); the Windows (XInput) and Linux (evdev) backends are placeholders.
  */
 #ifndef EM_INPUT_H
 #define EM_INPUT_H
@@ -151,9 +151,9 @@ enum {
  * Under a hold the cap bounds the stick VECTOR magnitude (diagonals
  * normalize by 1/sqrt(2)), so the quantized r stays in-band in every
  * direction. Movement code that maps deflection -> gait must classify
- * 0.5 as WALK, 0.8 as JOG and 1.0 as RUN; a future analog gamepad
- * backend will deliver the continuous range and the same ring
- * thresholds apply. */
+ * 0.5 as WALK, 0.8 as JOG and 1.0 as RUN; an analog gamepad
+ * (em_gamepad.h; macOS and iOS today) delivers the continuous range and
+ * the same ring thresholds apply. */
 #define EM_INPUT_DEFLECT_FULL 1.0f
 #define EM_INPUT_DEFLECT_JOG  0.8f
 #define EM_INPUT_DEFLECT_WALK 0.5f
@@ -176,8 +176,8 @@ void em_input_handle_event(const EmEvent *ev);
 /* Push a real gamepad's state in (src/platform/<os>/, via em_gamepad.h).
  * While set, it REPLACES the keyboard map for that frame; NULL clears it.
  * Keeps this module OS-free — see em_gamepad.h for why a pad matters beyond
- * convenience (force feedback, pressure-sensitive buttons, the analog gait
- * rings are all decoded but unusable without one). */
+ * convenience (force feedback and the analog gait rings need one; the
+ * pressure-sensitive buttons named there are an unverified claim). */
 void em_input_set_gamepad(const EmPadState *gp);
 
 /* A modern controller's stick reports a ROUND range (a full diagonal is

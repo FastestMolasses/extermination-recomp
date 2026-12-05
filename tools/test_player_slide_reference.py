@@ -305,7 +305,6 @@ class EE:
             elif fn == 37: v = a | b
             elif fn == 38: v = a ^ b
             elif fn == 39: v = ~(a | b) & 0xFFFFFFFFFFFFFFFF
-            elif fn == 40: v = self.hi                                   # mfsa (unused)
             elif fn == 42: v = int(s64(a) < s64(b))
             elif fn == 43: v = int((a & 0xFFFFFFFFFFFFFFFF) < (b & 0xFFFFFFFFFFFFFFFF))
             elif fn in (44, 45): v = (a + b) & 0xFFFFFFFFFFFFFFFF
@@ -451,6 +450,8 @@ class EE:
             taken = value <= 0 if op in (6, 22) else value > 0
             return taken, target, op >= 22
         if op == 1:
+            if rt not in (0, 1, 2, 3, 0x10, 0x11, 0x12, 0x13):
+                raise AssertionError(('REGIMM', rt, hex(pc)))       # traps, mtsab/mtsah: not modelled
             value = s64(r[rs])
             kind = rt & 3
             taken = value < 0 if kind in (0, 2) else value >= 0

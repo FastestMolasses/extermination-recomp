@@ -7,6 +7,8 @@ every oracle and native helper that reproduces EE FPU (COP1) or VU0 macro
 
 ## 1. How it was measured
 
+> **Open (recorded 2026-12-05):** everything in this section was recorded on PCSX2 v2.6.3 (retired 2026-10-10). The vectors were not re-recorded on the debugging fork: the decomp's `docs/PCSX2_FORK.md` lists the EE float vectors under "Fork runs not made yet".
+
 - **Emulator and settings.** The user's PCSX2 (`../Extermination/build/startup-reference/PCSX2.app`)
   launched hidden by `../Extermination/tools/pcsx2_session.py` with save state 04. It
   loads `build/startup-reference/inis/PCSX2.ini`. Every EE/VU round, DAZ, clamp,
@@ -266,8 +268,11 @@ change to a translation and its oracle twin lands in one commit.
   -Wsign-conversion -Wshadow -Werror` with clang and GCC 14.
 - **Speed (2026-09-28).** The bit length is one count-leading-zeros (GCC /
   clang; the shift chain elsewhere), `em_eei_exact_product` uses the
-  product's known 47- or 48-bit width, and `em_vu_form_lookup` binary-searches
-  the form table (kept sorted by op, dest, bc). The old and new header
+  product's known 47- or 48-bit width, and `em_vu_form_lookup` binary-searched
+  the form table (kept sorted by op, dest, bc). Superseded (docs/PERFORMANCE.md
+  P18): the lookup now indexes a table directly by (op, dest, bc)
+  (`EM_VU_FORM_KEY` in `em_ee_float.h`); an unmeasured form reads 0 and is
+  still refused. The old and new header of 2026-09-28
   agree on 50 million random and edge operand sets for every op and on
   every (op, dest, bc) form (a scratch differential, C8 static-world fix
   round), and this header test passes quick and full.

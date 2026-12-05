@@ -1,5 +1,11 @@
 # SPU2 output: public DSP model and comparison boundary
 
+> **What is applied and what is a proposal (status 2026-12-05, checked against the tree).**
+> - **Applied (on main):** the DSP modules `src/game/em_spu2_dsp.*`, `em_spu2_reverb.*`, `em_spu2_effects.*` and `em_spu2_output.*`; the comparison-only switch `EM_SPU2_OUTPUT_TEST=voice` (recorded in STARTUP.md "Developer switches" and LAUNCHER_OPTIONS.md "Not launcher options"); the tests `make test-spu2-output` and `make test-spu2-a2-tools`. None of it changes the Original output: reverb and core master volumes are not enabled.
+> - **Proposal only, NOT applied:** the code patch under "Exact observation patch for main (not applied)" (`em_iop_stream_set_output_observers` and the rest of that diff are not in `src/`), and the six items of "Integration still required".
+> - **Proposal only, superseded:** the documentation diff under "Proposed audit wording" was never applied as written. On 2026-12-05 the statements it targets were corrected in place in other words (FIDELITY_FEATURES.md, FIRST_LEVEL_AUDIT.md 1b item 1, LEVEL_SMOKE.md); do not apply the diff.
+> - **Measured, not certified:** Parts A and A2 measured the port's mixed output against fork recordings of the original (whole mix, alignment uncertainty, no per-voice comparison). Their receipts were removed with the lane's worktree, so the numbers are a record, not re-readable evidence.
+
 Written 2026-10-20/21 in a separate review lane and squash-merged into main
 as `6c04534` (2026-10-28); that lane's branch and worktree are retired, and
 nothing of its history is on main. Part B (the later-route audit) is in
@@ -613,6 +619,8 @@ switches" and LAUNCHER_OPTIONS.md "Not launcher options":
 
 ### Exact observation patch for main (not applied)
 
+> Status 2026-12-05: still a proposal. Nothing of this diff is in `src/`; main has moved since it was written, so it must be re-checked before anyone applies it.
+
 The following diff is an initial integration prerequisite, not a completed
 output replacement. It exposes the existing backend's modeled sample clock,
 command dispatch, actual default-model register writes, and every completed
@@ -863,6 +871,8 @@ Part A requirements.
 ```
 
 ### Proposed audit wording (exact documentation diffs)
+
+> Status 2026-12-05: not applied, and superseded. The statements this diff replaces were corrected in place in other words (FIDELITY_FEATURES.md "no WAV of the original exists" and "has not been compared with a PCSX2 recording"; FIRST_LEVEL_AUDIT.md 1b item 1; LEVEL_SMOKE.md). Kept as the lane's record only.
 
 These files are owned by main and were not edited. The proposed text preserves
 the lack of waveform certification and corrects the obsolete claim that an

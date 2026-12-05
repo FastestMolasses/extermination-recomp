@@ -11,8 +11,8 @@
  * register writes and, at the kick, runs the head and then the body through
  * em_gs_raster (strict mode) into GS local memory. The field FRAME_1 names
  * (512x224 PSMCT32) is then read back for the platform layer, which only
- * presents it (how a field is shown is the user's open decision,
- * docs/LAUNCHER_OPTIONS.md "Field presentation").
+ * presents it (how a field is shown was decided by the user on 2026-10-09,
+ * docs/LAUNCHER_OPTIONS.md "Field presentation"; docs/GS_EXACT.md section 11).
  *
  * GS local memory persists across frames, as the GS's does: the two field
  * buffers, the Z buffer, the shadow's 128x128 target and the uploaded

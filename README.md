@@ -4,18 +4,20 @@ A clean-room, native source port of the PlayStation 2 game **Extermination**
 (Sony, 2001) to **macOS, Windows, and Linux**. Companion to the matching
 decompilation (sibling `Extermination/` repo): that project recovers the game's
 logic as portable C; this one builds it into a real native executable and
-**reimplements the PS2 GPU path** (VU1 microcode + GS rasterizer) on modern
-graphics APIs — no emulation, no ISO.
+**reimplements the PS2 GPU path** (VU1 microcode + GS rasterizer) natively — no
+emulation, no ISO. Today it runs on macOS (and on iPhone with a game
+controller); the Windows and Linux layers are skeletons (see "Status").
 
 ## Principles
 
 - **Zero third-party dependencies.** Windowing and rendering are written
   directly on each OS's own APIs:
-  | Platform | Windowing | Renderer |
-  |----------|-----------|----------|
-  | macOS    | Cocoa     | Metal    |
-  | Windows  | Win32     | Direct3D 12 |
-  | Linux    | X11 / Wayland | Vulkan |
+  | Platform | Windowing | Renderer | State |
+  |----------|-----------|----------|-------|
+  | macOS    | Cocoa     | Metal    | working |
+  | iOS      | UIKit     | Metal    | working (game controller only; `docs/IOS.md`) |
+  | Windows  | Win32     | Direct3D 12 | skeleton (planned) |
+  | Linux    | X11 / Wayland | Vulkan | skeleton (planned; a display-free build exists for CPU proofs) |
   No SDL/GLFW/engine libraries, and no code from emulators. Every line is
   original.
 - **No disc-derived material in the repo.** The build consumes your own
@@ -27,29 +29,35 @@ graphics APIs — no emulation, no ISO.
 ```
 src/
   em_platform.h   windowing + input contract (cross-platform)
-  em_gfx.h        graphics contract (clear/present now; PS2 draw pipeline later)
-  main.c          platform-agnostic bootstrap loop
+  em_gfx.h        graphics contract (GS fields, draws, overlays, present)
+  main.c          bring-up: platform, graphics and audio, then the game's frame loop
+  game/           the game's logic, translated from the original code
+  gs/             the CPU model of the PS2's GS (draws the Original profile's frame)
   platform/mac    Cocoa window           (working)
+  platform/ios    UIKit layer            (working; game controller only)
   platform/win    Win32 window           (skeleton)
-  platform/linux  X11 window             (skeleton)
-  gfx/metal       Metal renderer         (working: clear + present)
+  platform/linux  display-free platform  (CPU proofs only; the X11 window is not implemented)
+  gfx/metal       Metal renderer         (working; macOS and iOS)
+  gfx/offscreen   CPU GS, no presenter   (display-free proofs)
   gfx/d3d12       D3D12 renderer         (skeleton)
   gfx/vulkan      Vulkan renderer        (skeleton)
+  audio/          native audio output    (mac, ios working; linux display-free sink; win skeleton)
 ```
+The full layout is in `CLAUDE.md` "Architecture".
 
 ## Build & run
 
-macOS (and Linux once implemented):
+macOS (Linux once its window and renderer are implemented):
 
 ```sh
 make        # builds build/extermination
 make run    # builds and launches
 ```
 
-Press **Esc** or close the window to quit. The current shell opens a native
-window and clears it to an animated colour each frame — the bootstrap that
-proves the platform + graphics layers work end to end. Game logic and the
-translated renderer plug in on top of this.
+Press **Esc** or close the window to quit. The game needs the assets exported
+locally from your own disc (ignored `assets/` and `data/`; the exporters are
+named in `docs/STARTUP.md` and each subsystem doc). With them, `make run`
+starts the game at its startup screens.
 
 ### Starting at a later point (`EM_START_AT`)
 
@@ -231,10 +239,24 @@ your disc and never committed.
 
 ## Status
 
-- macOS: window + Metal clear/present + input loop — **working**.
-- Windows / Linux: backends skeletoned to the same interface — **TODO**.
-- Renderer: clear-and-present only; the PS2 GS/VU1 draw pipeline is added
-  incrementally, driven by the decomp repo's renderer reverse-engineering.
+- macOS (Cocoa + Metal) and iOS (UIKit + Metal, game controller only): window,
+  renderer, audio, movies and gamepad input — **working** (rumble is not
+  wired to a device yet).
+- The game: the whole game plays in the port from recordings of the
+  original (a guided run from New Game to the credits, and the takes above),
+  compared tick by tick (position, heading and area) with what the original
+  did. What no recording has proven yet, and what still stops, is listed in
+  `docs/FINISH_LINE.md`; what is proven original, with its evidence, is in
+  `docs/FIDELITY_FEATURES.md`.
+- Renderer: the Original profile shows the GS frame drawn by a CPU model of
+  the PS2's GS, compared pixel by pixel with the original's frames
+  (`docs/GS_EXACT.md` says what is exact and what is still open;
+  `docs/PORT_PROFILES.md`).
+- Windows / Linux: the Win32, Direct3D 12, X11 and Vulkan layers are
+  skeletons behind the same interfaces — **TODO**. Linux has a display-free
+  build for CPU proofs only.
+- Still ahead: the launcher (`docs/LAUNCHER_OPTIONS.md`), the other platforms,
+  and performance work.
 
 See `CLAUDE.md` for the full charter and the non-negotiable rules.
 

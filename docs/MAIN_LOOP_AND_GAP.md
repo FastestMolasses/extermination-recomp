@@ -8,6 +8,15 @@ does, the translation, how it is verified, how it binds into the live port,
 and the corrections for the census. It contains addresses and descriptions
 only, no original code or data.
 
+> **Status (checked against the tree, 2026-12-05).** The module is still
+> **verified-unbound**: `src/game/em_main_loop_and_gap.c` is named in none of
+> the Makefile's source lists, so it is not compiled into the game; the live
+> frame is `em_frame.c` (section 4). Only its oracle builds it, as a private
+> library. The make target `test-main-loop-and-gap-reference` exists (section
+> 6's "to be added by the lead" is done); it and the frame-audit report passed
+> in the 2026-12-05 quick sweep. "Verified" in this doc means compared with
+> the original's instructions, not wired into the game.
+
 Files (all new):
 
 | File | What |
@@ -408,7 +417,7 @@ handler always leaves D_00810E88 at 0 or 1 before step S). The translation
 keeps both as the original does.
 
 Makefile target (to be added by the lead; the module joins COMMON only when
-bound):
+bound; the target has since been added, the module has not joined COMMON):
 
 ```make
 .PHONY: test-main-loop-and-gap-reference

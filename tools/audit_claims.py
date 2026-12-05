@@ -26,10 +26,17 @@ Usage:
   audit_claims.py --file em_enemy.c    # every claim in one file
   audit_claims.py --json out.json      # machine-readable, for wave input
   audit_claims.py --ungrounded         # only the claims with no recovered source
+  audit_claims.py --unaudited --stamp 2026-07-31   # claims the 2026-07-31 round did not stamp
+
+The audit stamp (--stamp) is the date string an audit round writes into the comments it
+has checked. Its default is today's date, read when the tool runs (it was the fixed string
+2026-07-31 until 2026-12-05, which silently counted that round's stamps as "already
+audited" for ever): name an earlier round's stamp explicitly to count its claims as audited.
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -74,8 +81,9 @@ def main() -> int:
     ap.add_argument("--ungrounded", action="store_true")
     ap.add_argument("--unaudited", action="store_true",
                     help="only claims with no audit stamp in their context")
-    ap.add_argument("--stamp", default="2026-07-31",
-                    help="audit stamp that marks a claim as already verified")
+    ap.add_argument("--stamp", default=datetime.date.today().isoformat(),
+                    help="audit stamp that marks a claim as already verified "
+                         "(default: today's date; an earlier round's, e.g. 2026-07-31, must be named)")
     ap.add_argument("--context", type=int, default=6,
                     help="comment lines around the claim to carry along")
     a = ap.parse_args()
@@ -138,7 +146,7 @@ def main() -> int:
             tally[r["bucket"]] += 1
     total = sum(tally.values())
     aud = sum(1 for rows in per_file.values() for r in rows if r.get("audited"))
-    print(f"claims found: {total}   (already audited: {aud})")
+    print(f"claims found: {total}   (already audited, stamp {a.stamp} or AUDIT CORRECTION: {aud})")
     for b in ("CHECKABLE", "UNGROUNDED", "DATA"):
         print(f"    {b:11s} {tally[b]:4d}")
     print("\nCHECKABLE = cites a function we have recovered -> verify the claim against it")

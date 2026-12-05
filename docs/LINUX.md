@@ -60,6 +60,12 @@ or give each build a distinct `BIN` as the proof runner does. Per-compiler
 object directories prevent mixing GCC and Clang objects. Linux always appends `-ffp-contract=off`; x86-64 also appends
 `-msse2 -mfpmath=sse`. Do not pass fast-math flags. The default non-headless
 backend selection remains Vulkan; its runtime is still unavailable.
+Stated plainly (2026-12-05; the Makefile itself is unchanged): a Linux build
+without `HEADLESS=1` compiles the Vulkan skeleton and links `-lX11 -lvulkan`
+(the Makefile's Linux block), so it needs those libraries to link, and the
+result cannot start: `em_gfx_create` in `src/gfx/vulkan/em_gfx_vk.c` returns
+NULL, and `em_window_create` in `src/platform/linux/em_platform_linux.c`
+refuses unless `EM_HEADLESS=1`.
 `HEADLESS=1` selects the CPU backend at build time; `EM_HEADLESS=1` selects
 display-free operation at run time. No display server or GPU is required.
 

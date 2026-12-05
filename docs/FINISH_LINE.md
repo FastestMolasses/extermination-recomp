@@ -1644,3 +1644,12 @@ the cannon [59]); they stay K rows.
 
 **Gate:** no `src/` change (tools and docs only); `make -j8 INC=1` builds with zero warnings for the comparisons. No
 emulator left running; the run lock is free.
+
+## 32. Open verification debts recorded by the 2026-12-05 doc audit (not player-facing rows)
+
+Found by reading, not by a run; none is fixed here. Each is one line; the owning doc carries the detail.
+
+- **The player-facing drive model was never re-measured on the debugging fork.** `EM_PS2_DISC_DRIVE_TIMING=1` (off in the Original profile) takes its seek classes and the 17-field rule from PCSX2 v2.6.3 captures; the fork's drive completes reads on other frames at loads, and the decomp's `docs/PCSX2_FORK.md` asks for a re-measurement that no doc records (IOP_STREAM.md "Drive model").
+- **The EE float model's vectors were recorded on PCSX2 v2.6.3 and never re-recorded on the fork** (EE_FLOAT_MODEL.md section 1; the decomp's `docs/PCSX2_FORK.md` lists them under "Fork runs not made yet").
+- **`tools/reference_mode.parallel_map` defaults to min(8, cores - 2) workers whatever the load.** The decomp's `docs/PIPELINE_PERF.md` section 4 proposed a cap by `os.getloadavg()`; it was not implemented (`EM_TEST_JOBS` is the only control; the sweep sets it to 2).
+- **The slide oracle answers sine, cosine and atan2 with the host libm on both sides** (`tools/test_player_slide_reference.py`: the original's SDK routines are hooked to `sinf` / `cosf` / `atan2f`, and the native side is handed the same functions), the pattern ITEM_SDK_MATH.md and SDK_MATH_ORIGINAL.md replaced elsewhere: that test does not prove the trigonometric values, only the code around them.

@@ -3,9 +3,9 @@
  * (EmGfxGsPrim / EmGfxGsEnv, src/em_gfx.h) into em_gs_raster, and read a
  * PSMCT32 field back as RGBA8 rows for the platform layer.
  *
- * Nothing here decides how a 512x224 field is presented (line doubling,
- * field placement, combining): that is a pending user decision
- * (docs/LAUNCHER_OPTIONS.md, "Field presentation"). */
+ * Nothing here decides how a 512x224 field is presented: the platform layer
+ * does, by the user's decision of 2026-10-09 (line-doubled at its interlaced
+ * height; docs/LAUNCHER_OPTIONS.md "Field presentation", GS_EXACT.md 11). */
 #ifndef EM_GS_FRAME_H
 #define EM_GS_FRAME_H
 

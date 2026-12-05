@@ -1599,8 +1599,14 @@ compared.
   only), and cage_roof's sounds (its cue states only). No claim about
   what reaches the speakers.
   The audible stages (reverb, interpolation, ADSR, levels) are the port's
-  documented model; no WAV of the original exists to compare them
-  (`FIRST_LEVEL_AUDIT.md` 1b item 1).
+  documented model. Corrected 2026-12-05: a recording of the original's
+  output can be made (the debugging fork records SPU2 output headlessly in
+  emulated time; decomp `docs/VIDEO_COMPARE.md`, `--audio`), and the port's
+  mixed output was measured against such recordings
+  (`SPU2_OUTPUT.md` Part A and A2: whole-mix errors over a common span,
+  with an 801-sample alignment uncertainty and no per-voice comparison;
+  that lane's receipts were not kept). Measured, not certified: the
+  waveform carries no claim (`FIRST_LEVEL_AUDIT.md` 1b item 1).
 
 **Music plays from your disc's exact stream data, buffered by a translation of the PS2 sound driver**
 
@@ -1620,9 +1626,12 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   Commit 4366957.
 - Status: **VERIFIED** for the data path and buffer/cursor state on the
   first level, relative to PCSX2 save states. The audio output itself has not
-  been compared with a PCSX2 recording. Not modelled: SPU2 reverb, Gaussian
-  interpolation, core master volumes. Transfer completion tick and driver
-  tick phase are stated models.
+  been certified against a PCSX2 recording (corrected 2026-12-05: it was
+  measured against a fork recording, whole mix only, `SPU2_OUTPUT.md` Part A
+  and A2). Not in the Original output: SPU2 reverb, Gaussian interpolation of
+  the stream voices, core master volumes (`SPU2_OUTPUT.md`: its DSP stages
+  exist but are not wired into the stream / core path). Transfer completion
+  tick and driver tick phase are stated models.
 
 **The disc drive: host speed by default, the recorded PS2 drive as a switch**
 
@@ -1753,8 +1762,11 @@ Sounds the original itself plays nothing for in this area stay silent.
   sound starts none contradicts the export. `SFX_PITCH.md`: the legacy pitch
   was x1.531..1.542 too high. Commit 7d1b6a9.
 - Status: **PARTIAL**. First level only. Verified at the command level, not
-  at the audio-output level; nothing compares output with a PCSX2 recording,
-  and the smoke does not compare sounds. ADSR stepping is a
+  at the audio-output level; no test compares output with a recording of the
+  original (corrected 2026-12-05: one measurement of the whole mix against a
+  fork recording exists, `SPU2_OUTPUT.md` Part A and A2, not a certification),
+  and the smoke compares the sound state (the commands), not the output
+  (the entry "VERIFIED at the command level" above). ADSR stepping is a
   documented-semantics model. 0x424/0x428 need voice modulation, which the
   native driver lacks. Several module docs and census rows (e.g.
   `PLAYER_CLIMB_SLIDE.md`, the truck row) still describe these ids as not
@@ -3272,8 +3284,11 @@ from the PS2 hardware rather than the code is not reproduced by default.
   artifacts (decomp `CAPTURES_C7.md` 5b).
 - **No CRT, scanline or interlace simulation.** The Original profile shows the
   exact GS frame at 4:3 with no smoothing. How the 512x224 fields are placed
-  on a progressive screen is a pending user decision (`LAUNCHER_OPTIONS.md`);
-  it is presentation only, so the frame's pixels stay exact either way.
+  on a progressive screen was decided by the user on 2026-10-09 and is built
+  (`LAUNCHER_OPTIONS.md` "Field presentation", `GS_EXACT.md` section 11):
+  each field is line-doubled and placed at its interlaced height, and SCREEN
+  ADJUST moves the picture. It is presentation only, so the frame's pixels
+  are exact with any choice.
 - **No emulated hardware.** The original's VU1 microprograms, the sound driver
   and the float rules are translated to C and run natively; nothing interprets
   PS2 machine code at run time. The interpreters exist only in the test tools,
@@ -3300,8 +3315,9 @@ Resolved by the user on 2026-09-27:
    model"); the PS2 disc-drive timing switch models it since 2026-10-09 (the
    user's decision "Yes, model it (17)", `LAUNCHER_OPTIONS.md`). The area-entry
    001FAE70(1) is game code and is bound (`RAND_ORDER.md` 2).
-3. **Field presentation:** deferred; the user will compare the options
-   (`LAUNCHER_OPTIONS.md`).
+3. **Field presentation:** deferred on 2026-09-27; decided by the user on
+   2026-10-09, choice (a): each field line-doubled at its interlaced height
+   (`LAUNCHER_OPTIONS.md` "Field presentation"; `GS_EXACT.md` section 11).
 4. **High frame rates:** an Enhanced display rate keeps logic and streamed
    audio at 59.94 Hz with rendering decoupled (`PORT_PROFILES.md`).
 5. **The "PS2 hitches" example:** dropped; see above.
@@ -3313,7 +3329,13 @@ Resolved by the user on 2026-09-27:
 
 Missing faithful behaviour that blocks a "first level complete" claim (the
 whole prioritized list is `FIRST_LEVEL_AUDIT.md` section 1b, re-made on
-2026-09-28 after chain C8b; its headline items):
+2026-09-28 after chain C8b; its headline items). Superseded 2026-12-05: the
+four items below are the 2026-09-28 state. Since then the GS-exact frame is
+built and wired (`GS_EXACT.md` section 9), the pixel harness exists
+(`make test-fb2-pixels`), and the level smoke compares the sound state; the
+current remaining-work list is `FINISH_LINE.md`. Still true: no reverb or
+core master volumes in the Original output, and no Windows or Linux
+renderer.
 
 - audio output: no SPU2 reverb, Gaussian interpolation or master volumes;
   sounds are not compared in the smoke;
