@@ -2959,6 +2959,33 @@ rectangle unplaced, which is the default position (shift 0), until step U
 stores again. Measured on captures (`tools/check_present_capture.py`,
 below).
 
+**The movie picture inside the field (2026-12-05, lane OPENING-FRAME).**
+The movies are 640 x 480 MPEG pictures, but the display above is 512 x 224
+fields at DISPFB width 512, and the half each field shows is drawn by
+00205240 (an asm body, not decoded; it reads 0x70003B94 / 0x70003B96, the
+SCREEN ADJUST offsets, which this account has not followed: every capture
+below has them at their default). Measured on the PCSX2 fork's capture of
+the New Game movie E900 (decomp `build/youtube_video/native/
+g01_title_newgame`, vsyncs 516 to 9501) against the decoded pictures, with
+the picture searched per vsync: field h shows the picture's half h (lines
+2j + h), columns 64..575 one to one, and half lines 24..216 (picture lines
+48..431) stretched over its 224 rows with bilinear weights between half
+lines: row y samples half line j = 24 + (y + 0.5 - (h == 0)) * 6/7 - 0.5,
+the field-0 half one row lower than the field-1 half. Best fits: column
+offset 64, j(0) 23.125 and 23.9375 (1/16 steps), slope 6/7; mean absolute
+difference 0.47..0.68 levels per channel against the decoded picture (the
+decoders' rounding), against 0.71..1.17 for a blend of adjacent picture
+lines and 7.7..43 for the whole picture fitted to 512 x 448, which is what
+the port drew before. So the original shows the movie about 1.25 times as
+large as that fit, with the picture's outer 64 columns and 48 lines a side
+off screen. Each picture is shown first on a field-0 vblank (its field-0
+send), then on the field-1 one, as the port's field clock has it. The
+movie's draw offset is 0, so both fields are shown on the whole line. The
+port draws it so since 2026-12-05 (`em_frontend.c` `draw_movie`: the field
+half computed from the picture, each field row over its two display
+lines). The decoder is the platform's (not the IPU), so movie pixels still
+differ by its rounding.
+
 **Frames that draw nothing (2026-10-16, step NODRAW).** Every main-loop
 iteration kicks its list (001D2300, NEARMISS C, kicked by 00101F08,
 NEARMISS) into the buffer the next step U shows; nothing else writes that

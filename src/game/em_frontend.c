@@ -68,6 +68,10 @@ static struct {
     double movie_pts;
     unsigned movie_width, movie_height;
     int have_movie_frame;
+    int movie_field_now;        /* this step's vblank: its GS field (movie_vblank) */
+    uint8_t *movie_pixels;      /* the shown picture, RGBA8 (the decoder's buffer is borrowed) */
+    size_t movie_pixels_bytes;
+    uint8_t movie_half[512 * 224 * 4]; /* the field the display shows (draw_movie) */
     EmMovieField movie_field;   /* 00203350 on the field clock (em_movie_field.h) */
     uint32_t movie_steps;       /* the movie iteration's steps, the arming one included */
     uint64_t movie_sound;       /* PCM frames the movie's fields sounded */
@@ -175,6 +179,86 @@ static void draw_texture(unsigned w, unsigned h)
     em_gfx_overlay_canvas(gfx, SCREEN_W, SCREEN_H);
     em_gfx_overlay_sprite(gfx, 0, 0, SCREEN_W, SCREEN_H, 0, 0, w, h, white);
     em_gfx_overlay_canvas(gfx, EM_GFX_OVERLAY_W, EM_GFX_OVERLAY_H);
+}
+
+/* A movie picture as the original's display shows it. The movie driver
+ * (00203350 -> 00205050(buf, 0x200, 0xE0, ...)) shows 512 x 224 fields at
+ * DISPFB width 512; the half of the 640 x 480 picture each field shows is
+ * drawn by 00205240 (an asm body, not decoded). Measured on the PCSX2 fork's
+ * capture of the New Game movie E900 (decomp build/youtube_video/native/
+ * g01_title_newgame, vsyncs 516 to 9501, against the decoded pictures):
+ * field h shows the picture's half h (lines 2j + h, 240 of them), columns
+ * 64..575 one to one, and half lines 24..216 (picture lines 48..431)
+ * stretched over its 224 rows with bilinear weights: row y samples half
+ * line j = 24 + (y + 0.5 - (h == 0)) * 6/7 - 0.5, the field-0 half one row
+ * lower than the field-1 half (best fit: j(0) 23.125 and 23.9375 in 1/16
+ * steps, mean absolute difference 0.47..0.68 levels per channel against
+ * the decoded picture, the decoders' rounding; the whole 640 x 480 fitted
+ * to 512 x 448, what the port drew before 2026-12-05, gives 7.7..43). A
+ * picture is shown first on its field-0 vblank, then on its field-1 one.
+ * The movie's draw offset is 0, so both fields are shown on the whole line
+ * (docs/GS_EXACT.md section 11): each field row over its two display lines.
+ * A picture of another size is drawn whole. */
+enum { MOVIE_PIC_W = 640, MOVIE_PIC_H = 480, MOVIE_COL0 = 64, MOVIE_HALF0 = 24, MOVIE_HALF_LINES = 192,
+       MOVIE_FIELD_W = SCREEN_W, MOVIE_FIELD_H = SCREEN_H / 2 };
+
+static void movie_field_half(const uint8_t *pic, int field)
+{
+    const unsigned h = (unsigned)(field & 1);
+    for (unsigned y = 0; y < MOVIE_FIELD_H; ++y) {
+        const double j = MOVIE_HALF0 + ((double)y + 0.5 - (h == 0 ? 1.0 : 0.0)) *
+                         MOVIE_HALF_LINES / MOVIE_FIELD_H - 0.5;
+        int j0 = (int)floor(j);
+        const double t = j - j0;
+        int l0 = 2 * j0 + (int)h, l1 = l0 + 2;
+        if (l0 < 0) l0 = (int)h;
+        if (l1 > MOVIE_PIC_H - 1) l1 = MOVIE_PIC_H - 2 + (int)h;
+        if (l0 > MOVIE_PIC_H - 1) l0 = l1;
+        const uint8_t *a = pic + ((size_t)l0 * MOVIE_PIC_W + MOVIE_COL0) * 4u;
+        const uint8_t *b = pic + ((size_t)l1 * MOVIE_PIC_W + MOVIE_COL0) * 4u;
+        uint8_t *o = f.movie_half + (size_t)y * MOVIE_FIELD_W * 4u;
+        const float tf = (float)t;
+        for (unsigned i = 0; i < MOVIE_FIELD_W * 4u; ++i)
+            o[i] = (uint8_t)((float)a[i] + ((float)b[i] - (float)a[i]) * tf + 0.5f);
+    }
+}
+
+static void draw_movie(unsigned w, unsigned h, int field)
+{
+    if (w != MOVIE_PIC_W || h != MOVIE_PIC_H) {
+        if (!em_gfx_overlay_texture_set(em_frame_gfx(), EM_GFX_OVERLAY_TEX_UI, f.movie_pixels, w, h))
+            fail("could not upload the decoded movie frame");
+        draw_texture(w, h);
+        return;
+    }
+    movie_field_half(f.movie_pixels, field);
+    EmGfx *gfx = em_frame_gfx();
+    if (!em_gfx_overlay_texture_set(gfx, EM_GFX_OVERLAY_TEX_UI, f.movie_half, MOVIE_FIELD_W, MOVIE_FIELD_H)) {
+        fail("could not upload the movie's field");
+        return;
+    }
+    const float white[4] = {1, 1, 1, 1};
+    em_gfx_overlay_canvas(gfx, SCREEN_W, SCREEN_H);
+    for (unsigned y = 0; y < MOVIE_FIELD_H; ++y) {
+        const float v = (float)y + 0.5f;   /* the field row's texel centre, over its two display lines */
+        em_gfx_overlay_sprite(gfx, 0, (float)(2u * y), SCREEN_W, 2, 0, v, MOVIE_FIELD_W, v, white);
+    }
+    em_gfx_overlay_canvas(gfx, EM_GFX_OVERLAY_W, EM_GFX_OVERLAY_H);
+}
+
+/* Keep the shown picture: the decoder's pixels are borrowed until its next
+ * picture, and the picture is drawn on two vblanks (its two fields). */
+static int keep_movie_picture(const EmMovieFrame *frame)
+{
+    const size_t bytes = (size_t)frame->width * frame->height * 4u;
+    if (bytes != f.movie_pixels_bytes) {
+        free(f.movie_pixels);
+        f.movie_pixels = malloc(bytes);
+        f.movie_pixels_bytes = f.movie_pixels ? bytes : 0;
+        if (!f.movie_pixels) return 0;
+    }
+    memcpy(f.movie_pixels, frame->pixels, bytes);
+    return 1;
 }
 
 /* The game's movie table: 00203350 -> 002034C0 opens D_00821010[D_00275C78]
@@ -296,6 +380,7 @@ static void movie_vblank(void *unused, int field, uint64_t vblank)
 {
     (void)unused;
     if (!f.movie || f.failed) return;
+    f.movie_field_now = field;
     em_movie_field_vblank(&f.movie_field, field);
     if (!f.movie_field.sound_field) return;
     int16_t pcm[2 * 801];
@@ -331,10 +416,8 @@ static int movie_pump(void *unused)
             fail(em_movie_error(f.movie));
         } else if (r == 0 || frame.picture_index != (f.have_movie_frame ? f.movie_picture + 1 : 0)) {
             fail("the movie's pictures ran out or came out of order");
-        } else if (frame.stride != frame.width * 4 ||
-                   !em_gfx_overlay_texture_set(em_frame_gfx(), EM_GFX_OVERLAY_TEX_UI, frame.pixels,
-                                               frame.width, frame.height)) {
-            fail("could not upload the decoded movie frame");
+        } else if (frame.stride != frame.width * 4 || !keep_movie_picture(&frame)) {
+            fail("could not keep the decoded movie frame");
         } else {
             f.movie_width = frame.width;
             f.movie_height = frame.height;
@@ -344,8 +427,8 @@ static int movie_pump(void *unused)
             ++f.movie_frames;
         }
     }
-    if (f.have_movie_frame) {
-        draw_texture(f.movie_width, f.movie_height);
+    if (f.have_movie_frame && !f.failed) {
+        draw_movie(f.movie_width, f.movie_height, f.movie_field_now);
         if (f.movie_pts >= 2.0 && f.playing_selector == 0) capture(8, "intro");
     }
     uint16_t held = em_frame_input()->held;
