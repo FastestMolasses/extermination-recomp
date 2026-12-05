@@ -12,9 +12,18 @@ the game's logic as C; this repo turns it into a real native executable for
 **macOS, Windows, and Linux** — no PS2 emulation, no ISO. The PS2 GPU path
 (VU1 microcode + GS rasterizer) is **reimplemented** on modern APIs.
 
-**Current goal (user, 2026-09-22):** the FIRST LEVEL — New Game → the AREA11
-opening → everything in AREA11 → its exit — must behave and look exactly like the
-original. Work outside that scope waits until the user moves the goal.
+**Current goal (user, 2026-11-19):** take the port to the finish line: every area,
+from New Game through the ending, behaves and looks exactly like the original
+(everything but other platforms and the launcher; the list is `docs/FINISH_LINE.md`).
+The decomp's CLAUDE.md "Current goal" is the authority and has the detail. History:
+the goal was the first level alone (2026-09-22: New Game → the AREA11 opening →
+everything in AREA11 → its exit) until the user moved it to every area (2026-11-02).
+Sections below that say "first level" describe where a rule started, not a limit.
+
+**Shared library (user, 2026-12-05):** `~/Developer/PS2RecompLibrary` holds what this
+project taught, for later PS2 ports. A lesson from port work that would help a
+*different* game gets one line in the decomp's `docs/LIBRARY_INBOX.md`; the decomp's
+CLAUDE.md "The PS2 recomp library" has the rules.
 
 ## Two profiles (user, 2026-09-23)
 
@@ -178,7 +187,7 @@ touches a GPU API. Each native stage names the original address it stands in for
 - **Original runtime**: `../Extermination/tools/pcsx2_session.py` — exact
   one-frame stepping, pad input, memory reads, snapshots with screenshots.
 - **Live run**: `EM_STARTUP_TEST=newgame-control build/extermination` (New Game
-  → opening → first control; 30 input ticks must travel 9.599989) and the level
+  → opening → first control; 30 input ticks must travel 9.599849) and the level
   smoke test. Frame order: `tools/compare_frame_order.py` against the original
   traces.
 - Build with `make -j8 INC=1` (per-object, byte-identical to the one-command build;
@@ -192,9 +201,10 @@ touches a GPU API. Each native stage names the original address it stands in for
 
 ## Tests
 
-**Scope.** Tests cover the first level and the path into it (startup, title,
-New Game, AREA11 opening, first control, everything in AREA11, its exit). Do not
-add tests for other areas, the old office/drawbridge fixtures, or legacy
+**Scope.** Tests cover what the port plays: the whole game since the goal moved
+past the first level (the original scope was the first level and the path into
+it: startup, title, New Game, AREA11 opening, first control, everything in AREA11,
+its exit). Do not add tests for the old office/drawbridge fixtures or legacy
 mechanics. A test that encodes non-original behavior is deleted, not adjusted
 to keep passing.
 
@@ -240,8 +250,7 @@ default); never leave an emulator running.
 
 **Retiring tests.** Delete a test (its file, make target, and doc mentions) when:
 1. the user asks to remove it;
-2. it covers content outside the first level, or a mechanism no longer on the
-   live path;
+2. it covers a mechanism no longer on the live path;
 3. it encodes behavior shown to be non-original;
 4. a stricter test of the same behavior supersedes it (e.g. an original-trace
    comparison or the level smoke covering it end to end);
@@ -262,7 +271,8 @@ message and the relevant doc.
   repo root, `docs/`, or `src/`. Name folders by task so they can be removed as a
   unit.
 - **Never delete:** `../Extermination/build/startup-reference/**` (original
-  captures and save states = oracle inputs), the user's save-state slots 01–15,
+  captures and save states = oracle inputs, including the fork states; the old
+  v2.6.3 save-state slots were retired with that app on 2026-10-10),
   `assets/` (regenerable but slow), and receipts a committed doc cites (until
   the doc stops citing them).
 - **Never delete a recording** (user, 2026-11-01: they want to watch them again in
