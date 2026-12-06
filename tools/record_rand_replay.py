@@ -37,7 +37,7 @@ import sys
 import time
 from pathlib import Path
 
-DECOMP = Path('/Users/abe/Documents/Extermination.nosync/Extermination')
+DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'   # the decomp is the port's sibling
 sys.path.insert(0, str(DECOMP / 'tools'))
 
 A, C, M = 1103515245, 12345, 0xFFFFFFFF

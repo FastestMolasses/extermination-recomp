@@ -41,7 +41,7 @@ Usage (native arm64 macOS):
 import argparse, json, os, struct, subprocess, sys
 from pathlib import Path
 
-DECOMP = Path('/Users/abe/Documents/Extermination.nosync/Extermination')
+DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'   # the decomp is the port's sibling
 GUIDED = DECOMP / 'build/guided_play'
 OUT = DECOMP / 'build/fork_refs/far_light_readback'
 SCRATCH = DECOMP / 'build/far_light_readback_scratch'
