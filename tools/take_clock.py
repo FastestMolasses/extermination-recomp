@@ -17,7 +17,6 @@ Output: build/takes/<take>/clock.txt, "counter clock" per tick, derived from the
 never committed.
 """
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -38,8 +37,9 @@ def main():
     out = ROOT / 'build/takes' / name
     out.mkdir(parents=True, exist_ok=True)
     rows = play.records(take)
+    play.session.check_state_loads(Path(start['state']))   # refused before a launch when it cannot load
     with play.Session(lock_wait=play.LOCK_WAIT) as s:
-        cfg = play.replay_config(Path(start['state']))
+        cfg = play.replay_config(Path(start['state']), probe_blocks=play.session.probe_blocks_for(start))
         play.use_card(s, take, cfg)
         inst = s.launch('clock', cfg)
         c = inst.client()
@@ -50,9 +50,9 @@ def main():
         c.call('input_timeline', entries=play.timeline(rows), index='vsync', mode='replace')
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
         c.call('table_remove', name='clock')
-        root = Path(inst.info().get('root') or inst.scratch / 'root')
-        shutil.copyfile(root / 'clock.tbl', out / 'clock.tbl')
-        shutil.copyfile(root / 'clock.tbl.json', out / 'clock.tbl.json')
+        root = Path(inst.root)             # the client's write root (under the keep root)
+        play.session.collect(root, 'clock.tbl', out / 'clock.tbl')
+        play.session.collect(root, 'clock.tbl.json', out / 'clock.tbl.json')
     table = play.Table(out / 'clock.tbl').numpy()
     counter = np.frombuffer(table['counter'].tobytes(), '<u4')
     clock = np.frombuffer(table['clock'].tobytes(), '<u4')

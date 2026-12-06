@@ -65,7 +65,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DECOMP = ROOT.parent / 'Extermination'
-sys.path.insert(0, str(DECOMP.parent / 'pcsx2-fork/extermination/python'))
+sys.path.insert(0, str(DECOMP.parent / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
 
 VOICE_FIELDS = (0, 2, 6, 8, 0xA, 0xC, 0x1A, 0x1C, 0x1E, 0x20, 0x44, 0x4E, 0x60, 0x62, 0x64, 0x3E, 0x22)
 KEYS = ('lane', 'cue', 'clip', 'ring', 'rh', 'rt', 'b70', 'c30', 'f30', 'cur', 'ser', 'vo', 'envx', 'tlr', 'xsfx',

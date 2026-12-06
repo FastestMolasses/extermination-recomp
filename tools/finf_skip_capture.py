@@ -32,7 +32,7 @@ from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
 DECOMP = PORT.parent / 'Extermination'
 sys.path.insert(0, str(DECOMP / 'tools'))
-sys.path.insert(0, str(PORT.parent / 'pcsx2-fork/extermination/python'))   # the fork's table reader (python client only)
+sys.path.insert(0, str(PORT.parent / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
 import record_guided_run as rgr  # noqa: E402
 from pcsx2dbg.tables import Table  # noqa: E402
 rop = rgr.rop

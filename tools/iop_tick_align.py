@@ -35,7 +35,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DECOMP = ROOT.parent / 'Extermination'
 ORIG = DECOMP / 'build/sndpics/orig'
-FORK_PY = ROOT.parent / 'pcsx2-fork/extermination/python'
 # IOP_TICK_ALIGN_SHIFT=<half-lines>: every entry that much later (a measurement knob: how far the grid can
 # move before a window's events change)
 SHIFT = int(os.environ.get('IOP_TICK_ALIGN_SHIFT', '0'))
@@ -43,8 +42,8 @@ STEP = 150            # counters between entries (the fork drifts ~1.3 half-line
 
 
 def _rows(path):
-    if str(FORK_PY) not in sys.path:
-        sys.path.insert(0, str(FORK_PY))
+    sys.path.insert(0, str(DECOMP / 'tools'))
+    __import__('pcsx2_session').fork_python()
     from pcsx2dbg.tables import Table
     return Table(path).rows()
 

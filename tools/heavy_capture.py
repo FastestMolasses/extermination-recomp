@@ -325,7 +325,7 @@ if __name__ == '__main__':
             print(k_, v)
         sys.exit(0)
     if sys.argv[1] == '--compare':
-        sys.path.insert(0, str(PORT.parent / 'pcsx2-fork/extermination/python'))
+        sys.path.insert(0, str(PORT.parent / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
         compare(sys.argv[2])
         sys.exit(0)
     for j_ in sys.argv[1:]:

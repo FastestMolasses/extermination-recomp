@@ -253,7 +253,7 @@ def main(argv=None):
         receipt["finished"] = utc()
         receipt["session_closed"] = session._fs is None and not session._locked
         receipt["info"], receipt["notes"] = player.info, player.notes
-        emrec.write(out / "ps2.rec", {"source": "pcsx2-fork", "audio": "fork-tap",
+        emrec.write(out / "ps2.rec", {"source": "pcsx2-agent", "audio": "fork-tap",
                                     "recording": str(recording), "title_delay": 0}, player.rows)
         first = player.info.get("play", {}).get("first_samples")
         for obs in observations:

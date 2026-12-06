@@ -106,7 +106,7 @@ def main(argv=None):
         # no corresponding playback row, so do not present it as a row's event.
         observations = [item for item in observations if item["row"] < len(player.rows)]
         emrec.write(output / "ps2.rec",
-                    {"source": "pcsx2-fork", "audio": "fork-tap", "recording": str(recording)},
+                    {"source": "pcsx2-agent", "audio": "fork-tap", "recording": str(recording)},
                     player.rows)
         receipt = {"recording": str(recording),
                    "recording_sha256": hashlib.sha256(recording.read_bytes()).hexdigest(),

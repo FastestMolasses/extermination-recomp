@@ -23,7 +23,7 @@ Usage: python3 tools/fina2_compare.py <job> <port trace.jsonl>   (FINA_LANE=fina
 import json, os, struct, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'pcsx2-fork/extermination/python'))   # the fork's table reader (python client only)
+sys.path.insert(0, str(ROOT / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
 from pcsx2dbg.tables import Table  # noqa: E402
 
 job, trace = sys.argv[1], sys.argv[2]

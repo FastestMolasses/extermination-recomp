@@ -5,7 +5,7 @@ health, infection, height (and x/z drift), for N ticks after the event. Also lis
 import json, struct, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'pcsx2-fork/extermination/python'))   # the fork's table reader (python client only)
+sys.path.insert(0, str(ROOT / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
 from pcsx2dbg.tables import Table
 name, port_trace, event, n = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 d = ROOT / 'Extermination/build/fork_refs/finb' / name

@@ -515,7 +515,7 @@ def anchors(chain):
     clock at the lock). A loaded game puts every bug back at its placement, one
     beside the reader, so the first restore keeps them where the recording has
     them; the lock is the first row the native run can hold exactly."""
-    sys.path.insert(0, str(DECOMP.parent / 'pcsx2-fork/extermination/python'))
+    sys.path.insert(0, str(DECOMP.parent / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
     from pcsx2dbg import pxfs
     if chain == 'shotgun':
         first_beat, reader_path, store_name, rows_name = (OUT / 'a04b_g0_shotgun', OUT / 'a04b_g2_reader',

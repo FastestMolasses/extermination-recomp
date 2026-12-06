@@ -141,8 +141,7 @@ def extract(samples, last_counter):
 
 def table_rows(path):
     import pcsx2_session as session
-    if str(session.FORK_PY) not in sys.path:
-        sys.path.insert(0, str(session.FORK_PY))
+    session.fork_python()          # the fork's client via the decomp's settings
     from pcsx2dbg.tables import Table
     return Table(path).rows()
 
@@ -200,7 +199,7 @@ def record(name):
     scratch.mkdir(parents=True)
     t0 = time.monotonic()
     with rgr.GuidedSession(Path(start['state_abs']), scratch, card if card.exists() else None, 'replay',
-                           blocks=rgr.blocks_of(start)) as s:
+                           blocks=rgr.blocks_of(start), probe_blocks=rgr.session.probe_blocks_for(start)) as s:
         c = s._client
         got0 = s.start_machine
         assert {k: got0[k] for k in ('vsync', 'hashes')} == {k: start[k] for k in ('vsync', 'hashes')}, \
@@ -224,7 +223,7 @@ def record(name):
 
 # LOADER: the two log probes (sceCdRead's entry; 00200730 right after its
 # 00112D18(1) call returns, v0 = busy) and the call records' layout
-# (pcsx2-fork docs FORMATS.md section 4: 64 bytes).
+# (the fork's agent/docs/FORMATS.md section 4: 64 bytes).
 LOADER_READ_PC, LOADER_POLL_PC = 0x00112440, 0x00200740
 CALL = struct.Struct('<IIIIQIIIIIIIIII')     # seq vsync tick cpu cycle pc ra sp a0 a1 a2 a3 v0 id reserved
 
@@ -320,7 +319,7 @@ def probe_replay(name, pcs, binname, tag, split=None):
     scratch.mkdir(parents=True)
     t0 = time.monotonic()
     with rgr.GuidedSession(Path(start['state_abs']), scratch, card if card.exists() else None, 'replay',
-                           blocks=rgr.blocks_of(start)) as s:
+                           blocks=rgr.blocks_of(start), probe_blocks=rgr.session.probe_blocks_for(start)) as s:
         c = s._client
         got0 = s.start_machine
         assert {k: got0[k] for k in ('vsync', 'hashes')} == {k: start[k] for k in ('vsync', 'hashes')}, \
@@ -529,8 +528,9 @@ def record_human(name):
     scratch = SCRATCH / f'{name}-{time.strftime("%Y%m%d-%H%M%S")}'
     scratch.mkdir(parents=True)
     t0 = time.monotonic()
+    rop.session.check_state_loads(Path(start['state']))    # refused before a launch when it cannot load
     with rop.Session(lock_wait=rop.LOCK_WAIT) as s:
-        cfg = rop.replay_config(Path(start['state']), rop.blocks_of(start))
+        cfg = rop.replay_config(Path(start['state']), rop.blocks_of(start), rop.session.probe_blocks_for(start))
         rop.use_card(s, take, cfg)
         inst = s.launch('replay', cfg)
         c = inst.client()
@@ -545,7 +545,7 @@ def record_human(name):
         got = rop.machine(c)
         c.call('run', timeout=3600, until={'vsyncs': EXTEND}, timeout_s=3600)
         c.call('table_remove', name='drv')
-        root = Path(inst.info().get('root') or inst.scratch / 'root')
+        root = Path(inst.root)             # the client's write root (under the keep root)
         rop.disarm(c, root, scratch, 'replay_')
         out.mkdir(parents=True, exist_ok=True)
         for f in ('drv.tbl', 'drv.tbl.json'):

@@ -20,7 +20,7 @@ import json, os, struct, subprocess, sys, time
 from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
 ROOT = PORT.parent
-sys.path.insert(0, str(ROOT / 'pcsx2-fork/extermination/python'))   # the fork's table reader (python client only)
+sys.path.insert(0, str(ROOT / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
 from pcsx2dbg.tables import Table  # noqa: E402
 sys.path.insert(0, str(PORT / 'tools'))
 import find_capture as fc  # noqa: E402

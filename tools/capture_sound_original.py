@@ -114,6 +114,7 @@ def main(argv):
     t0 = time.time()
     with session.ForkSession(Path(start['state_abs']), log_dir=out / 'logs', renderer=a.renderer, mtvu=False,
                              upstream_blocks=blocks == 'upstream', align=False,
+                             probe_blocks=session.probe_blocks_for(start),   # the take's own timing
                              # [Pad1] bound to nothing (decomp FULL_RUN_PLAN GUIDED-38): the
                              # timeline is the controller's only writer, so no host-side
                              # bind can release a held key for a tick

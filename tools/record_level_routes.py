@@ -407,7 +407,7 @@ def main():
     # Do not inherit a lane or a claimed parent lock from the caller.
     ps.FORK_LANE = None
     os.environ.pop('EXTERMINATION_FORK_LOCK_HELD', None)
-    os.environ['PCSX2_FORK_OWNER_LABEL'] = 'levels-route-capture'
+    os.environ['PCSX2_AGENT_OWNER_LABEL'] = 'levels-route-capture'
     canonical = rc.FORK_REFS
     rc.FORK_REFS, rc.FORK_PHASE_BEATS = out, out / '_state_links'
 

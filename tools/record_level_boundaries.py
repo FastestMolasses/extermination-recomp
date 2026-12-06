@@ -90,7 +90,7 @@ def main():
     rc.use_fork('phase', True)
     ps.FORK_MTVU, ps.FORK_LANE = False, None
     os.environ.pop('EXTERMINATION_FORK_LOCK_HELD', None)
-    os.environ['PCSX2_FORK_OWNER_LABEL'] = 'levels-boundary-capture'
+    os.environ['PCSX2_AGENT_OWNER_LABEL'] = 'levels-boundary-capture'
     signal.signal(signal.SIGTERM, rc._term_to_interrupt)
     beats = route_beats(rc, lanes, names)
     results = []
