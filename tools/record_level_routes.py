@@ -20,6 +20,7 @@ import struct
 import sys
 import time
 import traceback
+from reference_root import recorded_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 POOL_BASE, POOL_STRIDE, POOL_COUNT = 0x7A5640, 0x2F0, 256
@@ -116,7 +117,7 @@ def inherited_load_chain(actual_path, parent_path, area):
         if not trace['rows'] or any(row['area4'][:4] != area for row in trace['rows']):
             raise ValueError('Inherited owner ancestry crossed an area/sub-area load')
         chain.append({'trace': str(path), 'trace_sha256': hashlib.sha256(raw).hexdigest()})
-        folder = Path(trace['source_state']).resolve().parent
+        folder = recorded_path(trace['source_state']).resolve().parent
     return chain
 
 

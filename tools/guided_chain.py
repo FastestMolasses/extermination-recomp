@@ -554,7 +554,7 @@ def main(argv):
             if take in takes:
                 k = takes.index(take)
                 state = json.loads((refs.capture(take_route(route, take)) / take / 'trace.json').read_text())
-                more.append((Path(state['source_state']).parent / 'eeMemory.bin', starts[k]))
+                more.append((refs.recorded_path(state['source_state']).parent / 'eeMemory.bin', starts[k]))
         extra = list(args.set)
         if args.gs_dump:
             frames = []

@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import watch_takes as wt
 
-GUIDED = ROOT.parent / 'Extermination/build/guided_play'
+GUIDED = __import__('reference_root').tree('guided_play')
 OUT = ROOT / 'build/fast_from'
 NAMES = ['g01_title_newgame', 'g02_area11']
 AFTER = 90              # ticks played past the switch

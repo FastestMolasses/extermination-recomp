@@ -32,6 +32,86 @@ FORK = BUILD / 'fork_refs'
 FORK_STATES = BUILD / 'startup-reference' / 'fork-states'
 SSTATES = BUILD / 'startup-reference' / 'portable-data' / 'sstates'
 
+
+
+# Recorded trees that another emulator base regenerated identically (decomp
+# docs/PCSX2_FORK.md "One copy"): old name -> twin beside it.
+REGENERATED = {'guided_play': 'guided_play_agent', 'drive_replay_guided': 'drive_replay_guided_agent',
+               'fork_refs': 'fork_refs_agent'}
+REGENERATED_STATES = ((FORK_STATES / 'phase' / 'beats', BUILD / 'fork_refs_agent'),
+                      (FORK_STATES, BUILD / 'startup-reference' / 'agent-states'),
+                      (FORK, BUILD / 'fork_refs_agent'),
+                      (BUILD / 'guided_play', BUILD / 'guided_play_agent'))
+# 1 = read the regenerated copy wherever one exists: the proof run made before
+# an old copy is removed.
+PREFER_REGENERATED = os.environ.get('EXTERMINATION_PREFER_REGENERATED') == '1'
+
+
+def tree(name):
+    """A recorded tree under the decomp's build/ by its name ('guided_play'): the
+    folder itself while it exists; its regenerated twin when the old copy was
+    removed and the twin not yet renamed over it (or always in the proof run)."""
+    old, twin = BUILD / name, BUILD / REGENERATED.get(name, name)
+    if twin != old and twin.is_dir() and (PREFER_REGENERATED or not old.is_dir()):
+        return twin
+    return old
+
+
+def state_twin(path):
+    """The regenerated twin of a recorded state file, when one exists and its
+    regen.json says the regenerated machine is identical; else None."""
+    import json
+    path = Path(path).resolve()
+    for old, new in REGENERATED_STATES:
+        if old.resolve() in path.parents:
+            twin = new / path.relative_to(old.resolve())
+            try:
+                ok = json.loads((twin.parent / 'regen.json').read_text()).get('identical') is True
+            except (OSError, ValueError):
+                ok = False
+            return twin if ok and twin.exists() else None
+    return None
+
+
+def state_is(path, sha256_hex, digest):
+    """Is the state at `path` the one a recording named by its file's sha256?
+    The file itself by digest. A regenerated file has another format and so
+    another digest; it stands for the recorded one when the migration proved
+    the machines equal: as a twin beside the tree (state_twin), or adopted in
+    the old file's place with its regen.json beside it (decomp
+    tools/adopt_regenerated.py)."""
+    import json
+    path = Path(path)
+    if path.exists() and not PREFER_REGENERATED and digest(path) == sha256_hex:
+        return True
+    if state_twin(path) is not None:
+        return True
+    if not path.exists():
+        return False
+    try:
+        return json.loads((path.parent / 'regen.json').read_text()).get('identical') is True
+    except (OSError, ValueError):
+        return digest(path) == sha256_hex
+
+
+def recorded_path(value):
+    """A path a recording stored (a trace's `source_state`, a take's start state): as it
+    is when it exists, else the same path under the decomp's build/ folder. Recordings
+    made before the repositories moved name their old location and are never rewritten."""
+    p = Path(value)
+    if not p.is_absolute():
+        return DECOMP / p
+    if p.exists() or 'build' not in p.parts:
+        return p
+    here = DECOMP.joinpath(*p.parts[p.parts.index('build'):])
+    if here.exists():
+        return here
+    # a regenerated tree that took the old tree's name once the old copy was removed
+    plain = DECOMP.joinpath(*[part[:-len('_agent')] if part.endswith('_agent') else part
+                              for part in p.parts[p.parts.index('build'):]])
+    return plain if plain.exists() else p
+
+
 MODE = os.environ.get('EM_REFERENCE', 'fork')
 if MODE not in ('fork', 'v263'):
     raise SystemExit(f'EM_REFERENCE={MODE!r}: expected fork or v263')

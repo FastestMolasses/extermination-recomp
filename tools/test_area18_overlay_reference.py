@@ -36,7 +36,7 @@ import test_second_half_state_reference as S  # noqa: E402
 
 DECOMP = ROOT.parent / 'Extermination'
 FILE = DECOMP / 'extract/OVERLAY/AREA18.BIN'
-GUIDED = DECOMP / 'build/guided_play'
+GUIDED = __import__('reference_root').tree('guided_play')
 STATES = ROOT / 'build/area18_overlay/states'
 TAKES = ('g41_area14_area18', 'g43_area14_area18')
 BASE = 0x823500

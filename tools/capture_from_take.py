@@ -80,7 +80,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DECOMP = ROOT.parent / 'Extermination'
-GUIDED = DECOMP / 'build/guided_play'
+GUIDED = __import__('reference_root').tree('guided_play')
 FORK = DECOMP / 'build/fork_refs'
 ENTRIES = (('eeMemory.bin', 'eeMemory.bin'), ('Scratchpad.bin', 'scratchpad.bin'), ('GS.bin', 'gs.bin'))
 FADE, FADE_SIZE = 0x28A9A0, 0x10          # the transition machine (route_capture's "fade" span)

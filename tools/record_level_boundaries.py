@@ -25,6 +25,7 @@ import traceback
 
 from level_readiness import ROOT, digest, supplemental_captures
 from record_level_routes import apply_owner_binding, private_root, route_beats, validate_owner_binding
+from reference_root import recorded_path  # noqa: E402
 
 
 def install_sampler(rc, fn, route):
@@ -107,7 +108,7 @@ def main():
             private_root(decomp, Path(binding['actual_ram']))
             validate_owner_binding(rc, binding)
             apply_owner_binding(rc, binding)
-        source = Path(target['source_state']).resolve()
+        source = recorded_path(target['source_state']).resolve()
         if (decomp / 'build/fork_refs').resolve() not in source.parents:
             raise ValueError('Boundary source is outside fork_refs: ' + name)
         previous_trace = source.parent / 'trace.json'

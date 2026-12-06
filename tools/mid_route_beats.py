@@ -408,7 +408,7 @@ def source_rand(beat):
     t = json.loads((beat_dir(beat) / 'trace.json').read_text())
     if beat in REQUEST_CARDS:
         return int(trace(beat)['skip_rand'], 16)
-    ram = (Path(t['source_state']).resolve().parent / 'eeMemory.bin').read_bytes()
+    ram = (refs.recorded_path(t['source_state']).resolve().parent / 'eeMemory.bin').read_bytes()
     block = int.from_bytes(ram[0x24295C:0x242960], 'little')
     return int.from_bytes(ram[block + 0x58:block + 0x5C], 'little')
 
@@ -467,7 +467,7 @@ RESTORE_STEERED = {'a03b_02', 'a03b_03', 'a03b_04', 'a03b_05', 'a03c_02', 'a03c_
 
 def restore_anchor(beat):
     t = json.loads((beat_dir(beat) / 'trace.json').read_text())
-    folder = Path(t['source_state']).resolve().parent
+    folder = refs.recorded_path(t['source_state']).resolve().parent
     clock = int.from_bytes((folder / 'scratchpad.bin').read_bytes()[0x3B68:0x3B6C], 'little')
     return f'{folder / "eeMemory.bin"}:1:{clock:x}'
 

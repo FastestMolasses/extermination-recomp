@@ -28,6 +28,7 @@ import struct
 import sys
 import time
 from pathlib import Path
+from reference_root import recorded_path  # noqa: E402
 
 DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'   # the decomp is the port's sibling
 sys.path.insert(0, str(DECOMP / 'tools'))
@@ -73,7 +74,7 @@ def beat_path(rc, beat, branch):
 
 def record_beat(rc, beat, out, branch=None):
     trace = json.loads((beat_path(rc, beat, branch) / 'trace.json').read_text())
-    src = Path(trace['source_state'])
+    src = recorded_path(trace['source_state'])
     lead = int(trace.get('lead_in_frames') or 0)
     rows = trace['rows']
     by_f = {}

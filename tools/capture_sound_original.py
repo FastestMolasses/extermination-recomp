@@ -46,7 +46,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DECOMP = ROOT.parent / 'Extermination'
-GP = DECOMP / 'build/guided_play'
+GP = __import__('reference_root').tree('guided_play')
 OUT = DECOMP / 'build/sndpics/orig'
 EXCHANGE_PC = 0x001157B4      # 001152D8's call of 001191F0(0x64, ...)
 

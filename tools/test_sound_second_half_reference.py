@@ -98,7 +98,7 @@ def main():
     if reference_mode.FULL:
         dump = ','.join(f'{k.split("_")[0]}:{k.split(":")[1]}' for k in points)
         cmd = [sys.executable, str(ROOT / 'tools/watch_takes.py'), '--check', '--root',
-               str(ROOT.parent / 'Extermination/build/guided_play'), 'g01_title_newgame', '--snd-dump', dump,
+               str(__import__('reference_root').tree('guided_play')), 'g01_title_newgame', '--snd-dump', dump,
                '--iop-align']
         port = ROOT / 'build/sndpics/watch_g01_title_newgame/port/sound.jsonl'
     else:

@@ -50,7 +50,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DECOMP = ROOT.parent / 'Extermination'
-GP = DECOMP / 'build/guided_play'
+GP = __import__('reference_root').tree('guided_play')
 OUT = DECOMP / 'build/gspics/orig'
 STOPS = (1, 2, 3)
 # seconds per GS / memory read (GSPICS_TIMEOUT: a loaded machine needs more; lane AIMVIEW)

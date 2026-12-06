@@ -484,7 +484,7 @@ def arrival(name, points=None):
     if len(first) != 1:
         raise Refused(f'{name}: {manifest} has {len(first)} beats named {p["first"]}* (want one)')
     beat = beats[first[0]]
-    state = Path(beat['source_state']).resolve()
+    state = refs.recorded_path(beat['source_state']).resolve()
     folder = state.parent
     fork = refs.FORK.resolve()
     if fork not in folder.parents:

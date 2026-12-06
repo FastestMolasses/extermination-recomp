@@ -38,7 +38,7 @@ import fina2_capture as fa2  # noqa: E402
 import find_capture as fc  # noqa: E402
 rgr, rop = fa2.rgr, fa2.rop
 DECOMP = fa2.DECOMP
-GP = DECOMP / 'build/guided_play'
+GP = __import__('reference_root').tree('guided_play')
 OUT = DECOMP / 'build/fork_refs/heavy'
 POOL, REC = fc.POOL, fc.REC
 P = 0x8102B0

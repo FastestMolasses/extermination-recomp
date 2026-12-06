@@ -17,6 +17,7 @@ from pathlib import Path
 
 from level_oracle_audit import current_evidence
 import re
+from reference_root import recorded_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ORDINALS = ('SECOND THIRD FOURTH FIFTH SIXTH SEVENTH EIGHTH NINTH TENTH '
@@ -281,11 +282,12 @@ def verified_boundary(decomp, name, entry, target):
     expected = {k: v for k, v in target['rows'][0].items() if k != 'f'}
     if actual != expected:
         raise ValueError('boundary endpoint differs: ' + name)
-    source = Path(target['source_state']).resolve()
+    source = recorded_path(target['source_state']).resolve()
     source_trace = source.parent / 'trace.json'
     if base not in source.parents or data['source_trace'] != str(source_trace.relative_to(decomp.resolve())):
         raise ValueError('boundary source identity mismatch: ' + name)
-    if digest(source) != data['source_state_sha256'] or digest(source_trace) != data['source_trace_sha256']:
+    if (not __import__('reference_root').state_is(source, data['source_state_sha256'], digest)
+            or digest(source_trace) != data['source_trace_sha256']):
         raise ValueError('boundary source hash mismatch: ' + name)
     if read_json(source_trace)['rows'][-1]['counter'] != rows[0]['counter']:
         raise ValueError('boundary source counter mismatch: ' + name)
@@ -368,7 +370,7 @@ def capture_inventory(decomp, groups, supplemental=None, boundaries=None):
             frows = fdata['rows'] if fdata else []
             gap = None
             if p.parent.name in supplemental:
-                source_trace = Path(fdata['source_state']).resolve().parent / 'trace.json'
+                source_trace = recorded_path(fdata['source_state']).resolve().parent / 'trace.json'
                 if (decomp / 'build/fork_refs').resolve() not in source_trace.parents:
                     raise ValueError('supplemental boundary source escapes fork_refs: ' + p.parent.name)
                 previous = read_json(source_trace)['rows']

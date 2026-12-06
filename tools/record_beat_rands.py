@@ -26,6 +26,7 @@ DECOMP = ROOT.parent / 'Extermination'
 sys.path.insert(0, str(DECOMP / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools'))
 import mid_route_beats as m  # noqa: E402
+from reference_root import recorded_path  # noqa: E402
 
 STATE_BLOCK = 0x24295C        # D_0024295C; the state word is at +0x58
 OUT = ROOT / 'build/beat_rands'
@@ -49,9 +50,9 @@ def record(beat):
         inputs.setdefault(i['f'], []).append(i)
     states = []
     bugs = {}
-    nodes = sorted(set(bug_nodes(m.beat_dir(beat) / 'eeMemory.bin') + bug_nodes(Path(t['source_state']).resolve().parent /
+    nodes = sorted(set(bug_nodes(m.beat_dir(beat) / 'eeMemory.bin') + bug_nodes(recorded_path(t['source_state']).resolve().parent /
                                                                                 'eeMemory.bin')))
-    with rc.open_session(Path(t['source_state']).resolve(), log_dir=OUT / 'logs' / beat) as s:
+    with rc.open_session(recorded_path(t['source_state']).resolve(), log_dir=OUT / 'logs' / beat) as s:
         block = s.u32(STATE_BLOCK)
         far = 0
         for f in range(t['frames'] + 1):

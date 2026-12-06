@@ -42,7 +42,7 @@ import argparse, json, os, struct, subprocess, sys
 from pathlib import Path
 
 DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'   # the decomp is the port's sibling
-GUIDED = DECOMP / 'build/guided_play'
+GUIDED = __import__('reference_root').tree('guided_play')
 OUT = DECOMP / 'build/fork_refs/far_light_readback'
 SCRATCH = DECOMP / 'build/far_light_readback_scratch'
 PCS = '0x1cefd0,0x1d73a0,0x1d72d0,0x1d7410'

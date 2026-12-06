@@ -72,7 +72,7 @@ FUNCS = {
     0x826170: ('em_area17_overlay_00826170', 0xBC, [U], None),
 }
 OVERLAY_ID = 0x0E
-GUIDED = DECOMP / 'build/guided_play'
+GUIDED = __import__('reference_root').tree('guided_play')
 BEATS = ('g46_area17_ramp', 'g47_area17_roger')
 BEAT = BEATS[0]
 STATES = ROOT / 'build/area17_overlay/states'
