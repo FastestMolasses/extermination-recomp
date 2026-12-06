@@ -607,9 +607,9 @@ def record_human(name):
     scratch = SCRATCH / f'{name}-{time.strftime("%Y%m%d-%H%M%S")}'
     scratch.mkdir(parents=True)
     t0 = time.monotonic()
-    rop.session.check_state_loads(Path(start['state']))    # refused before a launch when it cannot load
+    rop.session.check_state_loads(rop.session.recorded_path(start['state']))    # refused before a launch when it cannot load
     with rop.Session(lock_wait=rop.LOCK_WAIT) as s:
-        cfg = rop.replay_config(Path(start['state']), rop.blocks_of(start), rop.session.probe_blocks_for(start))
+        cfg = rop.replay_config(rop.session.recorded_path(start['state']), rop.blocks_of(start), rop.session.probe_blocks_for(start))
         rop.use_card(s, take, cfg)
         inst = s.launch('replay', cfg)
         c = inst.client()
