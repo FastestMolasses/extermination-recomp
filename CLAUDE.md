@@ -131,7 +131,9 @@ built from one codebase (full rules: `docs/PORT_PROFILES.md`).
   (guided takes as one continuous run from one card, compared every frame).
   Disc timing in those comparisons: `tools/record_drive_replay_guided.py` records
   each take's per-read drive timing on the fork (decomp `build/drive_replay_guided/`,
-  never deleted); watch_takes serves it by default, guided_chain with
+  never deleted; regenerated on the new emulator build, identical, in
+  `build/drive_replay_guided_agent/`, which a take tree named `*_agent` reads through
+  `drive_replay.table_dir_for`); watch_takes serves it by default, guided_chain with
   `--drive-replay` (a comparison aid only; IOP_STREAM.md "Guided takes"). A new
   kept take needs its table recorded (`--all` records the missing ones).
 - `docs/WHOLE_GAME_CENSUS.md` — every original function the game can reach
@@ -250,7 +252,10 @@ beat's first three problems (rest in `build/mid_route/*.problems.txt`).
 The app is headless automatically whenever a test/capture/trace variable is set
 (`EM_*TEST`, `EM_CAPTURE*`, `EM_FRAME_TRACE`); use `EM_HEADLESS=0` only when the
 user wants to watch. Launch PCSX2 only through `pcsx2_session.py` (hidden by
-default); never leave an emulator running.
+default); never leave an emulator running. The emulator is the general fork
+`pcsx2-agent` (`~/Developer/pcsx2-agent`, since 2026-12-06); its location is a
+setting of the decomp's `tools/pcsx2_session.py`, and the port's recorders find the
+decomp as the sibling folder `../Extermination` (decomp `docs/PCSX2_FORK.md`).
 
 **Retiring tests.** Delete a test (its file, make target, and doc mentions) when:
 1. the user asks to remove it;
@@ -281,8 +286,9 @@ message and the relevant doc.
   the doc stops citing them).
 - **Never delete a recording** (user, 2026-11-01: they want to watch them again in
   the port): `build/drive_replay*`, `build/rand_replay*`, `build/beat_rands`,
-  `build/start_saves`, `build/boss_fight`, and in the decomp `build/fork_refs/**`
-  and `build/human_play/**`. Disk cleanup never touches them.
+  `build/start_saves`, `build/boss_fight`, and in the decomp `build/fork_refs/**`,
+  `build/human_play/**`, `build/guided_play/**` and the trees regenerated on the new
+  emulator (`build/*_agent/**`). Disk cleanup never touches them.
 - **Checkpoints.** (1) Before a work package's final commit: delete its
   intermediate screenshots/BMP/PNG, emulator snapshots (state.p2s, eeMemory,
   gs dumps) and private lane builds that no doc or test references. (2) At
