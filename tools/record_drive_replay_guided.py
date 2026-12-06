@@ -81,6 +81,25 @@ Usage (native arm64 macOS; run with the decomp's .venv python, which has numpy):
   ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --loader --all
   ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --bank g73_area04_area20 [more]
   ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --loader --bank g01_title_newgame [more]
+
+ANOTHER BUILD (the move to pcsx2-agent, 2026-12-06): --guided-root / --out-root read the
+takes from another take tree and write the tables into another table tree (the
+defaults are the recordings' build/guided_play and build/drive_replay_guided);
+--human-root / --human-out the same for the user's takes. --one-pass records the
+stream table, the loader reads and the sound-bank transfers in ONE replay (the
+watch table and the log probes are inline: no observer effect; the proof is the
+replay's end check and equality with the recorded tables, tools/compare_drive_tables.py).
+Every take folder written gets provenance.json (the emulator's identity: engine,
+save version, timing model, configuration fingerprint; the source take tree).
+  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --one-pass \
+      --guided-root ../Extermination/build/guided_play_agent \
+      --out-root ../Extermination/build/drive_replay_guided_agent --all
+  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --human \
+      --human-root ../Extermination/build/human_play_agent \
+      --human-out ../Extermination/build/drive_replay_takes_agent test1
+The port reads another tree with EM_DRIVE_REPLAY_GUIDED_DIR / EM_DRIVE_REPLAY_TAKES_DIR,
+or, under watch_takes.py --root, from the tree named after the take folder
+(tools/drive_replay.py table_dir_for).
 """
 import argparse
 import json
@@ -107,9 +126,40 @@ SPANS = [dict(name='counter', src='ee', addr='0x70003B64', len=4),
          dict(name='lanes', src='ee', addr=hex(LANES), len=LANE_STRIDE * 3)]
 
 
+def take_dir(name):
+    """A guided take of the take tree GUIDED (record_guided_run's path guard: never the
+    user's recordings)."""
+    import record_guided_run as rgr
+    if not name or '/' in name or name.startswith(('.', '_')):
+        raise ValueError(f'bad take name {name!r}')
+    return rgr.guard(GUIDED / name)
+
+
+def identity(c, source):
+    """provenance: the emulator that replayed the take (pcsx2_session.fork_identity) and the
+    take tree it came from."""
+    import pcsx2_session as session
+    out = session.fork_identity(c.call('hello'), session.FORK_APP)
+    out['source_takes'] = str(source)
+    out['tool'] = 'tools/record_drive_replay_guided.py'
+    out['recorded'] = time.strftime('%Y-%m-%d %H:%M:%S')
+    return out
+
+
+def write_provenance(out, ident, what):
+    path = out / 'provenance.json'
+    doc = json.loads(path.read_text()) if path.exists() else {}
+    doc[what] = ident
+    path.write_text(json.dumps(doc, indent=1) + '\n')
+
+
 def chain_takes():
-    """The kept takes of the guided chain, in order (chain.json)."""
-    return [t['name'] for t in json.loads((GUIDED / 'chain.json').read_text())['takes']
+    """The kept takes of the guided chain, in order (chain.json; a regenerated tree without
+    one takes the recordings' order)."""
+    chain = GUIDED / 'chain.json'
+    if not chain.exists():
+        chain = DECOMP / 'build/guided_play/chain.json'
+    return [t['name'] for t in json.loads(chain.read_text())['takes']
             if (GUIDED / t['name'] / 'end.json').exists()]
 
 
@@ -150,11 +200,11 @@ def u32(b):
     return struct.unpack('<I', bytes(b))[0]
 
 
-def write_reads(name, out, exact, replay, seconds, takes=GUIDED):
+def write_reads(name, out, exact, replay, seconds, takes=None):
     """<take>.reads (or .reads.diverged) and receipt.json from the kept raw table
     out/drv.tbl. An earlier table that differs is kept beside as
     <file>.superseded-<time> (a recording is never deleted)."""
-    take = takes / name
+    take = (takes or GUIDED) / name
     start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
     # the take's per-tick table with the counter (an older user take has it in its
     # trace's table: record_original_play.py trace)
@@ -187,7 +237,7 @@ def write_reads(name, out, exact, replay, seconds, takes=GUIDED):
 def record(name):
     import record_guided_run as rgr
     rop = rgr.rop
-    take = rgr.take_dir(name)
+    take = take_dir(name)
     out = OUT / name
     if (out / 'drv.tbl').exists():
         print(f'{name}: already recorded ({out}); kept as it is', flush=True)
@@ -207,6 +257,7 @@ def record(name):
         c.call('input_timeline', entries=rgr.timeline(rows, start['vsync'], rgr.SHIFT), index='vsync',
                mode='replace')
         rop.schedule_card_events(c, take, s.server_version)
+        ident = identity(c, GUIDED)
         c.call('table_add', name='drv', path='drv.tbl', trigger='tick', spans=SPANS)
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
         got = rop.machine(c)
@@ -216,6 +267,7 @@ def record(name):
         out.mkdir(parents=True, exist_ok=True)
         for f in ('drv.tbl', 'drv.tbl.json'):        # the raw recording, kept with the table
             shutil.copyfile(s.root / f, out / f)
+        write_provenance(out, ident, 'reads')
     exact = got['hashes'] == end['hashes'] and got['ee_cycle'] == end['ee_cycle']
     return write_reads(name, out, exact, dict(hashes=got['hashes'], ee_cycle=got['ee_cycle'], vsync=got['vsync']),
                        round(time.monotonic() - t0, 1))
@@ -302,15 +354,16 @@ def write_loader(name, out, exact=None, replay=None, seconds=None):
     return info
 
 
-def probe_replay(name, pcs, binname, tag, split=None):
+def probe_replay(name, pcs, binname, tag, split=None, table=False):
     """Replays the kept take on the fork with inline log probes at pcs (no
     observer effect) into out/<binname>, with the replay's rows as
     out/<tag>_rows.tbl(.json). With split {file: (tag, pcs)} the log is written
     as one file per entry instead (its records at those pcs), each with the
-    rows as <tag>_rows.tbl. Returns (out, exact, replay, seconds)."""
+    rows as <tag>_rows.tbl. With table the stream table (drv.tbl, SPANS) is
+    sampled in the same replay (--one-pass). Returns (out, exact, replay, seconds)."""
     import record_guided_run as rgr
     rop = rgr.rop
-    take = rgr.take_dir(name)
+    take = take_dir(name)
     out = OUT / name
     start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
     rows = rop.records(take)
@@ -327,13 +380,22 @@ def probe_replay(name, pcs, binname, tag, split=None):
         c.call('input_timeline', entries=rgr.timeline(rows, start['vsync'], rgr.SHIFT), index='vsync',
                mode='replace')
         rop.schedule_card_events(c, take, s.server_version)
+        ident = identity(c, GUIDED)
+        if table:
+            c.call('table_add', name='drv', path='drv.tbl', trigger='tick', spans=SPANS)
         c.call('probe_add', pcs=pcs, action='log', path=binname)
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
         got = rop.machine(c)
         c.call('run', timeout=3600, until={'vsyncs': EXTEND}, timeout_s=3600)
         c.call('probe_remove', all=True)
+        if table:
+            c.call('table_remove', name='drv')
         rop.disarm(c, s.root, scratch, 'replay_')
         out.mkdir(parents=True, exist_ok=True)
+        if table:
+            for f in ('drv.tbl', 'drv.tbl.json'):
+                shutil.copyfile(s.root / f, out / f)
+        write_provenance(out, ident, 'one_pass' if table else tag)
         if split:
             blob = (s.root / binname).read_bytes()
             recs = [blob[k:k + CALL.size] for k in range(0, len(blob) - CALL.size + 1, CALL.size)]
@@ -493,6 +555,23 @@ def record_loader_bank(name):
     return dict(exact=a['exact'] and b['exact'])
 
 
+def record_one_pass(name):
+    """--one-pass: the stream table, the loader reads and the sound-bank transfers of a
+    take in ONE replay (into a take folder that holds none of them yet)."""
+    have = [f for f in ('drv.tbl', 'loader_calls.bin', 'bank_calls.bin') if (OUT / name / f).exists()]
+    if have:
+        print(f'{name}: already holds {have} ({OUT / name}); kept as it is', flush=True)
+        return None
+    lpcs, bpcs = (LOADER_READ_PC, LOADER_POLL_PC), (BANK_START_PC, BANK_STAT_PC, *BANK_ACK_PCS, *BANK_END_PCS)
+    out, exact, replay, seconds = probe_replay(name, [*lpcs, *bpcs], 'loader_bank_calls.bin', 'loader',
+                                               split={'loader_calls.bin': ('loader', lpcs),
+                                                      'bank_calls.bin': ('bank', bpcs)}, table=True)
+    r = write_reads(name, out, exact, replay, seconds)
+    a = write_loader(name, out, exact, replay, seconds)
+    b = write_bank(name, out, exact, replay, seconds)
+    return dict(exact=r['exact'] and a['exact'] and b['exact'])
+
+
 def record_bank(name):
     if (OUT / name / 'bank_calls.bin').exists():
         print(f'{name}: bank already recorded ({OUT / name}); kept as it is', flush=True)
@@ -540,6 +619,7 @@ def record_human(name):
         assert {k: got0[k] for k in ('vsync', 'hashes')} == {k: start[k] for k in ('vsync', 'hashes')}, \
             f'{name}: the replay does not start from the take\'s machine'
         c.call('input_timeline', entries=rop.timeline(rows), index='vsync', mode='replace')
+        ident = identity(c, HUMAN)
         c.call('table_add', name='drv', path='drv.tbl', trigger='tick', spans=SPANS)
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
         got = rop.machine(c)
@@ -550,12 +630,14 @@ def record_human(name):
         out.mkdir(parents=True, exist_ok=True)
         for f in ('drv.tbl', 'drv.tbl.json'):
             shutil.copyfile(root / f, out / f)
+        write_provenance(out, ident, 'reads')
     exact = got['hashes'] == end['hashes'] and got['ee_cycle'] == end['ee_cycle']
     return write_reads(name, out, exact, dict(hashes=got['hashes'], ee_cycle=got['ee_cycle'], vsync=got['vsync']),
                        round(time.monotonic() - t0, 1), HUMAN)
 
 
 def main():
+    global GUIDED, OUT, HUMAN, HUMAN_OUT, SCRATCH
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('takes', nargs='*')
     ap.add_argument('--all', action='store_true', help='every kept take of chain.json not yet recorded')
@@ -569,14 +651,34 @@ def main():
     ap.add_argument('--bank', action='store_true', help='record (or, with --reextract, derive again) the named '
                     'takes\' sound-bank transfers instead (<take>.bank: each area load\'s 001FB370 answers; BANK '
                     'below)')
+    ap.add_argument('--one-pass', action='store_true', help='the stream table, the loader reads and the sound-bank '
+                    'transfers in ONE replay (guided takes; ANOTHER BUILD below)')
+    ap.add_argument('--guided-root', type=Path, help=f'the guided take tree (default {GUIDED})')
+    ap.add_argument('--out-root', type=Path, help=f'the guided table tree written (default {OUT})')
+    ap.add_argument('--human-root', type=Path, help=f'the user\'s take tree, read only (default {HUMAN})')
+    ap.add_argument('--human-out', type=Path, help=f'the user\'s table tree written (default {HUMAN_OUT})')
+    ap.add_argument('--scratch', type=Path, help=f'the replays\' scratch folder (default {SCRATCH})')
+    ap.add_argument('--lock-wait', type=float, help='seconds to wait for the decomp\'s run lock (default the '
+                    'recorders\' own)')
     a = ap.parse_args()
+    GUIDED = (a.guided_root or GUIDED).resolve()
+    OUT = (a.out_root or OUT).resolve()
+    HUMAN = (a.human_root or HUMAN).resolve()
+    HUMAN_OUT = (a.human_out or HUMAN_OUT).resolve()
+    SCRATCH = (a.scratch or SCRATCH).resolve()
     takes = chain_takes() if a.all else a.takes
+    if a.lock_wait:                   # wait for the decomp's run lock instead of failing
+        import record_guided_run as rgr
+        rgr.LOCK_WAIT = rgr.rop.LOCK_WAIT = a.lock_wait
     if not takes:
         ap.error('name takes or --all')
     bad = 0
     t0 = time.monotonic()
     for name in takes:
-        if a.bank and a.loader and not a.reextract:
+        if a.one_pass:
+            assert not (a.human or a.reextract or a.loader or a.bank), '--one-pass records guided takes alone'
+            info = record_one_pass(name)
+        elif a.bank and a.loader and not a.reextract:
             assert not a.human, '--loader --bank records Claude\'s guided takes only'
             info = record_loader_bank(name)
         elif a.bank:

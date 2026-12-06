@@ -412,7 +412,14 @@ def use_root(root):
     go to their own output folder, never into the user's."""
     global TAKES, OUT
     TAKES = Path(root).resolve()
-    OUT = ROOT / 'build/guided_takes'
+    # a regenerated copy of the user's takes (a folder named human_play*, e.g. the decomp's
+    # build/human_play_agent): its playbacks go to their own folder too
+    OUT = ROOT / 'build' / (f'takes_{TAKES.name}' if user_root() else 'guided_takes')
+
+
+def user_root():
+    """The take folder holds the user's own takes (build/human_play or a regenerated copy)."""
+    return TAKES.name.startswith('human_play')
 
 
 def refuse_mixing(names):
@@ -422,7 +429,9 @@ def refuse_mixing(names):
     for name in names:
         start = json.loads((TAKES / name / 'start.json').read_text())
         for key in ('state', 'state_abs'):
-            if key in start and str(user) in str(Path(ROOT.parent / 'Extermination' / start[key]).resolve()):
+            if user_root():
+                break                   # a regenerated copy of the user's takes: its own chain
+            if key in start and user in Path(ROOT.parent / 'Extermination' / start[key]).resolve().parents:
                 sys.exit(f'{name}: starts from the user\'s own takes; a chain never mixes them')
         if start.get('after') and not (TAKES / start['after'] / 'end.json').exists():
             sys.exit(f'{name}: its previous take {start["after"]} is not in {TAKES}')
@@ -496,7 +505,8 @@ def drive_replay_env(names, out, bank=True):
     transfers ("B" lines; without them with bank=False, --no-bank-replay) come with
     it. Never game behaviour: LAUNCHER_OPTIONS.md "Not launcher options"."""
     import drive_replay
-    table_dir = drive_replay.GUIDED_DIR if TAKES != USER_TAKES else drive_replay.TAKES_DIR
+    table_dir = drive_replay.table_dir_for(TAKES)      # the take folder's own table tree
+    print(f'drive replay: tables from {table_dir}', flush=True)
     info = drive_replay.guided_table(names, out / 'drive_replay.txt', table_dir, bank=bank)
     if not info['entries']:
         print('drive replay: no recorded tables for this chain (the drive model)', flush=True)

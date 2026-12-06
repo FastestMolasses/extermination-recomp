@@ -13,6 +13,7 @@ first_counter": the recording's main-loop counter at the phase's row 0;
 the level smoke maps the run's counter onto it when it aligns that row).
 """
 import json
+import os
 import re
 from pathlib import Path
 
@@ -181,9 +182,30 @@ def report(run_text):
 # The input playback (em_replay.c, EM_INPUT_PLAY) maps the run's counter onto the
 # recording's every tick it plays (em_stream_live_drive_replay_align), so the
 # merged table needs no anchors.
-GUIDED_DIR = ROOT.parent / 'Extermination/build/drive_replay_guided'
+# EM_DRIVE_REPLAY_GUIDED_DIR / EM_DRIVE_REPLAY_TAKES_DIR read another table tree (a
+# regeneration on another emulator build, record_drive_replay_guided.py --out-root /
+# --human-out); table_dir_for picks the tree that belongs to a take folder.
+DECOMP_BUILD = ROOT.parent / 'Extermination/build'
+GUIDED_DIR = Path(os.environ.get('EM_DRIVE_REPLAY_GUIDED_DIR') or DECOMP_BUILD / 'drive_replay_guided')
 # The user's own takes (build/human_play), recorded the same way.
-TAKES_DIR = ROOT.parent / 'Extermination/build/drive_replay_takes'
+TAKES_DIR = Path(os.environ.get('EM_DRIVE_REPLAY_TAKES_DIR') or DECOMP_BUILD / 'drive_replay_takes')
+# take folder -> its table folder (the regenerated trees of 2026-12-06 sit beside the recordings)
+TABLE_TREES = {'guided_play': 'drive_replay_guided', 'guided_play_agent': 'drive_replay_guided_agent',
+               'human_play': 'drive_replay_takes', 'human_play_agent': 'drive_replay_takes_agent'}
+
+
+def table_dir_for(take_root):
+    """The table tree of a take folder: the env override of its kind when set, else the
+    tree named after it (TABLE_TREES) beside it, else the default of its kind (a folder
+    whose name starts with human_play holds the user's takes; any other, guided takes)."""
+    root = Path(take_root).resolve()
+    user = root.name.startswith('human_play')
+    env = os.environ.get('EM_DRIVE_REPLAY_TAKES_DIR' if user else 'EM_DRIVE_REPLAY_GUIDED_DIR')
+    if env:
+        return Path(env)
+    if root.name in TABLE_TREES:
+        return root.parent / TABLE_TREES[root.name]
+    return TAKES_DIR if user else GUIDED_DIR
 
 
 def guided_loader(take, table_dir=GUIDED_DIR):
