@@ -60,8 +60,10 @@ static akeys *read_map(ab_ctx *c, ab_view d, size_t tbl, int n, int nv)
 /* Python's sum() of floats from its int start (CPython 3.12+ builtin_sum: the first term is
    0 + x0, then Neumaier's compensated summation; the compensation is added at the end when it is
    nonzero and finite) */
-static double py_sum(const double *x, int n)
+double ab_py_sum(const double *x, int n)
 {
+    if (n <= 0)
+        return 0.0;
     double r = 0.0 + x[0], c = 0.0;
     for (int i = 1; i < n; i++) {
         double t = r + x[i];
@@ -81,7 +83,7 @@ static void normalize_quat(double q[4])
     double sq[4];
     for (int i = 0; i < 4; i++)
         sq[i] = q[i] * q[i];
-    double s = py_sum(sq, 4);
+    double s = ab_py_sum(sq, 4);
     /* Python's float ** 0.5 calls the C library's pow() (0.0 ** 0.5 is 0.0). Through a volatile
        pointer: the compiler would otherwise turn pow(s, 0.5) into sqrt(s), and libm's pow differs
        from the correctly rounded sqrt in about 0.3% of the bank's keys */
@@ -116,7 +118,7 @@ static void sample_bone(const akeys *ks, double time, int nv, int normalize, dou
                     double pr[4];
                     for (int k = 0; k < 4; k++)
                         pr[k] = prev[k] * next[k];
-                    double dot = py_sum(pr, 4);
+                    double dot = ab_py_sum(pr, 4);
                     if (dot < 0.0)
                         for (int k = 0; k < 4; k++)
                             prev[k] = -prev[k];
@@ -157,7 +159,7 @@ static ab_dmat dmat_mul(const ab_dmat *a, const ab_dmat *b)
             double pr[4];
             for (int k = 0; k < 4; k++)
                 pr[k] = a->m[k][r] * b->m[col][k];
-            o.m[col][r] = py_sum(pr, 4);
+            o.m[col][r] = ab_py_sum(pr, 4);
         }
     return o;
 }

@@ -69,25 +69,25 @@ about 1.2 GB), `em_assets_build(disc, <root>/assets.building, progress, ud)`, th
 check, the stamp, then `assets.building` replaces `assets/` by renames (an older `assets/`
 stays usable until the new one is complete) and the old one is removed.
 
-### The asset builder: the stub until the native one lands
+### The asset builder
 
 The setup calls exactly `int em_assets_build(const char *disc_path, const char *out_dir,
 void (*progress)(int done, int total, const char *step, void *ud), void *ud);` from
-`src/assetbuild/em_assets.h` (the native-asset lane writes it). Until then the Makefile links
-`src/assetbuild/em_assets_stub.c` (`ASSETBUILD_SRC`), which runs `tools/setup_assets.py --disc
-<image>` in the checkout the executable was built in and clones that checkout's `assets/` into
-`out_dir`. The stub is a developer tool: a player's machine has no checkout and no Python, so
+`src/assetbuild/em_assets.h`. The Makefile links the native builder by default (`ASSETBUILD=native`,
+docs/NATIVE_ASSETS.md: all 244 recipe steps in C, about 40 s from the disc image). `make app
+ASSETBUILD=stub` links `src/assetbuild/em_assets_stub.c` instead, which runs
+`tools/setup_assets.py --disc <image>` in the checkout the executable was built in and clones that
+checkout's `assets/` into `out_dir`. The stub is a developer tool: a player's machine has no checkout and no Python, so
 `make app-zip` refuses to package it (`APP_ALLOW_STUB=1` for a test build).
 
-What the setup expects of the native builder:
+What the setup expects of the builder:
 - `out_dir` is the folder that becomes the data root's `assets/` (its files are `out_dir/<path
   without assets/>`); it does not exist when the call starts; the builder makes it;
 - 0 on success; nonzero on failure, with the reason on stderr (the log);
 - `progress` is called from the builder's thread, any number of times, with `done < total`
   while a step runs; the setup marshals it to the window;
 - it may take its time; it needs no network and writes nothing outside `out_dir`.
-When it lands: set `ASSETBUILD_SRC` in the Makefile to its sources; `em_data_install.c` picks
-up `assetbuild/em_assets.h` by itself (`__has_include`).
+`em_data_install.c` picks up `assetbuild/em_assets.h` by itself (`__has_include`).
 
 Developer switches of the setup (none is a player option): `EM_DATA_DIR=<dir>`;
 `EM_SETUP_DISC=<image>` runs the setup without a window and then starts the game (scripted
@@ -152,7 +152,8 @@ None of this changes what the game computes; it is host presentation and input h
 
 `make test-app` never shows a window and never touches the real `~/Library`: it runs the
 bundle with `HOME` in `build/test_app/`, checks the missing-data report, installs the data
-through the stub's dry run, passes the New Game control test from the data folder (30 input
+through a whole native setup from the decomp's disc image (the stub's dry run in an
+`ASSETBUILD=stub` build), passes the New Game control test from the data folder (30 input
 ticks travel 9.599849), then the second launch, the rebuild (the relaunch and the setup over
 good data, around the title's OPTIONS test), an outdated stamp, a missing file, and a second
 copy refused while the folder's lock is held.

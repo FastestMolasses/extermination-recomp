@@ -29,7 +29,8 @@ typedef struct {
 
 /* the profile's subs (level_asset_profiles.SUBS); 0 for an unknown profile */
 int ab_level_subs(const char *profile, const int **subs);
-/* P.output(profile, sub) relative to assets/ ("levels/00/sub0"); NULL for 03x / 04x */
+/* P.output(profile, sub) relative to assets/ ("levels/00/sub0"); for 03x / 04x the
+   Python's scratch tree, kept in the memory folder: "mem:area03x/assets/tree/03_1/sub1" */
 const char *ab_level_outdir(ab_ctx *c, const char *profile, int sub);
 void ab_level_open(ab_ctx *c, ab_level *lv, const char *profile, int sub);
 const ab_lrow *ab_level_locate(const ab_level *lv, uint32_t addr);

@@ -13,6 +13,20 @@ writes checks/<name>.json, and compares it with the same model computed by the P
            SHA-256 of the EE RAM and scratchpad, the actor list, freed nodes, every DMA kick.
   iop      the sound driver's effect dispatcher on the IOP interpreter (export_spu2_effects.execute):
            400 command sequences, the SPU2 register page and its written mask.
+  sfx      the sound-bank disc rule (tools/sfx_disc_rule.py) for every area/sub of INDEX.IDX: the
+           container upload section 0 holds (chunk, size, SHA-256, banks) and the rule's slots.
+  tables   the per-area table exporters' scratch trees (export_area03x / 13x / 15 / 19x / 19s1
+           _tables.py, disc path): every file of each tree, byte for byte (SHA-256); the reports'
+           `excluded_captures` (the developer capture folders that end in another area: none on a
+           player's machine) is read as [] on the Python side.
+  levels_split  the five _split steps' scratch trees (area03x, area13x, area15, area19x, area19s1):
+           their level and sound parts as the native _split steps build them in memory, against
+           a fresh disc-only run of the Python _level and _sfx steps (build/<tree>/assets/tree/):
+           every file byte-identical, a JSON report up to the fields that name the run's own
+           output folder (docs/NATIVE_ASSETS.md) and the machine's recorded captures.
+  lightrig the light-rig direction model (export_level.lightrig_angles_to_dir: 001D8340's rotations
+           through the SDK sine/cosine polynomial, binary32 rounding then truncation) over the rig
+           records' angles, special values, a grid and 16,000 pseudo-random pairs.
   gsworld  GS local memory from the disc uploads (export_disc_textures_gs.FirstLevel): the New Game
            world of nine area/sub/mode/costume cases, three status pages open and closed.
 """
@@ -352,9 +366,139 @@ def python_level(native: dict) -> dict:
     return out
 
 
-CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
+def python_sfx(native: dict) -> dict:
+    import hashlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import sfx_disc_rule as D
+    gdata, gparsed = D.global_container()
+    out = {}
+    for key in native:
+        area, sub = (int(x) for x in key.split('.'))
+        try:
+            chunk, _files, _sections, data, parsed = D.container(area, sub)
+        except (SystemExit, ValueError, IndexError):
+            out[key] = {'error': True}
+            continue
+        rule = D.rule_slots({D.X.GLOBAL_CONTAINER: (gdata, gparsed), 'area': (data, parsed)})
+        out[key] = {'chunk': chunk, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
+                    'banks': [[b['hd'], b['type'], b['body_base'], b['body_size']] for b in parsed['banks']],
+                    'slots': {f'{g}.{i}': f'{"global" if n == D.X.GLOBAL_CONTAINER else "area"}#{row}'
+                              for (g, i), (n, row) in sorted(rule.items())}}
+    return out
+
+
+TABLE_TREES = {
+    'area03x_tables': ('export_area03x_tables', None),
+    'area13x_tables': ('export_area13x_tables', '--out'),
+    'area15_tables': ('export_area15_tables', '--tree'),
+    'area19x_tables': ('export_area19x_tables', '--out'),
+    'area19s1_tables': ('export_area19s1_tables', '--out'),
+}
+
+
+def python_tables(native: dict) -> dict:
+    """Each scratch tree from its Python exporter (EM_DISC_ONLY=1) into a temporary folder: export_area03x
+    has no output option, so its common module's TREE is pointed there before the export runs."""
+    import hashlib
+    import os
+    import tempfile
+    env = dict(os.environ, EM_DISC_ONLY='1', EM_REFERENCE='v263')
+    out = {}
+    with tempfile.TemporaryDirectory(dir=ROOT / 'build') as tmp:
+        for step, (module, opt) in TABLE_TREES.items():
+            tree = Path(tmp) / step
+            if opt:
+                code = f'import sys; import {module} as M; sys.exit(M.main([{opt!r}, {str(tree)!r}]))'
+            else:
+                code = (f'import sys; from pathlib import Path; import export_area03x_common as X; '
+                        f'X.TREE = Path({str(tree)!r}); import {module} as M; sys.exit(M.main([]))')
+            r = subprocess.run([sys.executable, '-c', code], cwd=ROOT / 'tools', env=env, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.PIPE, text=True)
+            if r.returncode:
+                raise SystemExit(f'{module} failed:\n{r.stderr[-2000:]}')
+            for f in sorted(tree.rglob('*')):
+                if not f.is_file():
+                    continue
+                data = f.read_bytes()
+                if f.name == 'tables.json':
+                    rep = json.loads(data)
+                    if 'excluded_captures' in rep:
+                        rep['excluded_captures'] = []
+                    data = (json.dumps(rep, indent=1) + '\n').encode()
+                out[f'{step}/{f.relative_to(tree).as_posix()}'] = hashlib.sha256(data).hexdigest()
+    return out
+
+
+def _without_run_paths(j):
+    """A level report without what names the run's own folders or the machine's captures: the
+    collision log's wrote / manifest lines, the background log's asset path, excluded_captures."""
+    if isinstance(j, dict):
+        out = {}
+        for k, v in j.items():
+            if k == 'excluded_captures':
+                continue
+            if k == 'log' and isinstance(v, list):
+                v = [x for x in v if not (isinstance(x, str) and (x.startswith(('wrote ', 'manifest: ')) or
+                                                                   (x.startswith('background: /'))))]
+            out[k] = _without_run_paths(v)
+        return out
+    if isinstance(j, list):
+        return [_without_run_paths(x) for x in j]
+    return j
+
+
+def python_levels_split(native: dict) -> dict:
+    import hashlib
+    import os
+    env = dict(os.environ, EM_DISC_ONLY='1')
+    py = DECOMP / '.venv' / 'bin' / 'python'
+    trees = ('area03x', 'area13x', 'area15', 'area19x', 'area19s1')
+    # the recipe's _tables / textures steps also fill these trees: only the files this run's level and
+    # sfx exporters (re)wrote are theirs
+    import time
+    started = time.time() - 1
+    for t in trees:
+        for part in ('level', 'sfx'):
+            r = subprocess.run([str(py), f'tools/export_{t}_{part}.py'], cwd=ROOT, env=env, capture_output=True,
+                               text=True)
+            if r.returncode:
+                return {f'{t}/{part}': r.stderr[-300:]}
+    out = {}
+    for t in trees:
+        tree = ROOT / 'build' / t / 'assets' / 'tree'
+        for p in sorted(tree.rglob('*')):
+            if not p.is_file() or p.stat().st_mtime < started:
+                continue
+            key = f'{t}/{p.relative_to(tree).as_posix()}'
+            data = p.read_bytes()
+            out[key] = hashlib.sha256(data).hexdigest()
+            mine = SCRATCH / 'checks' / 'levels_split' / key
+            if key.endswith('.json') and native.get(key) != out[key] and mine.exists() and \
+                    _without_run_paths(json.loads(mine.read_text())) == _without_run_paths(json.loads(data)):
+                out[key] = native[key]           # equal up to the run's own paths
+    return out
+
+
+def python_lightrig(native: dict) -> dict:
+    """export_level.lightrig_angles_to_dir over the native check's angle pairs (the keys: the
+    pair's binary32 bits), the coefficients read from the boot ELF as lightrig_read reads them."""
+    import struct
+    sys.path.insert(0, str(DECOMP / 'tools'))
+    import export_level as el
+    elf = el.BootElf(ELF)
+    coefficients = struct.unpack('<4f', elf.read(0x241100, 16))
+    f32 = lambda h: struct.unpack('<f', struct.pack('<I', int(h, 16)))[0]  # noqa: E731
+    b32 = lambda x: format(struct.unpack('<I', struct.pack('<f', x))[0], '08x')  # noqa: E731
+    out = {}
+    for key in native:
+        ax, ay = (f32(h) for h in key.split(','))
+        out[key] = ' '.join(b32(v) for v in el.lightrig_angles_to_dir(ax, ay, coefficients))
+    return out
+
+
+CHECKS = {'levels_split': python_levels_split, 'restab': python_restab, 'sfx': python_sfx, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
           'model': python_model, 'level': python_level,
-          'anim': python_anim}
+          'anim': python_anim, 'tables': python_tables, 'lightrig': python_lightrig}
 
 
 def main(argv: list[str]) -> int:
@@ -368,7 +512,7 @@ def main(argv: list[str]) -> int:
         shutil.rmtree(SCRATCH)
     SCRATCH.mkdir(parents=True)
     rc = subprocess.run([str(ROOT / 'build/em_assets'), '--disc', str(ISO), '--elf', str(ELF),
-                         '--out', str(SCRATCH), '--only', ','.join(f'check:{n}' for n in names)],
+                         '--out', str(SCRATCH), '--ref', str(ROOT / 'assets'), '--only', ','.join(f'check:{n}' for n in names)],
                         stdout=subprocess.DEVNULL).returncode
     if rc:
         print(f'em_assets failed (rc {rc})')

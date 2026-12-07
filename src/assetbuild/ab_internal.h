@@ -11,6 +11,7 @@ typedef struct { char name[40]; size_t off, n; } ab_xfile;
 typedef struct { const uint8_t *data; size_t data_n; const uint8_t *idx; size_t idx_n; ab_xfile *files; size_t nfiles; } ab_archive;
 
 struct ab_hdr;
+struct ab_memfile;
 struct ab_ctx {
     ab_disc disc;
     ab_archive arc;
@@ -23,6 +24,7 @@ struct ab_ctx {
     struct ab_hdr *arena;
     FILE *log;
     const char *step;
+    struct ab_memfile *mem;     /* the step's memory folder ("mem:" paths), in the arena */
 };
 
 int ab_disc_map(ab_disc *d, const char *path, char *err, size_t errn);

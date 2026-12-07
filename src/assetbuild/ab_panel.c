@@ -205,7 +205,7 @@ void ab_battery_emba(ab_ctx *c, const ab_residency *res, ab_buf *out)
 /* ---- ITEM root: 0020F170 / 0020F2A0 for the six selections ---- */
 
 enum { CMD_SPRITE, CMD_BACKGROUND, CMD_TRAIL };
-typedef struct { int kind, mode; uint32_t x, y, w, h, rgba; uint64_t tex0; } item_cmd;
+typedef struct { int kind, mode; uint32_t x, y, w, h, rgba; uint64_t tex0; double fx, fy; } item_cmd;
 typedef struct {
     ab_ctx *c;
     int selection, mode;
@@ -283,6 +283,7 @@ static int hook_trail(ee_cpu *e, void *ud)
         if (!isfinite(d) || d <= -1.0 || d >= 4294967296.0)
             ab_fail(r->c, "ITEM root: analog trail position %g", d);
         (k ? &m->y : &m->x)[0] = (uint32_t)(int64_t)d;
+        (k ? &m->fy : &m->fx)[0] = d;
     }
     r->mode = 1;
     return 0;
@@ -568,4 +569,30 @@ void ab_status_hub_emha(ab_ctx *c, const ab_residency *res, ab_buf *out)
         ab_put_u32(out, (uint32_t)it[i].h);
     }
     ab_put(out, atlas, (size_t)1024 * height * 4);
+}
+
+/* the analog-trail commands' float positions (x, y per command, in the order ab_item_root_emir
+   writes the commands); returns the count (export_item_root.py's source report) */
+int ab_item_root_trails(ab_ctx *c, double *xy, int cap)
+{
+    uint8_t *image = ab_alloc(c, EE_RAM);
+    ab_view elf = ab_elf(c);
+    memcpy(image + 0x100000, ab_sub(c, elf, 0x300, 0x175B00).p, 0x175B00);
+    int n = 0;
+    for (int s = 0; s < 6; s++) {
+        item_run r;
+        memset(&r, 0, sizeof r);
+        r.c = c;
+        r.selection = s;
+        item_layout(c, &r, image);
+        for (int i = 0; i < r.n; i++)
+            if (r.cmd[i].kind == CMD_TRAIL) {
+                if (n == cap)
+                    ab_fail(c, "ITEM root: more than %d analog trails", cap);
+                xy[2 * n] = r.cmd[i].fx;
+                xy[2 * n + 1] = r.cmd[i].fy;
+                n++;
+            }
+    }
+    return n;
 }

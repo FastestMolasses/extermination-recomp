@@ -4,6 +4,7 @@
  * tools/export_shadow_receivers.py serializes them (EMSR), and the report beside it. */
 #include "../ab.h"
 #include "../ab_level.h"
+#include <stdlib.h>
 #include <string.h>
 
 #define STATIC_BANK_PTR 0x28A5A0u
@@ -47,7 +48,17 @@ static void put_record(ab_buf *b, const orec *o)
         ab_put(b, o->blocks + (size_t)k * BLOCK_QWORDS * 16 + 16, 128 * 16);
 }
 
-static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
+/* the EMSR of one area/sub (shared with the per-area steps in area_shadows.c) */
+void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32_t *table_out, uint32_t *nobj_out,
+                    uint32_t *blocks_out, size_t *words_out);
+
+/* the EMSR of a static bank (its slot table at bank.p; area names it in failures):
+   export_shadow_receivers.build + serialize */
+void ab_shadow_emsr_bank(ab_ctx *c, ab_view bank, int area, ab_buf *out, uint32_t *nobj_out, uint32_t *blocks_out,
+                         size_t *words_out);
+
+void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32_t *table_out, uint32_t *nobj_out,
+                    uint32_t *blocks_out, size_t *words_out)
 {
     ab_level lv;
     ab_level_open(c, &lv, profile, sub);
@@ -57,6 +68,13 @@ static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
     if (span_end <= table)
         ab_fail(c, "static bank %#x beyond the load map", table);
     ab_view bank = ab_level_read(c, &lv, table, span_end - table);
+    ab_shadow_emsr_bank(c, bank, lv.area, out, nobj_out, blocks_out, words_out);
+    *table_out = table;
+}
+
+void ab_shadow_emsr_bank(ab_ctx *c, ab_view bank, int area, ab_buf *out, uint32_t *nobj_out, uint32_t *blocks_out,
+                         size_t *words_out)
+{
     ab_view library = ab_extract(c, "chunk27/f01_id37.bin");
     uint32_t slots = ab_u32(c, bank, 0);
     size_t grid_at = entry(c, bank, 0, 0);
@@ -66,7 +84,7 @@ static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
     orec *objects = ab_alloc(c, sizeof(orec) * ((size_t)slots + 1));
     uint32_t nobj = 0, blocks = 0;
     for (uint32_t id = 1; id < slots; id++) {
-        objects[nobj] = object_record(c, bank, entry(c, bank, 0, id), id, ab_fmt(c, "AREA%02d object %u", lv.area, id));
+        objects[nobj] = object_record(c, bank, entry(c, bank, 0, id), id, ab_fmt(c, "AREA%02d object %u", area, id));
         blocks += objects[nobj++].count;
     }
     static const uint32_t BOX_MODELS[2] = {0x14, 0x15};
@@ -95,6 +113,18 @@ static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
         put_record(&b, &objects[i]);
     for (int k = 0; k < 2; k++)
         put_record(&b, &boxes[k]);
+    *out = b;
+    *nobj_out = nobj;
+    *blocks_out = blocks;
+    *words_out = words;
+}
+
+static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
+{
+    ab_buf b;
+    uint32_t table, nobj, blocks;
+    size_t words;
+    ab_shadow_emsr(c, profile, sub, &b, &table, &nobj, &blocks, &words);
     const char *out = ab_level_outdir(c, profile, sub);
     ab_write_buf(c, ab_fmt(c, "%s/shadow_receivers.emsr", out), &b);
     ab_json *r = ab_j_obj(c);
@@ -107,7 +137,7 @@ static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
     ab_j_set(r, "compared_bytes", ab_j_int(c, 0));
     ab_j_set(r, "bytes", ab_j_int(c, (int64_t)b.n));
     ab_j_set(r, "profile", ab_j_str(c, profile));
-    ab_j_set(r, "area", ab_j_int(c, lv.area));
+    ab_j_set(r, "area", ab_j_int(c, atoi(profile)));
     ab_j_set(r, "sub", ab_j_int(c, sub));
     ab_j_set(r, "sha256", ab_j_str(c, ab_sha256_hex(c, b.p, b.n)));
     ab_j_set(r, "capture_paths", ab_j_arr(c));
@@ -118,6 +148,9 @@ static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
     ab_puts(&j, "\n");
     ab_write_buf(c, ab_fmt(c, "%s/shadow_receivers.json", out), &j);
 }
+
+/* one sub (area03x_textures runs the level tools per sub) */
+void ab_level_shadow_receivers_sub(ab_ctx *c, const char *profile, int sub) { shadow_receivers(c, profile, sub); }
 
 void step_level_shadow_receivers(ab_ctx *c)
 {

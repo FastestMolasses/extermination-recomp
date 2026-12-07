@@ -35,6 +35,14 @@ void ab_mesh_skinned(ab_ctx *c, ab_mesh *m, ab_view d);
 void ab_mesh_placed(ab_ctx *c, ab_mesh *m, ab_view lib, uint32_t id);
 /* export_props.build_office0_door_mesh(d, offset): node-local, bone = the record's slot */
 void ab_mesh_nodes(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset);
+/* as ab_mesh_nodes with exact weld keys (position, attr, uv, the slot, the texture id): the
+   per-record meshes of export_area11_props.exact_static_mesh, export_pickup_lights.owner_rest_mesh
+   and export_door_original.mesh_sections (the callers check the slots they accept) */
+void ab_mesh_nodes_exact(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset);
+
+/* export_opening_actors.exact_mesh_sections: byte-exact weld keys (position, normal, uv bytes, the
+   bone, the texture id), PSMT4 textures only, every texture kept in first-use order */
+void ab_mesh_exact(ab_ctx *c, ab_mesh *m, ab_view d);
 
 /* build_texture_blob over GS memory: per texture (w, h, offset) and the RGBA8 texels with alpha
    scaled 0..0x80 -> 0..255 (PSMT4 through a 16-entry CLUT; anything else read as PSMT8) */
@@ -68,5 +76,16 @@ int ab_skeleton(ab_ctx *c, ab_view model, int32_t *parents, const uint8_t **bind
    (4 x 20-bit or 3 x 26-bit truncated floats), hold; the terminal key repeats the last values */
 typedef struct { uint16_t time; float v[4]; int hold; } ab_ckey;
 int ab_channel_keys(ab_ctx *c, ab_view d, size_t table, int bone, int rot, ab_ckey **out);
+
+/* the welded-mesh pieces for other builders: an empty mesh; weld(key) returns the vertex the key
+   names, adding it (pos, the normal or colour slot, bone, uv, texture) when new; one triangle;
+   the first-use texture index of a TEX0 qword (psm0: PSM 0 is accepted too; NO_TEX 0xFFFFFFFF for
+   a rejected format); Python's round(x, nd) as a key component ("|"-terminated) */
+void ab_mesh_begin(ab_ctx *c, ab_mesh *m);
+int ab_mesh_weld(ab_mesh *m, const char *key, const double *p, const double *nrm, uint32_t bone, const double *uv,
+                 uint32_t t);
+void ab_mesh_tri(ab_mesh *m, int a, int b, int c3);
+uint32_t ab_mesh_tex(ab_mesh *m, uint64_t q, int psm0);
+int ab_mesh_key_round(char *b, size_t cap, double x, int nd, int *nan_serial);
 
 #endif

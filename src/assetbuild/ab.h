@@ -88,6 +88,20 @@ void ab_writev(ab_ctx *c, const char *rel, const ab_view *parts, int nparts);
 int ab_out_exists(ab_ctx *c, const char *rel);
 ab_view ab_read_out(ab_ctx *c, const char *rel);        /* a file an earlier step wrote */
 const char *ab_out_dir(ab_ctx *c);
+/* The memory folder: a path that starts with "mem:" ("mem:area03x/assets/tree/03_1/sub1/scene.txt")
+   names a scratch file kept in the step's arena. ab_write stores it, ab_read_out / ab_out_exists
+   read it, nothing reaches the disk or the --log, and it is gone when the step ends. The builder's
+   scratch trees (the Python's files under the port's build/) live here: "mem:X" stands for build/X. */
+#define AB_MEM "mem:"
+int ab_is_mem(const char *rel);
+/* the memory files whose path starts with prefix, in name order */
+int ab_mem_list(ab_ctx *c, const char *prefix, const char ***names);
+/* the files under dir (an earlier step's folder) in the output folder and, when one step is tested
+   alone, the reference tree: paths relative to dir, each once, in PurePosixPath order (what
+   sorted(Path.rglob('*')) gives); a missing folder lists nothing */
+int ab_out_list(ab_ctx *c, const char *dir, const char ***names);
+/* PurePosixPath order (the parts compared one by one), in place */
+void ab_path_sort(const char **v, int n);
 const char *ab_step_name(ab_ctx *c);                    /* the running step's recipe name */
 
 /* ---- hashes (hex, lower case, into out) ------------------------------------------------------- */
@@ -129,6 +143,9 @@ int ab_j_is_null(const ab_json *j);
 /* a committed non-disc data file embedded at build time (tools/assetbuild/gen_data.py), by its
    repository path, e.g. "tools/boot_constants_runs.json"; fails if absent */
 ab_json *ab_data_json(ab_ctx *c, const char *repo_path);
+
+/* Python's sum() over floats (CPython 3.12+: compensated, Neumaier; 0 for none) */
+double ab_py_sum(const double *x, int n);
 
 /* Python repr(float) */
 void ab_py_float(ab_buf *b, double v);

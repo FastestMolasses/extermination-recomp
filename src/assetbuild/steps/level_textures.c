@@ -372,6 +372,9 @@ static void world_textures(ab_ctx *c, const char *profile, int sub)
     ab_write_buf(c, ab_fmt(c, "%s/world_texture_catalog.json", out), &b);
 }
 
+/* one sub (area03x_textures runs the level tools per sub) */
+void ab_level_world_textures_sub(ab_ctx *c, const char *profile, int sub) { world_textures(c, profile, sub); }
+
 static const char *step_profile(ab_ctx *c)
 {
     const char *at = strchr(ab_step_name(c), '@');
@@ -555,3 +558,6 @@ void step_player_texture_variants(ab_ctx *c)
     for (int i = 0; i < n; i++)
         player_variants(c, profile, subs[i]);
 }
+
+/* one sub (area03x_textures runs the level tools per sub) */
+void ab_player_texture_variants_sub(ab_ctx *c, const char *profile, int sub) { player_variants(c, profile, sub); }

@@ -16,6 +16,7 @@
 #include <direct.h>
 #define ab_mkdir_os(p) _mkdir(p)
 #else
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -77,6 +78,7 @@ void ab_arena_free(ab_ctx *c)
         h = n;
     }
     c->arena = NULL;
+    c->mem = NULL;              /* the memory folder lived in the arena */
 }
 
 char *ab_strdup(ab_ctx *c, const char *s)
@@ -637,8 +639,71 @@ static void out_path(ab_ctx *c, const char *rel, char *path, size_t n)
         ab_fail(c, "output path too long: %s", rel);
 }
 
+/* ---- the memory folder: "mem:" paths stay in the step's arena, never on disk ---- */
+
+typedef struct ab_memfile { struct ab_memfile *next; const char *rel; ab_view v; } ab_memfile;
+
+int ab_is_mem(const char *rel) { return strncmp(rel, AB_MEM, sizeof AB_MEM - 1) == 0; }
+
+static ab_memfile *mem_find(ab_ctx *c, const char *rel)
+{
+    for (ab_memfile *m = c->mem; m; m = m->next)
+        if (!strcmp(m->rel, rel))
+            return m;
+    return NULL;
+}
+
+int ab_mem_list(ab_ctx *c, const char *prefix, const char ***names)
+{
+    size_t pl = strlen(prefix);
+    int n = 0;
+    for (ab_memfile *m = c->mem; m; m = m->next)
+        n += strncmp(m->rel, prefix, pl) == 0;
+    const char **out = ab_alloc(c, sizeof *out * (size_t)(n + 1));
+    n = 0;
+    for (ab_memfile *m = c->mem; m; m = m->next)
+        if (strncmp(m->rel, prefix, pl) == 0)
+            out[n++] = m->rel;
+    for (int i = 1; i < n; i++)             /* name order (byte-wise, as sorted() orders str) */
+        for (int j = i; j > 0 && strcmp(out[j - 1], out[j]) > 0; j--) {
+            const char *t = out[j];
+            out[j] = out[j - 1];
+            out[j - 1] = t;
+        }
+    *names = out;
+    return n;
+}
+
+static void mem_write(ab_ctx *c, const char *rel, const ab_view *parts, int nparts)
+{
+    if (strstr(rel, ".."))
+        ab_fail(c, "bad memory path %s", rel);
+    size_t total = 0;
+    for (int i = 0; i < nparts; i++)
+        total += parts[i].n;
+    uint8_t *p = ab_alloc(c, total + 1);
+    size_t at = 0;
+    for (int i = 0; i < nparts; i++) {
+        if (parts[i].n)
+            memcpy(p + at, parts[i].p, parts[i].n);
+        at += parts[i].n;
+    }
+    ab_memfile *m = mem_find(c, rel);
+    if (!m) {
+        m = ab_alloc(c, sizeof *m);
+        m->rel = ab_strdup(c, rel);
+        m->next = c->mem;
+        c->mem = m;
+    }
+    m->v = (ab_view){p, total};
+}
+
 void ab_writev(ab_ctx *c, const char *rel, const ab_view *parts, int nparts)
 {
+    if (ab_is_mem(rel)) {
+        mem_write(c, rel, parts, nparts);
+        return;
+    }
     char path[4096], tmp[4200];
     out_path(c, rel, path, sizeof path);
     char *slash = strrchr(path, '/');
@@ -699,12 +764,20 @@ static int in_path(ab_ctx *c, const char *rel, char *path, size_t n)
 
 int ab_out_exists(ab_ctx *c, const char *rel)
 {
+    if (ab_is_mem(rel))
+        return mem_find(c, rel) != NULL;
     char path[4096];
     return in_path(c, rel, path, sizeof path);
 }
 
 ab_view ab_read_out(ab_ctx *c, const char *rel)
 {
+    if (ab_is_mem(rel)) {
+        ab_memfile *m = mem_find(c, rel);
+        if (!m)
+            ab_fail(c, "%s is missing (an earlier part of the step makes it)", rel);
+        return m->v;
+    }
     char path[4096];
     FILE *f = in_path(c, rel, path, sizeof path) ? fopen(path, "rb") : NULL;
     if (!f)
@@ -720,6 +793,112 @@ ab_view ab_read_out(ab_ctx *c, const char *rel)
     fclose(f);
     ab_view v = { p, (size_t)n };
     return v;
+}
+
+/* ---- listing an earlier step's folder ---- */
+
+/* PurePosixPath order (what sorted() over Path objects gives): the parts compared one by one */
+static int path_cmp(const char *a, const char *b)
+{
+    for (;;) {
+        size_t la = strcspn(a, "/"), lb = strcspn(b, "/");
+        int r = memcmp(a, b, la < lb ? la : lb);
+        if (r)
+            return r;
+        if (la != lb)
+            return la < lb ? -1 : 1;
+        if (!a[la] || !b[lb])
+            return (a[la] != 0) - (b[lb] != 0);
+        a += la + 1;
+        b += lb + 1;
+    }
+}
+
+void ab_path_sort(const char **v, int n)
+{
+    for (int i = 1; i < n; i++)
+        for (int j = i; j > 0 && path_cmp(v[j - 1], v[j]) > 0; j--) {
+            const char *t = v[j];
+            v[j] = v[j - 1];
+            v[j - 1] = t;
+        }
+}
+
+typedef struct { const char **v; int n, cap; } name_list;
+
+static void list_add(ab_ctx *c, name_list *l, const char *s)
+{
+    for (int i = 0; i < l->n; i++)
+        if (!strcmp(l->v[i], s))
+            return;
+    if (l->n == l->cap) {
+        int cap = l->cap ? 2 * l->cap : 64;
+        const char **v = ab_alloc(c, sizeof *v * (size_t)(cap + 1));
+        if (l->n)
+            memcpy(v, l->v, sizeof *v * (size_t)l->n);
+        l->v = v;
+        l->cap = cap;
+    }
+    l->v[l->n++] = ab_strdup(c, s);
+}
+
+/* every regular file under root/rel (paths relative to root); a missing folder lists nothing */
+static void list_walk(ab_ctx *c, const char *root, const char *rel, name_list *out)
+{
+    const char *dir = *rel ? ab_fmt(c, "%s/%s", root, rel) : root;
+#ifdef _WIN32
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(ab_fmt(c, "%s/*", dir), &fd);
+    if (h == INVALID_HANDLE_VALUE)
+        return;
+    do {
+        const char *n = fd.cFileName;
+        if (!strcmp(n, ".") || !strcmp(n, ".."))
+            continue;
+        const char *r = *rel ? ab_fmt(c, "%s/%s", rel, n) : n;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            list_walk(c, root, r, out);
+        else
+            list_add(c, out, r);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+#else
+    DIR *d = opendir(dir);
+    if (!d)
+        return;
+    struct dirent *de;
+    while ((de = readdir(d))) {
+        const char *n = de->d_name;
+        if (!strcmp(n, ".") || !strcmp(n, ".."))
+            continue;
+        const char *r = *rel ? ab_fmt(c, "%s/%s", rel, n) : n;
+        struct stat st;
+        if (stat(ab_fmt(c, "%s/%s", root, r), &st))
+            continue;
+        if (S_ISDIR(st.st_mode))
+            list_walk(c, root, r, out);
+        else if (S_ISREG(st.st_mode))
+            list_add(c, out, r);
+    }
+    closedir(d);
+#endif
+}
+
+int ab_out_list(ab_ctx *c, const char *dir, const char ***names)
+{
+    if (strncmp(dir, "assets/", 7) == 0)
+        dir += 7;
+    if (dir[0] == '/' || strstr(dir, ".."))
+        ab_fail(c, "bad folder %s", dir);
+    name_list l = {0};
+    list_walk(c, ab_fmt(c, "%s/%s", c->out, dir), "", &l);
+    if (c->ref[0])
+        list_walk(c, ab_fmt(c, "%s/%s", c->ref, dir), "", &l);
+    if (!l.v)
+        l.v = ab_alloc(c, sizeof *l.v);
+    ab_path_sort(l.v, l.n);
+    *names = l.v;
+    return l.n;
 }
 
 /* ---- hashes ------------------------------------------------------------------------------------ */
