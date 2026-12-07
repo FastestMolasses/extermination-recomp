@@ -254,13 +254,13 @@ translation a passing test compares while the original's instructions run.
 | area_logic | 20 | 20 (test-player-reaction-reference among others; 0021D6C0 inside 0021C440's translation, test-player-stage-workers-reference, whose coverage assertion runs every reachable instruction of it) | | 0 |
 | AREA06, 07, 08, 13, 19, 21 | 16 | 15 (AREA07's 00823B40 by test-area08-route-reference's AREA07 pass; AREA19's two new, below) | AREA13 00828F30: an empty function, its contact matched on the original (lane FIN-H, card a13c_03) | 0 |
 | actor_anim | 19 | 18 (001834E0: test-player-floor-reference's major5 cases; 00188180: the crawl node 00188340's kind-0 step, test-level9-port-reference's `crawl 188340 0 ...` cases) | 00183240: an empty function (byte-matched C); the original's dispatch to it is compared by test-player-floor-reference | 0 |
-| frame_main | 13 | 9 (001AB9D0, 001ABC60, 001ABE10 and 001AB650: test-boot-screens-reference, below) | 001ACA20, 001ACE70 (the attract demos) | 001AB430, 001AC3B0 |
+| frame_main | 13 | 9 (001AB9D0, 001ABC60, 001ABE10 and 001AB650: test-boot-screens-reference, below) | 001ACA20, 001ACE70 (the attract demos); 001AB430 (the original's stores against the port's and the fork's boot RAM, test-boot-screens-reference, below) | 001AC3B0 (compared with a capture only, below) |
 | frame_update | 3 | 3 (0015C9D0: test-player-stage-workers-reference's 119 direct cases; 0015D460: test-player-floor-reference's stage cases) | | 0 |
 | lowmem | 11 | 5 (00101630 and 00101898 in test-gs-blocks-reference's 001D0F20 run and pieces; 0011DE60 in test-sdk-math-original-reference) | 00122BA8 (attract demos); 00114630 (the host card boundary em_memcard, test-memcard-host); 00111C28 (the disc's file search: its answers equal the original's in every capture, below); 00110E58, 00110F60, 001110B0 (the pad server's boundary, not reachable in the port, below) | 0 |
 | init_io, input_io, ui_screens, ui_menu_lib, draw2d, sdk_gs, stream_cd, stream_archive, hud_objects, fx_render, unknown_01, unknown_04 | 28 | 28 | | 0 |
 | math_vector, entity_sys | 6 | 6 (001AF150: test-options-reference with EM_TEST_FULL=1; 001B1CE0: test-actor-collision-reference's list sweep, new, past the 0x40 cap) | | 0 |
 | stream_music, obj_registry, render_vif, anim_runtime, unknown_02 | 6 | 5 (001FA6A0, 001FA6E0: test-iop-stream's EE oracle; 001D0F20: test-gs-blocks-reference A; 001D3DA0: test-owner-draw-reference F; 001B73A0: test-area-script-reference's op19 scenarios) | 001CAF70: no code gives an owner kind 6 (below) | 0 |
-| **All** | **189** | **175** | **12** | **2** |
+| **All** | **189** | **175** | **13** | **1** |
 
 Quick mode throughout, except `make test-memcard-host` and
 test-options-reference, test-player-stage-workers-, -player-floor-,
@@ -371,19 +371,33 @@ named them these rows were hooks or workers, a scripted stand-in on both sides. 
   0. No word holds a setter's address or 001CAF70, and 001CAF70's address is formed
   only inside 001CA5F0's own table. So em_area01_model_draw's missing kind-6 arm is
   unreachable on the disc; nothing to write.
-- **Still open: 001AB430** (the boot's reset: the settings, the resource table
-  D_0028A490's 0xAF words, D_0028A734 = 0xB00000, 001AEA50, 001FC9B0): the port does
-  its stores where each piece lives (em_scene_settings_001AB430, the resource table's
-  exporters, em_fade_packets, the message reset), so no one native function to
-  compare; a check would compare the port's state after its boot with the original's
-  after 001AB430 (a capture at the boot task's first frame).
-- **Still open: 001AC3B0** (the title flow's teardown before the intro movie):
-  em_startup's movie_tick folds its four states (0: 001FBC50 and 001FABB0; 1: wait for
-  D_00282157 = 0, then the movie request D_00821058 = 1 with selector D_00275C78 = 0;
-  2 and 3: one frame each, then 2 to 001AC070) into a stop and a movie request on the
-  next tick. An oracle needs the frame machine's movie phase on both sides (when the
-  request is seen, how long the movie suspends the task ticks); until then the frame
-  count from the stop to the title is not proven.
+- **001AB430** (the boot's reset; lane macos-complete-6, 2026-12-07):
+  `make test-boot-screens-reference` runs the ORIGINAL 001AB430 over the ELF image with
+  every byte it may store poisoned first (0010C648 and 001FC9B0 hooked, each called
+  once) and allows no store but its own: the settings D_00810118..23 equal to
+  em_scene_settings_001AB430's, the resource table's 0xAF words zero but D_0028A734 =
+  0xB00000, D_00810E80, D_00821058, D_00275C78 and the scratchpad's 0x70003B90 /
+  0x70003B64 zero, the fade and letterbox blocks and the fade state (001AEA50,
+  test-fade-packets-reference's), its stack; then the fork's RAM at the boot's card
+  check (decomp `build/fork_refs/boot_card/snap`) holds the same twelve settings bytes
+  (a mutant of em_scene_settings fails it). The table's words are the resource table
+  exporters' (they start from the disc's loads, not from this reset); the counters and
+  flags start at zero by construction. The row stays `*`: no native function of its
+  own.
+- **001AC3B0** (the title flow's teardown before the intro movie; compared with a
+  capture, 2026-12-07): the fork from power-on (`tools/boot_card_capture.py title`,
+  decomp `build/fork_refs/boot_card/title`, the three task slots, D_00821058,
+  D_00275C78 and D_00282157 every tick) runs 001AC070 step 1's four states on four
+  consecutive ticks (the read phase already 0, so state 1 requests the movie at once),
+  the E900 movie inside the request's tick (the main loop's blocking movie call: the
+  request is never seen at a tick boundary), and 001AC070 step 2 on the third tick
+  after the request. Counted from logo C's countdown (001AB7E0 step 4 state 1) the
+  stop comes at +368, the request at +369, step 2 at +372; the port's newgame-control
+  boot gives the same (its screen lines: logo C at engine frame 758, the movie's
+  request tick 1127; movie_tick's code puts the stop one tick before it and the menu's
+  state 0 three ticks after). Not
+  an instruction oracle; the first drawn title frame was not compared (the capture
+  keeps no fields past the card check).
 
 The tracer does not see every interpreter: test-gs-blocks-, test-iop-stream-,
 test-area-script-, test-owner-draw-, test-sdk-math-original-,
@@ -391,8 +405,8 @@ test-player-stage-workers-, test-player-floor- and test-level9-port-reference's 
 not seen. Those rows were settled by reading the tests: their lane entries, direct
 cases and coverage assertions.
 
-Next: 001AB430 against a capture of the boot's first frame, and 001AC3B0 with the
-frame machine's movie phase.
+Next: 001AC3B0 under an instruction oracle with the frame machine's movie phase, and
+the title's first drawn frame against a captured field.
 
 ## 9. Re-running this list
 

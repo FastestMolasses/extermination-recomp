@@ -1304,7 +1304,9 @@ test-startup-load-gaps-reference:
 
 # The boot's screens (docs/FINISH_LINE.md section 8.1): the original boot task
 # 001AB7E0 from step 1 (001AB9D0, 001ABC60, 001ABE10) frame by frame against
-# em_startup's boot flow: calls, the screen drawn, the countdowns.
+# em_startup's boot flow: calls, the screen drawn, the countdowns; the task
+# table reset 001AB650; the boot reset 001AB430's stores (and the fork's boot
+# RAM, decomp build/fork_refs/boot_card/snap).
 .PHONY: test-boot-screens-reference
 test-boot-screens-reference:
 	python3 tools/test_boot_screens_reference.py

@@ -348,8 +348,12 @@ title follow the original boot task frame for frame.
   (`SAVE_GAME.md` 6.9; `make test-card-screen-reference`, its boot group);
   its screen is black on the original in every field (fork captures from
   power-on, one and two cards), as in the port.
-- Status: **PARTIAL**. The title flow's teardown before the intro movie
-  (001AC3B0) is not compared yet (`FINISH_LINE.md` 8.1); the card check's
+- The boot's reset 001AB430 runs as the original's stores (the original
+  instructions against the port's settings, and the fork's boot RAM); the
+  title flow's teardown before the intro movie (001AC3B0) takes the
+  original's ticks around the movie (a fork capture from power-on).
+- Status: **PARTIAL**. 001AC3B0 has no instruction oracle and the title's
+  first drawn frame is not compared (`FINISH_LINE.md` 8.1); the card check's
   no-card and cards-full screens are not translated (the host cards never
   reach them but for a nearly full disk, where the boot stops).
 

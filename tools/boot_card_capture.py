@@ -9,7 +9,10 @@ start save g74 (tools/fina2_capture.py card_for) and slot 2 is empty (disabled),
 usual console; in `two` both slots hold that card, as the port's host card answers both
 ports; `snap` is `two` stopped at the first frame of 001AB9D0 state 3 (before 0022A460's first
 call), saved with the fork's exact snapshot (state.p2s, eeMemory.bin, scratchpad.bin, the field)
-in card_check_start/, the RAM an oracle of the boot check starts from. Every tick until the boot task (slot 0 at D_0028A750) reaches step 2 state 4 plus
+in card_check_start/, the RAM an oracle of the boot check starts from; `title` is `one` past the
+logos (no fields): every tick from power-on through the title flow's 001AC3B0 (its sound stop, the
+E900 movie request D_00821058 / D_00275C78, the movie) to `TITLE_AFTER` ticks after the movie
+request ends, with the three task slots and the stream read phase D_00282157. Every tick until the boot task (slot 0 at D_0028A750) reaches step 2 state 4 plus
 `AFTER` ticks: the task record, the fade block D_0028A9A0..AF, the loader flag
 D_00275BD8, the card screen's record D_00810040..5F and the libmc words D_00241D68 /
 D_0027C680, plus the displayed field (gs_field: its PNG, hash and display registers). Output decomp build/fork_refs/boot_card/<job>/ (kept forever;
@@ -35,7 +38,10 @@ OUT = DECOMP / 'build/fork_refs/boot_card'
 TASK, FADE, BUSY, REC = 0x28A750, 0x28A9A0, 0x275BD8, 0x810040
 AFTER = 40
 LIMIT = 3000
-JOBS = {'one': dict(slot2=False), 'two': dict(slot2=True), 'snap': dict(slot2=True, snap=True)}
+JOBS = {'one': dict(slot2=False), 'two': dict(slot2=True), 'snap': dict(slot2=True, snap=True),
+        'title': dict(slot2=False, title=True)}
+MOVIE, SELECTOR, READ_PHASE = 0x821058, 0x275C78, 0x282157
+TITLE_AFTER = 300
 
 
 def REC_EMPTY(s):
@@ -72,6 +78,22 @@ def run(job):
             meta['identity'] = s.identity
             c = s._client
             end = None
+            if spec.get('title'):
+                movie_seen = False
+                for n in range(6000):
+                    slots = s.read(TASK, 0x60)
+                    mv = s.read(MOVIE, 4)[0]
+                    ticks.append(dict(tick=n, counter=s.u32(session.FRAME_COUNTER), slots=slots.hex(), movie=mv,
+                                      selector=s.read(SELECTOR, 4)[0], read_phase=s.read(READ_PHASE - 3, 4)[3],
+                                      fade=s.read(FADE, 0x10).hex()))
+                    movie_seen = movie_seen or mv == 1
+                    if end is None and movie_seen and mv == 0:
+                        end = n + TITLE_AFTER
+                    if end is not None and n >= end:
+                        break
+                    s.step(1)
+                meta['ticks'] = len(ticks)
+                raise StopIteration
             for n in range(LIMIT):
                 task = s.read(TASK, 0x20)
                 row = dict(tick=n, counter=s.u32(session.FRAME_COUNTER), step=task[8], state=task[9], sub=task[10],
@@ -96,6 +118,8 @@ def run(job):
                     break
                 s.step(1)
             meta['ticks'] = len(ticks)
+    except StopIteration:
+        pass
     except BaseException as e:  # noqa: BLE001  a failed job is a record
         meta['error'] = f'{type(e).__name__}: {e}'
         print('  ERROR', meta['error'], flush=True)
