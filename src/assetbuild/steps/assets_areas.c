@@ -120,3 +120,41 @@ void step_area03_assets(ab_ctx *c)
                               E, 5, D, 4, 0x24DFD0, 0};
     ab_a13_write_json(c, "levels/03/tables.json", export_sub(c, &O, "levels/03/sub0", "levels/03"));
 }
+
+/* the multi-sub place(target): the first sub's side files into <target>/, each sub's files and
+   tables.json into <target>/sub<s>/, then <target>.json over the whole folder. The side files do
+   not depend on the sub (the global spawn export, the area's door row, the target's chains and
+   its overlay data), so the later subs' copies (which the Python compares) are not rebuilt. */
+static void multi(ab_ctx *c, const one_sub *o, const int *subs, int nsubs, const char *const *previous)
+{
+    for (int k = 0; k < nsubs; k++) {
+        one_sub s = *o;
+        s.t.sub = subs[k];
+        s.previous = previous[k];
+        const char *dir = ab_fmt(c, "%s/sub%d", o->t.name, subs[k]);
+        ab_json *rep = export_sub(c, &s, dir, k ? NULL : o->t.name);
+        ab_a13_write_json(c, ab_fmt(c, "%s/tables.json", dir), rep);
+    }
+    ab_a13_record(c, o->t.name, ab_fmt(c, "%s.json", o->t.name));
+}
+
+/* export_area08_assets: AREA08 (MWo3 id 8, chunk12) and AREA07 (id 7, chunk11), subs 0, 2 and 3
+   each (export_area08_common.SUBS); the SUBS order runs AREA08 first, place() sorts AREA07 first */
+void step_area08_assets(ab_ctx *c)
+{
+    static const int SUBS[] = {0, 2, 3};
+    static const uint32_t E08[] = {0x825880, 0x825AA0, 0x825E60, 0x826420, 0x8268E0, 0x827170, 0x827330};
+    static const uint32_t E07[] = {0x8264B0, 0x826930, 0x8271A0, 0x827360};
+    static const uint32_t D08[] = {BOOT_DOORS, 0x1BD9F0, 0x1BD560, 0x823870};
+    static const uint32_t D07[] = {BOOT_DOORS, 0x1BD9F0, 0x1BD560};
+    static const char *const P08[] = {"a03b_05_slider", "a08_02_switch", "a08_03_slider"};
+    static const char *const P07[] = {"a04c_01_door73", "a07b_00_switch", "a07b_02_duct"};
+    static const one_sub A08 = {{"area08", 8, 0, 0x4A00, 8,
+                                 "f50d8d7cc590a448a0ed4a8c0f6ae99d096897534eb4d72dfc7569c7c498d3c6", 1},  /* overlay sha256 */
+                                "08", NULL, "build/area08/assets/scratch", E08, 7, D08, 5, 0x24E070, 0};
+    static const one_sub A07 = {{"area07", 7, 0, 0x4B80, 7,
+                                 "3233b7bf53df85452cbd00959b09725734a22afccccd9ef670d62f72f716f96e", 1},  /* overlay sha256 */
+                                "07", NULL, "build/area08/assets/scratch", E07, 4, D07, 4, 0x24E040, 0};
+    multi(c, &A08, SUBS, 3, P08);
+    multi(c, &A07, SUBS, 3, P07);
+}
