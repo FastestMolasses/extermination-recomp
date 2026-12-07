@@ -15,6 +15,7 @@
 #include "../ab_model.h"
 #include "../ab_panel.h"
 #include "../ab_tex.h"
+#include "../ab_assets_level.h"
 #include "../ab_texsrc.h"
 #include <stdio.h>
 #include <string.h>
@@ -313,10 +314,11 @@ static int dmem_is(const bg_gs *g, int at, const uint8_t *want, size_t n)
     return g->dlen[at] == n && !memcmp(g->dmem[at], want, n);
 }
 
-static void part_background(ab_ctx *c, const ab_discstate *s)
+/* export_level.export_background over an EE RAM image (the EMBG bytes into b; the register
+   values its log line prints into info); also the area "assets" steps' background
+   (ab_assets_level.c) */
+void ab_background_embg(ab_ctx *c, const uint8_t *ram, int area, int sub, ab_buf *out, ab_bg_info *info)
 {
-    const uint8_t *ram = s->mem;
-    const int area = 11, sub = 0;
     if (ram[0x810700] != area || ram[0x810701] != sub)
         ab_fail(c, "background: the first frame is area 0x%x/%u", ram[0x810700], ram[0x810701]);
     uint32_t ctx = ru32(ram, 0x275670) & 0x1FFFFFF;
@@ -382,7 +384,8 @@ static void part_background(ab_ctx *c, const ab_discstate *s)
     uint8_t clut[1024];
     ab_gs_clut256(lm, cbp, clut);
     uint32_t w = 1u << tw, h = 1u << th;
-    ab_buf b;
+    ab_buf *bp = out;
+#define b (*bp)
     ab_buf_init(&b, c);
     ab_put(&b, "EMBG", 4);
     ab_put_u32(&b, 2);
@@ -410,6 +413,23 @@ static void part_background(ab_ctx *c, const ab_discstate *s)
             ab_put_u8(&b, e[2]);
             ab_put_u8(&b, e[3] * 2 > 255 ? 255 : (uint8_t)(e[3] * 2));
         }
+#undef b
+    info->tex0 = tex0;
+    info->w = w;
+    info->h = h;
+    info->clamp = g->regs[0x08];
+    info->tex1 = g->regs[0x14];
+    info->test = test;
+    info->zbuf = zbuf;
+    info->rgbaq = rgbaq;
+    info->prim = prim;
+}
+
+static void part_background(ab_ctx *c, const ab_discstate *s)
+{
+    ab_buf b;
+    ab_bg_info info;
+    ab_background_embg(c, s->mem, 11, 0, &b, &info);
     ab_write_buf(c, "scene_snow/background.embg", &b);
     /* the manifest line, added (update_manifest) only when scene.txt lacks it */
     const char *line = "background background.embg";

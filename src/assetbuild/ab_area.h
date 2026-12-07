@@ -87,4 +87,16 @@ void ab_area_manifest(ab_ctx *c, const char *dir, const char *key, const char *v
 /* the absolute path Python's Path.resolve() gives an output file (the exporters print it) */
 const char *ab_area_abs(ab_ctx *c, const char *rel);
 
+/* steps/area_level.c's level_zones for the assets steps: the profile/sub's load image (opened
+   here), the zone EMDLs and static_bank.emsc under `level`, the dynamic list's count when
+   `dynamic`; the report pieces */
+typedef struct {
+    ab_level lv;
+    uint32_t bank, dyn_base, ndyn, hi, prim;
+    int nobj;
+    ab_view bank_bytes;
+    ab_json *zones, *textures;
+} ab_area_zone_set;
+void ab_area_zones(ab_ctx *c, const char *profile, int sub, const char *level, int dynamic, ab_area_zone_set *o);
+
 #endif

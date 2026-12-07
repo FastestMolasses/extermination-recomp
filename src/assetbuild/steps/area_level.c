@@ -451,3 +451,21 @@ void step_area04_level(ab_ctx *c)
     sub_spec S = {"04", 4, 0, NULL, 0};
     sub_export(c, &S);
 }
+
+/* ---- for the area "assets" steps (steps/assets_*.c): level_zones over a profile/sub into a
+   caller's folder ---- */
+void ab_area_zones(ab_ctx *c, const char *profile, int sub, const char *level, int dynamic, ab_area_zone_set *o)
+{
+    lvl *L = ab_alloc(c, sizeof *L);
+    level_zones(c, L, profile, sub, level, dynamic);
+    o->lv = L->lv;
+    o->bank = L->bank;
+    o->dyn_base = L->dyn_base;
+    o->ndyn = L->ndyn;
+    o->hi = L->hi;
+    o->prim = L->prim;
+    o->nobj = L->nobj;
+    o->bank_bytes = L->bank_bytes;
+    o->zones = L->zones;
+    o->textures = L->textures;
+}

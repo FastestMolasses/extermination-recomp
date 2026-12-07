@@ -133,3 +133,6 @@ void step_message_data(ab_ctx *c)
     ab_put(&p, cue.p, cue.n);
     ab_write_buf(c, "message/message_presenters.emmp", &p);
 }
+
+/* bank_extent for the area "assets" steps (src/assetbuild/ab_assets_tables.c) */
+ab_view ab_msg_bank_extent(ab_ctx *c, ab_view d, size_t base) { return bank_extent(c, d, base); }
