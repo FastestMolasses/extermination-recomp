@@ -31,7 +31,10 @@ messages beyond one hint when there is no `assets/` at all. In a USER or EXPLICI
   free count is the disk's when that is lower). A save that failed while making the
   game's folder leaves `BASCUS-97112-DS00-00` incomplete, and the game then rejects that
   card, as it rejects any incomplete save folder: remove that folder (or save to the other
-  card) and save again (`SAVE_GAME.md` section 5);
+  card) and save again (`SAVE_GAME.md` section 5). Removing a card's folder while the game
+  runs is taking the card out: the game answers it as the original answers an empty slot
+  (its card screen shows its own "no card" error, measured on the emulator), and making the
+  folder again puts the card back (`SAVE_GAME.md` section 5, "A card taken out");
 - `.em_lock` keeps it to one running copy: the app holds an exclusive lock on it for its
   whole run (the kernel drops it when the process ends, however it ends; the rebuild's
   relaunch takes it again). A second copy started on the same folder (`open -n`, the

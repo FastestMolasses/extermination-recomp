@@ -274,8 +274,46 @@ only the header file and its slot, so the original rejects that card (3)
 until the directory is removed; then it saves and loads. This is the
 original's own rule for an incomplete directory (00228C90's name check); a
 real card's free-space test keeps it from starting a save it cannot finish.
-The other refusals below (a missing card folder, names, modes, descriptors)
-are still fail-stops.
+The other refusals below (names, modes, descriptors) are still fail-stops.
+
+**A card taken out** (2026-12-07, lane macos-complete-5). On the Mac the
+player takes the card out by removing `data/memcard/slotN` while the game
+runs, and puts it back by making the folder again (empty, a formatted card
+with nothing on it, or with the game's directory copied back). What the
+original answers was measured on the fork with its card re-seat (the slot
+answers as empty for 3600 vsyncs, then the card comes back "not ready"):
+the decomp's `build/fork_refs/card_missing/` (never committed; jobs
+`nc_title`, `nc_title_b`, `nc_title_c`: LOAD GAME on the boot title with no
+card; `nc_options`: the options' Load row after the card was pulled in play;
+`nc_save`: pulled at a save terminal's Use; `nc_save_mid`: pulled on the card
+screen's final Yes), made by `tools/card_missing_capture.py`. Measured:
+
+- GetInfo completes with -11 and its reply buffer D_0027B5C0's type, free and
+  format words all 0, which the end callback 00114930 stores (the card check
+  002280F0's record +0x58 / +0x60 read 0).
+- GetDir completes with -12; the save writer and the load enumeration both
+  return 2 (the helpers' error flag D_00275C58), the card screen's error step
+  (step 4, about 400 ticks in `nc_save_mid`), then back to the card choice.
+- With no card, the card choice issues GetInfo every other tick for as long
+  as the card is out (1500 ticks watched in each job) and moves on only when
+  one answers.
+- The card put back: its first GetInfo completes with -1 and type 2 (a card
+  new to the port), the next with 0; the save then completes (`nc_save` and
+  `nc_save_mid` both saved once the card was back).
+- During play (no card screen) the game issues no card command, so a card
+  taken out then is noticed only at the next card screen.
+
+The port answers the same: a missing slot folder makes GetInfo complete with
+-11 and zero words and GetDir with -12, where both used to fail-stop. An Open
+or Mkdir with the folder missing, and a Write or Read on a file opened before
+it went, complete with -1 (HOST_FAILED): the fork's save and load meet GetInfo
+and GetDir first, so those were not reached there and their values are not
+measured (the helpers test only the sign). The folder made again answers -1
+once, then 0. The log gets one line per removal. `make test-memcard-host`,
+"card taken out", runs the ORIGINAL save writer 00228A90 and load enumeration
+002283B0 over a removed folder (both take their error path, nothing faults,
+nothing is made), then a GetInfo as the card check issues it (-1, then 0),
+then a save and a load that succeed; its direct cases check each answer.
 
 GetDir with a plain name stores that one entry if it exists (result 1) and
 nothing if not (0): 00228530 / 002283B0 / 00229A70 ask

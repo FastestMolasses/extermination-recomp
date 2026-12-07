@@ -1302,6 +1302,13 @@ test-status-ui-leftovers-reference:
 test-startup-load-gaps-reference:
 	python3 tools/test_startup_load_gaps_reference.py
 
+# The boot's screens (docs/FINISH_LINE.md section 8.1): the original boot task
+# 001AB7E0 from step 1 (001AB9D0, 001ABC60, 001ABE10) frame by frame against
+# em_startup's boot flow: calls, the screen drawn, the countdowns.
+.PHONY: test-boot-screens-reference
+test-boot-screens-reference:
+	python3 tools/test_boot_screens_reference.py
+
 # The GLUE rows (docs/GLUE_ORIGINAL.md): the original 001FC280 against
 # em_glue_001FC280 (0015CF90 and 001B1190 are test-census-unverified-reference's).
 .PHONY: test-glue-reference
