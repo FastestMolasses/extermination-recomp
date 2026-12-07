@@ -2088,7 +2088,7 @@ every load. The port's 0015C420 (em_area11_spawn_player_children_0015C420) stopp
 a loaded or area-changing infected player had no particle node and every later random draw was one off. Now
 translated. Evidence: fc_k12s_bugs (a04c_00, infected) 399 ticks and fc_k12_a04c_fountain 2399 ticks **all
 equal without the capture's rand() words** (the stream equal from control); the round-1 captures still all
-equal (K1, K3, K19, K4 delta, K5 flame); test-start-at and test-newgame-control PASS; the mid-route singles on
+equal (K1, K3, K19, K4 delta, K5 flame); test-start-at and test-newgame-control PASS; the whole guided chain g01..g80 (`watch_takes.py --check --root`, the recorded drive timing; g80 starts infected) 676,358 ticks compared, all on the recording, 1463 of 1463 segments exact, no fault; the mid-route singles on
 infected cards (a04c_00, a07_00, a03c_03) fail at the end-block health byte with and without the fix (a
 pre-existing class of the single-beat runs, not this change; a04c_02 PASS). The infected start cards are
 a03c_03, a04c_00..02, a07_00, area14k, g80, k01_03..05. A port card loaded on the original behaves as the
