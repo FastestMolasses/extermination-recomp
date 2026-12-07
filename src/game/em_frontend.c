@@ -916,29 +916,22 @@ static void options_frame(void)
     }
 }
 
-/* 001AB9D0 state 3 sub 0: the boot's card check 0022A460(0), once a frame
- * from the request's tick until it returns 1 (docs/SAVE_GAME.md section
- * 6.9), em_card_0022A460 on the boot title's card binding over the record
- * D_00810040 and the host cards: with their immediate answers 13 calls
- * when a card holds the game's directory, 14 when neither does (the
- * original's code over em_memcard counts the same). Its no-card and
- * cards-full screens (00229C90 / 0022A020) are not translated: the binding
- * faults there and the game stops. */
-static void card_check_frame(void)
+/* One call of 0022A460(0): 0 and its result, or -1. Its tree reads no
+ * task bytes; EM_NEW_GAME's start, which has no running task, gives a
+ * blank record for the binding's view. */
+static int card_check_call(uint32_t *r)
 {
     EmSceneState *scene = em_scene_state();
     EmTask *task = em_task_current();      /* 001AB7E0 */
-    int slot = -1;
+    static uint8_t no_task[24];
+    int slot = 0;
     for (int i = 0; i < EM_TASK_SLOTS; ++i)
         if (task && em_task_slot(i) == task) slot = i;
-    if (!f.card_check_serial || !s_card.options || slot < 0) {
-        fail("001AB9D0 state 3 without its card check");
-        return;
-    }
+    if (!s_card.options) return -1;
     EmOptionsFrame frame = {
         .settings = scene->d810118,
         .task_address = 0x0028A750u + 0x20u * (uint32_t)slot,
-        .task = task->user,
+        .task = task ? task->user : no_task,
         .mc = scene->d810040,
         .progress = scene->progress.bytes,
         .message = em_message_live_block(),
@@ -955,8 +948,25 @@ static void card_check_frame(void)
         .spad3B90 = scene->spad3B90,
         .spad3B93 = scene->spad3B93,
     };
+    return em_options_live_0022A460(s_card.options, &frame, 0, r);
+}
+
+/* 001AB9D0 state 3 sub 0: the boot's card check 0022A460(0), once a frame
+ * from the request's tick until it returns 1 (docs/SAVE_GAME.md section
+ * 6.9), em_card_0022A460 on the boot title's card binding over the record
+ * D_00810040 and the host cards: with their immediate answers 13 calls
+ * when a card holds the game's directory, 14 when neither does (the
+ * original's code over em_memcard counts the same). Its no-card and
+ * cards-full screens (00229C90 / 0022A020) are not translated: the binding
+ * faults there and the game stops. */
+static void card_check_frame(void)
+{
     uint32_t r = 0;
-    if (em_options_live_0022A460(s_card.options, &frame, 0, &r) < 0) {
+    if (!f.card_check_serial) {
+        fail("001AB9D0 state 3 without its card check");
+        return;
+    }
+    if (card_check_call(&r) < 0) {
         fail("0022A460 (the boot's card check) faulted");
         return;
     }
@@ -2568,6 +2578,25 @@ void em_frontend_install_new_game(void)
     if (!native_storage_ready()) {
         fail("the host memory cards data/memcard/slot1, slot2 are unavailable");
         return;
+    }
+    /* The boot's card check, whose record D_00810040 and GetDir table the
+     * title's New Game starts with: its calls back to back (the host
+     * cards answer at once; 13 or 14 calls, as on the boot). */
+    {
+        uint32_t r = 0;
+        unsigned calls = 0;
+        while (r != 1 && calls < 64) {
+            if (!card_binding() || card_check_call(&r) < 0) {
+                fail("0022A460 (the boot's card check) faulted");
+                return;
+            }
+            ++calls;
+        }
+        if (r != 1) {
+            fail("0022A460 (the boot's card check) did not end in 64 calls");
+            return;
+        }
+        card_close();       /* as the title route's binding is closed by New Game */
     }
     em_frame_set_movie_pump(movie_pump, NULL);
     em_frame_set_movie_vblank(movie_vblank, NULL);
