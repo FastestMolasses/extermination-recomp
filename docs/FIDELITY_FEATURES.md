@@ -1179,13 +1179,20 @@ long notices stay up.
   frames (a fork capture given the port's D_002655A0) are 4 of 114,688
   pixels off, each one level, and the original's own GS stream through
   the port's GS model is 0 pixels off the port's field (the 4 are the GS
-  model's interpolation residue). Still drawn by the renderer as
-  described above: MAP, the page transitions and the hub with a costume
-  or the infected menu player (0020EC80 -> 001F4BF0, its logic
-  oracle-proven; those model variants have no raw export yet), whose
-  pixels wait for that binding (FINISH_LINE.md L18). The MAIN hub away
-  from the count-up takes the same field path but has not been compared
-  by pixels.
+  model's interpolation residue); and since 2026-12-07 (`STATUS_FIELD.md`
+  3k) the MAP page, its 2D layer and its map models (001CB480's clip
+  units through the object kernel and the clip program): its frames in
+  the guided run's MAP take are 0 of 114,688 pixels off the fields the
+  original displayed at three captured rows, and the black frames of its
+  opening (the page module's load) and of its close fall on the
+  original's frames. A hub with a costume or the infected menu player
+  takes the same field path since 3k (the variant models were already
+  exported raw), not compared by pixels (no capture with a costume). Still
+  drawn by the renderer as described above: a hub frame that draws the
+  infected menu player's glow (0020EC80 -> 001F4BF0 -> 001CD520, its logic
+  oracle-proven; the sprite's place in the list not compared;
+  FINISH_LINE.md L18). The MAIN hub away from the count-up takes the same
+  field path but has not been compared by pixels.
 - Status: **PARTIAL**. Glyph pixels are
   drawn from the port's own atlas (the original's TEX0 / CLUT, TEST and
   ALPHA are not modelled) and are not compared (no fb2 frame shows text).

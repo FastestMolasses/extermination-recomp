@@ -48,7 +48,7 @@
  * caller built packets appends one record at step V, before the close:
  * "SGPF", u32 frame counter, u32 the slot-1 cursor at the frame head, u32
  * the cursor now, u32 flags (1: the BATTERY page drew; 2: the ITEM root
- * drew; 8: a bound status page (EQUIPMENT, EVENT, DATABASE, SPR4) drew; 16:
+ * drew; 8: a bound status page (EQUIPMENT, EVENT, DATABASE, SPR4, HEALING, MAP) drew; 16:
  * the hub's leaves drew; 4: a 0020A7A0 ran), then the bytes
  * between the two cursors, then (flag 4) the 96 bytes of D_002655A0 before
  * the frame's first 0020A7A0 (tools/test_status_gs_page.py). At most

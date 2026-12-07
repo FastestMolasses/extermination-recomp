@@ -111,7 +111,11 @@ static struct {
     EmWorldModels status_bank;
     EmObjectUnitPieces status_units[EM_OWNER_DRAW_LIVE_STATUS_UNITS];
     uint32_t status_address[EM_OWNER_DRAW_LIVE_STATUS_UNITS];
+    uint8_t status_state[EM_OWNER_DRAW_LIVE_STATUS_UNITS]; /* 1: the unit REFs its GS state */
     uint32_t status_count, status_frame;
+    /* 001CB480's channel 1 (the status slot-1 list, +0x14) */
+    uint32_t ch1_address;
+    uint8_t *ch1_base;
 } L;
 
 static int report(uint32_t address, const char *what)
@@ -1632,15 +1636,114 @@ int em_owner_draw_live_001CB4F0(EmOwnerServicesOwner *owner, const uint32_t rgb[
                 why ? why : "not one object unit");
         return -1;
     }
+    L.status_state[L.status_count] = 1;
     L.status_address[L.status_count++] = start;
     return 0;
 }
 
-const EmObjectUnitPieces *em_owner_draw_live_status_unit(uint32_t address)
+/* The context's channel-1 cursor word (+0x14: the status slot-1 list the
+ * page builders also append to) as host channel 1 of L.channels. */
+static int ch1_open(void)
+{
+    memset(L.channels, 0, sizeof L.channels);
+    uint32_t *cursor = words_mut(CTX + 0x14u, 4);
+    if (!cursor || *cursor >= ARENA_END) return -1;
+    uint8_t *p = em_rcl_bytes_mut(*cursor, ARENA_END - *cursor);
+    if (!p) return -1;
+    L.ch1_address = *cursor;
+    L.ch1_base = p;
+    L.channels[1].cursor = p;
+    L.channels[1].end = p + (ARENA_END - *cursor);
+    return 0;
+}
+
+static uint32_t ch1_address(void) { return L.ch1_address + (uint32_t)(L.channels[1].cursor - L.ch1_base); }
+
+int em_owner_draw_live_001CB480(EmOwnerServicesOwner *owner, const uint32_t rgb[4], uint32_t record,
+                                uint32_t model, const uint8_t *model_bytes, uint32_t model_size)
+{
+    if (!owner || !rgb || !model_bytes) return report(0x001CB480u, "NULL argument");
+    if (em_rcl_fault()) return report(em_rcl_fault(), "the render context has faulted");
+    const EmWorldModel *entry = NULL;
+    if (em_world_models_add(&L.status_bank, model, model_bytes, model_size, &entry) < 0)
+        return report(model, "001CB480's model does not parse (or another model lies at its address)");
+    if (bind_views(&L.status_bank) < 0) return -1;
+    if (ch1_open() < 0) return report(0x00811CD4u, "the channel-1 cursor is outside the packet arena");
+    const uint32_t frame = em_frame_counter();
+    if (L.status_frame != frame) {
+        L.status_frame = frame;
+        L.status_count = 0;
+    }
+    if (L.status_count >= EM_OWNER_DRAW_LIVE_STATUS_UNITS)
+        return report(0x001CB480u, "more status units in one frame than EM_OWNER_DRAW_LIVE_STATUS_UNITS");
+    /* saved = 001D2910(0); 001D8C20(2); 001D2830(0, 0) */
+    uint32_t saved = 0;
+    if (em_rcl_001D2910(0, &saved) < 0) return report(0x001D2910u, "001D2910 faulted");
+    if (w_001D8C20(NULL, 2) < 0) return report(0x001D8C20u, "the context +0x246C view is missing");
+    if (em_rcl_001D2830(0, 0) < 0) return report(0x001D2830u, "001D2830 faulted");
+    static EmActorLightBinding binding;
+    binding.light = &L.light;
+    binding.ctx = NULL;
+    binding.w_owner_rgb = w_owner_rgb;
+    L.owner_rgb = rgb;
+    memset(&L.light.fault, 0, sizeof L.light.fault);
+    memset(&L.draw.fault, 0, sizeof L.draw.fault);
+    EmOwnerServices *sv = &L.services;
+    memset(sv, 0, sizeof *sv);
+    sv->world.d00275B40 = owner->bone;
+    sv->world.d00275B40_count = owner->bone_count;
+    sv->world.scratch = &L.spr;
+    sv->world.channel = L.channels;
+    sv->world.channel_count = 2;
+    sv->workers.ctx = &binding;
+    sv->workers.w_001D89D0 = em_actor_light_w_001D89D0;
+    const uint32_t start = ch1_address();
+    uint8_t *const unit = L.channels[1].cursor;
+    L.record = record;
+    uint8_t *first = NULL;
+    /* 001C7420(e, 0x3F5, 1); 001D3BA0(1, model): no 001D1F80 (the slot-1
+     * list's GS state stays in force) */
+    int rc = em_owner_services_001C7420(sv, owner, 0x3F5, 1, &first);
+    L.owner_rgb = NULL;
+    if (rc < 0 || sv->fault.code) {
+        fprintf(stderr, "em_owner_draw_live: 001CB480's 001C7420 faulted: services %08X/%d, light %08X/%d\n",
+                (unsigned)sv->fault.address, (int)sv->fault.code, (unsigned)L.light.fault.address,
+                (int)L.light.fault.code);
+        return -1;
+    }
+    L.draw.world.channel = L.channels;
+    L.draw.world.channel_count = 2;
+    rc = em_owner_draw_001D3BA0(&L.draw, 1, entry->address, entry->w04);
+    L.draw.world.channel = &L.channel;
+    L.draw.world.channel_count = 1;
+    if (rc < 0) return report(L.draw.fault.address, "001D3BA0 faulted");
+    uint32_t *cursor = words_mut(CTX + 0x14u, 4);
+    if (!cursor) return report(0x00811CD4u, "the channel-1 cursor could not be stored");
+    *cursor = ch1_address();
+    /* 001D2830(0, saved) */
+    if (em_rcl_001D2830(0, (int32_t)saved) < 0) return report(0x001D2830u, "001D2830 faulted");
+    const uint32_t used = ch1_address() - start;
+    const char *why = NULL;
+    EmObjectUnitPieces *q = &L.status_units[L.status_count];
+    if (em_object_unit_parse_inherit(unit, used, resolve, (void *)&L.status_bank, q, &why) < 0 || q->bytes != used ||
+        q->unit.program != EM_GFX_OBJECT_KERNEL) {
+        fprintf(stderr, "em_owner_draw_live: 001CB480's unit at %08X is refused: %s\n", (unsigned)start,
+                why ? why : "not one object unit");
+        return -1;
+    }
+    L.status_state[L.status_count] = 0;
+    L.status_address[L.status_count++] = start;
+    return 0;
+}
+
+const EmObjectUnitPieces *em_owner_draw_live_status_unit(uint32_t address, int *own_state)
 {
     if (L.status_frame != em_frame_counter()) return NULL;
     for (uint32_t i = 0; i < L.status_count; ++i)
-        if (L.status_address[i] == address) return &L.status_units[i];
+        if (L.status_address[i] == address) {
+            if (own_state) *own_state = L.status_state[i];
+            return &L.status_units[i];
+        }
     return NULL;
 }
 
