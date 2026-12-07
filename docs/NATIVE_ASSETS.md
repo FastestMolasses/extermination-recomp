@@ -105,6 +105,13 @@ Python recipe made: its 912 binaries are byte-identical to a fresh disc-only run
 and compares every file each step wrote. `--check-table` checks the step table against
 `tools/asset_recipe.json`.
 
+**Exporter pins.** `tools/assetbuild/exporter_pins.json` records, per step, a digest of each Python
+script the step runs, as it was when the native step was last proven; `make test-asset-parity`
+(also run by `--check-table`) fails when one has changed since, so an exporter edit cannot leave its
+native step behind unnoticed. After proving a step again: `python3
+tools/assetbuild/check_exporter_pins.py --update <step>`. Only the scripts themselves are pinned, not
+the modules they import (a shared module's edit shows at the next fresh-run proof).
+
 Two kinds of proof appear below:
 
 - **ref**: every file the step writes is byte-identical to the main checkout's finished tree.
@@ -239,10 +246,10 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 | 59 | area00_runtime_tables | `steps/effect_tables.c` | ref and fresh: 1/1 (`effect_tables.emet`, the 164 ELF windows in the exporter's order) |
 | 65, 85, 228 | module_loader, module_loader_final, level_module_pack_final | `steps/module_loader.c`, `ab_restab.c` | ref and fresh: 6/6 (the two EMML packs, 238 MB and 222 MB, written straight from the image, and their receipts) |
 | 42, 43, 236-244 | player_shadow, roger_shadow, npc2a_shadow .. npc34_shadow | `steps/model_banks.c`, `ab_anim.c` | ref and fresh: 11/11 |
-| 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
+| 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; against main's tree (exported 2026-12-07) `effects.emrv` identical, `effects.json` its `method` (below) |
 | 35 | status_models | `steps/disc_textures.c` (step 4's part alone) | ref: 23/23 |
 | 62, 79 | player_model, player_model_variants | `steps/status_player.c` | fresh (disc path: `--no-verify` / `EM_DISC_ONLY=1`): 2/2, 5/5; against main's tree the `.emom` files are identical, the reports differ in their capture fields (`verified`, `snapshots`: empty natively, as on the disc path) |
-| 63 | status_pages | `steps/status_pages.c`, `ab_status.c` | ref and fresh: the `.emsp` identical; `status_pages_source.json` differs only in `output` (the Python writes its own output path; the native report names it repo-relative) |
+| 63 | status_pages | `steps/status_pages.c`, `ab_status.c` (with the boot screen module 0x28's GS step since 2026-12-07, the card check's screens) | ref and fresh: the `.emsp` identical; `status_pages_source.json` differs only in `output` (the Python writes its own output path; the native report names it repo-relative) |
 | 64 | status_map | `steps/status_map.c` | ref and fresh: 23/23 |
 | 78 | item_root | `steps/status_item_root.c`, `ab_panel.c` (`ab_item_root_trails`) | fresh: 2/2; against main's tree the `.emir` is identical, the report differs in `texels` / `capture_sha256` (main's predates the disc path and was made with the capture) |
 | 80 | status_coat | `steps/status_coat.c` | ref and fresh: 2/2 |
@@ -262,20 +269,20 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 | 75 | area01_boot_scripts | `steps/textures_boot_scripts.c` | fresh (`EM_DISC_ONLY=1`): 8/8; against main's tree 7/8, `manifest.json`'s `capture_mutated_words` (above) |
 | 84 | area01_tables | `steps/tables_areas.c`, `steps/message_data.c` (`ab_message_emmd`, split out of `message_data`) | fresh (`EM_DISC_ONLY=1`): 9/9; against main's tree 7/9, the two reports' capture fields (below); `message_data` unchanged (ref 2/2) |
 | 99, 107, 113, 124, 151 | area00_tables, area02_tables, area04_tables, area06_tables, area22_tables | `steps/tables_areas.c` | fresh (`EM_DISC_ONLY=1`): 48/48; against main's tree every binary identical, the reports' capture fields (below) |
-| 129, 140 | area13_tables, area19_tables | `steps/tables_areas.c` (`export_target`) | fresh (`EM_DISC_ONLY=1`): 24/27, the three `tables.json` differ only in `excluded_captures` (below); against main's tree every binary identical |
+| 129, 140 | area13_tables, area19_tables | `steps/tables_areas.c` (`ab_a13_tables` in `ab_assets_tables.c`, which the area "assets" steps share) | fresh (`EM_DISC_ONLY=1`): 24/27, the three `tables.json` differ only in `excluded_captures` (below); against main's tree every binary identical |
 | 115, 131, 135, 142, 146 | area03x_tables, area13x_tables, area15_tables, area19x_tables, area19s1_tables | `steps/tables_areas.c` (`ab_tables_tree`, `ab_tables.h`) | scratch trees only (nothing under `assets/`): the steps compute their tree and keep nothing; `check:tables` 75/75 files identical to the Python's trees (`check_foundations.py tables`) |
 | 149, 122 | area22_level, area06_level | `steps/levels_area.c` (`ab_levels.h`: the relocation lists, the id-labelled load map, the flat / ids builder info) | fresh (`EM_DISC_ONLY=1`): 18/18 binaries and text; `cells.json` the collision log's paths, `level.json` `excluded_captures` (above) |
 | 127, 138 | area13_level, area19_level | `steps/levels_area.c` (`ab_lv_export_target`; the background frame `ab_lv_background_frame` on `ee_cpu.c`, `ab_background_embg` split out of `steps/disc_textures.c`; the relaxed grid header scan `ab_collision_bake_bytes_relaxed`) | fresh (`EM_DISC_ONLY=1`): 28/28 binaries and text (`background.embg` included); the reports differ in the collision log's paths, `excluded_captures` and the background log's scratch path (above); `disc_textures`, `disc_textures_bg` and the area00/01/02/04 levels unchanged |
 | 114, 130, 134, 141, 145 | area03x_level, area13x_level, area15_level, area19x_level, area19s1_level | `steps/levels_area.c` (`ab_level_tree`: the five scratch trees in the memory folder, below) | write nothing: `--steps` and `--python` 0/0; the trees `check:levels_split` builds natively (level + sfx parts) are identical to the Python's `build/<tree>/assets/tree/` files, 105/105 (reports with the run paths removed) |
-| 102 | area00s2_assets | `steps/assets_areas.c`, `ab_assets_level.c` (export_area13_level / export_area15_level over one target), `ab_assets_tables.c` (export_area13_tables), `ab_assets.c` | fresh (`EM_DISC_ONLY=1`): 14/18 (`cells.json`: the collision log's paths; `level.json`, `tables.json`: `excluded_captures`; `sub2.json` their hashes); against main's tree every binary identical, the reports' capture fields |
+| 102 | area00s2_assets | `steps/assets_areas.c`, `ab_lv_export_target` (`steps/levels_area.c`: export_area13_level / export_area15_level over one target), `ab_assets_tables.c` (`ab_a13_tables`: export_area13_tables), `ab_assets.c` | fresh (`EM_DISC_ONLY=1`): 14/18 (`cells.json`: the collision log's paths; `level.json`, `tables.json`: `excluded_captures`; `sub2.json` their hashes); against main's tree every binary identical, the reports' capture fields |
 | 104, 110, 125 | area01s1_assets, area02s2_assets, area06s1_assets | `steps/assets_areas.c` (as `area00s2_assets`; AREA01 sub 1 is the dynamic-list case, AREA02 sub 2 the no-area-bank case) | fresh (`EM_DISC_ONLY=1`): 49/55 (`cells.json`: the collision log's paths; each `sub<s>.json` its hash); against main's tree every binary identical, the reports' capture fields |
 | 111 | area03_assets | `steps/assets_areas.c`; `ab_area_collision_section_a13` / `ab_collision_bake_bytes_a13` (export_area13_level's collision runner: the relaxed grid-header scan at offset 0 when the strict one finds nothing) | fresh (`EM_DISC_ONLY=1`): 20/21 (`cells.json`: the collision log's paths); against main's tree every binary identical, the reports' capture fields; `collision`, `area0*_level` unchanged |
 | 126 | area08_assets | `steps/assets_areas.c` (`multi`: AREA08 and AREA07, subs 0, 2, 3; the side files from the first sub, `area07.json` / `area08.json` over each folder) | fresh (`EM_DISC_ONLY=1`): 108/116 (`cells.json`: the collision log's paths; the two records their hashes); against main's tree every binary identical, the reports' capture fields |
 | 152 | second_half_static | `steps/assets_second_half.c`, `steps/assets_targets.h`, `ab_assets.c` | ref and fresh: 36/36 (`static.json` lists this step's own files, the tree of a recipe-order run) |
-| 153 | second_half_all | `steps/assets_areas.c` (`step_second_half_all` over `steps/assets_targets.h`: AREA14, AREA16 subs 0 and 1, AREA17, AREA18 (global messages only, no chains), AREA20, AREA21 (its writer windows reported)); the four level backgrounds on the EE interpreter (`ab_a13_background_ram`, `ab_background_embg`) | fresh (`EM_DISC_ONLY=1`): 141/158 (`cells.json`: the collision log's paths; `level.json`: the background log's scratch path, below; the records their hashes, and `area21.json` lists `background_<TEX0>.embg` where the checkout's `assets/` already held step 154's file); against main's tree every binary identical (the four `background.embg` included), the reports' capture fields |
+| 153 | second_half_all | `steps/assets_areas.c` (`step_second_half_all` over `steps/assets_targets.h`: AREA14, AREA16 subs 0 and 1, AREA17, AREA18 (global messages only, no chains), AREA20, AREA21 (its writer windows reported)); the four level backgrounds on the EE interpreter (`ab_lv_background_frame`, `ab_background_embg`) | fresh (`EM_DISC_ONLY=1`): 141/158 (`cells.json`: the collision log's paths; `level.json`: the background log's scratch path, below; the records their hashes, and `area21.json` lists `background_<TEX0>.embg` where the checkout's `assets/` already held step 154's file); against main's tree every binary identical (the four `background.embg` included), the reports' capture fields |
 | 154 | area21_ending_background | `steps/assets_areas.c` (the ending's flag through 001D2830 on the EE interpreter, then `ab_background_embg`) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
 | 60, 61 | object_textures, page_textures | `steps/disc_textures.c` (step 4's object and page parts alone over the same first-level world, as `status_models`) | fresh (`EM_DISC_ONLY=1`): 4/4; against main's tree 3/4, `page_textures.json` `textures[4].users` (above) |
-| 66 | static_world | `steps/pages_static_world.c` (the bank extent from its own entry table over `ab_chunk15`, the ELF .data block, both resource-table checks; the `--verify-ram` capture pass is developer-only and not ported) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
+| 66 | static_world | `steps/pages_static_world.c` (the bank extent from its own entry table over `ab_chunk15`: `ab_static_bank_extent` in `ab_texsrc.c`, shared with `disc_textures`, the ELF .data block, both resource-table checks; the `--verify-ram` capture pass is developer-only and not ported) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
 | 31 | interaction_scan | `steps/disc_textures.c` (step 4's interaction part alone) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 (its receipt `build/interaction_scan_reference/export.json` is not written) |
 | 33 | panel | `steps/misc_steps.c` (`ab_battery_emba` over the first level's world plus page 0x21, `ab_emsc_write`) | fresh (`EM_DISC_ONLY=1`): 4/4; against main's tree 3/4 (`source.json`, below) |
 | 41 | shadow_receivers | `steps/misc_steps.c` (`ab_shadow_emsr_bank`, split out of `ab_shadow_emsr` in `steps/level_shadows.c`) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
@@ -297,12 +304,6 @@ re-exported.
 ## What remains
 
 No step. Cleanups that change no output:
-- `ab_assets_level.c` / `ab_assets_tables.c` (the area "assets" and second-half steps) still hold
-  their own copies of the AREA13 level and table writers that `steps/levels_area.c` and
-  `steps/tables_areas.c` also have (two lanes ported them in parallel; each copy is proven on its
-  own steps): fold them into one writer per family.
-- The bank-size reader exists twice (`object_tex0` in `steps/disc_textures.c`, `sw_bank_extent`
-  in `steps/pages_static_world.c`); `ab_assets_tables.c`'s private `walk` could use `ab_out_list`.
 - The Python `_split` steps delete stale files from their folders; the native builder removes
   nothing, because it always writes into a fresh `out_dir` (the setup contract).
 
@@ -319,9 +320,9 @@ No step. Cleanups that change no output:
   Python steps; the game never reads it, and native steps rebuild the same memory in memory.
 - **The table steps' scratch trees are computed in memory.** `area03x` / `area13x` / `area15` /
   `area19x` / `area19s1` `_tables` write only `build/<name>/assets/tree/...` in Python; natively the
-  step runs the whole export (every check of the disc path) and keeps nothing, and
-  `ab_tables_tree(c, step, &files)` (`ab_tables.h`) hands the same files, under the tree's own
-  paths, to a native `_split` step. The chains each overlay's committed C starts are pinned in
+  step runs the whole export (every check of the disc path) into the step's memory folder (below)
+  and keeps nothing, and `ab_tables_tree(c, step)` (`ab_tables.h`) builds the same files there,
+  under the tree's own paths, for a native `_split` step. The chains each overlay's committed C starts are pinned in
   `steps/tables_areas.c` as the Python pins them (it re-reads the decomp's C to check the pins;
   the decomp is not on a player's machine).
   The per-area scratch trees (`build/<name>/assets/tree/...` of `area03x`, `area13x`, `area15`,

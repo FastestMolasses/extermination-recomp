@@ -1,0 +1,734 @@
+{
+ "startup_screens": {
+  "decomp:tools/export_startup.py": "634cc0b62bf9535b"
+ },
+ "movie_intro": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "startup_audio": {
+  "tools/export_startup_audio.py": "bf8b895acdb7de34"
+ },
+ "disc_textures": {
+  "tools/export_disc_textures.py": "aab16d0f3286c047"
+ },
+ "message_data": {
+  "tools/export_message_data.py": "256dbc8d95130473"
+ },
+ "player_native": {
+  "decomp:tools/export_native.py": "4c8bcbec8239bc7f"
+ },
+ "player_clips": {
+  "tools/export_player_clips.py": "9ad29c527f1dc935"
+ },
+ "player_pose_channels": {
+  "tools/export_player_pose_channels.py": "1c70dec5f699d7f5"
+ },
+ "player_stop_clips": {
+  "tools/export_player_stop_clips.py": "75408f6fefbbf088"
+ },
+ "elevator_clip": {
+  "tools/export_elevator_clip.py": "b2fe4062557c0a62"
+ },
+ "interaction_idle": {
+  "tools/export_interaction_idle.py": "4bc41e5a0563a4ab"
+ },
+ "panel_clip": {
+  "tools/export_panel_clip.py": "758fef0ccff0b5d8"
+ },
+ "door_player_clips": {
+  "tools/export_door_player_clips.py": "0e185b5279a9a93e"
+ },
+ "pickup_player_clips": {
+  "tools/export_pickup_player_clips.py": "1e22801541fb29cb"
+ },
+ "player_tables": {
+  "tools/export_player_tables.py": "e92ec3a20a21392e"
+ },
+ "collision": {
+  "decomp:tools/export_collision.py": "650fe88887921b5d"
+ },
+ "scene_manifest": {
+  "tools/export_scene_manifest.py": "cf90b5730bc43c58"
+ },
+ "opening_scenery": {
+  "tools/export_opening_scenery.py": "199fe85ed7aa3da0"
+ },
+ "area11_props": {
+  "tools/export_area11_props.py": "9f8f2723a62ed7dd"
+ },
+ "pickup_lights": {
+  "tools/export_pickup_lights.py": "99dc4a8d8f73e967"
+ },
+ "area11_panel_collision": {
+  "tools/export_area11_panel_collision.py": "86820639ac92868a"
+ },
+ "door_original": {
+  "tools/export_door_original.py": "01d5c209faf38fb3"
+ },
+ "area11_effect": {
+  "tools/export_area11_effect.py": "95d391acc0ba3211"
+ },
+ "snow": {
+  "tools/export_snow.py": "22be3fa8fa2225b3"
+ },
+ "streams": {
+  "tools/export_streams.py": "66a7f3ddc56b9839"
+ },
+ "area11_opening": {
+  "tools/export_area11_opening.py": "f43bec8c7c4c9a41"
+ },
+ "opening_camera": {
+  "tools/export_opening_camera.py": "d26a638e6eba0873"
+ },
+ "opening_media": {
+  "tools/export_opening_media.py": "31ebf6e7d96da66a"
+ },
+ "area11_roster": {
+  "tools/export_area11_roster.py": "2f106a412184729f"
+ },
+ "spawn_table": {
+  "tools/export_spawn_table.py": "9f7bd71ea92d52d3"
+ },
+ "interaction_scan": {
+  "tools/export_interaction_scan.py": "061fe315581db091"
+ },
+ "elevator": {
+  "tools/export_elevator.py": "5c03e109c28eb074"
+ },
+ "panel": {
+  "tools/export_panel.py": "51e39d27e7386003"
+ },
+ "sdk_math_tables": {
+  "tools/export_sdk_math_tables.py": "bdc7f760f68cf03d"
+ },
+ "status_models": {
+  "tools/export_status_models.py": "451f4420bfbc125f"
+ },
+ "pickup_programs": {
+  "tools/export_pickup_programs.py": "992aeba969da00c7"
+ },
+ "sfx_registry": {
+  "tools/export_sfx_registry.py": "fc091ca55e53016f"
+ },
+ "area11_scripts": {
+  "tools/export_area11_scripts.py": "db6a06f678ac7364"
+ },
+ "roger_resources": {
+  "tools/export_roger_resources.py": "508e28b69b361287"
+ },
+ "disc_textures_bg": {
+  "tools/export_disc_textures.py": "aab16d0f3286c047"
+ },
+ "shadow_receivers": {
+  "decomp:tools/export_shadow_receivers.py": "9d737b671c0f8ca1"
+ },
+ "player_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "roger_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "actor_collision_export": {
+  "tools/test_actor_collision_reference.py": "8d8ce0b8346a2755"
+ },
+ "world_models": {
+  "tools/export_world_models.py": "f67f50ce3236a655"
+ },
+ "box_tables": {
+  "tools/export_box_tables.py": "b9c0bd1bcff0a288"
+ },
+ "pad_tables": {
+  "tools/export_pad_tables.py": "8922ab0f021aa31c"
+ },
+ "roger_banks": {
+  "tools/export_roger_banks.py": "ec2b60b204a1c40e"
+ },
+ "coat_face": {
+  "tools/export_coat_face.py": "8828feedf721eb3b"
+ },
+ "cable_scene": {
+  "tools/export_cable_scene.py": "c7cd0b5fc55ad0ca"
+ },
+ "area00_library": {
+  "tools/export_area00_library.py": "e357f36be2b1b83f"
+ },
+ "area02_library": {
+  "tools/export_area02_library.py": "db475c105cd4b630"
+ },
+ "area04_library": {
+  "tools/export_area04_library.py": "a183b86f65bf5988"
+ },
+ "mid_library": {
+  "tools/export_mid_library.py": "83faa2178a0f2a49"
+ },
+ "boss_library": {
+  "tools/export_boss_library.py": "f3ea1d5d970ed949"
+ },
+ "later_library": {
+  "tools/export_later_library.py": "51396eff95afda9a"
+ },
+ "camera_tables": {
+  "tools/export_camera_tables.py": "876806dba9c96230"
+ },
+ "render_context": {
+  "tools/export_render_context.py": "9c90aa902b6acd49"
+ },
+ "area00_runtime_tables": {
+  "tools/export_area00_runtime_tables.py": "d8b1ee65616f0fc4"
+ },
+ "object_textures": {
+  "tools/export_object_textures.py": "0b0e806a7b9f4348"
+ },
+ "page_textures": {
+  "tools/export_page_textures.py": "a4bf6ce9d5f0001d"
+ },
+ "player_model": {
+  "tools/export_player_model.py": "16612ebeea69ba41"
+ },
+ "status_pages": {
+  "tools/export_status_pages.py": "7a936128df2e1358"
+ },
+ "status_map": {
+  "tools/export_status_map.py": "626f7cb1e93554a5"
+ },
+ "module_loader": {
+  "tools/export_module_loader.py": "274c2dd6a03ca036"
+ },
+ "static_world": {
+  "tools/export_static_world.py": "a7fb84bce360e9f8"
+ },
+ "aim_fire_tables": {
+  "tools/export_aim_fire_tables.py": "5dda9b5f4a679d4f"
+ },
+ "collision_contact": {
+  "tools/export_collision_contact.py": "c480edaf005a6ddc"
+ },
+ "area_title": {
+  "tools/export_area_title.py": "644e7fc243682419"
+ },
+ "script_walk_clips": {
+  "tools/export_script_walk_clips.py": "239f689377cdcd26"
+ },
+ "movie_e001": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "area01_level": {
+  "tools/export_area01_level.py": "da116c6c1fc8a7dd"
+ },
+ "area01_shadow_receivers": {
+  "tools/export_area01_shadow_receivers.py": "ce0194a47ea89b5c"
+ },
+ "area01_world_textures": {
+  "tools/export_area01_world_textures.py": "f2fd398802177cda"
+ },
+ "area01_boot_scripts": {
+  "tools/export_area01_boot_scripts.py": "7ff5fcd5ddd02d9c"
+ },
+ "gs_memory": {
+  "tools/export_gs_memory.py": "4f85dc15af3098fb"
+ },
+ "door_program": {
+  "tools/export_door_program.py": "cb20ac991e5942df"
+ },
+ "item_root": {
+  "tools/export_item_root.py": "a5506de50d0da252"
+ },
+ "player_model_variants": {
+  "tools/export_player_model_variants.py": "f5a4433d2f3752ae"
+ },
+ "status_coat": {
+  "tools/export_status_coat.py": "1e84a6bab4ed8daf"
+ },
+ "status_hub": {
+  "tools/export_status_hub.py": "2927515f88c02aa4"
+ },
+ "roger_cinematic": {
+  "tools/export_roger_cinematic.py": "364c1a19acb936f1"
+ },
+ "boot_constants": {
+  "tools/export_boot_constants.py": "44a89b0eafb938ea"
+ },
+ "area01_tables": {
+  "tools/export_area01_tables.py": "55e21c782d28f0e1"
+ },
+ "module_loader_final": {
+  "tools/export_module_loader.py": "274c2dd6a03ca036"
+ },
+ "sfx_registry_final": {
+  "tools/export_sfx_registry.py": "fc091ca55e53016f"
+ },
+ "streams_final": {
+  "tools/export_streams.py": "66a7f3ddc56b9839"
+ },
+ "game_over": {
+  "tools/export_game_over.py": "277ac21034ff2eed"
+ },
+ "ending_screens": {
+  "tools/export_game_over.py": "277ac21034ff2eed"
+ },
+ "area04_level": {
+  "tools/export_area04_level.py": "0635593b158da67a"
+ },
+ "player_hull": {
+  "tools/export_player_hull.py": "4344da8408e89403"
+ },
+ "area11_player_variants": {
+  "tools/export_area11_player_variants.py": "7560d1a06ef0fb35"
+ },
+ "roger_media": {
+  "tools/export_roger_media.py": "eb102a9641425980"
+ },
+ "credits": {
+  "tools/export_credits.py": "a7f74ef28e906a70"
+ },
+ "sight_tables": {
+  "tools/export_sight_tables.py": "3302e82e0fc8d732"
+ },
+ "spu2_effects": {
+  "tools/export_spu2_effects.py": "07b392f58811499a"
+ },
+ "area00_level": {
+  "tools/export_area00_level.py": "3e1ca137bf6d8018"
+ },
+ "area00_sfx": {
+  "tools/export_area00_sfx.py": "2b55ca04399f8435"
+ },
+ "area00_tables": {
+  "tools/export_area00_tables.py": "19901f25b16abafe"
+ },
+ "area00_shadow_receivers": {
+  "tools/export_area00_shadow_receivers.py": "4eddc846c7223e8c"
+ },
+ "area00_world_textures": {
+  "tools/export_area00_world_textures.py": "ffbe1d054dfedc96"
+ },
+ "area00s2_assets": {
+  "tools/export_area00s2_assets.py": "4c5926f2dedf6f3b"
+ },
+ "area01_sfx": {
+  "tools/export_area01_sfx.py": "e018833952134456"
+ },
+ "area01s1_assets": {
+  "tools/export_area01s1_assets.py": "4da40e26c70206a8"
+ },
+ "area02_level": {
+  "tools/export_area02_level.py": "acd8b8bff3165b36"
+ },
+ "area02_sfx": {
+  "tools/export_area02_sfx.py": "c2f81b069dce6e9e"
+ },
+ "area02_tables": {
+  "tools/export_area02_tables.py": "df9297f6c23188f3"
+ },
+ "area02_shadow_receivers": {
+  "tools/export_area02_shadow_receivers.py": "eb281827443d2db2"
+ },
+ "area02_world_textures": {
+  "tools/export_area02_world_textures.py": "e37f2cdc30cc2b96"
+ },
+ "area02s2_assets": {
+  "tools/export_area02s2_assets.py": "552388c142f72b21"
+ },
+ "area03_assets": {
+  "tools/export_area03_assets.py": "6f267ed3917ab063"
+ },
+ "area04_sfx": {
+  "tools/export_area04_sfx.py": "c2e66249dea6da9f"
+ },
+ "area04_tables": {
+  "tools/export_area04_tables.py": "36957eb9ef118e88"
+ },
+ "area03x_level": {
+  "tools/export_area03x_level.py": "1322f2f695ada20e"
+ },
+ "area03x_tables": {
+  "tools/export_area03x_tables.py": "a13cbdbc1a898135"
+ },
+ "area03x_sfx": {
+  "tools/export_area03x_sfx.py": "d7d13de568f047f4"
+ },
+ "area03x_textures@03x": {
+  "tools/export_area03x_textures.py": "62805a89e8b1c0c0"
+ },
+ "area03x_textures@04x": {
+  "tools/export_area03x_textures.py": "62805a89e8b1c0c0"
+ },
+ "area03x_split": {
+  "tools/export_area03x_split.py": "a71d997cdf93ea5b"
+ },
+ "area04_shadow_receivers": {
+  "tools/export_area04_shadow_receivers.py": "641f71022bfa1517"
+ },
+ "area04_world_textures": {
+  "tools/export_area04_world_textures.py": "7e32ea871aba518f"
+ },
+ "area06_level": {
+  "tools/export_area06_level.py": "9d3c2f6c38d2854e"
+ },
+ "area06_sfx": {
+  "tools/export_area06_sfx.py": "313956845419db28"
+ },
+ "area06_tables": {
+  "tools/export_area06_tables.py": "e66c926c49393830"
+ },
+ "area06s1_assets": {
+  "tools/export_area06s1_assets.py": "4b72c74ce27be8d5"
+ },
+ "area08_assets": {
+  "tools/export_area08_assets.py": "5b3952bc57fd6a05"
+ },
+ "area13_level": {
+  "tools/export_area13_level.py": "3ede422d44367cc2"
+ },
+ "area13_sfx": {
+  "tools/export_area13_sfx.py": "daa5768fd35c0998"
+ },
+ "area13_tables": {
+  "tools/export_area13_tables.py": "f104a70e158923b3"
+ },
+ "area13x_level": {
+  "tools/export_area13x_level.py": "93bd2070459ef3bc"
+ },
+ "area13x_tables": {
+  "tools/export_area13x_tables.py": "84b9218971c301d2"
+ },
+ "area13x_sfx": {
+  "tools/export_area13x_sfx.py": "b3faf1cecba13251"
+ },
+ "area13x_split": {
+  "tools/export_area13x_split.py": "c66ebf1c66001cb9"
+ },
+ "area15_level": {
+  "tools/export_area15_level.py": "756f693923be196b"
+ },
+ "area15_tables": {
+  "tools/export_area15_tables.py": "6aa96f399686fed1"
+ },
+ "area15_sfx": {
+  "tools/export_area15_sfx.py": "eb57f05dfd60a6c0"
+ },
+ "area15_split": {
+  "tools/export_area15_split.py": "f6eb9db0b13e21f3"
+ },
+ "area19_level": {
+  "tools/export_area19_level.py": "da272dc708bdfa94"
+ },
+ "area19_sfx": {
+  "tools/export_area19_sfx.py": "b22b91a4212d75fb"
+ },
+ "area19_tables": {
+  "tools/export_area19_tables.py": "9cc49ca122c71c93"
+ },
+ "area19x_level": {
+  "tools/export_area19x_level.py": "249daf6543a515cd"
+ },
+ "area19x_tables": {
+  "tools/export_area19x_tables.py": "de81e74cab59c538"
+ },
+ "area19x_sfx": {
+  "tools/export_area19x_sfx.py": "42a7872d63c2beb3"
+ },
+ "area19x_split": {
+  "tools/export_area19x_split.py": "d37707c22f969a7f"
+ },
+ "area19s1_level": {
+  "tools/export_area19s1_level.py": "4d741f2dbd96349e"
+ },
+ "area19s1_tables": {
+  "tools/export_area19s1_tables.py": "f35bb2213606e628"
+ },
+ "area19s1_sfx": {
+  "tools/export_area19s1_sfx.py": "b90178ee62b83373"
+ },
+ "area19s1_split": {
+  "tools/export_area19s1_split.py": "3c54c29442352f18"
+ },
+ "area22_level": {
+  "tools/export_area22_level.py": "ae1dfb3e87ecd5c4"
+ },
+ "area22_sfx": {
+  "tools/export_area22_sfx.py": "2ffc12d0904012a5"
+ },
+ "area22_tables": {
+  "tools/export_area22_tables.py": "2eb6bb6dce9807d3"
+ },
+ "second_half_static": {
+  "tools/export_second_half_assets.py": "38fd0d3b3c9824a8"
+ },
+ "second_half_all": {
+  "tools/export_second_half_assets.py": "38fd0d3b3c9824a8"
+ },
+ "area21_ending_background": {
+  "tools/export_area21_ending_background.py": "d0481b2145ea4e56"
+ },
+ "level_world_textures@00": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@00": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@00": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@01": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@01": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@01": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@02": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@02": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@02": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@03": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@03": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@03": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@07": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@07": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@07": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@08": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@08": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@08": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@04": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@04": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@04": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@06": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@06": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@06": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@13": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@13": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@13": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@13x": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@13x": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "level_world_textures@15": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@15": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@15": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@19": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@19": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@19": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@19x": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@19x": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "level_world_textures@19s1": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@19s1": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@19s1": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@22": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@22": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@22": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@00s2": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@00s2": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@00s2": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@06s1": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@06s1": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@06s1": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@01s1": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@01s1": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@01s1": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@02s2": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@02s2": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@02s2": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@14": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@14": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@14": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@17": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@17": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@17": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@16": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@16": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@16": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@20": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@20": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@20": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@21": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@21": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@21": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_world_textures@18": {
+  "tools/export_level_world_textures.py": "7b8a1dc2b9b83bc8"
+ },
+ "level_shadow_receivers@18": {
+  "tools/export_level_shadow_receivers.py": "5b3d854a92731f92"
+ },
+ "player_texture_variants@18": {
+  "tools/export_player_texture_variants.py": "76a895602b521abc"
+ },
+ "level_module_pack_final": {
+  "tools/export_level_module_pack.py": "f1498bcd53b17777"
+ },
+ "movie_e006s1": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "movie_e007": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "movie_e008s4": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "movie_e010": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "movie_e39s2": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "movie_e46s4": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "movie_e64s5": {
+  "tools/export_movie.py": "fef35f944026754a"
+ },
+ "npc2a_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "npc2b_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "npc2c_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "npc2d_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "npc2f_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "npc30_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "npc31_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "npc33_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ },
+ "npc34_shadow": {
+  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+ }
+}

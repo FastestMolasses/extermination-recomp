@@ -33,6 +33,10 @@ static const uint32_t DATA_WINDOWS[][2] = {
 static const int MODULES[] = {0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26,
                               0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x2A, 0x2B};
 #define NMOD (sizeof MODULES / sizeof *MODULES)
+/* the boot's screen module, loaded before 001AB9D0 state 3 (the card check's no-card and cards-full
+   screens draw its window and font): its GS step only, after the page modules, no relocations */
+#define BOOT_SCREEN 0x28
+#define NSTEP (NMOD + 2)
 
 /* FirstLevel.sources: (caller, label, DATA.DAT offset, size) per uploaded buffer */
 typedef struct {
@@ -186,17 +190,18 @@ void step_status_pages(ab_ctx *c)
     memset(bare.covered, 0, AB_GS_BLOCKS);
     ab_buf steps;
     ab_buf_init(&steps, c);
-    uint32_t counts[NMOD + 1];
-    for (size_t m = 0; m < NMOD + 1; m++) {
+    uint32_t counts[NSTEP];
+    for (size_t m = 0; m < NSTEP; m++) {
         ab_gsimg after;
         uint32_t ident;
-        if (m < NMOD) {
-            ident = (uint32_t)MODULES[m];
-            after = ab_fl_page(c, &bare, MODULES[m]);
-            ab_block b = ab_top_block(c, MODULES[m]);
-            const char *a = ab_fmt(c, "001FF830(0x%x) 001FF3F0", MODULES[m]);
-            const char *s7 = ab_fmt(c, "001FF830(0x%x) state 7", MODULES[m]);
-            sections(c, &src, &b, ab_fmt(c, "sector %d", MODULES[m]), 0, a, s7);
+        if (m <= NMOD) {
+            int module = m < NMOD ? MODULES[m] : BOOT_SCREEN;
+            ident = (uint32_t)module;
+            after = ab_fl_page(c, &bare, module);
+            ab_block b = ab_top_block(c, module);
+            const char *a = ab_fmt(c, "001FF830(0x%x) 001FF3F0", module);
+            const char *s7 = ab_fmt(c, "001FF830(0x%x) state 7", module);
+            sections(c, &src, &b, ab_fmt(c, "sector %d", module), 0, a, s7);
         } else {
             ident = RESTORE;
             after = ab_fl_page_close(c, &bare, 0, 0);
@@ -210,7 +215,7 @@ void step_status_pages(ab_ctx *c)
         ab_put_u32(&steps, (uint32_t)patch.n);
         ab_put(&steps, patch.p, patch.n);
     }
-    ab_put_u32(&body, NMOD + 1);
+    ab_put_u32(&body, NSTEP);
     ab_put(&body, steps.p, steps.n);
 
     /* the relocations: D_0028A490[slot] = the destination + the entry's offset */
@@ -265,8 +270,10 @@ void step_status_pages(ab_ctx *c)
     ab_j_set(j, "data_windows", wins);
     ab_j_set(j, "world_blocks", ab_j_int(c, world_blocks));
     ab_json *st = ab_j_obj(c);
-    for (size_t m = 0; m < NMOD + 1; m++)
-        ab_j_set(st, m < NMOD ? ab_fmt(c, "0x%x", MODULES[m]) : "restore 00200970(1)", ab_j_int(c, counts[m]));
+    for (size_t m = 0; m < NSTEP; m++)
+        ab_j_set(st, m < NMOD ? ab_fmt(c, "0x%x", MODULES[m]) : m == NMOD ? ab_fmt(c, "0x%x", BOOT_SCREEN)
+                                                                          : "restore 00200970(1)",
+                 ab_j_int(c, counts[m]));
     ab_j_set(j, "steps", st);
     ab_j_set(j, "relocations", relocs);
     ab_json *bufs = ab_j_arr(c);

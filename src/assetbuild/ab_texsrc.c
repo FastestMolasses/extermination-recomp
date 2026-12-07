@@ -168,3 +168,36 @@ ab_view ab_chunk15(ab_ctx *c)
     }
     return (ab_view){p, total};
 }
+
+size_t ab_static_bank_extent(ab_ctx *c, ab_view cat, size_t base, uint32_t *count, uint32_t **offs)
+{
+    uint32_t n = ab_u32(c, cat, base);
+    if (!(n > 1 && n < 0x10000))
+        ab_fail(c, "bank entry count %#x: not a bank", n);
+    uint32_t *eoff = ab_alloc(c, sizeof(uint32_t) * n);
+    size_t span = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t off = ab_u32(c, cat, base + 4 + 4 * (size_t)i) >> 2 << 2;   /* 001C6120 */
+        if ((off & 0x80000000u) || base + (size_t)off + 0x40 > cat.n)
+            ab_fail(c, "bank entry %u: offset %#x outside the files", i, off);
+        size_t o = base + off, end;
+        if (i == 0) {
+            end = (size_t)off + 0x20 + (size_t)ab_u32(c, cat, o) * ab_u32(c, cat, o + 4) * 16;
+        } else {
+            uint32_t blocks = ab_u32(c, cat, o);
+            if ((blocks & 0x80000000u) || blocks > 0x10000)
+                ab_fail(c, "bank entry %u: block count %#x", i, blocks);
+            end = (size_t)off + 0x40 + (size_t)blocks * 0x820;
+        }
+        eoff[i] = off;
+        if (end > span)
+            span = end;
+    }
+    span = (span + 15) & ~(size_t)15;
+    if (base + span > cat.n)
+        ab_fail(c, "bank span %#zx runs past the files", span);
+    *count = n;
+    if (offs)
+        *offs = eoff;
+    return span;
+}

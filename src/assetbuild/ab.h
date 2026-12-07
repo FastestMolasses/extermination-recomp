@@ -100,6 +100,8 @@ int ab_mem_list(ab_ctx *c, const char *prefix, const char ***names);
    alone, the reference tree: paths relative to dir, each once, in PurePosixPath order (what
    sorted(Path.rglob('*')) gives); a missing folder lists nothing */
 int ab_out_list(ab_ctx *c, const char *dir, const char ***names);
+/* the same, of the output folder alone (what this run's earlier steps wrote) */
+int ab_out_list_here(ab_ctx *c, const char *dir, const char ***names);
 /* PurePosixPath order (the parts compared one by one), in place */
 void ab_path_sort(const char **v, int n);
 const char *ab_step_name(ab_ctx *c);                    /* the running step's recipe name */

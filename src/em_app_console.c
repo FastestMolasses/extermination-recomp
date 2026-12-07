@@ -12,7 +12,7 @@ int em_app_setup_headless(const char *disc)
 {
     (void)disc;
     fprintf(stderr, "setup: this platform has no built-in setup yet: in a checkout run "
-                    "python3 tools/setup_assets.py --disc <your disc image>\n");
+                    "make assets DISC=<your disc image>\n");
     return 1;
 }
 

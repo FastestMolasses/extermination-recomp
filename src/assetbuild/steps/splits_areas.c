@@ -40,10 +40,7 @@ static tree build_tree(ab_ctx *c, const char *name, int textures)
 {
     tree t = {ab_fmt(c, AB_MEM "%s/assets/tree/", name), NULL, 0};
     ab_level_tree(c, name);
-    ab_tfile *f;
-    int n = ab_tables_tree(c, ab_fmt(c, "%s_tables", name), &f);
-    for (int i = 0; i < n; i++)
-        ab_write(c, ab_fmt(c, "%s%s", t.prefix, f[i].rel), f[i].data.p, f[i].data.n);
+    ab_tables_tree(c, ab_fmt(c, "%s_tables", name));
     ab_sfx_tree(c, name);
     if (textures) {
         static const char *const PROFILES[2] = {"03x", "04x"};      /* area03x_textures@03x, @04x */

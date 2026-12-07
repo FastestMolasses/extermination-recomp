@@ -143,7 +143,7 @@ int em_data_root_enter(void)
         struct stat st;
         if (!em_headless() && (stat("assets", &st) != 0 || !S_ISDIR(st.st_mode)))
             fprintf(stderr, "data: no assets/ in %s: run from the checkout that holds them "
-                            "(python3 tools/setup_assets.py --disc <your disc image>), or set "
+                            "(make assets DISC=<your disc image>), or set "
                             "EM_DATA_DIR\n", s_root);
         return 0;
     }
