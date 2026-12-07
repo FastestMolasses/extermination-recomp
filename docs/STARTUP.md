@@ -500,6 +500,14 @@ recording-derived and stay in the ignored `build/`.
   the recordings).
 - **Compatible** (every other `EM_*` variable the source reads;
   tools/test_start_at.py checks that each is refused or named here): the
+  data folder and the app's setup, read before the game starts and never by
+  it: `EM_DATA_DIR` (the folder the assets and the cards are read from),
+  `EM_DISC_ELF` (the disc's ELF an install or the asset build reads),
+  `EM_ASSETS_STUB_CHECKOUT`, `EM_ASSETS_STUB_DRY`, `EM_ASSETS_STUB_PYTHON`
+  (the asset build stub), `EM_APP_REBUILD_ON_EXIT`, `EM_SETUP_DISC`,
+  `EM_SETUP_REBUILD`, `EM_SETUP_SNAPSHOT`, `EM_SETUP_SNAPSHOT_DARK`,
+  `EM_SETUP_SNAPSHOT_DISC`, `EM_SETUP_SNAPSHOT_STATE` (the setup window; a
+  checkout's data root never opens it); the
   host's `EM_HEADLESS`, `EM_HEADLESS_RASTER`, `EM_UNCAPPED`, `EM_MUTE`, `EM_NO_RENDER` (headless runs
   that read no picture skip the draws, em_norender.h), `EM_STATE_TRACE` (a per-frame state digest file),
   `EM_ARSENAL_TRACE` (test logging: the arsenal's bytes per frame, tools/finc_arsenal.py),
