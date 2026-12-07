@@ -64,8 +64,15 @@ typedef struct {
 } EmAssetsCheck;
 
 /* Pick the data root and enter it (see above). 0, or -1 with a message on
- * stderr when the folder cannot be made or entered. Call first in main. */
+ * stderr when the folder cannot be made or entered, or EM_DATA_ROOT_BUSY when
+ * another running copy holds this data root (USER / EXPLICIT only: an
+ * exclusive lock on <root>/.em_lock, held for the process's life and closed
+ * on exec; the file records the holder's pid). Call first in main. */
+#define EM_DATA_ROOT_BUSY (-2)
 int em_data_root_enter(void);
+/* The pid recorded by the copy holding the lock (after EM_DATA_ROOT_BUSY),
+ * 0 when unknown. */
+long em_data_root_lock_holder(void);
 
 EmDataRootKind em_data_root_kind(void);
 
