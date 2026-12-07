@@ -20,6 +20,12 @@ from file-role labels:
     D_0028A73C; a nested block's resident region (+0x14 .. block size) lies at
     the second cursor D_0028A740.
 Every mapped byte is compared with every capture (compare_load_map).
+
+Without captures (no decomp build/, or EM_DISC_ONLY=1) captures() returns the
+disc-built load image tools/disc_capture.DiscCapture (docs/DISC_ONLY.md
+"disc-foundation"): the descriptors, cursors and pointer words then come from
+the disc with the loader's rules and the load cursor pinned in
+tools/disc_cursors.json, and every RAM comparison is skipped (recorded()).
 """
 from __future__ import annotations
 
@@ -96,7 +102,10 @@ def static_reader(elf: bytes, overlay: bytes):
 
 
 class Capture:
-    """One recorded original frame set (end-of-beat images)."""
+    """One recorded original frame set (end-of-beat images). The disc-only
+    stand-in with the same interface is tools/disc_capture.DiscCapture."""
+
+    disc = False
 
     def __init__(self, path: Path):
         self.path, self.name = path, path.name
@@ -111,13 +120,50 @@ class Capture:
         return tuple(self.ram[D_00810700:D_00810700 + 3])
 
 
-def captures(limit=None):
-    """Every recorded AREA01 sub-0 capture: the route beats a01_00..06 and
-    side beats a01_s0..s3 (a01_07 ends in AREA00 and is excluded by its area
-    bytes) and the AREA01 arrival of the first level's exit (beat 15)."""
+def capture_paths():
+    """The recorded AREA01 capture folders (route beats a01_*, then the
+    arrival); empty without the decomp's build/ captures."""
     paths = sorted(p for p in ROUTE_A01.glob('a01_*') if (p / 'eeMemory.bin').exists())
     if (ARRIVAL / 'eeMemory.bin').exists():
         paths.append(ARRIVAL)
+    return paths
+
+
+def disc_only() -> bool:
+    """True when the exports must run from the disc alone: no recorded
+    capture, or EM_DISC_ONLY=1 (forces the disc path beside captures)."""
+    import os
+    return os.environ.get('EM_DISC_ONLY') == '1' or not capture_paths()
+
+
+def have_captures() -> bool:
+    """True when captures() returns recorded frames (the RAM checks run);
+    False when it returns the disc-built image (tools/disc_capture.py)."""
+    return not disc_only()
+
+
+def disc_captures():
+    """[DiscCapture(AREA, SUB, the pinned D_0028A73C)]: the EE RAM the AREA01
+    sub-0 load leaves, rebuilt from the disc (tools/disc_capture.py,
+    tools/disc_cursors.json)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import disc_capture as DC
+    cap = DC.DiscCapture(AREA, SUB, DC.pinned_cursor(AREA, SUB))
+    if cap.ram[OVERLAY_ARENA:OVERLAY_ARENA + 4] != b'MWo3' or u32(cap.ram, OVERLAY_ARENA + 4) != OVERLAY_ID:
+        raise SystemExit('the disc image has no AREA01 overlay at the arena')
+    print(f'no AREA01 capture: using {cap.name} (the disc-built load image); RAM checks skipped')
+    return [cap]
+
+
+def captures(limit=None):
+    """Every recorded AREA01 sub-0 capture: the route beats a01_00..06 and
+    side beats a01_s0..s3 (a01_07 ends in AREA00 and is excluded by its area
+    bytes) and the AREA01 arrival of the first level's exit (beat 15).
+    Without captures (disc_only()): [the disc-built DiscCapture]."""
+    if disc_only():
+        return disc_captures()
+    paths = capture_paths()
     out = []
     for p in paths:
         c = Capture(p)
@@ -131,6 +177,13 @@ def captures(limit=None):
     if not out:
         raise SystemExit('no AREA01 sub-0 capture found under ' + str(ROUTE_A01))
     return out
+
+
+def recorded(caps):
+    """The captures a RAM check may compare with: `caps` itself when they
+    are recorded frames, [] when they are the disc-built image (comparing
+    the image with itself proves nothing)."""
+    return [c for c in caps if not getattr(c, 'disc', False)]
 
 
 # ---------------------------------------------------------------------------

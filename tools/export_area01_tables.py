@@ -324,8 +324,10 @@ def export_messages(caps, out):
 # World model bank
 
 
-def export_world_models(image, caps, placements, groups):
-    table = C.u32(caps[0].ram, D_0028A59C)
+def export_world_models(image, first, caps, placements, groups):
+    """`first` supplies *D_0028A59C (the load's pointer word); `caps` are the
+    captures checked against (none: disc only)."""
+    table = C.u32(first.ram, D_0028A59C)
     for cap in caps:
         if C.u32(cap.ram, D_0028A59C) != table:
             raise SystemExit(f'{cap.name}: D_0028A59C differs')
@@ -397,39 +399,44 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     elf, ov = C.read_elf(), C.read_overlay()
     caps = C.captures()
-    for cap in caps:
+    # the RAM checks compare with recorded frames only: without captures the
+    # load image is the disc's (tools/disc_capture.py) and they are skipped
+    checks = C.recorded(caps)
+    for cap in checks:
         if cap.ram[C.OVERLAY_ARENA:0x828A00] != ov[:0x828A00 - C.OVERLAY_ARENA]:
             raise SystemExit(f'{cap.name}: overlay text differs from AREA01.BIN')
     lmap, _info = C.build_load_map(caps[0])
     image = C.LoadedImage(lmap)
     report = {}
 
-    roster, report['roster'] = export_roster(elf, ov, caps)
+    roster, report['roster'] = export_roster(elf, ov, checks)
     (out / 'roster.emro').write_bytes(roster)
     read = C.static_reader(elf, ov)
     groups, _paddr, placements = R.walk_roster(read, C.AREA, C.SUB)
 
-    spawn, report['spawn'] = export_spawn(elf, caps)
+    spawn, report['spawn'] = export_spawn(elf, checks)
     (out / 'spawn_table.emsp').write_bytes(spawn)
 
-    doors, report['doors'] = export_doors(elf, ov, caps, placements)
+    doors, report['doors'] = export_doors(elf, ov, checks, placements)
     (out / 'door_destinations.emsp').write_bytes(doors)
 
-    scripts, report['scripts'] = export_scripts(ov, caps)
+    scripts, report['scripts'] = export_scripts(ov, checks)
     (out / 'area01_scripts').mkdir(exist_ok=True)
     (out / 'area01_scripts/scripts.emsc').write_bytes(scripts)
 
-    odata, report['overlay_data'] = export_overlay_data(ov, caps)
+    odata, report['overlay_data'] = export_overlay_data(ov, checks)
     (out / 'overlay_data.emsc').write_bytes(odata)
 
-    report['messages'] = export_messages(caps, out / 'message_data.emmd')
+    report['messages'] = export_messages(checks, out / 'message_data.emmd')
 
-    wm, index = export_world_models(image, caps, placements, groups)
+    wm, index = export_world_models(image, caps[0], checks, placements, groups)
     (out / 'world_models.emwm').write_bytes(wm)
     (out / 'world_models.json').write_text(json.dumps(index, indent=1) + '\n')
     report['world_models'] = dict(table=index['table_address'], count=index['count'],
                                   span=index['span_bytes'], verified=index['verified'])
-    report['captures'] = [c.name for c in caps]
+    report['captures'] = [c.name for c in checks]
+    if not checks:
+        report['ram_source'] = f'disc ({caps[0].name}): the RAM checks were skipped'
     (out / 'tables.json').write_text(json.dumps(report, indent=1) + '\n')
     r = report
     print(f"roster: {r['roster']['placements']} placements at {r['roster']['placement_table']}, "
@@ -438,7 +445,8 @@ def main(argv=None):
           f"x{r['doors']['records']}; scripts {len(r['scripts']['chains'])} chains / "
           f"{r['scripts']['records']} records; messages {r['messages']['area_records']} area records, "
           f"bank {r['messages']['area_bank']['bytes']} bytes; world models {index['count']} "
-          f"({index['span_bytes']} bytes at {index['table_address']}); {len(caps)} captures equal")
+          f"({index['span_bytes']} bytes at {index['table_address']}); "
+          + (f"{len(checks)} captures equal" if checks else f"disc only ({caps[0].name}): RAM checks skipped"))
     return 0
 
 
