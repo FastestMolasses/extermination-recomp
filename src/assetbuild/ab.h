@@ -70,6 +70,8 @@ ab_view ab_sub(ab_ctx *c, ab_view v, size_t at, size_t n);
 /* ---- the disc --------------------------------------------------------------------------------- */
 ab_view ab_disc_file(ab_ctx *c, const char *path);      /* "MOVIE/E900.PSS"; case-insensitive */
 int ab_disc_has(ab_ctx *c, const char *path);
+/* a file's start sector, size and identifier path ("\\STREAM\\MUSIC.DAT;1"); exact-case match */
+int ab_disc_entry(ab_ctx *c, const char *path, uint32_t *lsn, uint32_t *size, char *idpath, size_t n);
 ab_view ab_elf(ab_ctx *c);                               /* the pinned boot ELF */
 ab_view ab_extract(ab_ctx *c, const char *rel);         /* the decomp's extract/ names:
                                                             "chunk15/f07_id52.bin",

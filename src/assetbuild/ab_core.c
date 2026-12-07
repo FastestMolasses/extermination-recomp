@@ -349,6 +349,60 @@ ab_view ab_disc_file(ab_ctx *c, const char *path)
     return v;
 }
 
+int ab_disc_entry(ab_ctx *c, const char *path, uint32_t *lsn, uint32_t *size, char *idpath, size_t n)
+{
+    /* exact (case-sensitive) component match, as tools/export_streams.py iso_entry does; idpath gets
+       "\\DIR\\FILE;1" from the directory records' own identifiers */
+    const ab_disc *d = &c->disc;
+    uint32_t ext = d->root_extent, ln = d->root_len;
+    size_t used = 0;
+    idpath[0] = 0;
+    while (*path == '/')
+        path++;
+    while (*path) {
+        const char *slash = strchr(path, '/');
+        size_t plen = slash ? (size_t)(slash - path) : strlen(path);
+        if ((uint64_t)ext * SECTOR + ln > d->n)
+            return 0;
+        const uint8_t *data = d->p + (size_t)ext * SECTOR;
+        size_t pos = 0;
+        int found = 0;
+        while (pos < ln) {
+            uint8_t sz = data[pos];
+            if (!sz) {
+                pos = (pos / SECTOR + 1) * SECTOR;
+                continue;
+            }
+            const uint8_t *it = data + pos;
+            uint8_t nl = it[32];
+            size_t k = 0;
+            while (k < nl && it[33 + k] != ';')
+                k++;
+            if (k == plen && !memcmp(it + 33, path, k)) {
+                if (used + 1 + nl + 1 > n)
+                    return 0;
+                idpath[used++] = '\\';
+                memcpy(idpath + used, it + 33, nl);
+                used += nl;
+                idpath[used] = 0;
+                ext = ab_rd_u32(it + 2);
+                ln = ab_rd_u32(it + 10);
+                found = 1;
+                break;
+            }
+            pos += sz;
+        }
+        if (!found)
+            return 0;
+        path += plen;
+        while (*path == '/')
+            path++;
+    }
+    *lsn = ext;
+    *size = ln;
+    return 1;
+}
+
 int ab_disc_has(ab_ctx *c, const char *path)
 {
     uint32_t ext, ln;

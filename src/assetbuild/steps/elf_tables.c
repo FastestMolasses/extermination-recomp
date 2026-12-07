@@ -140,22 +140,7 @@ void step_credits(ab_ctx *c)
 
 /* ---- tools/export_spawn_table.py -------------------------------------------------------------- */
 
-#define D_0024D650 0x24D650u
-#define AREAS 0x17
-#define ROOM_WORDS 4
-
-typedef struct { uint32_t addr, size; } range_t;
-typedef struct {
-    int have[AREAS];
-    uint32_t table[AREAS];
-    uint32_t rooms[AREAS][ROOM_WORDS];
-    int nrooms[AREAS];
-    uint32_t starts[AREAS * ROOM_WORDS];   /* sorted unique entry arrays */
-    int nstarts;
-    uint32_t floor;
-    range_t merged[256];
-    int nmerged;
-} spawn_t;
+#include "spawn.h"
 
 static int cmp_u32(const void *a, const void *b)
 {
@@ -171,7 +156,7 @@ static int cmp_range(const void *a, const void *b)
     return x->size < y->size ? -1 : x->size > y->size;
 }
 
-static void spawn_walk(ab_ctx *c, spawn_t *s)
+void spawn_walk(ab_ctx *c, spawn_t *s)
 {
     memset(s, 0, sizeof *s);
     /* the Python reads only inside the load segment's file part */
