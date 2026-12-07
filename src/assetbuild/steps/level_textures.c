@@ -390,3 +390,168 @@ void step_level_world_textures(ab_ctx *c)
     for (int i = 0; i < n; i++)
         world_textures(c, profile, subs[i]);
 }
+
+/* ---- player_texture_variants@PROFILE (tools/export_player_texture_variants.py, disc-only) ---- */
+
+/* the base EMOT's {TEX0: texels} */
+typedef struct { uint64_t t; const uint8_t *px; size_t n; } emot_ent;
+
+static int read_emot(ab_ctx *c, ab_view d, emot_ent **out)
+{
+    if (d.n < 16 || memcmp(d.p, "EMOT", 4) || ab_u32(c, d, 4) != 1)
+        ab_fail(c, "not an EMOT file");
+    uint32_t n = ab_u32(c, d, 8);
+    emot_ent *e = ab_alloc(c, sizeof(emot_ent) * ((size_t)n + 1));
+    for (uint32_t i = 0; i < n; i++) {
+        size_t at = 0x10 + 24 * (size_t)i;
+        uint32_t w = ab_u32(c, d, at + 8), h = ab_u32(c, d, at + 12), off = ab_u32(c, d, at + 16);
+        ab_view px = ab_sub(c, d, off, 4 * (size_t)w * h);
+        e[i] = (emot_ent){ab_u64(c, d, at), px.p, px.n};
+    }
+    *out = e;
+    return (int)n;
+}
+
+static const emot_ent *emot_find(const emot_ent *e, int n, uint64_t t)
+{
+    for (int i = 0; i < n; i++)
+        if (e[i].t == t)
+            return &e[i];
+    return NULL;
+}
+
+static void player_variants(ab_ctx *c, const char *profile, int sub)
+{
+    static const struct { int mode, costume; uint32_t kind; const char *file; } PAIRS[] = {
+        {0, 1, 0x3E, "chunk28/f03_id3e.bin"}, {0, 2, 0x3F, "chunk28/f04_id3f.bin"},
+        {1, 0, 0x40, "chunk28/f05_id40.bin"}, {1, 1, 0x3E, "chunk28/f03_id3e.bin"},
+        {1, 2, 0x3F, "chunk28/f04_id3f.bin"}, {2, 0, 0x3D, "chunk28/f02_id3d.bin"},
+    };
+    ab_level lv;
+    ab_level_open(c, &lv, profile, sub);
+    const char *scope = ab_fmt(c, "%s.%d", profile, sub);
+    ab_json *srow = ab_j_get(ab_j_get(ab_data_json(c, "tools/texture_census.json"), "scopes"), scope);
+    if (!srow)
+        ab_fail(c, "%s: no row in texture_census.json", scope);
+    ab_json *facts = ab_j_get(srow, "captures");
+    for (size_t i = 0; i < ab_j_len(facts); i++)
+        if (!ab_j_get(ab_j_at(facts, i), "page"))
+            ab_fail(c, "%s: the census row has no page replay", scope);
+    ab_texset keys;
+    ab_texset_init(&keys, c);
+    inventory inv;
+    collect(c, &lv, facts, &keys, &inv);
+    ab_texent **e;
+    int n = ab_texset_sorted(&keys, &e);
+    const char *out = ab_level_outdir(c, profile, sub);
+    emot_ent *base;
+    int nbase = read_emot(c, ab_read_out(c, ab_fmt(c, "%s/world_textures_mode0_costume0.emot", out)), &base);
+    /* the (0, 0) decode of the fixed keys must equal the base file, which holds exactly them */
+    {
+        ab_gsimg world = ab_fl_world(c, lv.area, sub, 0, 0);
+        ab_residency res;
+        ab_residency_init(c, &res, &world);
+        int nfixed = 0;
+        for (int i = 0; i < n; i++) {
+            if (!e[i]->tex0)
+                continue;
+            nfixed++;
+            size_t sz;
+            uint8_t *px = ab_tex_resident(c, &res, e[i]->tex0, AB_TEXF_T4_ELSE, &sz);
+            const emot_ent *b = emot_find(base, nbase, e[i]->tex0);
+            if (!b || b->n != sz || memcmp(b->px, px, sz))
+                ab_fail(c, "%s/%d: the (0, 0) decode differs from world_textures_mode0_costume0.emot", profile, sub);
+        }
+        if (nfixed != nbase)
+            ab_fail(c, "%s/%d: the (0, 0) decode differs from world_textures_mode0_costume0.emot", profile, sub);
+    }
+    ab_json *rows = ab_j_arr(c);
+    for (size_t p = 0; p < sizeof PAIRS / sizeof PAIRS[0]; p++) {
+        ab_view model = ab_extract(c, PAIRS[p].file);
+        ab_texset mk;
+        ab_texset_init(&mk, c);
+        ab_block_tex0(c, &mk, model, 0, ab_model_record(c, model, 0, (int)PAIRS[p].kind, NULL),
+                      ab_fmt(c, "player 0x%x", PAIRS[p].kind));
+        ab_texset all;
+        ab_texset_init(&all, c);
+        int added = 0;
+        for (int i = 0; i < n; i++)
+            if (e[i]->tex0)
+                ab_texset_add(&all, e[i]->tex0, 0);
+        for (int i = 0; i < mk.n; i++) {
+            int in = 0;
+            if (mk.e[i].tex0)
+                for (int j = 0; j < n && !in; j++)
+                    in = e[j]->tex0 == mk.e[i].tex0;
+            added += !in;
+            ab_texset_add(&all, mk.e[i].tex0, 0);
+        }
+        ab_texent **ae;
+        int na = ab_texset_sorted(&all, &ae);
+        ab_gsimg world = ab_fl_world(c, lv.area, sub, PAIRS[p].mode, PAIRS[p].costume);
+        ab_residency res;
+        ab_residency_init(c, &res, &world);
+        uint8_t **tx = ab_alloc(c, sizeof(uint8_t *) * ((size_t)na + 1));
+        size_t *sz = ab_alloc(c, sizeof(size_t) * ((size_t)na + 1));
+        for (int i = 0; i < na; i++)
+            tx[i] = ab_tex_resident(c, &res, ae[i]->tex0, AB_TEXF_T4_ELSE, &sz[i]);
+        int changed = 0;
+        for (int i = 0; i < na; i++) {
+            const emot_ent *b = emot_find(base, nbase, ae[i]->tex0);
+            if (!b || (b->n == sz[i] && !memcmp(b->px, tx[i], sz[i])))
+                continue;                       /* not a recorded key, or unchanged */
+            changed++;
+            const ab_texent *ke = NULL;
+            for (int j = 0; j < n && !ke; j++)
+                if (e[j]->tex0 == ae[i]->tex0)
+                    ke = e[j];
+            int player = 0;
+            for (int l = 0; ke && l < keys.nlabels; l++)
+                if ((ke->mask[l >> 6] >> (l & 63) & 1) && !strncmp(keys.labels[l], "player", 6))
+                    player = 1;
+            if (!player)
+                ab_fail(c, "%s/%d: pair (%d, %d) changes a non-player texture", profile, sub, PAIRS[p].mode,
+                        PAIRS[p].costume);
+        }
+        ab_buf b;
+        ab_buf_init(&b, c);
+        ab_emot(&b, ae, tx, sz, na);
+        const char *name = ab_fmt(c, "world_textures_mode%d_costume%d.emot", PAIRS[p].mode, PAIRS[p].costume);
+        ab_write_buf(c, ab_fmt(c, "%s/%s", out, name), &b);
+        ab_json *r = ab_j_obj(c);
+        ab_j_set(r, "mode", ab_j_int(c, PAIRS[p].mode));
+        ab_j_set(r, "costume", ab_j_int(c, PAIRS[p].costume));
+        ab_j_set(r, "model", ab_j_str(c, ab_fmt(c, "0x%x", PAIRS[p].kind)));
+        ab_j_set(r, "file", ab_j_str(c, name));
+        ab_j_set(r, "textures", ab_j_int(c, na));
+        ab_j_set(r, "player_keys_added", ab_j_int(c, added));
+        ab_j_set(r, "changed_player_keys", ab_j_int(c, changed));
+        ab_j_set(r, "cross_checked", ab_j_arr(c));
+        ab_j_set(r, "bytes", ab_j_int(c, (int64_t)b.n));
+        ab_j_set(r, "sha256", ab_j_str(c, ab_sha256_hex(c, b.p, b.n)));
+        ab_j_push(rows, r);
+    }
+    ab_json *r = ab_j_obj(c);
+    ab_j_set(r, "profile", ab_j_str(c, profile));
+    ab_j_set(r, "sub", ab_j_int(c, sub));
+    ab_j_set(r, "base", ab_j_str(c, "world_textures_mode0_costume0.emot"));
+    ab_j_set(r, "variants", rows);
+    ab_j_set(r, "limitation", ab_j_str(c, "pairs without a cross_checked recording: the texels are the disc replay "
+                                          "of 00200890 only"));
+    ab_buf j;
+    ab_buf_init(&j, c);
+    ab_json_dump(&j, r, 1, 0);
+    ab_puts(&j, "\n");
+    ab_write_buf(c, ab_fmt(c, "%s/player_texture_variants.json", out), &j);
+}
+
+void step_player_texture_variants(ab_ctx *c)
+{
+    const char *profile = step_profile(c);
+    const int *subs;
+    int n = ab_level_subs(profile, &subs);
+    if (!n)
+        ab_fail(c, "unknown profile %s", profile);
+    for (int i = 0; i < n; i++)
+        player_variants(c, profile, subs[i]);
+}

@@ -131,6 +131,8 @@ fields (nothing in `src/` reads them):
 | `scene_snow/page_textures.json` | `textures[4].users` (main's tree only) | main's file predates the `0x00255320` source block (001E7050's breath); a fresh Python run lists it, as the native one does |
 | `levels/*/world_texture_catalog.json` (13x, 19x, 19s1, 00 sub 2, 06 sub 1) | `textures[16 or 17].users` (main's tree only) | the same `0x00255320` source block: main's catalogs predate it; fresh Python runs list it, as the native ones do |
 | `levels/07/sub0`, `levels/14/sub0` `world_textures_mode1_*.emot` | (binary, main's tree only) | `player_texture_variants@*` rewrites these variant files later in the recipe; proved "fresh" against the step's own Python output |
+| `levels/*/shadow_receivers.json` | `captures`, `compared_bytes`, `capture_paths` (main's tree only) | main's tree was made with the recorded captures present (each compared with the bank); the disc-only path, Python or native, has none: 0, 0, [] |
+| `levels/*/player_texture_variants.json` | `variants[].cross_checked` (main's tree only) | the same: the fork-recording cross-check runs only where recordings exist |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -141,7 +143,7 @@ same as the disc-only Python path.
 
 ## Progress
 
-71 of the 244 steps are native and proven; the other 173 still run in Python.
+119 of the 244 steps are native and proven; the other 125 still run in Python.
 
 | # | step | native in | proof |
 |---|------|-----------|-------|
@@ -171,6 +173,8 @@ same as the disc-only Python path.
 | 91 | player_hull | `steps/elf_tables.c` | ref (address from the native resource table) |
 | 93 | roger_media | `steps/area11_media.c` | fresh: 3/3 |
 | 25 steps | level_world_textures@00 .. @18 (all 25 profiles) | `steps/level_textures.c`, `ab_level.c`, `ab_texsrc.c` | fresh (`EM_DISC_ONLY=1`): 70/70; against main's tree 62/70, the rest above |
+| 25 steps | level_shadow_receivers@00 .. @18 | `steps/level_shadows.c`, `ab_level.c` | fresh (`EM_DISC_ONLY=1`): 66/66 |
+| 23 steps | player_texture_variants@00 .. @18 | `steps/level_textures.c` | fresh (`EM_DISC_ONLY=1`): 217/217 (reads the step's base EMOT from the output tree, as the Python reads `assets/`) |
 | 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
 
 ## What remains, by class
@@ -182,7 +186,7 @@ step actually executes (its static import closure is far larger).
 | class | steps | the shared model it needs | route and estimate |
 |-------|-------|---------------------------|--------------------|
 | **disc first frame** | done: the EE interpreter and float model, the first frame, step 4, step 40, the IOP path of `spu2_effects` | - | - |
-| **textures** | done: the 25 `level_world_textures@*`; left: the 25 `level_shadow_receivers@*` (`export_area01_shadow_receivers.build`, the EMSR writer) and 23 `player_texture_variants@*` (`export_player_texture_variants.export` + `export_world_models`) | `ab_level.c` (done) | under a session |
+| **textures** | done: all 73 per-profile steps (`level_world_textures@*`, `level_shadow_receivers@*`, `player_texture_variants@*`) | - | - |
 | **model export** | the decoders are done (`ab_model.c`, `check:model`); left: the player chain (6-14: `player_native` and the clip steps that edit `player.emdl` in place), `world_models`, `roger_banks`, the shadow proxies (41-43, 236-244, via `export_native.py`) | the decomp's `export_native.py` / `export_gltf.py` / `anim_decoder.py` / `extract_models.py` (~460 lines executed for the player) | 2 sessions; `door_player_clips` compiles the port's `src/game/em_player_pose.c`, which the builder can link directly |
 | **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, the libraries (51-56), `module_loader`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
 
@@ -221,10 +225,11 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
 
 ## Timing
 
-All 71 native steps run in 8.6 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
+All 119 native steps run in 21 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
 a second; `streams` reads the music and voice archives in about 3 s), writing 620 MB. Step 4
 takes 0.4 s natively, its 23 status models included (the Python's other parts about 30 s, its
 `status_models` part 3.7 s); `spu2_effects` 0.1 s; every foundation self-check together 14 s
 (`check:model` 0.3 s native). The 25 `level_world_textures` steps take 2.4 s natively against
-about 2 minutes of CPU in Python (23 s on 8 cores). The full
+about 2 minutes of CPU in Python (23 s on 8 cores); the 25 shadow-receiver steps 0.6 s; the 23
+`player_texture_variants` steps 12 s (seven GS worlds per sub). The full
 Python recipe takes 18 minutes; the native steps replace the Python steps for the same files.
