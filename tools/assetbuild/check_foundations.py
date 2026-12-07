@@ -109,7 +109,83 @@ def python_iop(native: dict) -> dict:
     return out
 
 
-CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop}
+def python_model(native: dict) -> dict:
+    import contextlib
+    import hashlib
+    import io
+    import struct
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import export_disc_textures_gs as G
+    sys.path.insert(0, str(DECOMP / 'tools'))
+    import export_native as en
+    import export_opening_actors as oa
+    import export_props as ep
+    import export_status_models as esm
+    extract = DECOMP / 'extract'
+    world = G.FirstLevel(G.Disc(ISO, None), check_extract=False).world()
+    freeze = SCRATCH / 'model_gs.bin'
+    G.first_level_freeze(freeze, world)
+    lib = (extract / 'chunk27/f01_id37.bin').read_bytes()
+    bank = (extract / 'chunk28/f01_id3c.bin').read_bytes()
+    directory = ep.read_directory(lib)
+
+    def digest(sections, tex_table, max_slot=0):
+        pos, nrm, tris, bones, uvs, texs = sections[0]
+        b = bytearray()
+        for p, n, bone, uv, t in zip(pos, nrm, bones, uvs, texs):
+            b += struct.pack('<8f2I', *p, *n, *uv, bone, t)
+        b += struct.pack(f'<{len(tris)}I', *tris)
+        b += b''.join(struct.pack('<Q', f['key']) for f in tex_table)
+        entries, blob = en.build_texture_blob(None, tex_table, freeze)
+        b += b''.join(struct.pack('<3I', e['w'], e['h'], e['off']) for e in entries)
+        b += blob
+        return f'{len(pos)} {len(tris) // 3} {len(tex_table)} {max_slot} {hashlib.sha256(b).hexdigest()}'
+
+    def case(kind, arg):
+        if kind == 'skinned':
+            sections, max_slot, tex_table = en.load_mesh_sections(extract / arg)
+            return digest(sections, tex_table, max_slot)
+        if kind == 'placed':
+            sections, tex_table, _n = ep.build_placed_mesh(lib, {int(arg, 16): [ep.lvl.IDENT34]})
+            return digest(sections, tex_table)
+        if kind == 'nodes':
+            sections, tex_table = ep.build_office0_door_mesh(lib, directory[int(arg, 16)])
+            return digest(sections, tex_table)
+        if kind == 'skeleton':
+            count, nodes = esm.skeleton(lib[directory[int(arg, 16)]:])
+            b = b''.join(struct.pack('<i', p) + bind for p, bind in nodes)
+            return f'{count} {hashlib.sha256(b).hexdigest()}'
+        at = struct.unpack_from('<I', bank, 4 + 4 * int(arg))[0] & ~3
+        bones = struct.unpack_from('<H', bank, at)[0]
+        offsets = struct.unpack_from('<III', bank, at + 8)
+        b = bytearray()
+        for bone in range(bones):
+            for t, widths in enumerate((oa.models.ID74_ROT_WIDTHS, oa.models.ID74_VEC_WIDTHS,
+                                        oa.models.ID74_VEC_WIDTHS)):
+                keys = oa.channel_keys(bank, at + offsets[t], bone, widths)
+                b += struct.pack('<I', len(keys))
+                for time, values, hold in keys:
+                    b += struct.pack('<HH4f', time, int(hold), *values, *(0.0,) * (4 - len(values)))
+        return f'{bones} {hashlib.sha256(b).hexdigest()}'
+
+    keys = [f'skinned {f.relative_to(extract)}' for f in sorted(extract.glob('chunk*/*.bin'))
+            if (lambda d: len(d) >= 0x50 and struct.unpack_from('<I', d, 0)[0] < 0x1000
+                and d[0x48:0x50] == bytes.fromhex('040400010080806c'))(f.read_bytes())]
+    keys += [f'{kind} 0x{i:02x}' for i in range(len(directory)) for kind in ('placed', 'nodes', 'skeleton')]
+    keys += [f'clip {i}' for i in range(struct.unpack_from('<I', bank, 0)[0])]
+    out = {}
+    for key in dict.fromkeys(list(native) + keys):
+        kind, arg = key.split(' ', 1)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                out[key] = case(kind, arg)
+        except (Exception, SystemExit):
+            out[key] = 'error'
+    return out
+
+
+CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
+          'model': python_model}
 
 
 def main(argv: list[str]) -> int:

@@ -39,11 +39,13 @@ uint8_t *ab_tex_decode_as(ab_ctx *c, const uint8_t *lm, uint64_t t, int form, si
     if (ppr < 1)
         ppr = 1;
     uint8_t pal[1024];
-    if (f.psm == AB_PSMT8) {
+    int t8 = f.psm == AB_PSMT8 || ((form & AB_TEXF_T8_ELSE) && f.psm != AB_PSMT4);
+    int t4 = !t8 && (f.psm == AB_PSMT4 || (form & AB_TEXF_T4_ELSE));
+    if (t8) {
         if ((size_t)f.cbp * 256 + 1024 > AB_GS_LOCALMEM)
             ab_fail(c, "TEX0 %#llx: the CLUT runs past GS memory", (unsigned long long)t);
         ab_gs_clut256(lm, (uint32_t)f.cbp, pal);
-    } else if (f.psm == AB_PSMT4) {
+    } else if (t4) {
         if ((size_t)f.cbp * 256 + 64 > AB_GS_LOCALMEM)
             ab_fail(c, "TEX0 %#llx: the CLUT runs past GS memory", (unsigned long long)t);
         const uint8_t *blk = lm + (size_t)f.cbp * 256;
@@ -52,16 +54,16 @@ uint8_t *ab_tex_decode_as(ab_ctx *c, const uint8_t *lm, uint64_t t, int form, si
     } else {
         ab_fail(c, "TEX0 %#llx: PSM %#x is not PSMT8 / PSMT4", (unsigned long long)t, f.psm);
     }
-    if (form == AB_TEX_UI)
-        for (int k = 3; k < (f.psm == AB_PSMT8 ? 1024 : 64); k += 4)
+    if (form & AB_TEXF_ALPHA2)
+        for (int k = 3; k < (t8 ? 1024 : 64); k += 4)
             pal[k] = pal[k] >= 0x80 ? 255 : (uint8_t)(pal[k] * 2);
     uint8_t *out = ab_alloc(c, (size_t)w * h * 4);
     uint8_t *o = out;
     for (int yy = 0; yy < h; yy++)
         for (int x = 0; x < w; x++, o += 4) {
-            int y = form == AB_TEX_UI ? h - 1 - yy : yy;
+            int y = (form & AB_TEXF_VFLIP) ? h - 1 - yy : yy;
             unsigned i;
-            if (f.psm == AB_PSMT8) {
+            if (t8) {
                 i = lm[((uint32_t)f.tbp * 256 + ab_gs_psmt8_byte(x, y, ppr)) & 0x3FFFFF];
             } else {
                 uint32_t a = (uint32_t)f.tbp * 512 + ab_gs_psmt4_nibble(x, y, ppr);

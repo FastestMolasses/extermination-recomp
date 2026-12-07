@@ -16,9 +16,15 @@ ab_tex0f ab_tex0_fields(uint64_t t);
 /* The texels of a PSMT8 / PSMT4 texture through its PSMCT32 CLUT (CSM1), as GS memory holds the
  * entries (R, G, B, raw alpha); width x height x 4 bytes, rows top-down. */
 uint8_t *ab_tex_decode(ab_ctx *c, const uint8_t *lm, uint64_t t, size_t *n);
-/* the UI form (the decomp's export_ui.decode_token_lm): alpha 0..0x80 scaled to 0..255 (min 255)
-   and the stored v-flip undone */
-#define AB_TEX_UI 1
+/* form bits: ALPHA2 scales the CLUT alpha 0..0x80 to 0..255 (min 255; clut_pair's "PNG-ready"
+   alpha), VFLIP undoes the stored v-flip, T4_ELSE reads any PSM but PSMT8 as PSMT4
+   (export_object_textures.decode), T8_ELSE any PSM but PSMT4 as PSMT8 (export_native's texture
+   blob). AB_TEX_UI is the decomp's export_ui.decode_token_lm. */
+#define AB_TEXF_ALPHA2 2
+#define AB_TEXF_VFLIP 4
+#define AB_TEXF_T4_ELSE 8
+#define AB_TEXF_T8_ELSE 16
+#define AB_TEX_UI (AB_TEXF_ALPHA2 | AB_TEXF_VFLIP)
 uint8_t *ab_tex_decode_as(ab_ctx *c, const uint8_t *lm, uint64_t t, int form, size_t *n);
 
 /* Residency: the memory plus two probes with every block no replay wrote filled with 0x00 / 0xA5;

@@ -12,6 +12,7 @@
 #include "../ab_gs.h"
 #include "../ab_gsworld.h"
 #include "../ab_restab.h"
+#include "../ab_model.h"
 #include "../ab_panel.h"
 #include "../ab_tex.h"
 #include <stdio.h>
@@ -861,6 +862,175 @@ static void part_page(ab_ctx *c, const ab_residency *res, ab_view ov)
     write_emot(c, &s, res, "scene_snow/page_textures.emot", "users", 1, NULL);
 }
 
+/* ---- status_models: assets/status_models (tools/export_status_models.py write) ---- */
+
+#define SM_NODES 21
+static const int SM_CLIPS[] = {0x1C2, 0x0A};
+static const int SM_GLYPHS[] = {0x2F, 0x40, 0x30, 0x31, 0x32, 0x38, 0x33, 0x34, 0x35,
+                                0x36, 0x37, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x6D};
+static const struct { uint32_t token; const char *file, *name; int mode, costume; } SM_VARIANTS[] = {
+    {0x0028A584, "chunk28/f02_id3d.bin", "menu_player_3d", 2, 0},
+    {0x0028A58C, "chunk28/f04_id3f.bin", "menu_player_3f", 0, 2},
+    {0x0028A590, "chunk28/f05_id40.bin", "menu_player_40", 1, 0},
+};
+
+static void sm_check_resident(ab_ctx *c, const ab_residency *r, const ab_mesh *m)
+{
+    for (int i = 0; i < m->ntex; i++) {
+        size_t n;
+        ab_tex_resident(c, r, m->texes[i].key, AB_TEXF_T4_ELSE, &n);
+    }
+}
+
+/* an EMSK entry: the token, the node count, each node's parent and 64-byte bind */
+static void sm_emsk(ab_buf *b, uint32_t token, int count, const int32_t *parents, const uint8_t **bind)
+{
+    ab_put_u32(b, token);
+    ab_put_u32(b, (uint32_t)count);
+    for (int i = 0; i < count; i++) {
+        ab_put_i32(b, parents[i]);
+        ab_put(b, bind[i], 64);
+    }
+}
+
+/* menu_player.empc: the player bank's clips 0x1C2 / 0x0A (OpeningClip's channels) */
+static void sm_empc(ab_ctx *c, ab_view bank, const int32_t *parents, ab_buf *out)
+{
+    int nclips = (int)(sizeof SM_CLIPS / sizeof SM_CLIPS[0]);
+    ab_put(out, "EMPC", 4);
+    ab_put_u32(out, 1);
+    ab_put_u32(out, SM_NODES);
+    ab_put_u32(out, (uint32_t)nclips);
+    for (int i = 0; i < SM_NODES; i++)
+        ab_put_i32(out, parents[i]);
+    for (int k = 0; k < nclips; k++) {
+        int cid = SM_CLIPS[k];
+        uint32_t at = ab_u32(c, bank, 4 + 4 * (size_t)cid);
+        int bones = ab_u16(c, bank, at), length = ab_u16(c, bank, at + 2);
+        int next = (int16_t)ab_u16(c, bank, at + 4), blend = (int16_t)ab_u16(c, bank, at + 6);
+        if (bones != SM_NODES || (next != -1 && next != -2) || blend != 0)
+            ab_fail(c, "status_models: clip 0x%x is %d nodes, next %d, blend %d", cid, bones, next, blend);
+        if (ab_u32(c, bank, at + 20) != 0)
+            ab_fail(c, "status_models: clip 0x%x carries events", cid);
+        for (int i = 0; i < bones; i++) {
+            int32_t p = (int32_t)ab_u32(c, bank, at + 0x20 + 4 * (size_t)i);
+            if (p >= i)
+                ab_fail(c, "status_models: clip 0x%x hierarchy is not parent-first", cid);
+            if (p != parents[i])
+                ab_fail(c, "status_models: clip 0x%x hierarchy differs from the model", cid);
+        }
+        size_t table[3];
+        for (int t = 0; t < 3; t++)
+            table[t] = at + ab_u32(c, bank, at + 8 + 4 * (size_t)t);
+        ab_put_u16(out, (unsigned)cid);
+        ab_put_u16(out, (unsigned)length);
+        ab_put_i16(out, next);
+        ab_put_u16(out, (unsigned)blend);
+        for (int i = 0; i < bones; i++)
+            for (int t = 0; t < 3; t++) {
+                ab_ckey *keys;
+                int n = ab_channel_keys(c, bank, table[t], i, t == 0, &keys);
+                if (keys[0].time != 0 || n < 2 || keys[1].time == 0)
+                    ab_fail(c, "status_models: clip 0x%x node %d channel %d does not start at zero", cid, i, t);
+                ab_put_u32(out, (uint32_t)n);
+                for (int j = 0; j < n; j++) {
+                    ab_put_u16(out, keys[j].time);
+                    ab_put_u16(out, (unsigned)keys[j].hold);
+                    for (int v = 0; v < 4; v++)
+                        ab_put_f32(out, keys[j].v[v]);
+                }
+            }
+    }
+}
+
+static void part_status_models(ab_ctx *c, const ab_residency *res)
+{
+    ab_view player = ab_extract(c, "chunk28/f00_id3b.bin");
+    ab_view bank = ab_extract(c, "chunk28/f01_id3c.bin");
+    ab_view lib = ab_extract(c, "chunk27/f01_id37.bin");
+    int nglyph = (int)(sizeof SM_GLYPHS / sizeof SM_GLYPHS[0]);
+    ab_mesh pm;
+    ab_mesh_skinned(c, &pm, player);
+    /* the residency check over the world: the player's keys and every glyph's placed-mesh keys */
+    sm_check_resident(c, res, &pm);
+    for (int g = 0; g < nglyph; g++) {
+        ab_mesh gm;
+        ab_mesh_placed(c, &gm, lib, (uint32_t)SM_GLYPHS[g]);
+        sm_check_resident(c, res, &gm);
+    }
+    ab_buf emsk, b;
+    ab_buf_init(&emsk, c);
+    int nemsk = 0;
+    int32_t parents[64], vparents[64];
+    const uint8_t *bind[64];
+    int count = ab_skeleton(c, player, parents, bind, 64);
+    if (count != SM_NODES || pm.max_slot >= count)
+        ab_fail(c, "status_models: menu player has %d nodes, max slot %d", count, pm.max_slot);
+    ab_buf_init(&b, c);
+    ab_emdl_static(c, &b, &pm, parents, count, res->lm, 0);
+    ab_write_buf(c, "status_models/menu_player.emdl", &b);
+    sm_emsk(&emsk, 0x0028A57C, count, parents, bind);
+    nemsk++;
+    ab_buf_init(&b, c);
+    sm_empc(c, bank, parents, &b);
+    ab_write_buf(c, "status_models/menu_player.empc", &b);
+    /* the glyph models */
+    uint32_t ndir = ab_u32(c, lib, 0);
+    for (int g = 0; g < nglyph; g++) {
+        if ((uint32_t)SM_GLYPHS[g] >= ndir)
+            ab_fail(c, "status_models: glyph 0x%x beyond the library directory", SM_GLYPHS[g]);
+        uint32_t off = ab_u32(c, lib, 4 + 4 * (size_t)SM_GLYPHS[g]);
+        if (off >= lib.n)
+            ab_fail(c, "status_models: glyph 0x%x offset beyond the library", SM_GLYPHS[g]);
+        ab_view model = {lib.p + off, lib.n - off};
+        int32_t gp[64];
+        const uint8_t *gb[64];
+        int gc = ab_skeleton(c, model, gp, gb, 64);
+        ab_mesh gm;
+        if (gc == 1) {
+            ab_mesh_placed(c, &gm, lib, (uint32_t)SM_GLYPHS[g]);
+        } else {
+            ab_mesh_nodes(c, &gm, lib, off);
+            uint32_t mx = 0;
+            for (int v = 0; v < gm.nv; v++)
+                if (gm.bone[v] > mx)
+                    mx = gm.bone[v];
+            if (!gm.nv || mx >= (uint32_t)gc)
+                ab_fail(c, "status_models: model at 0x%x: vertex slots outside its %d nodes", off, gc);
+        }
+        ab_buf_init(&b, c);
+        ab_emdl_static(c, &b, &gm, gp, gc, res->lm, 0);
+        ab_write_buf(c, ab_fmt(c, "status_models/letter_%02x.emdl", SM_GLYPHS[g]), &b);
+        sm_emsk(&emsk, (uint32_t)SM_GLYPHS[g], gc, gp, gb);
+        nemsk++;
+    }
+    /* the menu player's other models, each with its own player texture packet */
+    for (size_t k = 0; k < sizeof SM_VARIANTS / sizeof SM_VARIANTS[0]; k++) {
+        ab_view src = ab_extract(c, SM_VARIANTS[k].file);
+        ab_gsimg world = ab_fl_world(c, 11, 0, SM_VARIANTS[k].mode, SM_VARIANTS[k].costume);
+        ab_residency vr;
+        ab_residency_init(c, &vr, &world);
+        ab_mesh vm;
+        ab_mesh_skinned(c, &vm, src);
+        sm_check_resident(c, &vr, &vm);
+        const uint8_t *vb[64];
+        int vc = ab_skeleton(c, src, vparents, vb, 64);
+        if (vc != SM_NODES || vm.max_slot >= vc || memcmp(vparents, parents, sizeof(int32_t) * SM_NODES))
+            ab_fail(c, "status_models: %s differs from the menu player's skeleton", SM_VARIANTS[k].name);
+        ab_buf_init(&b, c);
+        ab_emdl_static(c, &b, &vm, parents, vc, vr.lm, 0);
+        ab_write_buf(c, ab_fmt(c, "status_models/%s.emdl", SM_VARIANTS[k].name), &b);
+        sm_emsk(&emsk, SM_VARIANTS[k].token, vc, vparents, vb);
+        nemsk++;
+    }
+    ab_buf_init(&b, c);
+    ab_put(&b, "EMSK", 4);
+    ab_put_u32(&b, 1);
+    ab_put_u32(&b, (uint32_t)nemsk);
+    ab_put(&b, emsk.p, emsk.n);
+    ab_write_buf(c, "status_models/models.emsk", &b);
+}
+
 void step_disc_textures(ab_ctx *c)
 {
     ab_view ov = ab_extract(c, "OVERLAY/AREA11.BIN");
@@ -870,6 +1040,7 @@ void step_disc_textures(ab_ctx *c)
     ab_residency_init(c, &res, &world);
     part_objects(c, &res);
     part_page(c, &res, ov);
+    part_status_models(c, &res);
     {
         ab_buf hub;
         ab_buf_init(&hub, c);
