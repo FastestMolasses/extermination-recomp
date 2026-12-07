@@ -717,4 +717,8 @@ All 38 `.emsr` byte-identical to main's installed files. The 38 reports differ o
 `table`, `sha256` and the counts are equal. Nothing in `src/` reads these reports. Beside the real
 decomp all 28 steps (and `area01_shadow_receivers`) give byte-identical `.emsr` and identical
 JSON, every RAM comparison running; `EM_DISC_ONLY=1` forces the disc path there with the same
-`.emsr`. `tools/test_level_shadow_receivers_reference.py` passes (quick mode).
+`.emsr`. `tools/test_level_shadow_receivers_reference.py` passes beside the decomp (quick mode) and,
+in the sandbox, for all 33 subs of the 25 profiles (`--profile` each); its `EM_TEST_FULL=1` loop
+also takes `03x` / `04x`, whose installed receivers are written by `export_area03x_textures.py`
+into `build/area03x/` (that step still reads a capture's GS memory: the `level_world_textures@*`
+work), so in a tree without that build it stops there.
