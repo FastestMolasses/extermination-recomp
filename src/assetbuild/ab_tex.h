@@ -35,7 +35,7 @@ void ab_residency_init(ab_ctx *c, ab_residency *r, const ab_gsimg *g);
 uint8_t *ab_tex_resident(ab_ctx *c, const ab_residency *r, uint64_t t, int form, size_t *n);
 
 /* {TEX0: set of user labels} */
-#define AB_TEXSET_LABELS 128
+#define AB_TEXSET_LABELS 4096
 typedef struct { uint64_t tex0; uint64_t mask[AB_TEXSET_LABELS / 64]; int alive; } ab_texent;
 typedef struct {
     ab_ctx *c;

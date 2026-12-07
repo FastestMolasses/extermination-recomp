@@ -184,11 +184,50 @@ def python_model(native: dict) -> dict:
     return out
 
 
+def level_spec(profile: str) -> dict:
+    """One profile's disc-built image and load map (one profile per process: level_asset_profiles)."""
+    import hashlib
+    import os
+    os.environ['EM_DISC_ONLY'] = '1'
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import contextlib
+    import io
+    import level_asset_profiles as P
+    out = {}
+    for sub in P.SUBS[profile]:
+        with contextlib.redirect_stdout(io.StringIO()):
+            C = P.configure(profile, sub)
+            cap = C.captures()[0]
+            rows = sorted(C.build_load_map(cap)[0])
+        extract = str(C.EXTRACT) + '/'
+        out[f'{profile}.{sub}'] = {'cursor': f'{cap.cursor73c:#x}', 'ram': hashlib.sha256(bytes(cap.ram)).hexdigest(),
+                                   'rows': [[a, str(p).replace(extract, ''), o, n, l] for a, p, o, n, l in rows]}
+    return out
+
+
+def python_level(native: dict) -> dict:
+    from concurrent.futures import ThreadPoolExecutor
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import level_asset_profiles as P
+
+    def one(profile):
+        r = subprocess.run([sys.executable, __file__, '--level-spec', profile], capture_output=True, text=True)
+        return json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else {f'{profile}.?': r.stderr[-300:]}
+    out = {}
+    with ThreadPoolExecutor(8) as ex:
+        for part in ex.map(one, list(P.SUBS)):
+            out.update(part)
+    return out
+
+
 CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
-          'model': python_model}
+          'model': python_model, 'level': python_level}
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ['--level-spec']:
+        print(json.dumps(level_spec(argv[1])))
+        return 0
     names = argv or list(CHECKS)
     if subprocess.run(['make', '-s', 'em-assets'], cwd=ROOT).returncode:
         return 1

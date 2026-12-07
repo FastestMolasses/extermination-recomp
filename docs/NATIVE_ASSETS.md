@@ -54,6 +54,13 @@ fallback.
   first-use texture ids, the texture blob from GS memory (`build_texture_blob`), the EMD3 file of
   one identity frame (`write_emdl`), skeleton records and an id-0x74 clip's key streams
   (`export_opening_actors.channel_keys`).
+- `src/assetbuild/ab_texsrc.c`: the TEX0 sources the texture steps share (block / face models,
+  `export_world_models.model_record`, the player's models, the chain page's producers).
+- `src/assetbuild/ab_level.c`: one area export profile over the disc-built load image
+  (`level_asset_profiles` profiles and output folders; `disc_capture.DiscCapture`'s EE RAM, made by
+  `ab_disc_capture_memory()` in `ab_restab.c`; the four load-map builders the profiles install:
+  AREA01's file rows, AREA06's id relabelling, AREA13's top + nested and AREA22's flat id rows),
+  read through the map as `LoadedImage` reads.
 - `src/assetbuild/ab_panel.c`: the status panel's files: BATTERY, the ITEM root (its drawers
   0020F170 / 0020F2A0 on the EE interpreter) and the status hub atlas (00209DF0 for six hovers x
   two infection states and the fixture pass), with `export_ui.pack_shelf` and the text records.
@@ -96,7 +103,7 @@ Two kinds of proof appear below:
   checkout (its `assets/` is an APFS copy-on-write clone of main's, `cp -cR`) and compares with
   that fresh output; every file is byte-identical to it.
 
-Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [restab gsworld firstframe iop model]`
+Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [restab gsworld firstframe iop model level]`
 runs the native `check:` self-checks and compares them with the Python models over many cases:
 
 | model | native | Python | cases | result |
@@ -107,6 +114,7 @@ runs the native `check:` self-checks and compares them with the Python models ov
 | EE float model | `ee_float.c` | `ee_float_model.py` / `ee_cop1.py` | 20,249 recorded vectors + 620,000 random operands (`tools/assetbuild/check_eefloat.py`) | 0 mismatches |
 | EE interpreter | `ee_cpu.c` | `export_disc_state.DiscEE` | 7,000 random programs of 80 instructions (`tools/assetbuild/check_eecpu.py`; a planted mutation is caught) | 0 differ |
 | model decoders | `ab_model.c` | `export_native.load_mesh_sections` / `build_texture_blob`, `export_props.build_placed_mesh` / `build_office0_door_mesh`, `export_status_models.skeleton`, `export_opening_actors.channel_keys` | every raw skinned blob in the extract (42), every equipment-library model placed, node-local and its skeleton (3 x 126), every clip of the player bank (459); textures over the first level's GS memory (879; the Python enumerates its own cases too) | 879/879 identical (vertices, triangles, TEX0 keys, texture blob; skeleton records; each node's three key streams) |
+| area load images | `ab_level.c`, `ab_restab.c` | each profile's `disc_capture.DiscCapture` + its installed `build_load_map` (one Python process per profile) | every profile/sub of `level_asset_profiles.SUBS` (36) | 36/36 identical (pinned cursor, SHA-256 of the 32 MB RAM, every load-map row: address, extract file, offset, size, label) |
 | IOP image + interpreter | `ab_iop.c` | `iop_disc_image.sound_image` + `test_iop_stream_reference.Cpu` (`export_spu2_effects.execute`) | 400 effect command sequences of 1-6 commands on both cores, at the capture's module bases and moved (365 distinct results) | 400/400 identical (SHA-256 of the SPU2 register page and its written mask) |
 
 ### JSON reports: what may differ, per file class
@@ -121,6 +129,8 @@ fields (nothing in `src/` reads them):
 | `scene_snow/opening_camera.json` | `source` | the reference names the decomp's old folder name (`../Extermination/extract/...`); a fresh Python run and the native one say `../extermination-decomp/extract/...` |
 | `spu2/effects.json` | `method` | the native builder states the disc path (`... LIBSD, loaded from the disc`), as the Python does when no capture exists; with the developers' capture present the Python says `captured resident LIBSD` (the binary is identical either way: its header carries the capture's digest constant) |
 | `scene_snow/page_textures.json` | `textures[4].users` (main's tree only) | main's file predates the `0x00255320` source block (001E7050's breath); a fresh Python run lists it, as the native one does |
+| `levels/*/world_texture_catalog.json` (13x, 19x, 19s1, 00 sub 2, 06 sub 1) | `textures[16 or 17].users` (main's tree only) | the same `0x00255320` source block: main's catalogs predate it; fresh Python runs list it, as the native ones do |
+| `levels/07/sub0`, `levels/14/sub0` `world_textures_mode1_*.emot` | (binary, main's tree only) | `player_texture_variants@*` rewrites these variant files later in the recipe; proved "fresh" against the step's own Python output |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -131,7 +141,7 @@ same as the disc-only Python path.
 
 ## Progress
 
-46 of the 244 steps are native and proven; the other 198 still run in Python.
+71 of the 244 steps are native and proven; the other 173 still run in Python.
 
 | # | step | native in | proof |
 |---|------|-----------|-------|
@@ -160,6 +170,7 @@ same as the disc-only Python path.
 | 88, 89 | game_over, ending_screens | `steps/startup_screens.c` | ref: 3/3 emui; JSON `source` / `capture_check` (above) |
 | 91 | player_hull | `steps/elf_tables.c` | ref (address from the native resource table) |
 | 93 | roger_media | `steps/area11_media.c` | fresh: 3/3 |
+| 25 steps | level_world_textures@00 .. @18 (all 25 profiles) | `steps/level_textures.c`, `ab_level.c`, `ab_texsrc.c` | fresh (`EM_DISC_ONLY=1`): 70/70; against main's tree 62/70, the rest above |
 | 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
 
 ## What remains, by class
@@ -171,7 +182,7 @@ step actually executes (its static import closure is far larger).
 | class | steps | the shared model it needs | route and estimate |
 |-------|-------|---------------------------|--------------------|
 | **disc first frame** | done: the EE interpreter and float model, the first frame, step 4, step 40, the IOP path of `spu2_effects` | - | - |
-| **textures** | the 73 `level_world_textures@*` / `level_shadow_receivers@*` / `player_texture_variants@*` | `ab_gsworld.c` + `ab_tex.c` (done) + the per-area model TEX0 scans | 1 session; the per-profile steps should share one function each |
+| **textures** | done: the 25 `level_world_textures@*`; left: the 25 `level_shadow_receivers@*` (`export_area01_shadow_receivers.build`, the EMSR writer) and 23 `player_texture_variants@*` (`export_player_texture_variants.export` + `export_world_models`) | `ab_level.c` (done) | under a session |
 | **model export** | the decoders are done (`ab_model.c`, `check:model`); left: the player chain (6-14: `player_native` and the clip steps that edit `player.emdl` in place), `world_models`, `roger_banks`, the shadow proxies (41-43, 236-244, via `export_native.py`) | the decomp's `export_native.py` / `export_gltf.py` / `anim_decoder.py` / `extract_models.py` (~460 lines executed for the player) | 2 sessions; `door_player_clips` compiles the port's `src/game/em_player_pose.c`, which the builder can link directly |
 | **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, the libraries (51-56), `module_loader`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
 
@@ -190,6 +201,10 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
 - **Scratch outputs under `build/` are not written.** A recipe output outside `assets/` (step 4's
   `build/disc_textures/first_level_gs.bin`, the GS memory as a PCSX2 freeze blob) only feeds later
   Python steps; the game never reads it, and native steps rebuild the same memory in memory.
+- **The texture census is embedded.** `tools/texture_census.json` (numbers and capture names:
+  each recorded capture's library / resource / face bindings, page keys and texture packet, and
+  each output's key digest) is compiled in by `gen_data.py`, as the disc-only Python reads it; the
+  native step stops when its final key list differs from the census digest, as the Python does.
 - **Self-checks** (`check:` names, `src/assetbuild/checks/`) never run in a normal build; they
   exist so a shared model can be proved over many more cases than the recipe uses.
 - **The original instructions are the oracle.** Steps the Python computes by executing original
@@ -206,9 +221,10 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
 
 ## Timing
 
-All 46 native steps run in 6.5 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
+All 71 native steps run in 8.6 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
 a second; `streams` reads the music and voice archives in about 3 s), writing 620 MB. Step 4
 takes 0.4 s natively, its 23 status models included (the Python's other parts about 30 s, its
 `status_models` part 3.7 s); `spu2_effects` 0.1 s; every foundation self-check together 14 s
-(`check:model` 0.3 s native). The full
+(`check:model` 0.3 s native). The 25 `level_world_textures` steps take 2.4 s natively against
+about 2 minutes of CPU in Python (23 s on 8 cores). The full
 Python recipe takes 18 minutes; the native steps replace the Python steps for the same files.
