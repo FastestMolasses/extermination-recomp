@@ -7,7 +7,7 @@ every oracle and native helper that reproduces EE FPU (COP1) or VU0 macro
 
 ## 1. How it was measured
 
-> **Open (recorded 2026-12-05):** everything in this section was recorded on PCSX2 v2.6.3 (retired 2026-10-10). The vectors were not re-recorded on the debugging fork: the decomp's `docs/PCSX2_FORK.md` lists the EE float vectors under "Fork runs not made yet".
+> **Re-measured on the debugging fork (2026-12-07, lane macos-complete-3): identical.** Every recorded vector (`vectors/*.jsonl`, v2.6.3) was re-executed from its own inputs on the fork (`pcsx2-agent`, engine 0.11.0, slot 04, the same harness: operands written, pc set to the same original instance, one step, read back; `tools/ee_float_fork_replay.py`): 33,800 records, 38,669 steps. FPU arithmetic 8,927, accumulator chains 4,869, conversions / moves / compares 3,272 and the VU0 battery 8,084 are bit-identical; of the 8,648 VU0 signature records, 8,632 are identical and 16 (vftoi0 at 0x103178, dest mask z/w) differ only in the two lanes the mask does not write, which hold the register's earlier value (the replay does not restore it when the destination aliases an operand); every written lane is identical. The fork's records and summary: decomp `build/startup-reference/ee_float/fork_20261207/`. The block-execution check (`blockcheck.py`) was not re-run (it overwrites its v2.6.3 result file).
 
 - **Emulator and settings.** The user's PCSX2 (`../extermination-decomp/build/startup-reference/PCSX2.app`)
   launched hidden by `../extermination-decomp/tools/pcsx2_session.py` with save state 04. It
