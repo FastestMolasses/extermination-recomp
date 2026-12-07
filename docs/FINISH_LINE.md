@@ -1891,7 +1891,10 @@ still required on main" list is the rest of the work.
    area and its history, the effect-return volume commands at their sample boundary.
    **Begun 2026-12-07 (macOS lane round 7):** the model's effect feedback path equals the
    original's core 0 effect memory word for word over two title intervals (the fork's
-   `spu2_ram`, zero input; `make test-spu2-reverb-memory`, `SPU2_OUTPUT.md` "Step 3"). Left:
+   `spu2_ram`, zero input; `make test-spu2-reverb-memory`, `SPU2_OUTPUT.md` "Step 3"); round 8
+   found that memory's words are all -1..1, so it proves addresses, alternation and rounding,
+   not the coefficients' magnitudes, and the audio tap at the same moment shows a one-LSB
+   residue the model's output path does not give (not matched). Left:
    the input path (downsampling, vLIN / vRIN) and the output path (upsampling, EVOL) with a
    sounding wet input, then the EVOL commands' sample boundary.
 4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where

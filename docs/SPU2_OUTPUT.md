@@ -147,14 +147,25 @@ the area at tick 2001 word for word (1,524 words changed in the original, 0 diff
 there (cursor 4309, the left channel again) 801 frames give tick 2002 (1,685 changed, 0
 differ); the cursor is searched (the fork's is not readable), nothing else is fitted, and a
 wrong interval leaves about 1,700 words different. `make test-spu2-reverb-memory`
-(`tools/test_spu2_reverb_memory_reference.py`, `tests/spu2_reverb_memory.c`, about 6 s). This
-proves the effect's feedback path as the original's settings drive it: both reflections with
-vIIR and vWALL, the four combs, the two all-pass stages, every address relative to the
-cursor, the half-rate channel alternation and the arithmetic's rounding and saturation on
-this data. Not yet proven: the input path (the downsampling filter, vLIN / vRIN), the output
+(`tools/test_spu2_reverb_memory_reference.py`, `tests/spu2_reverb_memory.c`, about 6 s).
+**Its limit (found 2026-12-07, round 8):** at these ticks every word of the area is -1, 0 or
+1 (the decayed tail's rounding cycle), so the match proves every address relative to the
+cursor, the half-rate channel alternation and the rounding of the products and sums (signs
+and floors), but says little about the coefficients' magnitudes, and nothing about
+saturation. A read while the tail is loud is the stronger test. Not yet proven: the input path (the downsampling filter, vLIN / vRIN), the output
 path (the upsampling filter, EVOL) and the mix around them, which need a sounding wet input
 (a read of the area while a voice with its effect send plays, with the voice reconstructed)
 and the audio tap. The fork is the emulator, not the console.
+
+**The final mix at the same moment (round 8).** The fork's audio tap over ticks 1990..2010 of
+the same cold boot (decomp `build/fork_refs/spu2_regs/boot_tap`, `tools/capture_spu2_ram.py
+tap`) holds only a residue: peak 2, the pairs (-1, -2) and (-2, -1) alternating sample by
+sample, the same words as core 1's SIN area. The model's core 0 return from the tick-2000
+memory is (-1, -1) on every frame for any EVOL from 1 to 0x7FFF (0 for EVOL 0), and the
+restored masters (0x3FFF on both cores, `probe_spu2_master_restore.py`) and core 1's AVOL
+(0x7FFF) keep -1 as -1. So one LSB on alternate samples of each channel is not explained by
+the model: the output path (upsampling, the return gain, the core 0 to core 1 hand-over, core
+1's own return) is **not** matched, and this residue is the first datum for it.
 
 **State of the output today.** The live render has no core stage, so the Original
 profile plays without SPU2 reverb, effect return, core master volumes and
