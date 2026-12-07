@@ -118,6 +118,10 @@ def load_decomp_module(name):
         f'decomp_{name}', DECOMP / 'tools' / f'{name}.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    boot = getattr(module, 'BOOT_ELF', None)
+    if boot is not None and not boot.exists() and (DECOMP / 'config/SCUS_971.12').exists():
+        # a tree without the decomp's built elf/ (a disc-only checkout): the pinned boot ELF (Elf() checks its sha)
+        module.BOOT_ELF = DECOMP / 'config/SCUS_971.12'
     return module
 
 
@@ -222,8 +226,16 @@ def arrival_binding():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import export_area01_common as C
     import export_area01_sfx as S
+    import sfx_disc_rule as D
     caps = [C.Capture(DECOMP / p) for p in ARRIVAL_CAPTURES if (DECOMP / p / 'eeMemory.bin').exists()]
-    if not caps or any(c.area[:2] != ARRIVAL_SCOPE for c in caps):
+    if not caps:
+        # no recordings: the disc rule (sfx_disc_rule.py), with the provenance string the capture
+        # check recorded in sfx_disc_facts.json
+        print('export_sfx_registry: no AREA01 arrival captures; the arrival binding comes from the disc rule')
+        binding = S.area_binding([], ARRIVAL_SCOPE)[0][ARRIVAL_SCOPE]
+        binding['binding'] = D.scope_facts(ARRIVAL_SCOPE)['binding']
+        return {ARRIVAL_SCOPE: binding}
+    if any(c.area[:2] != ARRIVAL_SCOPE for c in caps):
         raise SystemExit('export_sfx_registry: the AREA01 arrival captures (' + ', '.join(ARRIVAL_CAPTURES) +
                          ') are missing or not in AREA01 sub 0')
     binding = S.area_binding(caps)[0][ARRIVAL_SCOPE]
@@ -237,6 +249,7 @@ def area00_bindings():
     Restore the shared AREA01 exporter configuration after the scoped call."""
     if not AREA00_SCOPES:
         return {}
+    import sfx_disc_rule as D
     import export_area01_common as C
     import export_area00_common as A0
     names = ('OVERLAY_PATH', 'OVERLAY_SIZE', 'OVERLAY_ID', 'AREA', 'SUB',
@@ -248,8 +261,8 @@ def area00_bindings():
         for area, sub in AREA00_SCOPES:
             assert area == 0
             A0.configure(sub)
-            caps = A0.captures(sub)
-            binding, rel, data, parsed, _bound, _refused, _report = S0.area_binding(caps, container)
+            caps = D.captures_or_none(lambda: A0.captures(sub)) or []
+            binding, rel, data, parsed, _bound, _refused, _report = S0.area_binding(caps, container, sub)
             container = (rel, data, parsed)
             result.update(binding)
         return result
@@ -297,7 +310,27 @@ def area04_bindings():
 _A13_CAPTURE_PATHS = []
 
 
+def mid_bindings_disc():
+    """Every MID_SCOPES binding from the disc alone (sfx_disc_rule: the
+    area container read from the disc image and the extracted block files,
+    the rule's groups, the facts table's refusals), the dict the capture
+    chain of mid_bindings builds."""
+    import sfx_disc_rule as D
+    return {scope: D.scope_binding(scope) for scope in MID_SCOPES}
+
+
 def mid_bindings():
+    """The middle scopes' bindings: from the recorded captures when the
+    decomp tree holds any (each checked against the disc rule), else from
+    the disc alone."""
+    import sfx_disc_rule as D
+    if not D.captures_present():
+        print('export_sfx_registry: no captures; the middle scopes\' bank bindings come from the disc rule')
+        return mid_bindings_disc()
+    return mid_bindings_captures()
+
+
+def mid_bindings_captures():
     """AREA22's, AREA06's and AREA13's sub-0 bindings; restores the shared
     AREA01 exporter configuration afterwards, as area02_bindings does."""
     import export_area01_common as C
@@ -391,10 +424,16 @@ def area19_bindings():
     """AREA19's sub-0 and sub-1 bindings from each sub's banks.json (its
     captures' D_00281D50 / D_0027C6C0 slots, checked at that export) over
     the container and the global rows."""
+    import sfx_disc_rule as D
     gdata = (DECOMP / GLOBAL_CONTAINER).read_bytes()
     global_rows = A.parse_container(gdata)
     result = {}
     for sub, folder in AREA19_SFX_DIRS.items():
+        if not (folder / 'banks.json').exists() or not (folder / 'area19_banks.bin').exists():
+            # that sub's exporter has not run (it needs captures): the disc rule
+            print(f'export_sfx_registry: no {folder / "banks.json"}; AREA19 sub {sub} comes from the disc rule')
+            result[(0x13, sub)] = D.scope_binding((0x13, sub), f'area19_sub{sub}_banks.bin')
+            continue
         report = json.loads((folder / 'banks.json').read_text())
         data = (folder / 'area19_banks.bin').read_bytes()
         name = f'area19_sub{sub}_banks.bin'
@@ -413,6 +452,12 @@ def area19_bindings():
                 raise ValueError(f'{folder}: group {g} slot {i} bound without slot {len(lst)}')
             lst.append(bank)
         refused = {tuple(map(int, k.split('.'))): v for k, v in report['refused_why'].items()}
+        # the disc rule and the facts table must equal the report (made from captures or from the rule)
+        rule = D.rule_slots({GLOBAL_CONTAINER: (gdata, global_rows), name: (data, area_rows)})
+        listed = {tuple(map(int, k.split('.'))): src.split('#row') for k, src in report['bindings'].items()}
+        if {s: row for s, (_n, row) in rule.items()} != {s: int(row) for s, (_w, row) in listed.items()} \
+                or refused != D.refusal_texts((0x13, sub)):
+            raise ValueError(f'{folder}: banks.json differs from the disc rule / sfx_disc_facts.json')
         result[(0x13, sub)] = dict(groups=groups, refused=refused,
                                    binding=f'AREA19 sub {sub} captures (D_00281D50/D_0027C6C0)')
     return result

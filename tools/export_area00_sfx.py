@@ -44,15 +44,20 @@ import export_area00_common as A0  # noqa: E402
 
 C = A0.configure(0)
 import export_area01_sfx as S  # noqa: E402
+import sfx_disc_rule as D  # noqa: E402
 
 X = S.X
 
 
-def area_container(cap):
+def area_container(cap, sub=None):
     """(relative name, container bytes, parsed, info): upload section 0 of
     the capture's nested descriptor, read from the block file that holds
     block offset 0 (the descriptor's file list), checked to be an SShd
-    container that ends inside section 0."""
+    container that ends inside section 0. With cap None the same bytes come
+    from the disc alone (sfx_disc_rule.container; info is None)."""
+    if cap is None:
+        _chunk, files, _sections, data, parsed = D.container(0, sub)
+        return str(files[0][0].relative_to(C.DECOMP)), data, parsed, None
     _lmap, info = C.build_load_map(cap)
     first = info['sections'][0]
     if first[0] != 0:
@@ -74,15 +79,16 @@ def area_container(cap):
     return str(path.relative_to(C.DECOMP)), data[:parsed['total']], parsed, info
 
 
-def area_binding(caps, container=None):
+def area_binding(caps, container=None, sub=None):
     """The captured sub's resolver binding, with the AREA01 helper's return
     shape. `container` preserves the shared sub-0 source identity after the
-    sub-1 upload bytes have independently compared equal to it."""
-    scopes = {cap.area[:2] for cap in caps}
+    sub-1 upload bytes have independently compared equal to it. Without
+    captures `sub` names the scope and the disc rule binds it."""
+    scopes = {cap.area[:2] for cap in caps} if caps else {(0, sub)}
     if len(scopes) != 1 or next(iter(scopes)) not in ((0, 0), (0, 1)):
         raise SystemExit(f'AREA00 sound binding needs one supported sub: {scopes}')
     scope = next(iter(scopes))
-    rel, data, parsed, _info = area_container(caps[0])
+    rel, data, parsed, _info = area_container(caps[0] if caps else None, scope[1])
     if container is not None:
         if data != container[1]:
             raise SystemExit(f'sub {scope[1]}: the area container differs from sub 0\'s')
@@ -90,7 +96,7 @@ def area_binding(caps, container=None):
     gdata = (C.DECOMP / X.GLOBAL_CONTAINER).read_bytes()
     gparsed = X.A.parse_container(gdata)
     containers = {X.GLOBAL_CONTAINER: (gdata, gparsed), rel: (data, parsed)}
-    bound, refused, report = S.bindings_from_captures(caps, containers)
+    bound, refused, report = S.bindings(caps, containers, scope)
     by_name = {X.GLOBAL_CONTAINER: X.containers_by_type(X.GLOBAL_CONTAINER, gdata),
                rel: X.containers_by_type(rel, data)}
     groups = {}
@@ -102,9 +108,9 @@ def area_binding(caps, container=None):
         lst.append(bank)
     if refused.get((3, 0)) is None:
         raise SystemExit('group 3 slot 0 is not the refused header it is in AREA11 / AREA01')
-    binding = {scope: dict(groups=groups, binding='AREA00 captures (D_00281D50/D_0027C6C0)',
-                           refused={(3, 0): 'group 3 bank 0 = handle 3, header without SShd '
-                                            'magic in AREA00'})}
+    why = {(3, 0): 'group 3 bank 0 = handle 3, header without SShd magic in AREA00'}
+    D.check_why(scope, why)
+    binding = {scope: dict(groups=groups, binding='AREA00 captures (D_00281D50/D_0027C6C0)', refused=why)}
     return binding, rel, data, parsed, bound, refused, report
 
 
@@ -118,8 +124,11 @@ def main(argv=None):
     container = None
     for sub in A0.SUBS:
         A0.configure(sub)
-        caps = C.captures()
-        binding, rel, data, parsed, bound, refused, report = area_binding(caps, container)
+        caps = D.captures_or_none(C.captures)
+        if not caps:
+            caps = []
+            print(f'no AREA00 sub {sub} captures: the bank binding comes from the disc rule (tools/sfx_disc_rule.py)')
+        binding, rel, data, parsed, bound, refused, report = area_binding(caps, container, sub)
         if container is None:
             container = (rel, data, parsed)
         ids = list(range(0x3E8, 0x5DC)) + list(range(0x7D0, 0x9C4))

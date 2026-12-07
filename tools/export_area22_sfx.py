@@ -43,6 +43,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_area22_common as A22  # noqa: E402
 import export_area04_sfx as E04  # noqa: E402  (refusal_reasons; sets AREA04 state on import)
+import sfx_disc_rule as D  # noqa: E402
 
 E02 = E04.E02                          # export_area02_sfx (block_bytes)
 C = A22.configure()                    # AREA22 from here on
@@ -57,12 +58,16 @@ def area_container(cap):
     section 0 of the flat descriptor, which must start at block offset 0,
     lie before the resident region, and hold an SShd container that ends
     inside it."""
-    _lmap, info = C.build_load_map(cap)
     chunk, files, sections = A22.top_files()
-    if chunk != info['chunk'] or sections != info['sections']:
-        raise SystemExit(f'{cap.name}: descriptor differs from the load map\'s')
+    if cap is None:                      # no captures: the resident offset is the descriptor's +0x14
+        resident = C.u32(C.iso_descriptor(A22.AREA + 4), 0x14)
+    else:
+        _lmap, info = C.build_load_map(cap)
+        if chunk != info['chunk'] or sections != info['sections']:
+            raise SystemExit(f'{cap.name}: descriptor differs from the load map\'s')
+        resident = info['resident']
     first = sections[0]
-    if first[0] != 0 or first[1] > info['resident']:
+    if first[0] != 0 or first[1] > resident:
         raise SystemExit(f'section 0 at {first[0]:#x} + {first[1]:#x}: not before the resident region')
     data = E02.block_bytes(files, 0, first[1])
     parsed = X.A.parse_container(data)
@@ -78,15 +83,18 @@ def scope_binding():
     first half; export_sfx_registry.py adds its scope to the port's
     registry)."""
     A22.configure()
-    caps = C.captures()
+    caps = D.captures_or_none(C.captures)
+    if not caps:
+        caps = []
+        print('no AREA22 captures: the bank binding comes from the disc rule (tools/sfx_disc_rule.py)')
     gdata = (C.DECOMP / X.GLOBAL_CONTAINER).read_bytes()
     gparsed = X.A.parse_container(gdata)
-    label, data, parsed, names, first = area_container(caps[0])
+    label, data, parsed, names, first = area_container(caps[0] if caps else None)
     for cap in caps[1:]:
         if area_container(cap)[1] != data:
             raise SystemExit(f'{cap.name}: a different area container')
     containers = {X.GLOBAL_CONTAINER: (gdata, gparsed), CONTAINER: (data, parsed)}
-    bound, refused, report = S.bindings_from_captures(caps, containers)
+    bound, refused, report = S.bindings(caps, containers, (C.AREA, 0))
     by_name = {X.GLOBAL_CONTAINER: X.containers_by_type(X.GLOBAL_CONTAINER, gdata),
                CONTAINER: X.containers_by_type(CONTAINER, data)}
     groups = {}
@@ -98,7 +106,11 @@ def scope_binding():
         lst.append(bank)
     if refused.get((3, 0)) is None:
         raise SystemExit('group 3 slot 0 is not the refused header it is in the earlier areas')
-    why = {k: f'{v} in AREA22' for k, v in E04.refusal_reasons(caps, refused).items()}
+    if caps:
+        why = {k: f'{v} in AREA22' for k, v in E04.refusal_reasons(caps, refused).items()}
+        D.check_why((C.AREA, 0), why)
+    else:
+        why = D.refusal_texts((C.AREA, 0))
     result = {(C.AREA, 0): dict(groups=groups, binding='AREA22 captures (D_00281D50/D_0027C6C0)', refused=why)}
     return result, caps, label, data, parsed, names, first, bound, refused, report, why
 

@@ -41,6 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_area06_common as A6  # noqa: E402  (first: it keeps AREA01's nested load-map builder)
 import export_area04_sfx as E04  # noqa: E402  (refusal_reasons; sets AREA04 state on import)
+import sfx_disc_rule as D  # noqa: E402
 
 E02 = E04.E02                          # export_area02_sfx (area_container)
 C = A6.configure(0)                    # AREA06 from here on
@@ -58,16 +59,19 @@ def sub_binding(sub):
     (export_sub's first half; export_sfx_registry.py adds its scope to the
     port's registry)."""
     A6.configure(sub)
-    caps = C.captures()
+    caps = D.captures_or_none(C.captures)
+    if not caps:
+        caps = []
+        print(f'no AREA06 sub {sub} captures: the bank binding comes from the disc rule (tools/sfx_disc_rule.py)')
     gdata = (C.DECOMP / X.GLOBAL_CONTAINER).read_bytes()
     gparsed = X.A.parse_container(gdata)
-    label, data, parsed, names, first = E02.area_container(caps[0])
+    label, data, parsed, names, first = E02.area_container(caps[0] if caps else None, sub)
     for cap in caps[1:]:
         if E02.area_container(cap)[1] != data:
             raise SystemExit(f'{cap.name}: a different area container')
     name = container_name(sub)
     containers = {X.GLOBAL_CONTAINER: (gdata, gparsed), name: (data, parsed)}
-    bound, refused, report = S.bindings_from_captures(caps, containers)
+    bound, refused, report = S.bindings(caps, containers, (C.AREA, sub))
     by_name = {X.GLOBAL_CONTAINER: X.containers_by_type(X.GLOBAL_CONTAINER, gdata),
                name: X.containers_by_type(name, data)}
     groups = {}
@@ -79,7 +83,11 @@ def sub_binding(sub):
         lst.append(bank)
     if refused.get((3, 0)) is None:
         raise SystemExit('group 3 slot 0 is not the refused header it is in the earlier areas')
-    why = {k: f'{v} in AREA06 sub {sub}' for k, v in E04.refusal_reasons(caps, refused).items()}
+    if caps:
+        why = {k: f'{v} in AREA06 sub {sub}' for k, v in E04.refusal_reasons(caps, refused).items()}
+        D.check_why((C.AREA, sub), why)
+    else:
+        why = D.refusal_texts((C.AREA, sub))
     binding = {(C.AREA, sub): dict(groups=groups, binding=f'AREA06 sub {sub} captures (D_00281D50/D_0027C6C0)',
                                    refused=why)}
     return binding, caps, label, data, parsed, names, first, bound, refused, report, why, name
