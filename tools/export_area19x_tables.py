@@ -71,19 +71,21 @@ def creature_problems(cap, record):
 
 def export_creature(caps, out):
     """Write sub0/creature/ (id70.emsc, id71.emsc, creature.json); returns
-    the report."""
+    the report. Disc only (a DiscCapture): the id bytes from the load map,
+    no RAM or node checks."""
+    checks = C.recorded(caps)
     lmap, info = C.build_load_map(caps[0])
     image = C.LoadedImage(lmap)
     spans = {name: (address, size) for name, address, size in info['ids']}
     folder = out / 'creature'
     folder.mkdir(parents=True, exist_ok=True)
     report = dict(behaviour=hex(CREATURE), binding='001B10B0(self, 0x70, 0x71) from 0012E560 (+0x0D bits 0x81)',
-                  ids={}, captures=[c.name for c in caps], nodes={})
+                  ids={}, captures=[c.name for c in checks], nodes={})
     record = None
     for ident in (MODEL_ID, SECOND_ID):
         address, size = spans[f'id{ident:02x}']
         data = bytes(image.read(address, size))
-        for cap in caps:
+        for cap in checks:
             if C.u32(cap.ram, D_0028A490 + 4 * ident) != address:
                 raise SystemExit(f'{cap.name}: D_0028A490[{ident:#x}] is not the load map address {address:#x}')
             if cap.ram[address:address + size] != data:
@@ -98,11 +100,11 @@ def export_creature(caps, out):
             row['model'] = record
         (folder / f'id{ident:02x}.emsc').write_bytes(C.emsc(address, data))
         report['ids'][f'0x{ident:02x}'] = row
-    problems = [p for cap in caps for p in creature_problems(cap, record)]
+    problems = [p for cap in checks for p in creature_problems(cap, record)]
     if problems:
         raise SystemExit('; '.join(problems))
-    report['nodes'] = {cap.name: [hex(a) for _s, a in creature_nodes(cap.ram)] for cap in caps}
-    if not any(report['nodes'].values()):
+    report['nodes'] = {cap.name: [hex(a) for _s, a in creature_nodes(cap.ram)] for cap in checks}
+    if checks and not any(report['nodes'].values()):
         raise SystemExit('no capture holds a 0012E3A0 node bound to ids 0x70 / 0x71')
     (folder / 'creature.json').write_text(json.dumps(report, indent=1) + '\n')
     return report
@@ -115,7 +117,7 @@ def main(argv=None):
     X19.install()
     out = args.out.resolve()
     report = TB.export_target('area19', out)
-    if tuple(report['captures']) != X19.CAPTURE_NAMES:
+    if report['captures'] and tuple(report['captures']) != X19.CAPTURE_NAMES:        # [] disc only
         raise SystemExit(f'AREA19 captures {report["captures"]}, not the pinned {X19.CAPTURE_NAMES}')
     X19.install()
     crt = export_creature(C.captures(), out / 'sub0')

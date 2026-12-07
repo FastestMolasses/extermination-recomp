@@ -67,14 +67,20 @@ def missing_captures(err):
 
 
 def captures_or_none(get):
-    """`get()` (a captures() call) or None when the recordings are absent:
-    the exporters then take the disc rule."""
+    """`get()` (a captures() call) or None when the recordings are absent
+    (or it returns only the disc-built DiscCapture): the exporters then take
+    the disc rule."""
     try:
-        return get()
+        caps = get()
     except SystemExit as err:
         if missing_captures(err):
             return None
         raise
+    # a captures() that falls back to the disc-built load image
+    # (tools/disc_capture.DiscCapture) has no recorded sound-driver state
+    if caps and all(getattr(c, 'disc', False) for c in caps):
+        return None
+    return caps
 
 
 def captures_present():

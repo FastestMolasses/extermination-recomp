@@ -221,14 +221,17 @@ def verify_directory(elf, disc, caps):
     return rows, problems, calls
 
 
-def check_cells(image, caps, elf):
+def check_cells(image, caps, elf, table=None):
     """(table, count, hulls, disc bytes, rows, calls): the directory's disc
-    bytes and verify_directory over every capture."""
+    bytes and verify_directory over every capture. `table` = *D_0028A5A8
+    (the load's pointer word) when `caps` is empty (disc only: the disc
+    bytes, no hull checks); else scratchpad 0x70003250 of the first."""
     install()
-    first = caps[0]
-    table = C.u32(first.spad, L.SPAD_CELLS)
-    if table != C.u32(first.ram, D_0028A5A8):
-        raise SystemExit('scratchpad 0x70003250 != D_0028A5A8')
+    if caps:
+        first = caps[0]
+        table = C.u32(first.spad, L.SPAD_CELLS)
+        if table != C.u32(first.ram, D_0028A5A8):
+            raise SystemExit('scratchpad 0x70003250 != D_0028A5A8')
     hit = image.locate(table)
     if hit is None:
         raise SystemExit(f'cell directory {table:#x} outside the load map')
@@ -238,6 +241,8 @@ def check_cells(image, caps, elf):
     for cap in caps:
         if C.u32(cap.spad, L.SPAD_CELLS) != table:
             raise SystemExit(f'{cap.name}: directory pointer differs')
+    if not caps:
+        return table, count, hulls, disc, [], {}
     rows, problems, calls = verify_directory(elf, disc, caps)
     if problems:
         raise SystemExit('cell directory: ' + '; '.join(problems))
@@ -314,12 +319,13 @@ sys.exit(X.main(sys.argv[1:]))
 """
 
 
-def run_collision(image, caps, out, scratch):
+def run_collision(image, first, caps, out, scratch):
     """export_area02_level.run_collision's inputs (the grid section alone,
     read from the resident image) through export_collision.py with the
-    relaxed header scan above. Returns (labels, grid, log)."""
+    relaxed header scan above; `first` supplies D_0028A598, each of `caps` a
+    --verify-ram (none: disc only). Returns (labels, grid, log)."""
     import subprocess
-    grid = C.u32(caps[0].ram, D_0028A598)
+    grid = C.u32(first.ram, D_0028A598)
     end = E02.grid_extent(image.read, grid)
     parts = [(a, s, lab) for a, _p, _o, s, lab in image.map if a < end and a + s > grid]
     if not parts or parts[0][0] > grid:
@@ -343,19 +349,54 @@ def run_collision(image, caps, out, scratch):
     return [lab for _a, _s, lab in parts], grid, res.stdout
 
 
-def export_background(el, caps, out):
+def disc_background_frames(caps, ending=False):
+    """[(name, ee path)] of the disc-built background state of each
+    DiscCapture (tools/export_disc_state.area_background: the original
+    001D0F20, 001C1DC0 / 001C1F50, 001D1AE0 and 001C1D00 -> 001E0CF0 ->
+    001E1E60 over the load image), written under the scratch tree for
+    export_level.export_background, which takes a path. Prints the held
+    boundaries."""
+    import export_disc_state as DS
+    elf = C.read_elf()
+    out = []
+    for cap in caps:
+        image, held = DS.area_background(cap, elf, ending)
+        path = C.SCRATCH / 'background' / f'{cap.name}.ee.bin'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(image)
+        for label in held:
+            print(f'background ({cap.name}): boundary {label}')
+        out.append(path)
+    return out
+
+
+def export_background(el, caps, out, ending=False):
     """The level background when the captures arm it (render ctx +0x174
     bits 0 and 1, 001C1F50 at the area load): export_level.export_background
     (the decomp's --background path, imported) run on EVERY capture, each
     run checking the disc-replayed texels against that capture's GS freeze;
     every run must write the same asset, which becomes background.embg.
     All captures arm it or none does (a mix is refused). Returns the
-    summary (None when no capture arms it; a stale file is removed)."""
+    summary (None when no capture arms it; a stale file is removed).
+    Disc only (DiscCaptures): the state comes from the original builders
+    run over the load image (disc_background_frames; `ending` sets AREA21's
+    ending flag 0x24 first), with no GS freeze to compare."""
     import contextlib
     import io
+    disc_frames = None
+    if caps and all(getattr(c, 'disc', False) for c in caps):
+        disc_frames = disc_background_frames(caps, ending)
+        frames = []
+        for cap, path in zip(caps, disc_frames):
+            proxy = C.Capture.__new__(C.Capture)
+            proxy.path, proxy.name, proxy.ram, proxy.spad, proxy.gs = path.parent, cap.name, path.read_bytes(), None, None
+            frames.append(proxy)
+        caps = frames
     armed = [r['armed'] for r in L.check_background(caps)]
     path = out / el.BG_ASSET
     if not any(armed):
+        for p in disc_frames or ():
+            p.unlink()
         if path.exists():
             path.unlink()
         return None
@@ -369,13 +410,16 @@ def export_background(el, caps, out):
             for q in scene.iterdir():
                 q.unlink()
         buf = io.StringIO()
+        ee = cap.path / 'eeMemory.bin' if disc_frames is None else cap.path / f'{cap.name}.ee.bin'
         with contextlib.redirect_stdout(buf):
-            el.export_background(scene, C.ELF_PATH, cap.path / 'eeMemory.bin', cap.gs, C.AREA, C.SUB, disc)
+            el.export_background(scene, C.ELF_PATH, ee, cap.gs, C.AREA, C.SUB, disc)
         log = buf.getvalue()
         blobs[cap.name] = (scene / el.BG_ASSET).read_bytes()
         for q in scene.iterdir():                       # scratch: the asset and its scene.txt
             q.unlink()
         scene.rmdir()
+    for p in disc_frames or ():
+        p.unlink()
     if (C.SCRATCH / 'background').exists() and not any((C.SCRATCH / 'background').iterdir()):
         (C.SCRATCH / 'background').rmdir()
     first = blobs[caps[0].name]
@@ -384,7 +428,8 @@ def export_background(el, caps, out):
                          f'{sorted(k for k, b in blobs.items() if b != first)}')
     path.write_bytes(first)
     return dict(file=path.name, bytes=len(first), sha256=C.sha(first), captures_equal=sorted(blobs),
-                texels_equal_gs_freeze=sorted(blobs), tex0=hex(struct.unpack_from('<Q', first, 16)[0]),
+                texels_equal_gs_freeze=[] if disc_frames else sorted(blobs),
+                tex0=hex(struct.unpack_from('<Q', first, 16)[0]),
                 size=list(struct.unpack_from('<2I', first, 8)),
                 log=[x for x in log.splitlines() if x.startswith('background:') and 'manifest' not in x])
 
@@ -416,6 +461,9 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
     install(target)
     t = A13.current()
     caps = C.captures()
+    # the RAM checks compare with recorded frames only: without captures the
+    # load image is the disc's (tools/disc_capture.py) and they are skipped
+    checks = C.recorded(caps)
     lmap, info = C.build_load_map(caps[0])
     image = C.LoadedImage(lmap)
     buffers = {caps[0].name: info['rambuf']}
@@ -431,6 +479,10 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
         raise SystemExit('the descriptor relocates id 0x45; the stale-pointer model does not apply')
     for ident, word in ((0x41, D_0028A594), (0x42, D_0028A598), (0x43, D_0028A59C), (0x44, D_0028A5A0),
                         (0x46, D_0028A5A8)):
+        if ident not in rwhere and not checks:
+            # disc only: a word the descriptor does not relocate keeps the
+            # previous area's value at run time (not modelled; the image has 0)
+            continue
         if (ident == 0x41 and ident not in rwhere and previous_word(target, word) is not None
                 and all(C.u32(cap.ram, word) == previous_word(target, word) for cap in caps)):
             # a nested list without id 0x41, the area message bank (AREA02
@@ -446,7 +498,7 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
         raise SystemExit(f'cell directory {cells_table:#x} outside the load map')
     _count, _hulls, cells_size = L.cell_directory(image.read(cells_table, directory_span(image, hit, cells_table)), 0)
     load_rows = {}
-    for cap in caps:
+    for cap in checks:
         rows = C.compare_load_map(image, cap, allow=[(cells_table, cells_table + cells_size)])
         bad = [r for r in rows if r['unexpected_rows']]
         if bad:
@@ -460,36 +512,43 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
         return hit[4]
 
     bank = C.u32(caps[0].ram, D_0028A5A0)
-    dyn_base = C.u32(caps[0].ram, D_0028A5A4)
-    for cap in caps:
+    # D_0028A5A4 (id 0x45) is relocated by no descriptor of these loads: it
+    # keeps the previous area's word, which reaches no output (level.json
+    # only); the disc image does not model it
+    dyn_base = C.u32(caps[0].ram, D_0028A5A4) if checks else None
+    for cap in checks:
         if (C.u32(cap.ram, D_0028A5A0), C.u32(cap.ram, D_0028A5A4)) != (bank, dyn_base):
             raise SystemExit(f'{cap.name}: bank pointers differ')
-    previous = previous_word(target, D_0028A5A4)
+    previous = previous_word(target, D_0028A5A4) if checks else None
     if previous is not None and previous != dyn_base:
         raise SystemExit(f'D_0028A5A4 {dyn_base:#x} is not the previous capture\'s {previous:#x}')
     objects = L.bank_objects(image.read, bank)
-    kicks, states, touched = (undrawn_kicks(caps) if target in UNDRAWN
-                              else L.check_kicks(caps, objects, []))
-    if any(k['dynamic_kicks'] for k in kicks):
-        raise SystemExit('a capture draws a dynamic-list kick')
     prim = el.level_template_prim(el.BootElf(C.ELF_PATH))
-    want_state = (prim, el.GS_CLASS0_TEST, el.GS_CLASS0_ALPHA, el.GS_CLASS0_TEX1, el.GS_CLASS0_CLAMP)
-    if set(states) != {want_state} and not (target in UNDRAWN and not states):
-        raise SystemExit(f'level kick GS state {states} != class 0 {want_state}')
-    ctx = C.u32(caps[0].ram, L.CTX_PTR) & 0x1FFFFFF
-    grid = C.u32(caps[0].ram, ctx + 0x140)
-    if not objects[0][1] <= grid < objects[1][1]:
-        raise SystemExit('render ctx +0x140 is not inside bank object 0')
-    ids = set()
-    stride = C.u32(caps[0].ram, ctx + 0x148)
-    for ix in range(32):
-        for iz in range(32):
-            for s in range(4):
-                v = C.s32(caps[0].ram, grid + 4 * ((ix * stride + iz) * 4 + s))
-                if v > 0:
-                    ids.add(v)
-    if ids != set(range(1, len(objects))):
-        raise SystemExit(f'grid ids {len(ids)} do not name objects 1..{len(objects) - 1}')
+    grid = None
+    if checks:
+        kicks, states, touched = (undrawn_kicks(checks) if target in UNDRAWN
+                                  else L.check_kicks(checks, objects, []))
+        if any(k['dynamic_kicks'] for k in kicks):
+            raise SystemExit('a capture draws a dynamic-list kick')
+        want_state = (prim, el.GS_CLASS0_TEST, el.GS_CLASS0_ALPHA, el.GS_CLASS0_TEX1, el.GS_CLASS0_CLAMP)
+        if set(states) != {want_state} and not (target in UNDRAWN and not states):
+            raise SystemExit(f'level kick GS state {states} != class 0 {want_state}')
+        ctx = C.u32(checks[0].ram, L.CTX_PTR) & 0x1FFFFFF
+        grid = C.u32(checks[0].ram, ctx + 0x140)
+        if not objects[0][1] <= grid < objects[1][1]:
+            raise SystemExit('render ctx +0x140 is not inside bank object 0')
+        ids = set()
+        stride = C.u32(checks[0].ram, ctx + 0x148)
+        for ix in range(32):
+            for iz in range(32):
+                for s in range(4):
+                    v = C.s32(checks[0].ram, grid + 4 * ((ix * stride + iz) * 4 + s))
+                    if v > 0:
+                        ids.add(v)
+        if ids != set(range(1, len(objects))):
+            raise SystemExit(f'grid ids {len(ids)} do not name objects 1..{len(objects) - 1}')
+    else:
+        kicks, touched = [], None
 
     out = out_root / Path(*t.out.relative_to(A13.OUT).parts)
     rel = out.relative_to(out_root).as_posix()
@@ -506,7 +565,7 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
         if bad:
             raise SystemExit(f'{label}: {bad} records with a nonzero matrix slot')
         entries, blob = el.build_texture_blob(None, b.tex_table, gs_path)
-        for cap in caps:
+        for cap in checks:
             if cap.gs is None:
                 raise SystemExit(f'{cap.name}: no GS freeze')
             e2, b2 = el.build_texture_blob(None, b.tex_table, cap.gs)
@@ -532,14 +591,14 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
     if stale.exists():
         stale.unlink()
 
-    background = L.check_background(caps)
+    background = L.check_background(checks)
     bg = export_background(el, caps, out)
-    room = E22.check_ctx_block(caps, elf)
+    room = E22.check_ctx_block(checks, elf) if checks else []
     install(target)
 
-    table, count, hulls, cells, cell_rows, calls = check_cells(image, caps, elf)
+    table, count, hulls, cells, cell_rows, calls = check_cells(image, checks, elf, C.u32(caps[0].ram, D_0028A5A8))
     (out / f'{t.name}_cells.bin').write_bytes(cells)
-    drums = E22.drum_rows(caps, hulls, cells)
+    drums = E22.drum_rows(checks, hulls, cells)
     if any(d['state'] != 1 for d in drums):
         raise SystemExit(f'a drum not in state 1: {[d for d in drums if d["state"] != 1]}')
     cells_report = dict(address=hex(table), count=count, bytes=len(cells), sha256=C.sha(cells),
@@ -550,7 +609,7 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
                         captures=cell_rows)
     coll = None
     if not skip_collision:
-        files, grid_hdr, log = run_collision(image, caps, out / f'{t.name}.emcl', C.SCRATCH)
+        files, grid_hdr, log = run_collision(image, caps[0], checks, out / f'{t.name}.emcl', C.SCRATCH)
         coll = dict(files=files, grid_header=hex(grid_hdr), log=log.strip().splitlines(),
                     sha256=C.sha((out / f'{t.name}.emcl').read_bytes()))
         print(f'{rel}/{t.name}.emcl: {files}; ' + ' '.join(x for x in log.splitlines() if x.startswith('wrote')))
@@ -569,12 +628,14 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
         load_info={k: (hex(v) if isinstance(v, int) else v) for k, v in info.items()},
         load_map_bytes_equal=load_rows, descriptor_buffer=buffers,
         relocations={hex(k): hex(v) for k, v in sorted(rwhere.items())},
-        stale_d_0028a5a4=dict(value=hex(dyn_base), previous_capture=PREVIOUS[target].name,
+        stale_d_0028a5a4=dict(value=None if dyn_base is None else hex(dyn_base),
+                              previous_capture=PREVIOUS[target].name,
                               previous_value=None if previous is None else hex(previous),
-                              inside_load_map=image.locate(dyn_base) is not None,
+                              inside_load_map=None if dyn_base is None else image.locate(dyn_base) is not None,
                               note='id 0x45 is not in the relocation list; the word keeps the previous '
                                    'area\'s value; no capture draws a kernel-0x00237450 kick'),
-        static_bank=dict(address=hex(bank), objects=len(objects), grid=hex(grid), span=[hex(lo), hex(hi)],
+        static_bank=dict(address=hex(bank), objects=len(objects), grid=None if grid is None else hex(grid),
+                         span=[hex(lo), hex(hi)],
                          sha256=C.sha(bank_bytes)),
         kicks=kicks, distinct_level_refs=touched,
         level_state=dict(prim=hex(prim), test_1=hex(el.GS_CLASS0_TEST), alpha_1=hex(el.GS_CLASS0_ALPHA),
@@ -582,7 +643,15 @@ def export_target(target, el, elf, out_root, iso, skip_collision):
         textures=dict(source='level-load GS upload replayed from the disc image', transfers=transfers,
                       sections=sections, texture_comparisons_with_captures=tex_checked),
         zones=zone_rows, background=background, background_asset=bg, ctx_room_block=room)
+    if not checks:
+        report['ram_source'] = f'disc ({caps[0].name}): the RAM checks were skipped'
     (level / 'level.json').write_text(json.dumps(report, indent=1, default=str) + '\n')
+    if not checks:
+        print(f'{t.label} sub {t.sub}: static bank {bank:#x}: {len(objects)} objects -> {len(zone_rows)} zone '
+              f'EMDLs; background {"exported, " + str(bg["size"]) if bg else "not armed"}; cells {count} uids '
+              f'({len(cells)} bytes); disc only ({caps[0].name}): load map, kicks, GS freezes, cell hulls, '
+              'collision RAM, background and ctx checks skipped (no capture)')
+        return image, caps, lmap
     print(f'{t.label} sub {t.sub}: static bank {bank:#x}: {len(objects)} objects -> {len(zone_rows)} zone EMDLs; '
           f'{sum(r["level_kicks"] for r in kicks)} level kicks in {len(caps)} captures, no dynamic kick '
           f'(D_0028A5A4 {dyn_base:#x} stale); {tex_checked} texture decodes equal the GS freezes; background '
@@ -610,7 +679,8 @@ def main(argv=None):
         A13.read_overlay(A13.TARGETS[name])            # pins the overlay
         if name == 'area19':
             install('area19')
-            caps = C.captures()
+            every = C.captures()
+            caps = C.recorded(every)            # no recorded capture: disc only, nothing compared
             proof = A13.loaded_sub_proof(caps)
             for cap in caps:
                 rows = proof[cap.name]
@@ -620,7 +690,8 @@ def main(argv=None):
             dest = out / 'area19'
             dest.mkdir(parents=True, exist_ok=True)
             (dest / 'loaded_sub_proof.json').write_text(json.dumps(
-                {k: {f'sub{s}': v for s, v in r.items()} for k, r in proof.items()}, indent=1) + '\n')
+                {k: {f'sub{s}': v for s, v in r.items()} for k, r in proof.items()} if caps else
+                {c.name: 'not compared: disc only (no recorded capture)' for c in every}, indent=1) + '\n')
         export_target(name, el, elf, out, iso, args.skip_collision)
     return 0
 

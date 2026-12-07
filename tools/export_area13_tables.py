@@ -291,14 +291,16 @@ class RunImage:
         return self.lo, self.hi
 
 
-def export_world_models(image, caps, placements, groups):
+def export_world_models(image, first, caps, placements, groups):
     """export_area01_tables.export_world_models with its pool walk restricted
     to model_owner_nodes, over the contiguous run that holds the bank
-    (RunImage), and the EXPLICIT_MODELS nodes checked on their own."""
+    (RunImage), and the EXPLICIT_MODELS nodes checked on their own. `first`
+    supplies *D_0028A59C (the load's pointer word); `caps` are the captures
+    checked against (none: disc only)."""
     saved = T.pool_nodes
     T.pool_nodes = model_owner_nodes
     try:
-        wm, index = T.export_world_models(RunImage(image, C.u32(caps[0].ram, 0x28A59C)), caps, placements,
+        wm, index = T.export_world_models(RunImage(image, C.u32(first.ram, 0x28A59C)), first, caps, placements,
                                           groups)
     finally:
         T.pool_nodes = saved
@@ -441,30 +443,36 @@ def export_target(name, out_root):
     elf, ov = C.read_elf(), A13.read_overlay(t)
     read = C.static_reader(elf, ov)
     caps = C.captures()
+    # the RAM checks compare with recorded frames only: without captures the
+    # load image is the disc's (tools/disc_capture.py) and they are skipped
+    checks = C.recorded(caps)
     olo, ohi = E02.overlay_data_window(ov)
-    for cap in caps:
+    for cap in checks:
         if cap.ram[C.OVERLAY_ARENA:olo] != ov[:olo - C.OVERLAY_ARENA]:
             raise SystemExit(f'{cap.name}: overlay text differs from {t.overlay_path.name}')
     entries = c_script_entries(t)
     if entries != set(SCRIPT_ENTRIES[t.name]):
         raise SystemExit(f'{t.name}: the C starts chains {sorted(hex(e) for e in entries)}, not SCRIPT_ENTRIES')
     report = dict(target=name)
-    blob, (groups, placements), report['roster'] = export_roster(read, caps)
+    blob, (groups, placements), report['roster'] = export_roster(read, checks)
     (out / 'roster.emro').write_bytes(blob)
     lmap, _info = C.build_load_map(caps[0])
     image = C.LoadedImage(lmap)
     rel = A13.relocation_problems(caps[0])[1]
     if name in NO_AREA_BANK:
-        words = {C.u32(cap.ram, T.D_0028A594) for cap in caps}
-        if 0x41 in rel or words != {NO_AREA_BANK[name]}:
+        # disc only: the word the previous load left is not modelled; the
+        # rule is the list's (no id 0x41)
+        words = {C.u32(cap.ram, T.D_0028A594) for cap in checks} or {NO_AREA_BANK[name]}
+        if 0x41 in rel or (checks and words != {NO_AREA_BANK[name]}):
             raise SystemExit(f'*D_0028A594 {sorted(hex(w) for w in words)}: not the previous load\'s '
                              f'{NO_AREA_BANK[name]:#x} with no id 0x41 in the list')
         if (out / 'message_data.emmd').exists():
             (out / 'message_data.emmd').unlink()
-        report['messages'] = dict(area_bank=None, stale_word=hex(NO_AREA_BANK[name]),
+        stale = NO_AREA_BANK[name] if checks else None      # the previous load's word: not modelled from the disc
+        report['messages'] = dict(area_bank=None, stale_word=None if stale is None else hex(stale),
                                   file=None, reason='no id 0x41 in the nested list: no area message bank')
         if name in GLOBAL_ONLY_MESSAGES:
-            report['messages'].update(global_only_messages(t, caps, out / 'message_data.emmd'),
+            report['messages'].update(global_only_messages(t, checks, out / 'message_data.emmd'),
                                       file='message_data.emmd')
     else:
         bank, _label = E02.area_bank(image, caps[0])
@@ -477,12 +485,12 @@ def export_target(name, out_root):
         saved = T.AREA_BANK
         T.AREA_BANK = (str(source), 0)
         try:
-            report['messages'] = T.export_messages(caps, out / 'message_data.emmd')
+            report['messages'] = T.export_messages(checks, out / 'message_data.emmd')
         finally:
             T.AREA_BANK = saved
         report['messages']['area_bank'].update(source='the resident image from the bank address',
                                                address=hex(bank), resident_files=labels)
-    wm, index = export_world_models(image, caps, placements, groups)
+    wm, index = export_world_models(image, caps[0], checks, placements, groups)
     if rel.get(0x43) != int(index['table_address'], 16):
         raise SystemExit(f'*D_0028A59C = {index["table_address"]} is not the relocated id 0x43')
     (out / 'world_models.emwm').write_bytes(wm)
@@ -490,10 +498,10 @@ def export_target(name, out_root):
     report['world_models'] = dict(table=index['table_address'], count=index['count'], span=index['span_bytes'],
                                   source=index['source'], verified=index['verified'])
 
-    spawn, report['spawn'] = export_spawn(elf, read, caps)
+    spawn, report['spawn'] = export_spawn(elf, read, checks)
     (side / 'spawn_table.emsp').write_bytes(spawn)
 
-    doors, report['doors'] = T.export_doors(elf, ov, caps, placements)
+    doors, report['doors'] = T.export_doors(elf, ov, checks, placements)
     if int(report['doors']['row'], 16) != DOOR_ROW[name]:
         raise SystemExit(f'door row {report["doors"]["row"]}, not {DOOR_ROW[name]:#x}')
     row = bytes(read(DOOR_ROW[name], report['doors']['bytes']))
@@ -503,7 +511,7 @@ def export_target(name, out_root):
     records = chain_records(ov[olo - C.OVERLAY_ARENA:ohi - C.OVERLAY_ARENA], olo)
     if SCRIPT_ENTRIES[name]:
         slo, shi = scripts_window(ov)
-        sdata, schanged = window_export(ov, caps, slo, shi, records)
+        sdata, schanged = window_export(ov, checks, slo, shi, records)
         chains = {f'{e:08X}': len(T.walk_chain(sdata, slo, e)) for e in SCRIPT_ENTRIES[name]}
         report['scripts'] = dict(window=[hex(slo), hex(shi)], chains=chains, records=sum(chains.values()),
                                  distinct_records=len(records), run_time_words=schanged, sha256=C.sha(sdata))
@@ -515,14 +523,17 @@ def export_target(name, out_root):
         if (side / 'scripts.emsc').exists():
             (side / 'scripts.emsc').unlink()
 
-    odata, ochanged = window_export(ov, caps, olo, ohi, records)
+    odata, ochanged = window_export(ov, checks, olo, ohi, records)
     report['overlay_data'] = dict(window=[hex(olo), hex(ohi)], run_time_words=ochanged,
                                   writers=[[hex(lo), hex(hi), hex(b)] for lo, hi, b in WRITERS[name]],
                                   sha256=C.sha(odata))
     (side / 'overlay_data.emsc').write_bytes(C.emsc(olo, odata))
 
-    report['captures'] = [c.name for c in caps]
+    report['captures'] = [c.name for c in checks]
     report['excluded_captures'] = [dict(capture=n, area_bytes=list(a)) for n, a in A13.excluded_captures(t)]
+    if not checks:
+        report['ram_source'] = f'disc ({caps[0].name}): the RAM checks were skipped'
+
     (side / 'tables.json').write_text(json.dumps(report, indent=1) + '\n')
     r = report
     print(f"{t.label}: roster {r['roster']['placements']} placements, "
@@ -532,7 +543,8 @@ def export_target(name, out_root):
           f"/ {r['scripts']['records']} records in {r['scripts']['window']}; messages "
           f"{r['messages'].get('area_records')} area / {r['messages'].get('global_records')} global records; world "
           f"models {r['world_models']['count']} ({r['world_models']['span']} bytes at {r['world_models']['table']}); "
-          f"run-time words {ochanged}; {len(caps)} captures")
+          f"run-time words {ochanged}; " + (f"{len(checks)} captures" if checks else
+                                            f"disc only ({caps[0].name}): RAM checks skipped"))
     return report
 
 
