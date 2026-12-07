@@ -1809,6 +1809,13 @@ test-load-reference:
 test-card-screen-reference:
 	python3 tools/test_card_screen_reference.py
 
+# The boot's card check on its no-card and cards-full screens in the live
+# port (both cards out; empty cards on a nearly full host volume): drawn,
+# captured, Cross on the first choice ends the check (docs/SAVE_GAME.md 6.9).
+.PHONY: test-card-check-screens
+test-card-check-screens: $(BIN)
+	python3 tools/test_card_check_screens.py
+
 # The options binding (em_options_live) on the card screen past the slot
 # choice against the original code, both over the host memory card
 # and its draw and cue calls (docs/SAVE_GAME.md section 6.1; about 9 s
@@ -2785,6 +2792,11 @@ test-spu2-output:
 	python3 tools/test_spu2_reverb.py
 	python3 tools/test_spu2_effects_export.py
 	python3 tools/test_spu2_output_compare_unit.py
+
+# The reverb model against the original's effect memory (fork capture; docs/SPU2_OUTPUT.md "Step 3").
+.PHONY: test-spu2-reverb-memory
+test-spu2-reverb-memory:
+	$(QUIET) python3 tools/test_spu2_reverb_memory_reference.py
 
 test-spu2-output-compare:
 	@test -n "$(SPU2_COMPARE_MANIFEST)" || { echo "set SPU2_COMPARE_MANIFEST to a private capture manifest"; exit 2; }

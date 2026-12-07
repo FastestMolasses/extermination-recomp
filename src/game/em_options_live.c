@@ -862,7 +862,8 @@ static int run(EmOptionsLive *l, const EmOptionsFrame *f, Run which, uint32_t mo
         fprintf(stderr, "options: more views than the binding holds\n");
         return -1;
     }
-    if (which == RUN_0022A650 || which == RUN_00225AC0 || which == RUN_00200A40) em_page_draw_begin(l->draw);
+    if (which == RUN_0022A650 || which == RUN_00225AC0 || which == RUN_00200A40 || which == RUN_0022A460)
+        em_page_draw_begin(l->draw);
     memset(&l->s.core.fault, 0, sizeof l->s.core.fault);
     l->s.core.function = 0;
     l->s.call = dispatch;

@@ -88,8 +88,73 @@ commit's unrelated level-14 expected-failure change was not touched.
 `make test-spu2-output` and `make test-spu2-a2-tools` pass. It is still
 comparison tooling: nothing calls `em_spu2_output_core` from the live render.
 Step 2 (every decode and the mixer order checked against Sony's SPU2 manual,
-with sections cited) needs the manual, which is not in the project: where it
-comes from is the user's call.
+with sections cited) is done: next paragraph.
+
+**Step 2: the decodes and the mixer order against Sony's SPU2 manual (2026-12-07,
+macOS lane round 7; `FINISH_LINE.md` section 33 step 2).** Source: Sony's *SPU2 Overview*,
+version 6.0 (SCEI), 80 pages; the user's copy is decomp
+`build/sony_manuals/SPU2_Overview_Manual.pdf` (ignored, never committed; SHA-256
+`1531ae38...5475`). Every rule of the restored core stage (`em_spu2_output_core`, the stage
+bridge's `spu2_stage_mix`, `tools/spu2_stage_state.py`) was read against it, and the register
+words the original initialization writes (`tools/probe_spu2_initialization.py --game-effects
+--full-game`: the driver's module entry, its initialization request and the game's nine
+initialization requests through the resident LIBSD, 1,018 stable bytes over three fills) were
+decoded with it:
+
+| Rule | Manual | Port | Result |
+|---|---|---|---|
+| Two cores of 24 voices, 48 kHz, Ts = 1/48000 s | 1.1.1 (p. 10) | 48 voices, 48 kHz | agrees |
+| Core 0's output is core 1's external input; the final mix leaves core 1 | 1.1.1 (p. 10), 2.4 table (p. 32), figure 2-14 (p. 33) | `spu2_stage_mix`: core 0, then core 1 with core 0's result as its input | agrees |
+| Each voice is switched into Dry L/R and Wet L/R by VMIXL/R/EL/ER; register 0 holds voices 0-15, register 1 voices 16-23 | 2.1.7 (p. 27), 3.2 (p. 41), VMIX (p. 50) | 24-bit masks, low half first (also the original setter's order: `mask_order` probe) | agrees |
+| MMIX bits: MSNDL 11, MSNDR 10, MSNDEL 9, MSNDER 8, MINL 7, MINR 6, MINEL 5, MINER 4, SINL 3, SINR 2, SINEL 1, SINER 0; SIN* must be 0 on core 0 | MMIX (p. 51) | the bridge's direct, wet and external bits; a core-0 MMIX with any of bits 0-3 is refused | agrees. The original writes 0x0FF0 on core 0 and 0x0FFC on core 1: core 0's output enters core 1's dry path only (SINL/SINR), not its effect |
+| Voice outputs carry their own VOLL/R; the sound data input is scaled by BVOL, the external input by AVOL (core 1 only, "disabled in CORE0") | 2.4 (p. 32), AVOL (p. 65), BVOL (p. 66) | AVOL applied to core 0's output in core 1 only; the sound data input not modelled | agrees. The original writes AVOL 0x7FFF / 0x7FFF on core 1 and BVOL 0 on both cores (the game streams through voices, IOP_STREAM.md, so the MIN* bits carry nothing) |
+| The effect's input is Wet voice + sound data input + external input (core 1) | 2.5.1 (p. 33) | wet = MSNDE + SINE x AVOL | agrees |
+| The effect return EVOL (1:0:15, signed, constant) is mixed into Dry L/R | 2.5.3 (p. 34), EVOL (p. 64) | `clamp(dry + return)` | agrees |
+| The master volume is applied to direct + effect return; MVOL direct mode bit 15 = 0 with VALUE 14:0 in 1:0:14; sweeps by bits 15:13 = 100 / 101 / 110 / 111, X (bit 12) the phase, VALUE 6:0 | 2.6 (p. 35), MVOL (pp. 62-63) | `em_spu2_volume_step` (shared with VOLL/R, pp. 42-43) | agrees. The original's initialization leaves MVOL at 0 (the movie's mute); `probe_spu2_master_restore.py` restores it |
+| Effect work area: ESAH/L its start, EEAH the upper 6 bits of its end (low 16 bits 0xFFFF) | 2.5.2 (p. 33), ESA (p. 59), EEA (p. 60) | `(EEAH & 0x3F) << 16 \| 0xFFFF` | agrees. The original's areas: core 0 0x0FC810..0x0FFFFF, core 1 0x0CC810..0x0CFFFF (short words) |
+| Volume sweep and envelope rates: VALUE -> time | 4.1.1-4.1.6 (pp. 71-76), SL 4.1.7 (p. 77) | `envelope_clock`; SL threshold (SL + 1) x 0x800 | the model's step counts reproduce every row of the +lin, -lin and +exp tables when counted at **44.1 kHz** (within the tables' two significant digits): the tables are the PS1 SPU's clock, not the 1/48000 s Ts of section 1.1.1, so they check the rate parameterization, not the absolute time (`tests/spu2_dsp_test.c` `manual_rate_cases`, rows 16..80). The -exp and DR tables are the continuous ideal; the model's floor rounding of the exponential step runs 17-20 % faster at the slow rates. SL agrees |
+
+**What the manual does not settle**, and what would:
+1. The core attribute word (ATTR, offset 0x19A; the original writes 0xC080 on core 0, 0xC081
+   on core 1) has no page in the overview. The bridge reads bit 7 as the effect area's write
+   enable (PSX-SPX's SPUCNT bit 7). Settles it: Sony's library reference for the core
+   attribute call (libsd), or a capture with the effect switched.
+2. The effect's internal structure (the overview says to "refer to the sound library
+   document", 2.5): the model is PSX-SPX's reverb. Settles it: the fork's effect work area
+   (below), which is a per-stage tap of exactly this stage.
+3. Saturation points, rounding inside the mix, and whether core 0's output reaches core 1 in
+   the same Ts or one later. Settles it: the fork's audio tap (after the master volume and the
+   clamp: the fork's agent/docs/EXACTNESS.md AUD-01) over an isolated sound.
+4. The exponential decrement's rounding (above). Settles it: an isolated decaying tone through
+   the audio tap.
+
+**What the fork can show (decomp `build/fork_refs/spu2_regs/`, `tools/capture_spu2_ram.py`).**
+Its `spu2_regs` region reads zero at every tick, after a state load and on a cold boot through
+the title alike (the six state reads and `boot/`), so it gives no register values: the
+initialization oracle above stays the source for them. In local memory, of the areas of
+section 2.3 only core 1's SIN(L/R) (core 0's output) is written, and it held the same words
+over ticks 2000..2002; MEMOUT, voice 1 / 3 and MEMIN stay zero, so there is no per-core dry
+or wet tap. Core 0's effect work area is live during the title (6,655 nonzero words of its
+14,320, 1,524 of them changed from tick 2000 to 2001; core 1's area stays zero): comparing the
+model's effect memory with it is the next proof step for the reverb (section 33 step 3).
+
+**Step 3, first proof: the effect memory (2026-12-07).** The fork's core 0 effect work area
+is a per-stage tap of the reverb, and during the title no voice sounds (`activity`: 0 voices
+on), so core 0's effect runs on what its memory holds with a zero input. From the read at tick
+2000, the model (`em_spu2_reverb_process` with the original's mode-4 settings,
+`tools/export_spu2_effects.py`) run for 802 frames from cursor 3908 on the left channel gives
+the area at tick 2001 word for word (1,524 words changed in the original, 0 differ), and from
+there (cursor 4309, the left channel again) 801 frames give tick 2002 (1,685 changed, 0
+differ); the cursor is searched (the fork's is not readable), nothing else is fitted, and a
+wrong interval leaves about 1,700 words different. `make test-spu2-reverb-memory`
+(`tools/test_spu2_reverb_memory_reference.py`, `tests/spu2_reverb_memory.c`, about 6 s). This
+proves the effect's feedback path as the original's settings drive it: both reflections with
+vIIR and vWALL, the four combs, the two all-pass stages, every address relative to the
+cursor, the half-rate channel alternation and the arithmetic's rounding and saturation on
+this data. Not yet proven: the input path (the downsampling filter, vLIN / vRIN), the output
+path (the upsampling filter, EVOL) and the mix around them, which need a sounding wet input
+(a read of the area while a voice with its effect send plays, with the voice reconstructed)
+and the audio tap. The fork is the emulator, not the console.
 
 **State of the output today.** The live render has no core stage, so the Original
 profile plays without SPU2 reverb, effect return, core master volumes and
