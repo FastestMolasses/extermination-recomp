@@ -1768,7 +1768,9 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   on all 201,800 samples, run on the fork's per-core voice sums (`make
   test-spu2-core-gameplay`, `SPU2_OUTPUT.md` "Step 4 on gameplay"); core 1's
   DIFF source pair follows the fork's decode (exchanged relative to core 0;
-  the console's is unknown). Comparison-only: still not in the Original output
+  the console's is unknown). Since lane SOUND-5 it equals the fork over an
+  AREA11 window too (core 0's effect, an EVOL write placed at its event-log
+  sample: 395,598 samples). Comparison-only: still not in the Original output
   (FINISH_LINE.md section 33 step 4).
   **The envelope steps first (in the Original output since 2026-12-07, lane
   SOUND-5):** each SFX voice's envelope now steps before the sample it scales

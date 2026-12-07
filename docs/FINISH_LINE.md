@@ -1949,6 +1949,10 @@ still required on main" list is the rest of the work.
    steps before the sample it scales (`SPU2_OUTPUT.md` "The envelope steps first"). Sony's SPU2
    Overview does not document the effect's tap registers, so the core 1 DIFF pair stays a user
    decision (LAUNCHER_OPTIONS.md).
+   The stage also equals the fork over an AREA11 window with core 0's effect sending and an EVOL
+   write inside it (247 memory reads, 395,598 samples): a register write takes effect from its
+   event-log sample, EVOL scaling the return as it is mixed (`em_spu2_reverb_return`). Left for
+   wiring: core 0's stream voices, the startup and movie routing, MVOL writes (none captured).
 5. Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
    Original output") and `LAUNCHER_OPTIONS.md` with the evidence.
 

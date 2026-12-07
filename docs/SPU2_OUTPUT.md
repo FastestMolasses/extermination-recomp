@@ -338,6 +338,21 @@ three rules (their levels never reach them). Still not proven: saturation of the
 and combs' words (never reached), modes other than 4, register writes at their event-log sample
 (this window has none), the startup sounds' and movie's routing.
 
+**Register writes at their sample; the stage over AREA11 (lane SOUND-5, 2026-12-07).** A second
+window, `capture_sound_original.py g02_area11 0 250 --spu --iop-ticks --events --stages --fx`
+(decomp `build/sndpics/orig/g02_area11/spu_fx_r0_250`, kept; 4.15 s from the take's start), has
+core 0's effect sending and one 0x16 inside it: the event log writes EVOL 0x1999 then 0x3FFF on
+both cores at tap samples 198,614 and 198,615, and the stage tap's `evol` column changes at
+198,615; the fork's return is floor(fx_out x EVOL of the same sample) on every sample of both
+cores. So a write takes effect from its event-log sample, and EVOL scales the return as it is
+mixed, not as it is made (the return mixed into sample n was made at n - 1). The stage now does
+that: `em_spu2_reverb_process_unscaled` keeps the return before EVOL and `em_spu2_core_step`
+applies `em_spu2_reverb_return` when it mixes it, so the caller sets a register before stepping
+the sample the log names. With it **both effects' memory equals the original's at all 247 reads
+and the output on all 395,598 samples of the window** (cursor 14097, right channel next at tap
+sample 1; `make test-spu2-core-gameplay`, which now runs both windows); EVOL set one sample later
+gives 2 differences. MVOL is not written in either window.
+
 What wiring it into the live output needs, item by item (each is evidence, not code):
 1. **Producers in buses.** The live producers each add a float mix (`em_bgm.c`: SFX ring, startup
    sounds, stream voices, movie sound). The stage needs each producer's voices as four integer
@@ -355,6 +370,8 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    `func_00118828`), applied at the driver wake that runs it (`em_iop_stream` keeps the words).
    The fork's stage tap over AREA18 (g42 rows 0..130) holds EVOL 0x1999 on both cores and both
    masters at 0x3FFF throughout; the event log has every register write's sample (lane SOUND-3).
+   An EVOL write takes effect from its event-log sample, on the return mixed there (AREA11,
+   "Register writes at their sample", lane SOUND-5).
    MVOL: zero after the initialization; the movie wrapper mutes and restores it
    (`probe_spu2_master_restore.py`); the sample at which each write lands needs the fork's
    register-access sample times (lane FORK-SPU2).

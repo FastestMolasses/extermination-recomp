@@ -69,13 +69,15 @@ void em_spu2_core_step(EmSpu2Core *core, const int32_t dry[2][2], const int32_t 
         EmSpu2Reverb *effect = &core->effect[c];
         effect->write_enabled = core->effect_write[c];
 #ifdef EM_SPU2_MUTATE_SAME_SAMPLE   /* test-only: the return mixed with its own sample */
-        em_spu2_reverb_process(effect, send, core->pending[c]);
+        em_spu2_reverb_process_unscaled(effect, send, core->pending[c]);
 #endif
+        /* EVOL scales the return as it is mixed: a write lands from its own sample */
         for (unsigned side = 0; side < 2; ++side)
-            result[side] = em_spu2_apply_gain(em_spu2_clamp(dry_sum[side] + core->pending[c][side]),
-                                              em_spu2_volume_step(&core->master[c][side]));
+            result[side] = em_spu2_apply_gain(
+                em_spu2_clamp(dry_sum[side] + em_spu2_reverb_return(effect, side, core->pending[c][side])),
+                em_spu2_volume_step(&core->master[c][side]));
 #ifndef EM_SPU2_MUTATE_SAME_SAMPLE
-        em_spu2_reverb_process(effect, send, core->pending[c]);
+        em_spu2_reverb_process_unscaled(effect, send, core->pending[c]);
 #endif
         if (c == 0)
             for (unsigned side = 0; side < 2; ++side)

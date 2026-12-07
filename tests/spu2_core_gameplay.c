@@ -3,10 +3,12 @@
  *
  * Arguments: the exported effects (assets/spu2/effects.emrv); the fork's stage columns (per tap
  * sample 16 int32: core 0 voices_dry L R, voices_wet L R, core 1 voices_dry L R, voices_wet L R,
- * core 1 out L R, core 0 out L R, core 1 fx_return L R, core 0 fx_return L R); the rows file
+ * core 1 out L R, core 0 out L R, core 1 fx_out L R, core 0 fx_out L R: the returns before EVOL); the rows file
  * (lines "row target area0 area1": both cores' effect work areas read at a main-loop top and the
  * tap sample n the read lands near, the first line the start); both effects' cursor and channel
- * at tap sample 1; EVOL (both cores, both sides); the first row whose memory counts.
+ * at tap sample 1; EVOL (both cores, both sides); the first row whose memory counts; optionally
+ * an EVOL schedule (lines "sample value": the event log's EVOL writes, each set on both cores
+ * before the sample it takes effect in).
  *
  * The stage (em_spu2_core_step) runs from tap sample 1 on the fork's per-core voice sums, both
  * effects resumed from the first row's memory. At each later row the memory must equal the
@@ -46,8 +48,16 @@ static long differing(const EmSpu2Core *core, unsigned c, const int16_t *want)
     return words;
 }
 
+static long evol_at[256];
+static uint16_t evol_value[256];
+static int evol_count;
+
 static void step(EmSpu2Core *core, const int32_t *cols, long n, long i, int16_t out[2])
 {
+    for (int k = 0; k < evol_count; ++k)
+        if (evol_at[k] == i)
+            for (unsigned c = 0; c < 2; ++c)
+                em_spu2_core_effect_volume(core, c, evol_value[k], evol_value[k]);
     int32_t dry[2][2] = {{0, 0}, {0, 0}}, wet[2][2] = {{0, 0}, {0, 0}};
     if (i < n) {
         const int32_t *row = cols + COLUMNS * i;
@@ -63,8 +73,8 @@ static void step(EmSpu2Core *core, const int32_t *cols, long n, long i, int16_t 
 
 int main(int argc, char **argv)
 {
-    if (argc != 8) {
-        fprintf(stderr, "usage: effects columns rows cursor channel evol first-row\n");
+    if (argc != 8 && argc != 9) {
+        fprintf(stderr, "usage: effects columns rows cursor channel evol first-row [evol-writes]\n");
         return 2;
     }
     EmSpu2Effects effects;
@@ -86,6 +96,14 @@ int main(int argc, char **argv)
         ++count;
     fclose(rows);
     if (count < 2) return 2;
+    if (argc == 9) {
+        FILE *writes = fopen(argv[8], "r");
+        unsigned value;
+        if (!writes) return 2;
+        while (evol_count < 256 && fscanf(writes, "%ld %u", &evol_at[evol_count], &value) == 2)
+            evol_value[evol_count++] = (uint16_t)value;
+        fclose(writes);
+    }
 
     /* The stage as the original's initialization configures it (SPU2_OUTPUT.md "Step 2"), EVOL as
      * the area writes it; both effects in their initial mode at the given cursor. */
@@ -108,7 +126,7 @@ int main(int argc, char **argv)
         r->cursor = r->start + cursor;
         r->channel = channel;
     }
-    /* the return the fork mixes into sample 1 */
+    /* the return (before EVOL) the fork mixes into sample 1 */
     for (unsigned side = 0; side < 2; ++side) {
         core.pending[1][side] = (int16_t)cols[COLUMNS + 12 + side];
         core.pending[0][side] = (int16_t)cols[COLUMNS + 14 + side];
@@ -182,6 +200,18 @@ int main(int argc, char **argv)
                    (core.effect[c].end - core.effect[c].start + 1) * 2);
             free(want[c]);
         }
+    }
+    /* after the last read, the output to the end of the columns */
+    while (from >= 0 && s + 1 < samples) {
+        step(&core, cols, samples, s, out);
+        for (unsigned side = 0; side < 2; ++side) {
+            compared++;
+            if (out[side] != cols[COLUMNS * s + 8 + side]) {
+                differ++;
+                if (first_diff < 0) first_diff = s;
+            }
+        }
+        ++s;
     }
     printf("effect memory: %ld of %ld reads differ; out: %ld of %ld samples differ (first sample %ld)\n",
            read_differ, reads, differ, compared, first_diff);

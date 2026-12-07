@@ -76,5 +76,12 @@ void em_spu2_reverb_step(EmSpu2Reverb *r, const int16_t input[2],
  * sample n + 1 (one sample later; make test-spu2-effect-output). */
 void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
                             int16_t output[2]);
+/* The same frame split at EVOL: the upsampled return before the return volume, and the
+ * return volume applied (a floored Q15 product, saturated). The core stage applies EVOL when it
+ * mixes the return, one sample after the frame that made it, so an EVOL write takes effect from
+ * the sample it lands in (docs/SPU2_OUTPUT.md "Register writes at their sample"). */
+void em_spu2_reverb_process_unscaled(EmSpu2Reverb *r, const int16_t input[2],
+                                     int16_t upsampled[2]);
+int16_t em_spu2_reverb_return(const EmSpu2Reverb *r, unsigned side, int16_t upsampled);
 
 #endif

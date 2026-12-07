@@ -188,8 +188,8 @@ static int16_t filter_down(const int16_t *history, unsigned position)
     return saturate(sum);
 }
 
-void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
-                            int16_t output[2])
+void em_spu2_reverb_process_unscaled(EmSpu2Reverb *r, const int16_t input[2],
+                                     int16_t upsampled[2])
 {
     const unsigned ch = r->channel;
     const unsigned pos = r->history_pos;
@@ -199,11 +199,23 @@ void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
     }
     const int16_t downsampled = filter_down(r->input_history[ch], pos);
     r->output_history[ch][pos] = step_channel(r, ch, downsampled);
-    for (unsigned side = 0; side < 2; ++side) {
-        const int16_t upsampled = filter_up(r->output_history[side], pos);
-        output[side] = saturate(multiply(upsampled, r->return_volume[side]));
-    }
+    for (unsigned side = 0; side < 2; ++side)
+        upsampled[side] = filter_up(r->output_history[side], pos);
     if (ch) advance(r);
     r->channel ^= 1;
     r->history_pos = (pos + 1) % EM_SPU2_REVERB_FIR_TAPS;
+}
+
+int16_t em_spu2_reverb_return(const EmSpu2Reverb *r, unsigned side, int16_t upsampled)
+{
+    return saturate(multiply(upsampled, r->return_volume[side & 1]));
+}
+
+void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
+                            int16_t output[2])
+{
+    int16_t upsampled[2];
+    em_spu2_reverb_process_unscaled(r, input, upsampled);
+    for (unsigned side = 0; side < 2; ++side)
+        output[side] = em_spu2_reverb_return(r, side, upsampled[side]);
 }

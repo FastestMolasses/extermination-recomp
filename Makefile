@@ -2906,7 +2906,8 @@ test-spu2-effect-output:
 	$(QUIET) python3 tools/test_spu2_effect_output_reference.py
 
 # The two-core stage over AREA18 gameplay against the original (docs/SPU2_OUTPUT.md "Step 4"):
-# both cores' effect memory at 127 reads and core 1's output on 100,900 samples, both sides.
+# AREA18 and AREA11: both cores' effect memory at every read, the output on every sample, EVOL
+# from its write's sample.
 .PHONY: test-spu2-core-gameplay
 test-spu2-core-gameplay:
 	$(QUIET) python3 tools/test_spu2_core_gameplay_reference.py
