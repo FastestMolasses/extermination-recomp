@@ -1934,6 +1934,15 @@ still required on main" list is the rest of the work.
    What wiring needs (producers as per-core dry / wet sums, VMIX words, EVOL / MVOL write
    timing, the startup and movie sound's routing, envelope / loop proofs) is listed in
    `SPU2_OUTPUT.md` "Step 4: the core stage".
+   **Lane SOUND-4 (2026-12-07): the stage equals the fork over AREA18 gameplay** (core 1's
+   effect sending): both cores' effect memory at all 127 reads and core 1's output on all
+   201,800 samples of a 2.15 s window, run on the fork's per-core dry / wet sums (`make
+   test-spu2-core-gameplay`). Three rules the title voice never reached: the all-pass passes on
+   the unsaturated difference, the upsampler's doubled centre tap saturates to 32767, and core 1
+   applies its DIFF source pair to the opposite channels from core 0 (the fork's decode: the game
+   writes the same words to both cores; the console's decode is unknown). Left: the port's own
+   producers' sums against those columns (the startup and movie routing), register writes at
+   their event-log sample (this window has none), then wiring.
 5. Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
    Original output") and `LAUNCHER_OPTIONS.md` with the evidence.
 

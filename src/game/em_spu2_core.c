@@ -22,7 +22,21 @@ int em_spu2_core_effect_mode(EmSpu2Core *core, const EmSpu2Effects *effects, uns
                              unsigned mode)
 {
     if (!core || c >= 2) return -1;
-    return em_spu2_effects_apply(effects, c, mode, &core->effect[c]);
+    if (em_spu2_effects_apply(effects, c, mode, &core->effect[c])) return -1;
+#ifndef EM_SPU2_MUTATE_CORE1_DIFF   /* test-only: core 1 decoded as core 0 */
+    /* Core 1 applies its two DIFF source registers (0x724, 0x728) to the opposite channels
+     * from core 0's (0x324, 0x328): the game's LIBSD writes the same words to both cores (a
+     * cold boot's event log), yet core 1's effect memory in gameplay matches only with the pair
+     * exchanged, and the fork reads them back exchanged (docs/SPU2_OUTPUT.md "Step 4").
+     * Measured on the fork; the console's own decode is not known. */
+    if (c == 1) {
+        EmSpu2ReverbParams *p = &core->effect[1].params;
+        const int32_t left = p->diff_read[0];
+        p->diff_read[0] = p->diff_read[1];
+        p->diff_read[1] = left;
+    }
+#endif
+    return 0;
 }
 
 void em_spu2_core_effect_volume(EmSpu2Core *core, unsigned c, uint16_t left, uint16_t right)

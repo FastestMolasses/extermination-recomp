@@ -1752,8 +1752,14 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   all 331,454 samples of 165,768 frames (3.45 s; `make test-spu2-effect-output`,
   `SPU2_OUTPUT.md` "Step 3: the output path"). The two-core stage that will
   carry it (`em_spu2_core`: MMIX routing, core 0 into core 1 through AVOL,
-  the effects, the masters) is the module that test runs. Comparison-only:
-  still not in the Original output (FINISH_LINE.md section 33 step 4).
+  the effects, the masters) is the module that test runs. Since lane SOUND-4
+  (2026-12-07) it also equals the fork over 2.15 s of AREA18 gameplay with core
+  1's effect sending: both cores' effect memory at all 127 reads and the output
+  on all 201,800 samples, run on the fork's per-core voice sums (`make
+  test-spu2-core-gameplay`, `SPU2_OUTPUT.md` "Step 4 on gameplay"); core 1's
+  DIFF source pair follows the fork's decode (exchanged relative to core 0;
+  the console's is unknown). Comparison-only: still not in the Original output
+  (FINISH_LINE.md section 33 step 4).
   **The non-loop end (in the Original output since 2026-12-07, lane SOUND-3):**
   a non-looping SFX voice ends (ENVX 0) when its source index reaches its
   length minus 16, from the fork's per-voice end events over AREA18's 0x7E6

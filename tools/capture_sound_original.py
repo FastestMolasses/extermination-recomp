@@ -90,7 +90,9 @@ def main(argv):
     ap.add_argument('--renderer', type=int, default=17, help='17 = Metal, the takes\' own')
     ap.add_argument('--spu', action='store_true',
                     help='with --iop-ticks: the driver\'s status block (+0x44B0, 0x200: ENVX & 0x7FFF and the cursor '
-                         'per voice) in iop_tick.tbl, the SPU2 local memory at the first row (spu2_ram_R0.bin) and '
+                         'per voice) in iop_tick.tbl, the SPU2 local memory and registers at the first row (spu2_ram_R0.bin, '
+                         'spu2_regs_R0.bin: the fork\'s record of every register as last written; a state saved '
+                         'before pcsx2-agent 0.12 seeds it from register reads) and '
                          'the fork\'s audio tap over the rows (tap.wav, tap.wav.marks): the voice end timing of '
                          'SOUND_SECOND_HALF.md 5 item 8 (SPU2_OUTPUT.md "Voice path")')
     ap.add_argument('--iop-ticks', action='store_true',
@@ -100,6 +102,9 @@ def main(argv):
                          'env_zero, end, vsync and register writes on the tap\'s sample axis), tap.wav.events')
     ap.add_argument('--stages', action='store_true',
                     help='with --spu: the fork\'s per-core SPU2 stage taps (pcsx2-agent 0.12), tap.wav.stages')
+    ap.add_argument('--fx', action='store_true',
+                    help='with --spu: both cores\' effect work areas at every loop top (fx.tbl, the spans of '
+                         'capture_spu2_voice.py), the per-stage oracle of the reverb memory')
     a = ap.parse_args(argv)
     import pcsx2_session as session
     import record_guided_run as rgr
@@ -157,8 +162,14 @@ def main(argv):
             c.call('table_add', name='vsync', path='vsync.tbl', trigger='vsync',
                    spans=spans((('vblank', 0x810E90, 4),)))
             names.append('vsync')
+        if a.spu and a.fx:
+            c.call('table_add', name='fx', path='fx.tbl', trigger='tick',
+                   spans=[dict(name='fx0', src='spu2', addr=hex(0x0FC810 * 2), len=(0x100000 - 0x0FC810) * 2),
+                          dict(name='fx1', src='spu2', addr=hex(0x0CC810 * 2), len=(0x0D0000 - 0x0CC810) * 2)])
+            names.append('fx')
         if a.spu:
             (out / 'spu2_ram_R0.bin').write_bytes(c.read(0, 0x200000, space='spu2'))
+            (out / 'spu2_regs_R0.bin').write_bytes(c.read(0x1F900000, 0x800, space='iop'))
             extra = {}
             if a.events:
                 extra['events'] = ['write', 'key_on', 'key_off', 'endx', 'env_zero', 'end', 'vsync']

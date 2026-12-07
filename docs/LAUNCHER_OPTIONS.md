@@ -33,6 +33,7 @@ this file in the same commit.
 | Option | Choices | Notes | Status |
 |---|---|---|---|
 | **A streak or particle exactly on the camera plane (VU1 ERCPR / ERLENG of zero)** (opened 2026-11-02; the user asked to come back to it later) | (a) keep the port's current choice: drop that one primitive, draw the rest; (b) use the emulator's IEEE values (0x7F800000 and on), not measured on hardware; (c) measure a real PS2 first; (d) another rule | Built today as (a), the orchestrator's choice under the user's "fix everything", not the original's behaviour: AREA19_PORT.md "Open items" 1, `em_vu1_page_programs.h` (emvup_efu_zero). Hit in AREA19's streak rooms (a19b_01, a19c_01, a19d_15) and AREA06. Grid, floor and ripple keep the fail-stop. | OPEN (user to revisit) |
+| **Core 1's reverb DIFF source pair** (opened 2026-12-07, lane SOUND-4) | (a) follow the fork: core 1 applies its two DIFF source registers (0x724, 0x728) to the opposite channels from core 0; (b) the words as the game writes them (the same as core 0's); (c) measure a real PS2 first | Built as (a) in the comparison-only core stage (`em_spu2_core_effect_mode`), the only choice that equals the fork's core 1 effect memory over AREA18 gameplay (`make test-spu2-core-gameplay`; (b) differs at 123 of 127 reads). A cold boot's event log shows the game writing the same words to both cores, so (a) is the emulator's decode, not the game's data; the console's is unknown. Changes the reverb's left / right cross-feed on core 1 (gameplay sound effects) only; not in the Original output yet (FINISH_LINE.md section 33 step 4). | OPEN (user to review) |
 | **The AREA01 seek spread under the PS2 disc-drive timing switch** (opened 2026-10-19) | (a) a comparison-only drive replay; (b) compare AREA01 by events; (c) another rule | Decided 2026-10-19 by the user, "Comparison-only replay" (a): built as the developer switch `EM_PS2_DRIVE_REPLAY` ("Not launcher options" below; IOP_STREAM.md "Drive replay"). The Original profile and default play are unchanged. | DECIDED, BUILT |
 
 ---
@@ -379,6 +380,8 @@ Last updated: 2026-12-07 (lane macos-complete-2: "Rebuild Game Data…" and its 
 ## Change history
 
 Newest first; each entry is the former "Last updated" text, unchanged.
+
+- 2026-12-07 (lane SOUND-4: one decision opened, "Core 1's reverb DIFF source pair", in "Decisions for the user to review"; built as the fork's decode in the comparison-only core stage; nothing in the Original output changed).
 
 - 2026-11-20 (port lane ENDING: the PS2 disc-drive timing switch measures the ending's module 0x37 (g80's busy fields, the handoff to the pictures 28 frames as the original's); no option found or decided).
 - 2026-11-19 (port lane PORT-SFX-PHASE: the comparison-only developer switch `EM_IOP_TICK_ALIGN` recorded in "Not launcher options", and `EM_IOP_TICK_PHASE` now moves the SFX side's ticks too (one IOP driver timer); no option found or decided).
