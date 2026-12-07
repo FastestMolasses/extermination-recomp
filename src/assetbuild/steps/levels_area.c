@@ -6,7 +6,8 @@
  * codes, the static bank (and AREA06's dynamic list) as EMSC windows, the cell directory, the
  * grid section's collision EMCL, cells.json and level.json. The disc-only path: the capture checks
  * (load map vs RAM, kicks, GS freezes, cell hulls, collision RAM, background vs GS freeze, the
- * ctx room block, drums) need recorded captures and are skipped, as the Python skips them. */
+ * ctx room block, drums) need recorded captures and are skipped, as the Python skips them.
+ * ab_lv_export_target is also the level writer of the area "assets" steps (steps/assets_areas.c). */
 #include "../ab.h"
 #include "../ab_area.h"
 #include "../ab_levels.h"
@@ -376,9 +377,6 @@ static int bg_stop(ee_cpu *e, void *ud) { (void)e; (void)ud; return 1; }
 static int bg_flare_point(ee_cpu *e, void *ud) { (void)ud; e->r[2] = ~0ull; return 0; }   /* returns -1 */
 static int bg_flare_sprite(ee_cpu *e, void *ud) { (void)e; (void)ud; return 0; }          /* appends nothing */
 
-/* export_disc_state.area_background: one world frame's render channel 3 over the load image, by the
-   original code alone (001D0F20, 001C1DC0, [001D2830(0x24, 1)], 001D1AE0, 001C1D00 in state 1 up to
-   001E0CF0's end or its next builder 001E1AD0; the flare point / sprite held) */
 uint8_t *ab_lv_background_frame(ab_ctx *c, const uint8_t *ram, int ending)
 {
     uint8_t *mem = ab_alloc(c, EE_RAM);
@@ -409,15 +407,20 @@ uint8_t *ab_lv_background_frame(ab_ctx *c, const uint8_t *ram, int ending)
     return mem;
 }
 
+int ab_lv_background_armed(const uint8_t *frame)
+{
+    uint32_t ctx = ab_rd_u32(frame + 0x275670) & 0x1FFFFFF;
+    return (ab_rd_u32(frame + ctx + 0x174) & 3) == 3;
+}
+
 /* the background of one disc load: NULL (JSON null) when 001C1F50 does not arm flags 0x20/0x21;
    else background.embg under `out` and the report's background_asset. `scratch` names the Python's
    scratch folder under the port's build/ (its summary line prints the scratch asset's path) */
-ab_json *ab_lv_background(ab_ctx *c, const ab_level *lv, const char *out, const char *scratch, int ending,
+static ab_json *background(ab_ctx *c, const ab_level *lv, const char *out, const char *scratch, int ending,
                           int *armed)
 {
     uint8_t *frame = ab_lv_background_frame(c, lv->ram, ending);
-    uint32_t ctx = ab_rd_u32(frame + 0x275670) & 0x1FFFFFF;
-    *armed = (ab_rd_u32(frame + ctx + 0x174) & 3) == 3;
+    *armed = ab_lv_background_armed(frame);
     if (!*armed)
         return ab_j_null(c);
     ab_buf b;
@@ -427,15 +430,15 @@ ab_json *ab_lv_background(ab_ctx *c, const ab_level *lv, const char *out, const 
     const char *cap = ab_area_capture_name(c, lv);
     ab_json *log = ab_j_arr(c);
     for (size_t i = 0; i < in.nsections / 2; i++)
-        ab_j_push(log, ab_j_str(c, ab_fmt(c, "background: DMA'd section %#x+%#x", in.sections[2 * i],
+        ab_j_push(log, ab_j_str(c, ab_fmt(c, "background: DMA'd section 0x%x+0x%x", in.sections[2 * i],
                                           in.sections[2 * i + 1])));
     for (size_t i = 0; i < in.ntransfers / 6; i++) {
         const uint32_t *t = in.transfers + 6 * i;
-        ab_j_push(log, ab_j_str(c, ab_fmt(c, "background: transfer DBP %#x DBW %u (%u,%u) %ux%u", t[0], t[1], t[2],
+        ab_j_push(log, ab_j_str(c, ab_fmt(c, "background: transfer DBP 0x%x DBW %u (%u,%u) %ux%u", t[0], t[1], t[2],
                                           t[3], t[4], t[5])));
     }
-    ab_j_push(log, ab_j_str(c, ab_fmt(c, "background: %s: TEX0 0x%016llx %ux%u, CLAMP_1 %#llx, TEX1_1 %#llx, TEST_1 "
-                                         "%#llx, ZBUF_1 %#llx, RGBAQ 0x%08x, PRIM %#x",
+    ab_j_push(log, ab_j_str(c, ab_fmt(c, "background: %s: TEX0 0x%016llx %ux%u, CLAMP_1 0x%llx, TEX1_1 0x%llx, TEST_1 "
+                                         "0x%llx, ZBUF_1 0x%llx, RGBAQ 0x%08x, PRIM 0x%x",
                                       ab_area_abs(c, ab_fmt(c, AB_MEM "%s/background/%s/background.embg", scratch, cap)),
                                       (unsigned long long)in.tex0, in.w, in.h, (unsigned long long)in.clamp,
                                       (unsigned long long)in.tex1, (unsigned long long)in.test,
@@ -468,25 +471,15 @@ static void background_line(ab_ctx *c, const char *out)
 
 /* ---- export_area13_level.export_target (disc path) ---- */
 
-typedef struct {
-    const char *profile;    /* the level profile (tools/disc_cursors.json) */
-    const char *name;       /* "area13": the target, its EMCL and cells file names */
-    int sub;
-    const char *out;        /* the target's folder relative to the output root */
-    const char *scratch;    /* C.SCRATCH relative to the port's build/ */
-    const char *previous;   /* PREVIOUS[target].name */
-    int dynamic;            /* export_area15_level.export_dynamic: the nested list relocates id 0x45 */
-} target_spec;
-
 static const uint32_t STALE_IDS[5][2] = {{0x41, D_0028A594}, {0x42, D_0028A598}, {0x43, D_0028A59C},
                                          {0x44, D_0028A5A0}, {0x46, D_0028A5A8}};
 
-void ab_lv_export_target(ab_ctx *c, const target_spec *T)
+const ab_level *ab_lv_export_target(ab_ctx *c, const ab_lv_target *T)
 {
-    ab_area_lvl L;
+    ab_area_lvl *Z = ab_alloc(c, sizeof *Z);   /* the level outlives the call (the tables read it) */
     const char *level = ab_fmt(c, "%s/level", T->out);
-    ab_area_level_zones(c, &L, T->profile, T->sub, level, T->dynamic);
-    const ab_level *lv = &L.lv;
+    ab_area_level_zones(c, Z, T->profile, T->sub, level, T->dynamic);
+    const ab_level *lv = &Z->lv;
     ab_json *info = ab_lv_load_info_json(c, lv);
     uint32_t where[256];
     int has[256];
@@ -494,8 +487,8 @@ void ab_lv_export_target(ab_ctx *c, const target_spec *T)
     if (T->dynamic) {
         if (!has[0x45])
             ab_fail(c, "the descriptor relocates no id 0x45");
-        if (L.dyn_base != where[0x45])
-            ab_fail(c, "D_0028A5A4 = 0x%x is not the relocated id 0x45 0x%x", L.dyn_base, where[0x45]);
+        if (Z->dyn_base != where[0x45])
+            ab_fail(c, "D_0028A5A4 = 0x%x is not the relocated id 0x45 0x%x", Z->dyn_base, where[0x45]);
     } else if (has[0x45])
         ab_fail(c, "the descriptor relocates id 0x45; the stale-pointer model does not apply");
     for (int k = 0; k < 5; k++)
@@ -504,12 +497,12 @@ void ab_lv_export_target(ab_ctx *c, const target_spec *T)
             ab_fail(c, "D_%08X is not the relocated id %#x", STALE_IDS[k][1], STALE_IDS[k][0]);
     ab_view dyn = {0};
     if (T->dynamic) {
-        dyn = ab_level_read(c, lv, L.dyn_base, 0x10 + (size_t)DYN_ENTRY * L.ndyn);
-        ab_emsc_write(c, ab_fmt(c, "%s/dynamic_objects.emsc", level), L.dyn_base, dyn);
+        dyn = ab_level_read(c, lv, Z->dyn_base, 0x10 + (size_t)DYN_ENTRY * Z->ndyn);
+        ab_emsc_write(c, ab_fmt(c, "%s/dynamic_objects.emsc", level), Z->dyn_base, dyn);
     }
 
     int armed;
-    ab_json *bg = ab_lv_background(c, lv, T->out, T->scratch, 0, &armed);
+    ab_json *bg = background(c, lv, T->out, T->scratch, 0, &armed);
 
     ab_cells cells;
     ab_view cb = ab_lv_cells(c, lv, 1, &cells);
@@ -535,9 +528,9 @@ void ab_lv_export_target(ab_ctx *c, const target_spec *T)
     ab_j_set(rep, "relocations", rel);
     ab_json *st = ab_j_obj(c);
     if (T->dynamic) {
-        ab_j_set(st, "address", hexs(c, L.dyn_base));
+        ab_j_set(st, "address", hexs(c, Z->dyn_base));
         ab_j_set(st, "relocated_id", ab_j_str(c, "0x45"));
-        ab_j_set(st, "entries", ab_j_int(c, L.ndyn));
+        ab_j_set(st, "entries", ab_j_int(c, Z->ndyn));
         ab_j_set(st, "sha256", ab_j_str(c, ab_sha256_hex(c, dyn.p, dyn.n)));
         ab_j_set(st, "previous_capture", ab_j_str(c, T->previous));
         ab_j_set(st, "previous_value", ab_j_null(c));
@@ -553,18 +546,19 @@ void ab_lv_export_target(ab_ctx *c, const target_spec *T)
                                          "value; no capture draws a kernel-0x00237450 kick"));
         ab_j_set(rep, "stale_d_0028a5a4", st);
     }
-    ab_j_set(rep, "static_bank", ab_area_static_bank_json(c, &L));
+    ab_j_set(rep, "static_bank", ab_area_static_bank_json(c, Z));
     ab_j_set(rep, "kicks", ab_j_arr(c));
     ab_j_set(rep, "distinct_level_refs", ab_j_null(c));
-    ab_j_set(rep, "level_state", ab_area_level_state_json(c, L.prim));
-    ab_j_set(rep, "textures", L.textures);
-    ab_j_set(rep, "zones", L.zones);
+    ab_j_set(rep, "level_state", ab_area_level_state_json(c, Z->prim));
+    ab_j_set(rep, "textures", Z->textures);
+    ab_j_set(rep, "zones", Z->zones);
     ab_j_set(rep, "background", ab_j_arr(c));
     ab_j_set(rep, "background_asset", bg);
     ab_j_set(rep, "ctx_room_block", ab_j_arr(c));
     ab_j_set(rep, "ram_source",
              ab_j_str(c, ab_fmt(c, "disc (%s): the RAM checks were skipped", ab_area_capture_name(c, lv))));
     ab_area_write_json(c, ab_fmt(c, "%s/level.json", level), rep);
+    return lv;
 }
 
 /* the DiscCapture's name of a profile's area/sub (only the pinned cursor is needed) */
@@ -601,8 +595,8 @@ static void disc_sub_proof(ab_ctx *c, const char *rel, const char *profile, int 
 
 void step_area13_level(ab_ctx *c)
 {
-    static const target_spec A13 = {"13", "area13", 0, "area13/sub0", "area13/assets/area13", "a04b_03_reader", 0};
-    static const target_spec A19 = {"19", "area19", 0, "area13/area19/sub0", "area13/assets/area19", "a13_04_hatch",
+    static const ab_lv_target A13 = {"13", "area13", 0, "area13/sub0", "area13/assets/area13", "a04b_03_reader", 0};
+    static const ab_lv_target A19 = {"19", "area19", 0, "area13/area19/sub0", "area13/assets/area19", "a13_04_hatch",
                                     0};
     ab_lv_export_target(c, &A13);
     disc_sub_proof(c, "area13/area19/loaded_sub_proof.json", "19", 19, 0);
@@ -611,7 +605,7 @@ void step_area13_level(ab_ctx *c)
 
 void step_area19_level(ab_ctx *c)
 {
-    static const target_spec A19 = {"19", "area19", 0, "area19/sub0", "area19/assets/area19", "a13_04_hatch", 0};
+    static const ab_lv_target A19 = {"19", "area19", 0, "area19/sub0", "area19/assets/area19", "a13_04_hatch", 0};
     disc_sub_proof(c, "area19/loaded_sub_proof.json", "19", 19, 0);
     ab_lv_export_target(c, &A19);
 }
@@ -625,7 +619,7 @@ void ab_level_tree(ab_ctx *c, const char *tree)
 {
     if (!strcmp(tree, "area03x")) {
         /* export_area03x_level: 03_1 and 04_1 through export_dynamic, 03_2 through export_target */
-        static const target_spec K[3] = {
+        static const ab_lv_target K[3] = {
             {"03x", "area03", 1, TREE("area03x") "/03_1/sub1", "area03x/assets/scratch/03_1/area03", "no-previous-capture", 1},
             {"03x", "area03", 2, TREE("area03x") "/03_2/sub2", "area03x/assets/scratch/03_2/area03", "a03b_04_back", 0},
             {"04x", "area04", 1, TREE("area03x") "/04_1/sub1", "area03x/assets/scratch/04_1/area04", "no-previous-capture", 1},
@@ -633,12 +627,12 @@ void ab_level_tree(ab_ctx *c, const char *tree)
         for (int k = 0; k < 3; k++)
             ab_lv_export_target(c, &K[k]);
     } else if (!strcmp(tree, "area13x")) {
-        static const target_spec T = {"13x", "area13", 0, TREE("area13x") "/sub0", "area13x/assets/scratch/area13",
+        static const ab_lv_target T = {"13x", "area13", 0, TREE("area13x") "/sub0", "area13x/assets/scratch/area13",
                                       "a19_02_duct_back", 0};
         ab_lv_export_target(c, &T);
     } else if (!strcmp(tree, "area15")) {
         /* export_area15_level: sub 0 through export_dynamic, sub 1 through export_target */
-        static const target_spec T[2] = {
+        static const ab_lv_target T[2] = {
             {"15", "area15", 0, TREE("area15") "/part0/sub0", "area15/assets/scratch/area15", "a19d_19_flights", 1},
             {"15", "area15", 1, TREE("area15") "/part1/sub1", "area15/assets/scratch/area15", "a15_00_door14", 0},
         };
@@ -647,12 +641,12 @@ void ab_level_tree(ab_ctx *c, const char *tree)
         static const int subs[2] = {0, 1};
         disc_sub_proof_subs(c, TREE("area15") "/loaded_sub_proof.json", "15", 15, subs, 2);
     } else if (!strcmp(tree, "area19x")) {
-        static const target_spec T = {"19x", "area19", 0, TREE("area19x") "/sub0", "area19x/assets/scratch/area19",
+        static const ab_lv_target T = {"19x", "area19", 0, TREE("area19x") "/sub0", "area19x/assets/scratch/area19",
                                       "a13d_07_hatch63", 0};
         disc_sub_proof(c, TREE("area19x") "/loaded_sub_proof.json", "19x", 19, 0);
         ab_lv_export_target(c, &T);
     } else if (!strcmp(tree, "area19s1")) {
-        static const target_spec T = {"19s1", "area19", 1, TREE("area19s1") "/sub1", "area19s1/assets/scratch/area19",
+        static const ab_lv_target T = {"19s1", "area19", 1, TREE("area19s1") "/sub1", "area19s1/assets/scratch/area19",
                                       "a19c_05_door27", 0};
         disc_sub_proof(c, TREE("area19s1") "/loaded_sub_proof.json", "19s1", 19, 1);
         ab_lv_export_target(c, &T);

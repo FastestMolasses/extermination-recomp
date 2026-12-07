@@ -289,16 +289,21 @@ int ab_bank_objects(ab_ctx *c, const ab_level *lv, uint32_t bank, ab_bank_obj **
     return (int)count;
 }
 
+void ab_emsc(ab_ctx *c, ab_buf *b, uint32_t base, ab_view data)
+{
+    ab_buf_init(b, c);
+    ab_put(b, "EMSC", 4);
+    ab_put_u32(b, 1);
+    ab_put_u32(b, base);
+    ab_put_u32(b, base);
+    ab_put_u32(b, (uint32_t)data.n);
+    ab_put(b, data.p, data.n);
+}
+
 void ab_emsc_write(ab_ctx *c, const char *rel, uint32_t base, ab_view data)
 {
     ab_buf b;
-    ab_buf_init(&b, c);
-    ab_put(&b, "EMSC", 4);
-    ab_put_u32(&b, 1);
-    ab_put_u32(&b, base);
-    ab_put_u32(&b, base);
-    ab_put_u32(&b, (uint32_t)data.n);
-    ab_put(&b, data.p, data.n);
+    ab_emsc(c, &b, base, data);
     ab_write_buf(c, rel, &b);
 }
 

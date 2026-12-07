@@ -593,30 +593,8 @@ static void object_tex0(ab_ctx *c, ab_texset *s, int *static_label)
     /* static_tex0: export_static_world.bank_extent's entries 1..n-1 */
     int sl = ab_texset_label(s, "static bank");
     *static_label = sl;
-    uint32_t n = vu32(c, cat, STATIC_BANK);
-    if (!(n > 1 && n < 0x10000))
-        ab_fail(c, "bank entry count %#x: not a bank", n);
-    size_t *eoff = ab_alloc(c, sizeof(size_t) * n), send = 0;
-    for (uint32_t i = 0; i < n; i++) {
-        uint32_t off = vu32(c, cat, STATIC_BANK + 4 + 4 * (size_t)i) >> 2 << 2;
-        if ((off & 0x80000000u) || STATIC_BANK + (size_t)off + 0x40 > cat.n)
-            ab_fail(c, "bank entry %u: offset %#x outside the files", i, off);
-        size_t o = STATIC_BANK + off, end;
-        if (i == 0) {
-            end = off + 0x20 + (size_t)vu32(c, cat, o) * vu32(c, cat, o + 4) * 16;
-        } else {
-            uint32_t cnt = vu32(c, cat, o);
-            if ((cnt & 0x80000000u) || cnt > 0x10000)
-                ab_fail(c, "bank entry %u: block count %#x", i, cnt);
-            end = off + 0x40 + (size_t)cnt * STATIC_BLOCK_BYTES;
-        }
-        eoff[i] = off;
-        if (end > send)
-            send = end;
-    }
-    send = (send + 15) & ~(size_t)15;
-    if (STATIC_BANK + send > cat.n)
-        ab_fail(c, "bank span %#zx runs past the files", send);
+    uint32_t n, *eoff;
+    size_t send = ab_static_bank_extent(c, cat, STATIC_BANK, &n, &eoff);
     ab_view sbank = ab_sub(c, cat, STATIC_BANK, send);
     for (uint32_t i = 1; i < n; i++) {
         uint32_t cnt = vu32(c, sbank, eoff[i]);

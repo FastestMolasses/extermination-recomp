@@ -8,8 +8,9 @@
  * single-sub steps stay in the Python's scratch tree under build/, which the native build does
  * not write. */
 #include "../ab.h"
-#include "../ab_assets_level.h"
+#include "../ab_area.h"
 #include "../ab_assets_tables.h"
+#include "../ab_levels.h"
 #include "assets_targets.h"
 
 #define BOOT_DOORS 0x1BC350, 0x1BB860
@@ -18,7 +19,7 @@ typedef struct {
     ab_a13_target t;
     const char *profile;
     const char *previous;          /* LV.PREVIOUS[target]'s folder name */
-    const char *scratch;           /* A13.SCRATCH (C.SCRATCH = it / the target's name) */
+    const char *scratch;           /* A13.SCRATCH under the port's build/ (C.SCRATCH = it / the target's name) */
     const uint32_t *entries;
     int nentries;
     const uint32_t *doors;
@@ -37,12 +38,11 @@ static ab_json *export_sub(ab_ctx *c, const one_sub *o, const char *dir, const c
     int nested;
     ab_view d = ab_a13_descriptor(c, o->t.area, &nested);
     int dyn = ab_a13_block_has_id(c, ab_a13_block(c, d, nested, o->t.sub), 0x45);
-    ab_a13_level_spec L = {o->t.name, o->profile, o->t.sub, dir, dyn, o->previous,
-                             ab_fmt(c, "%s/%s", o->scratch, o->t.name)};
-    const ab_level *lv = ab_a13_level(c, &L);
-    ab_a13_tables_spec T = {o->t, dir, side, ab_fmt(c, "disc_area%02d_sub%d_0x%x", lv->area, lv->sub, lv->cursor),
-                            o->entries, o->nentries, o->doors, o->ndoors, o->door_row, o->no_area_bank, o->global_only,
-                            o->writers, o->nwriters, NULL, NULL};
+    ab_lv_target L = {o->profile, o->t.name, o->t.sub, dir, ab_fmt(c, "%s/%s", o->scratch, o->t.name), o->previous,
+                      dyn};
+    const ab_level *lv = ab_lv_export_target(c, &L);
+    ab_a13_tables_spec T = {o->t, dir, side, o->entries, o->nentries, o->doors, o->ndoors, o->door_row,
+                            o->no_area_bank, o->global_only, o->writers, o->nwriters, 0, NULL, 0, 0, 0};
     ab_json *rep = ab_a13_tables(c, &T, lv);
     ab_sfx_a13_target(c, o->t.name, o->t.area, o->t.sub, ab_fmt(c, "%s/sfx", dir));
     return rep;
@@ -52,7 +52,7 @@ static ab_json *export_sub(ab_ctx *c, const one_sub *o, const char *dir, const c
 static void single(ab_ctx *c, const one_sub *o)
 {
     const char *dir = ab_fmt(c, "%s/sub%d", o->t.name, o->t.sub);
-    ab_a13_write_json(c, ab_fmt(c, "%s/tables.json", dir), export_sub(c, o, dir, NULL));
+    ab_area_write_json(c, ab_fmt(c, "%s/tables.json", dir), export_sub(c, o, dir, NULL));
     ab_a13_record(c, dir, ab_fmt(c, "sub%d.json", o->t.sub), NULL, 0);
 }
 
@@ -66,7 +66,7 @@ void step_area00s2_assets(ab_ctx *c)
     /* export_area00_common.OVERLAY_SHA256 */
     static const one_sub O = {{"area00", 0, 2, 0x9F80, 1,
                                "86fb5d594ca8963d13404933cfd7bd2fbe2268b2468a83aa399fd2c1558b8784", 1},  /* overlay sha256 */
-                              "00s2", "a02c_01_door22", "build/area00s2/assets/scratch",
+                              "00s2", "a02c_01_door22", "area00s2/assets/scratch",
                               E, 15, D, 4, 0x24DF80, 0, 0, NULL, 0};
     single(c, &O);
 }
@@ -81,7 +81,7 @@ void step_area01s1_assets(ab_ctx *c)
     /* export_area01_common's AREA01.BIN */
     static const one_sub O = {{"area01", 1, 1, 0x9800, 2,
                                "91269b993bba3a98c6608bc9013a2e2a177d92c2202869489f0de6fd1776f63a", 1},  /* overlay sha256 */
-                              "01s1", "g57_area19_area04", "build/area01s1/assets/scratch",
+                              "01s1", "g57_area19_area04", "area01s1/assets/scratch",
                               E, 14, D, 2, 0x24DFA0, 0, 0, NULL, 0};
     single(c, &O);
 }
@@ -95,7 +95,7 @@ void step_area02s2_assets(ab_ctx *c)
     static const uint32_t D[] = {BOOT_DOORS};
     static const one_sub O = {{"area02", 2, 2, 0x5D80, 3,
                                "10740d88df2a328c7e966a94525e9ddc1dbbb35f4d6b08aa46e629dbf6587f93", 1},  /* overlay sha256 */
-                              "02s2", "a04e_00_hall", "build/area02s2/assets/scratch",
+                              "02s2", "a04e_00_hall", "area02s2/assets/scratch",
                               E, 12, D, 2, 0x24DFC0, 1, 0, NULL, 0};
     single(c, &O);
 }
@@ -107,7 +107,7 @@ void step_area06s1_assets(ab_ctx *c)
     static const uint32_t D[] = {BOOT_DOORS};
     static const one_sub O = {{"area06", 6, 1, 0x5A00, 6,
                                "eb5bd82c38ad27084dd67bd8ed5b9f42830b6f13d57c1d1fe04f73097dadc997", 1},  /* overlay sha256 */
-                              "06s1", "g58_area04_area01", "build/area06s1/assets/scratch",
+                              "06s1", "g58_area04_area01", "area06s1/assets/scratch",
                               E, 4, D, 2, 0x24E028, 0, 0, NULL, 0};
     single(c, &O);
 }
@@ -120,9 +120,9 @@ void step_area03_assets(ab_ctx *c)
     static const uint32_t D[] = {BOOT_DOORS, 0x1BD9F0, 0x1BD560};
     static const one_sub O = {{"area03", 3, 0, 0x5C00, 4,
                                "ea5cba26e5ea53bd0809177fb04d0ea549fa02c2bb01d86108a1ab1ce02ca361", 1},  /* overlay sha256 */
-                              "03", "a19e_06_panel24", "build/levels/area03-assets",
+                              "03", "a19e_06_panel24", "levels/area03-assets",
                               E, 5, D, 4, 0x24DFD0, 0, 0, NULL, 0};
-    ab_a13_write_json(c, "levels/03/tables.json", export_sub(c, &O, "levels/03/sub0", "levels/03"));
+    ab_area_write_json(c, "levels/03/tables.json", export_sub(c, &O, "levels/03/sub0", "levels/03"));
 }
 
 /* the multi-sub place(target): the first sub's side files into <target>/, each sub's files and
@@ -140,7 +140,7 @@ static void multi(ab_ctx *c, const one_sub *o, const int *subs, int nsubs, const
         s.previous = previous[k];
         const char *dir = ab_fmt(c, "%s/sub%d", o->t.name, subs[k]);
         ab_json *rep = export_sub(c, &s, dir, k ? NULL : o->t.name);
-        ab_a13_write_json(c, ab_fmt(c, "%s/tables.json", dir), rep);
+        ab_area_write_json(c, ab_fmt(c, "%s/tables.json", dir), rep);
     }
     ab_a13_record(c, o->t.name, ab_fmt(c, "%s.json", o->t.name), earlier, nearlier);
 }
@@ -158,10 +158,10 @@ void step_area08_assets(ab_ctx *c)
     static const char *const P07[] = {"a04c_01_door73", "a07b_00_switch", "a07b_02_duct"};
     static const one_sub A08 = {{"area08", 8, 0, 0x4A00, 8,
                                  "f50d8d7cc590a448a0ed4a8c0f6ae99d096897534eb4d72dfc7569c7c498d3c6", 1},  /* overlay sha256 */
-                                "08", NULL, "build/area08/assets/scratch", E08, 7, D08, 5, 0x24E070, 0, 0, NULL, 0};
+                                "08", NULL, "area08/assets/scratch", E08, 7, D08, 5, 0x24E070, 0, 0, NULL, 0};
     static const one_sub A07 = {{"area07", 7, 0, 0x4B80, 7,
                                  "3233b7bf53df85452cbd00959b09725734a22afccccd9ef670d62f72f716f96e", 1},  /* overlay sha256 */
-                                "07", NULL, "build/area08/assets/scratch", E07, 4, D07, 4, 0x24E040, 0, 0, NULL, 0};
+                                "07", NULL, "area08/assets/scratch", E07, 4, D07, 4, 0x24E040, 0, 0, NULL, 0};
     multi(c, &A08, SUBS, 3, P08, NULL, 0);
     multi(c, &A07, SUBS, 3, P07, NULL, 0);
 }
@@ -186,7 +186,7 @@ void step_second_half_all(ab_ctx *c)
         const ab_sh_target *t = &AB_SH_TARGETS[k];
         if (strcmp(PREV[k].name, t->t.name))
             ab_fail(c, "second_half_all: the target table is out of order");
-        one_sub o = {t->t, ab_fmt(c, "%.2s", t->t.name + 4), NULL, "build/second_half/assets/scratch",
+        one_sub o = {t->t, ab_fmt(c, "%.2s", t->t.name + 4), NULL, "second_half/assets/scratch",
                      t->entries, t->nentries, t->doors, t->ndoors, t->door_row,
                      !strcmp(t->t.name, "area18"), !strcmp(t->t.name, "area18"),
                      !strcmp(t->t.name, "area21") ? W21 : NULL, !strcmp(t->t.name, "area21") ? 8 : 0};
@@ -202,8 +202,8 @@ void step_area21_ending_background(ab_ctx *c)
 {
     ab_level lv;
     ab_level_open(c, &lv, "21", 0);
-    uint8_t *ram = ab_a13_background_ram(c, &lv, 1);
-    if (!ab_a13_background_armed(ram))
+    uint8_t *ram = ab_lv_background_frame(c, lv.ram, 1);
+    if (!ab_lv_background_armed(ram))
         ab_fail(c, "g79_area21_phase3: the background is not armed");
     ab_buf b;
     ab_bg_info info;

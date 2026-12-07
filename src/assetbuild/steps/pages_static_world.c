@@ -17,41 +17,12 @@
 #define SW_CONCAT_OFFSET 0x304000u      /* f12_id44.bin + 0x123000 */
 #define SW_DATA_BLOCK 0x00253560u
 #define SW_DATA_SIZE 0x90u
-#define SW_BLOCK_BYTES 0x820u
-
-/* export_static_world.bank_extent: the span (rounded up to 16) of the bank at base */
-static size_t sw_bank_extent(ab_ctx *c, ab_view cat, size_t base)
-{
-    uint32_t n = ab_u32(c, cat, base);
-    if (!(n > 1 && n < 0x10000))
-        ab_fail(c, "bank entry count %#x: not a bank", n);
-    size_t span = 0;
-    for (uint32_t i = 0; i < n; i++) {
-        uint32_t off = ab_u32(c, cat, base + 4 + 4 * (size_t)i) >> 2 << 2;   /* 001C6120 */
-        if ((off & 0x80000000u) || base + (size_t)off + 0x40 > cat.n)
-            ab_fail(c, "bank entry %u: offset %#x outside the files", i, off);
-        size_t o = base + off, end;
-        if (i == 0) {
-            end = (size_t)off + 0x20 + (size_t)ab_u32(c, cat, o) * ab_u32(c, cat, o + 4) * 16;
-        } else {
-            uint32_t count = ab_u32(c, cat, o);
-            if ((count & 0x80000000u) || count > 0x10000)
-                ab_fail(c, "bank entry %u: block count %#x", i, count);
-            end = (size_t)off + 0x40 + (size_t)count * SW_BLOCK_BYTES;
-        }
-        if (end > span)
-            span = end;
-    }
-    span = (span + 15) & ~(size_t)15;
-    if (base + span > cat.n)
-        ab_fail(c, "bank span %#zx runs past the files", span);
-    return span;
-}
 
 void step_static_world(ab_ctx *c)
 {
     ab_view cat = ab_chunk15(c);
-    size_t span = sw_bank_extent(c, cat, SW_CONCAT_OFFSET);
+    uint32_t n;
+    size_t span = ab_static_bank_extent(c, cat, SW_CONCAT_OFFSET, &n, NULL);
     ab_view bank = ab_sub(c, cat, SW_CONCAT_OFFSET, span);
     /* elf_block: inside the loadable section (file 0x300 .. 0x175E00) */
     if (SW_DATA_BLOCK - 0x100000u + 0x300u + SW_DATA_SIZE > 0x175E00u)

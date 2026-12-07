@@ -26,5 +26,9 @@ void ab_page_tex0(ab_ctx *c, ab_texset *s, ab_view ov);
 /* the chunk15 files f00..fNN concatenated (export_props' "chunk15 concat view": the AREA11 model
    table at +0x123000, the static-object bank at +0x304000) */
 ab_view ab_chunk15(ab_ctx *c);
+/* export_static_world.bank_extent: the span (rounded up to 16) of the static-object bank at
+   cat + base (entry 0 a table, entries 1..n-1 objects of 0x820-byte blocks); *n = the entry count
+   and, when offs is given, *offs = each entry's offset from base */
+size_t ab_static_bank_extent(ab_ctx *c, ab_view cat, size_t base, uint32_t *n, uint32_t **offs);
 
 #endif

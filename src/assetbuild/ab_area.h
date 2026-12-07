@@ -54,7 +54,8 @@ int ab_zone_untextured(const ab_zone *z);
 typedef struct { int ident; uint32_t obj, units; } ab_bank_obj;
 int ab_bank_objects(ab_ctx *c, const ab_level *lv, uint32_t bank, ab_bank_obj **out);
 
-/* export_area01_common.emsc */
+/* export_area01_common.emsc: "EMSC", 1, base, entry = base, length, the bytes (into b / written) */
+void ab_emsc(ab_ctx *c, ab_buf *b, uint32_t base, ab_view data);
 void ab_emsc_write(ab_ctx *c, const char *rel, uint32_t base, ab_view data);
 
 /* the cell directory (cell_directory): count, size and, per non-empty uid, its span and flag bits */

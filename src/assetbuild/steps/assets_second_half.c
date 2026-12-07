@@ -10,18 +10,10 @@
  * no decomp, so `not_in_c_001BA1A0_calls` carries the pinned decomp's answer (none). static.json's
  * `files` lists the files this step wrote (the tree of a recipe-order run at this step). */
 #include "../ab.h"
+#include "../ab_area.h"
 #include "../ab_assets.h"
 #include "../ab_restab.h"
 #include "assets_targets.h"
-
-static void write_json(ab_ctx *c, const char *rel, ab_json *j)
-{
-    ab_buf b;
-    ab_buf_init(&b, c);
-    ab_json_dump(&b, j, 1, 0);
-    ab_put(&b, "\n", 1);
-    ab_write_buf(c, rel, &b);
-}
 
 /* header_check */
 static ab_json *header_check(ab_ctx *c, const ab_sh_target *t, ab_view ov)
@@ -52,8 +44,8 @@ static int is_door(uint32_t b, const ab_sh_target *t)
 
 /* export_doors(target, ...): export_area01_tables.export_doors when an address above the row ends
    it, else the row up to the highest door id the area's door placements (every sub) use */
-static ab_json *doors(ab_ctx *c, const ab_sh_target *t, ab_view ov, const ab_a13_roster *r, ab_buf *b,
-                      uint32_t *row, uint32_t *bytes)
+static ab_json *doors(ab_ctx *c, const ab_sh_target *t, ab_view ov, const ab_a13_roster *r, ab_a13_doors_t *d,
+                      ab_buf *b)
 {
     uint32_t rows[0x17];
     for (uint32_t k = 0; k < 0x17; k++)
@@ -62,8 +54,11 @@ static ab_json *doors(ab_ctx *c, const ab_sh_target *t, ab_view ov, const ab_a13
     int later = 0x24E140 > me;
     for (int k = 0; k < 0x17; k++)
         later |= rows[k] > me;
-    if (later)
-        return ab_a13_doors(c, ov, t->t.area, r, b, row, bytes);
+    if (later) {
+        ab_a13_doors(c, ov, t->t.area, r, d);
+        ab_a13_doors_emsp(c, d, b);
+        return ab_a13_doors_json(c, d, d->used);
+    }
     int any = 0, hi = 0;
     for (int s = 0; s < t->nsubs; s++) {
         ab_a13_roster rs;
@@ -81,34 +76,22 @@ static ab_json *doors(ab_ctx *c, const ab_sh_target *t, ab_view ov, const ab_a13
     if (!any)
         ab_fail(c, "%s: the last door row 0x%x and no door placement bounds it", t->t.name, me);
     uint32_t n = 4u * (uint32_t)(hi + 1);
-    const uint8_t *data = ab_a13_read(c, ov, me, n), *ptrs = ab_a13_read(c, ov, 0x24E140, 4 * 0x17);
-    /* sorted: D_0024E140 lies below every row */
-    ab_buf_init(b, c);
-    ab_put(b, "EMSP", 4);
-    ab_put_u32(b, 1);
-    ab_put_u32(b, 2);
-    ab_put_u32(b, 0);
-    ab_put_u32(b, 0x24E140);
-    ab_put_u32(b, 4 * 0x17);
-    ab_put_u32(b, me);
-    ab_put_u32(b, n);
-    ab_put(b, ptrs, 4 * 0x17);
-    ab_put(b, data, n);
-    ab_json *o = ab_j_obj(c), *w = ab_j_arr(c), *w0 = ab_j_arr(c), *w1 = ab_j_arr(c);
+    memset(d, 0, sizeof *d);
+    d->row = me;
+    d->bytes = n;
+    d->data = ab_a13_read(c, ov, me, n);
+    ab_a13_doors_window(d, me, n, d->data);
+    ab_a13_doors_window(d, 0x24E140, 4 * 0x17, ab_a13_read(c, ov, 0x24E140, 4 * 0x17));
+    ab_a13_doors_emsp(c, d, b);        /* sorted: D_0024E140 lies below every row */
+    ab_json *o = ab_j_obj(c), *w = ab_j_arr(c);
     ab_j_set(o, "row", ab_a13_hex(c, me));
     ab_j_set(o, "bytes", ab_j_int(c, n));
     ab_j_set(o, "records", ab_j_int(c, n / 4));
     ab_j_set(o, "bound", ab_j_str(c, "the highest door id used"));
-    ab_j_push(w0, ab_a13_hex(c, 0x24E140));
-    ab_j_push(w0, ab_j_int(c, 4 * 0x17));
-    ab_j_push(w1, ab_a13_hex(c, me));
-    ab_j_push(w1, ab_j_int(c, n));
-    ab_j_push(w, w0);
-    ab_j_push(w, w1);
+    for (uint32_t i = 0; i < d->nwin; i++)
+        ab_j_push(w, ab_j_push(ab_j_push(ab_j_arr(c), ab_a13_hex(c, d->waddr[i])), ab_j_int(c, d->wlen[i])));
     ab_j_set(o, "windows", w);
-    ab_j_set(o, "sha256", ab_j_str(c, ab_sha256_hex(c, data, n)));
-    *row = me;
-    *bytes = n;
+    ab_j_set(o, "sha256", ab_j_str(c, ab_sha256_hex(c, d->data, n)));
     return o;
 }
 
@@ -162,11 +145,11 @@ static ab_json *static_one(ab_ctx *c, const ab_sh_target *t, int sub, ab_buf *ro
     ab_a13_encode_roster(c, ov, t->t.area, sub, &r, roster);
     ab_j_set(rep, "roster", ab_a13_roster_json(c, sub, &r, roster));
     ab_j_set(rep, "spawn", ab_a13_spawn(c, ov, t->t.area, sub, &side->spawn));
-    uint32_t row, bytes;
-    ab_json *dj = doors(c, t, ov, &r, &side->doors, &row, &bytes);
-    if (row != t->door_row)
-        ab_fail(c, "%s: door row 0x%x, not 0x%x", t->t.name, row, t->door_row);
-    ab_j_set(dj, "used", ab_a13_doors_used(c, ov, &r, row, bytes, t->doors, t->ndoors));
+    ab_a13_doors_t dr;
+    ab_json *dj = doors(c, t, ov, &r, &dr, &side->doors);
+    if (dr.row != t->door_row)
+        ab_fail(c, "%s: door row 0x%x, not 0x%x", t->t.name, dr.row, t->door_row);
+    ab_j_set(dj, "used", ab_a13_doors_used(c, &r, &dr, t->doors, t->ndoors));
     ab_j_set(rep, "doors", dj);
     /* scripts */
     uint32_t olo, ohi;
@@ -183,9 +166,8 @@ static ab_json *static_one(ab_ctx *c, const ab_sh_target *t, int sub, ab_buf *ro
     ab_j_set(sj, "not_in_c_001BA1A0_calls", ab_j_arr(c));
     side->have_scripts = 0;
     if (ne) {
-        uint32_t *recs;
-        int nrec = ab_a13_chain_records(c, odata, olo, entries, ne, &recs);
-        uint32_t slo = entries[0], shi = recs[nrec - 1] + 0x40;
+        uint32_t slo, shi;
+        int nrec = ab_a13_scripts_window(c, ov, entries, ne, &slo, &shi);
         if (slo != t->window_lo || shi != t->window_hi)
             ab_fail(c, "%s: scripts window 0x%x..0x%x, not SCRIPT_WINDOWS", t->t.name, slo, shi);
         ab_view sdata = ab_a13_window(c, ov, slo, shi);
@@ -198,8 +180,7 @@ static ab_json *static_one(ab_ctx *c, const ab_sh_target *t, int sub, ab_buf *ro
         ab_j_set(sj, "chains", ch);
         ab_j_set(sj, "distinct_records", ab_j_int(c, nrec));
         ab_j_set(sj, "sha256", ab_j_str(c, ab_sha256_hex(c, sdata.p, sdata.n)));
-        ab_buf_init(&side->scripts, c);
-        ab_a13_emsc(&side->scripts, slo, sdata);
+        ab_emsc(c, &side->scripts, slo, sdata);
         side->have_scripts = 1;
     } else if (t->window_lo) {
         ab_fail(c, "%s: no chains, but SCRIPT_WINDOWS names a window", t->t.name);
@@ -211,8 +192,7 @@ static ab_json *static_one(ab_ctx *c, const ab_sh_target *t, int sub, ab_buf *ro
     ab_j_set(oj, "window", ow);
     ab_j_set(oj, "sha256", ab_j_str(c, ab_sha256_hex(c, odata.p, odata.n)));
     ab_j_set(rep, "overlay_data", oj);
-    ab_buf_init(&side->odata, c);
-    ab_a13_emsc(&side->odata, olo, odata);
+    ab_emsc(c, &side->odata, olo, odata);
     return rep;
 }
 
@@ -258,6 +238,6 @@ void step_second_half_static(ab_ctx *c)
         ab_json *top = ab_j_obj(c);
         ab_j_set(top, "subs", reports);
         ab_j_set(top, "files", files);
-        write_json(c, ab_fmt(c, "%s/static.json", t->t.name), top);
+        ab_area_write_json(c, ab_fmt(c, "%s/static.json", t->t.name), top);
     }
 }

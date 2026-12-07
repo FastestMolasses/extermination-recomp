@@ -884,7 +884,7 @@ static void list_walk(ab_ctx *c, const char *root, const char *rel, name_list *o
 #endif
 }
 
-int ab_out_list(ab_ctx *c, const char *dir, const char ***names)
+static int out_list(ab_ctx *c, const char *dir, int with_ref, const char ***names)
 {
     if (strncmp(dir, "assets/", 7) == 0)
         dir += 7;
@@ -892,7 +892,7 @@ int ab_out_list(ab_ctx *c, const char *dir, const char ***names)
         ab_fail(c, "bad folder %s", dir);
     name_list l = {0};
     list_walk(c, ab_fmt(c, "%s/%s", c->out, dir), "", &l);
-    if (c->ref[0])
+    if (with_ref && c->ref[0])
         list_walk(c, ab_fmt(c, "%s/%s", c->ref, dir), "", &l);
     if (!l.v)
         l.v = ab_alloc(c, sizeof *l.v);
@@ -900,6 +900,10 @@ int ab_out_list(ab_ctx *c, const char *dir, const char ***names)
     *names = l.v;
     return l.n;
 }
+
+int ab_out_list(ab_ctx *c, const char *dir, const char ***names) { return out_list(c, dir, 1, names); }
+
+int ab_out_list_here(ab_ctx *c, const char *dir, const char ***names) { return out_list(c, dir, 0, names); }
 
 /* ---- hashes ------------------------------------------------------------------------------------ */
 
