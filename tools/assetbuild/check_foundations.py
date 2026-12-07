@@ -15,6 +15,10 @@ writes checks/<name>.json, and compares it with the same model computed by the P
            400 command sequences, the SPU2 register page and its written mask.
   sfx      the sound-bank disc rule (tools/sfx_disc_rule.py) for every area/sub of INDEX.IDX: the
            container upload section 0 holds (chunk, size, SHA-256, banks) and the rule's slots.
+  tables   the per-area table exporters' scratch trees (export_area03x / 13x / 15 / 19x / 19s1
+           _tables.py, disc path): every file of each tree, byte for byte (SHA-256); the reports'
+           `excluded_captures` (the developer capture folders that end in another area: none on a
+           player's machine) is read as [] on the Python side.
   gsworld  GS local memory from the disc uploads (export_disc_textures_gs.FirstLevel): the New Game
            world of nine area/sub/mode/costume cases, three status pages open and closed.
 """
@@ -375,9 +379,51 @@ def python_sfx(native: dict) -> dict:
     return out
 
 
+TABLE_TREES = {
+    'area03x_tables': ('export_area03x_tables', None),
+    'area13x_tables': ('export_area13x_tables', '--out'),
+    'area15_tables': ('export_area15_tables', '--tree'),
+    'area19x_tables': ('export_area19x_tables', '--out'),
+    'area19s1_tables': ('export_area19s1_tables', '--out'),
+}
+
+
+def python_tables(native: dict) -> dict:
+    """Each scratch tree from its Python exporter (EM_DISC_ONLY=1) into a temporary folder: export_area03x
+    has no output option, so its common module's TREE is pointed there before the export runs."""
+    import hashlib
+    import os
+    import tempfile
+    env = dict(os.environ, EM_DISC_ONLY='1', EM_REFERENCE='v263')
+    out = {}
+    with tempfile.TemporaryDirectory(dir=ROOT / 'build') as tmp:
+        for step, (module, opt) in TABLE_TREES.items():
+            tree = Path(tmp) / step
+            if opt:
+                code = f'import sys; import {module} as M; sys.exit(M.main([{opt!r}, {str(tree)!r}]))'
+            else:
+                code = (f'import sys; from pathlib import Path; import export_area03x_common as X; '
+                        f'X.TREE = Path({str(tree)!r}); import {module} as M; sys.exit(M.main([]))')
+            r = subprocess.run([sys.executable, '-c', code], cwd=ROOT / 'tools', env=env, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.PIPE, text=True)
+            if r.returncode:
+                raise SystemExit(f'{module} failed:\n{r.stderr[-2000:]}')
+            for f in sorted(tree.rglob('*')):
+                if not f.is_file():
+                    continue
+                data = f.read_bytes()
+                if f.name == 'tables.json':
+                    rep = json.loads(data)
+                    if 'excluded_captures' in rep:
+                        rep['excluded_captures'] = []
+                    data = (json.dumps(rep, indent=1) + '\n').encode()
+                out[f'{step}/{f.relative_to(tree).as_posix()}'] = hashlib.sha256(data).hexdigest()
+    return out
+
+
 CHECKS = {'restab': python_restab, 'sfx': python_sfx, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
           'model': python_model, 'level': python_level,
-          'anim': python_anim}
+          'anim': python_anim, 'tables': python_tables}
 
 
 def main(argv: list[str]) -> int:
@@ -391,7 +437,7 @@ def main(argv: list[str]) -> int:
         shutil.rmtree(SCRATCH)
     SCRATCH.mkdir(parents=True)
     rc = subprocess.run([str(ROOT / 'build/em_assets'), '--disc', str(ISO), '--elf', str(ELF),
-                         '--out', str(SCRATCH), '--only', ','.join(f'check:{n}' for n in names)],
+                         '--out', str(SCRATCH), '--ref', str(ROOT / 'assets'), '--only', ','.join(f'check:{n}' for n in names)],
                         stdout=subprocess.DEVNULL).returncode
     if rc:
         print(f'em_assets failed (rc {rc})')
