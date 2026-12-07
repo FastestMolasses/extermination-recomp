@@ -193,3 +193,21 @@ void step_second_half_all(ab_ctx *c)
         multi(c, &o, t->subs, t->nsubs, PREV[k].previous, EARLIER, 1);
     }
 }
+
+/* area21_ending_background (tools/export_area21_ending_background.py, disc path): the original
+   builders over the disc-built AREA21 load image with the ending's flag 0x24 set through 001D2830
+   (export_disc_state.area_background, ending=True), then the background export; installed as
+   area21/sub0/background_<TEX0 as 16 upper-case hex digits>.embg */
+void step_area21_ending_background(ab_ctx *c)
+{
+    ab_level lv;
+    ab_level_open(c, &lv, "21", 0);
+    uint8_t *ram = ab_a13_background_ram(c, &lv, 1);
+    if (!ab_a13_background_armed(ram))
+        ab_fail(c, "g79_area21_phase3: the background is not armed");
+    ab_buf b;
+    ab_bg_info info;
+    ab_background_embg(c, ram, 21, 0, &b, &info);
+    uint64_t tex0 = ab_rd_u32(b.p + 16) | (uint64_t)ab_rd_u32(b.p + 20) << 32;
+    ab_write_buf(c, ab_fmt(c, "area21/sub0/background_%016llX.embg", (unsigned long long)tex0), &b);
+}
