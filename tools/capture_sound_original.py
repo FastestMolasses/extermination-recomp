@@ -64,6 +64,7 @@ IRX_BASE = 0x56330
 IOP_TICK_PC = IRX_BASE + 0x328
 IOP_RPC_PC = IRX_BASE + 0x12C
 IOP_SPANS = (('ring_write', IRX_BASE + 0x34A0, 4),)
+IOP_STATUS_SPANS = (('status', IRX_BASE + 0x44B0, 0x200),)
 
 if __name__ == '__main__' and os.environ.get('SNDPICS_VENV') != '1':
     venv = DECOMP / '.venv/bin/python'
@@ -87,6 +88,11 @@ def main(argv):
     ap.add_argument('r1', type=int)
     ap.add_argument('--out', type=Path, default=None)
     ap.add_argument('--renderer', type=int, default=17, help='17 = Metal, the takes\' own')
+    ap.add_argument('--spu', action='store_true',
+                    help='with --iop-ticks: the driver\'s status block (+0x44B0, 0x200: ENVX & 0x7FFF and the cursor '
+                         'per voice) in iop_tick.tbl, the SPU2 local memory at the first row (spu2_ram_R0.bin) and '
+                         'the fork\'s audio tap over the rows (tap.wav, tap.wav.marks): the voice end timing of '
+                         'SOUND_SECOND_HALF.md 5 item 8 (SPU2_OUTPUT.md "Voice path")')
     ap.add_argument('--iop-ticks', action='store_true',
                     help='also the IOP driver\'s ticks and RPC 0x64 calls and each vsync (iop_tick.tbl, iop_rpc.tbl, vsync.tbl)')
     a = ap.parse_args(argv)
@@ -139,14 +145,22 @@ def main(argv):
         names = ['snd', 'xchg']
         if a.iop_ticks:
             for name, pc in (('iop_tick', IOP_TICK_PC), ('iop_rpc', IOP_RPC_PC)):
+                extra = IOP_STATUS_SPANS if a.spu and name == 'iop_tick' else ()
                 c.call('table_add', name=name, path=f'{name}.tbl', trigger={'pc': pc, 'cpu': 'iop'},
-                       spans=spans(IOP_SPANS, 'iop'))
+                       spans=spans(IOP_SPANS + extra, 'iop'))
                 names.append(name)
             c.call('table_add', name='vsync', path='vsync.tbl', trigger='vsync',
                    spans=spans((('vblank', 0x810E90, 4),)))
             names.append('vsync')
+        if a.spu:
+            (out / 'spu2_ram_R0.bin').write_bytes(c.read(0, 0x200000, space='spu2'))
+            run['tap_start'] = c.call('audio_tap', action='start', path='tap.wav')
         last = step(a.r1)
         c.call('run', timeout=3600, until={'ticks': last - ticks}, timeout_s=3600)
+        if a.spu:
+            run['tap_stop'] = c.call('audio_tap', action='stop')
+            for name in ('tap.wav', 'tap.wav.marks'):
+                os.replace(s._inst.root / name, out / name)
         for name in names:
             c.call('table_remove', name=name)
             for suffix in ('.tbl', '.tbl.json'):

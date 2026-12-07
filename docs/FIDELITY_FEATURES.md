@@ -1713,7 +1713,16 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   addresses, alternation and rounding proven, not the coefficients'
   magnitudes; `make test-spu2-reverb-memory`); the mixed output at the same
   moment shows a one-LSB residue the model does not give (output path not
-  matched).
+  matched). Lane SOUND (2026-12-07), still none of it in the Original output:
+  a new SPU2 voice model (`em_spu2_voice`: ADPCM from SPU2 memory, Gaussian,
+  envelope, volume) plus the core 0 master, core 1 AVOL and core 1 master
+  chain equals the fork's mixed output sample for sample over an isolated
+  original voice (the title's cursor sound, 1,900 samples, both sides;
+  `make test-spu2-voice`, `SPU2_OUTPUT.md` "Voice path"). Two differences of
+  the port's live sound follow from it and are **not fixed yet**: the port's
+  ADPCM decoder (the exporters' and `em_iop_stream`'s) truncates the
+  prediction where the fork rounds it (`+32 >> 6`), and the live renderers
+  interpolate linearly where the fork uses the Gaussian over samples i..i+3.
 
 **The disc drive: host speed by default, the recorded PS2 drive as a switch**
 

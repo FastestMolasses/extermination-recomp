@@ -1,7 +1,7 @@
 # SPU2 output: public DSP model and comparison boundary
 
 > **What is applied and what is a proposal (status 2026-12-05, checked against the tree).**
-> - **Applied (on main):** the DSP modules `src/game/em_spu2_dsp.*`, `em_spu2_reverb.*`, `em_spu2_effects.*` and `em_spu2_output.*`; the comparison-only switch `EM_SPU2_OUTPUT_TEST=voice` (recorded in STARTUP.md "Developer switches" and LAUNCHER_OPTIONS.md "Not launcher options"); the tests `make test-spu2-output` and `make test-spu2-a2-tools`. None of it changes the Original output: reverb and core master volumes are not enabled.
+> - **Applied (on main):** the DSP modules `src/game/em_spu2_dsp.*`, `em_spu2_reverb.*`, `em_spu2_effects.*` and `em_spu2_output.*`; the comparison-only switch `EM_SPU2_OUTPUT_TEST=voice` (recorded in STARTUP.md "Developer switches" and LAUNCHER_OPTIONS.md "Not launcher options"); the tests `make test-spu2-output` and `make test-spu2-a2-tools`; since 2026-12-07 the voice model `em_spu2_voice.*` and `make test-spu2-voice` ("Voice path"). None of it changes the Original output: reverb and core master volumes are not enabled.
 > - **Back in scope (user, 2026-12-05): the SPU2 core stage.** The source rule that kept it out is withdrawn (Sony's SDK manuals are permitted sources now); the first version of it, removed on 2026-10-21, is preserved on two local branches. See "Sources" below and `FINISH_LINE.md` section 33.
 > - **Proposal only, NOT applied:** the code patch under "Exact observation patch for main (not applied)" (`em_iop_stream_set_output_observers` and the rest of that diff are not in `src/`), and the six items of "Integration still required".
 > - **Proposal only, superseded:** the documentation diff under "Proposed audit wording" was never applied as written. On 2026-12-05 the statements it targets were corrected in place in other words (FIDELITY_FEATURES.md, FIRST_LEVEL_AUDIT.md 1b item 1, LEVEL_SMOKE.md); do not apply the diff.
@@ -166,6 +166,80 @@ restored masters (0x3FFF on both cores, `probe_spu2_master_restore.py`) and core
 (0x7FFF) keep -1 as -1. So one LSB on alternate samples of each channel is not explained by
 the model: the output path (upsampling, the return gain, the core 0 to core 1 hand-over, core
 1's own return) is **not** matched, and this residue is the first datum for it.
+
+**Voice path (lane SOUND, 2026-12-07): one isolated original voice, exact.** Capture:
+`tools/capture_spu2_voice.py title_cursor` (decomp `build/fork_refs/spu2_voice/title_cursor`,
+kept): a cold boot to the interactive title, where no voice sounds, then DOWN and UP; each plays
+the cursor sound, two identical voices (SSA 0xE0A30, pitch 0xEB3, ADSR 0x80FF / 0x5FD0, VOL
+0xCFE / 0xCFE, effect send on) of a non-looping ADPCM sample, alone in the mix (the fork's
+`activity`: 0, 2, 0 voices). With the audio tap, the commands of every RPC 0x64 exchange
+(`xchg.tbl`), the driver's wakes with its status block (`iop_tick.tbl`), both cores' effect
+areas at every tick (`fx.tbl`) and the SPU2 memory. The second sound (the first overlaps the
+title's own sound) is reproduced **sample for sample on both sides over 1,900 samples** (until
+its own effect return arrives) by `em_spu2_voice` (new, comparison-only) and the core chain
+(`make test-spu2-voice`, `tools/test_spu2_voice_reference.py`, `tests/spu2_voice_capture.c`):
+1. **ADPCM**: the prediction rounds, `(s1 x f0 + s2 x f1 + 32) >> 6` (PSX-SPX's formula). The
+   port's decoder (`tools/audio_export.py` decode_adpcm, the SFX registry export, the native
+   builder's mirror and `em_iop_stream` `spu_load_block`) truncates: 374 of the 3,800 compared
+   samples differ that way (mutation `EM_SPU2_MUTATE_ADPCM_ROUND`). **Every decoded sample the
+   port plays can differ by a few LSB from the fork's, the error carried by the filter.**
+2. **Interpolation**: output n is the Gaussian (`em_spu2_gaussian`, the public table, each
+   product floored) over the decoded samples i..i+3, i = counter >> 12, counter 0 at key-on
+   plus the pitch per sample. The window one sample earlier gives 3,550 differences (mutation
+   `EM_SPU2_MUTATE_WINDOW`). The live renderers interpolate linearly (`em_sfx_driver_render`)
+   or not at all (`em_iop_stream`, pitch 0x1000).
+3. **Key-on**: the driver wake that applies the exchange's KON sits at tap sample 153768
+   (marks: EE : IOP = 8 : 1, 768 IOP cycles per sample; the fork mixes lazily, its
+   EXACTNESS.md AUD-02); the voice's sample 0 is tap sample 153772 (searched, unique).
+4. **The core chain**: tap = floor(x 0x7FFE) of floor(x 0x7FFF) of floor(x 0x7FFE) of (the
+   voices' sum + the level before the key-on, -2 on both sides): core 0's master (0x3FFF, the
+   restored value), core 1's AVOL (0x7FFF) and core 1's master, each a Q15 product rounded
+   down, in that order (with only two stages 700 samples differ). The -2 enters before core 0's
+   master (negative values pass the floors unchanged; positive ones lose up to 3): an earlier
+   sound's effect return. This is the core 0 -> core 1 hand-over of Step 2's decode, now
+   measured; a fixed inter-core latency would be inside item 3's offset.
+5. **Envelope (data, not modelled)**: the attack (exponential, rate 0) ends inside the sample's
+   silent first block, so the curves are not tested. The driver's ENVX snapshots show the
+   sustain (linear decrease, rate 0x7F) stepping by -5 every ~32,768 samples, the first step
+   ~30,840 samples after key-on (voices 4 / 5 and 9..11 of the capture): `em_spu2_dsp` treats
+   rate 0x7F as frozen, the legacy `em_sfx_envelope` steps every 32,768 from the sustain's
+   start. ENVX snapshots come from the lazily mixed SPU2 ("The non-loop end" below), so their sample
+   times are bounds, not samples.
+
+**Step 3: the input path, solved from the effect memory (lane SOUND, 2026-12-07; not matched).**
+Over the tick interval with the key-on (`fx.tbl` rows 192 -> 193, cursor 468 found by the
+zero-input search over rows 191 -> 192, which matches word for word with 801 frames), each step
+writes a same-side and a cross reflection whose previous word and reflected word are known, so
+each step's Lin is bounded by the reflection formula twice, independently
+(`tools/spu2_effect_input.py`). The two bounds agree on all 760 steps of both channels: the
+reflection formula, vIIR 28512, vWALL -22912, the addresses and the floors are the original's,
+on values up to a few hundred (this also checks vLIN = -32768: Lin = -input). The model's
+memory after the interval differs in 1,016 of the 2,447 changed words, each by 1..3. Against
+the bounds, the model's downsampler (the 39-tap half-band FIR, floored) is right on 321 of 760
+steps (errors -2..+3); a least-squares filter from the proven wet bus to the solved input
+recovers the same half-band shape at the same alignment (taps 18..20: 10156, 16546, 10091
+against 10246, 16384, 10246; taps 16 / 22: -2976 / -3063 against -2960). So the input is the
+voices' wet sum through a half-band filter of this family, but its taps or its precision
+differ from the model's: the next step is to test candidate filters against these exact
+bounds (more intervals, louder ones later in the sound), then the output filter and EVOL from
+the tap minus the proven dry path.
+
+**The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
+title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the
+wake ~32,989 output samples after its key-on and off at the next (~33,184). AREA18's 0x7E6
+(sample 1866 of the SFX registry: 10,192 samples, 364 blocks, end flag 0x1 in SPU2 memory at
+0x16F5C0, pitch 0x540; `capture_sound_original.py g42_area18_area14 0 130 --iop-ticks --spu`,
+decomp `build/sndpics/orig/g42_area18_area14/spu_r0_130`, kept) reads ENVX 0 at the 159th wake
+after its key-on wake in both repetitions (voices 36 / 37 and 40 / 41; 0x3EE's voices 38 / 39
+at the 213th). With one snapshot latency for both (the key-on wake's snapshot shows two
+envelope steps in both captures) no single end rule fits both voices: the title voice ends no
+earlier than 16 source samples before its last sample, 0x7E6 at least ~5 before its last; the
+rules "on entering the end block" and "after the end block's last sample" each fail one of
+them. The snapshot's sample time is not fixed: the fork mixes lazily (its EXACTNESS.md AUD-02)
+and the driver reads ENVX voice by voice after the wake's commands. Settles it: a per-voice
+end event on the tap's sample axis from the fork (the FORK-SPU2 lane's request list), or a
+voice whose last samples are loud in an isolated window. `em_spu2_voice` ends a voice when
+its window passes the end block's last sample, which fits the title voice only.
 
 **State of the output today.** The live render has no core stage, so the Original
 profile plays without SPU2 reverb, effect return, core master volumes and

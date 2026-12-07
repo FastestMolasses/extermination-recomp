@@ -246,5 +246,12 @@ comparison and each first visible in every area (the first level included):
    end takes the voice off (the end block's flag against the decoded
    length, the decoder's read-ahead) is a model question for black-box
    measurement on the fork. Next step for these voices.
+   Measured 2026-12-07 (lane SOUND, `SPU2_OUTPUT.md` "The non-loop end"):
+   sample 1866 is 364 ADPCM blocks (10,192 samples, end flag 0x1) in the
+   original's SPU2 memory too, and its ENVX reads 0 at the 159th driver wake
+   after the key-on in both repetitions of g42's rows 0..130; an isolated
+   title voice bounds the end the other way, and the fork's ENVX snapshots
+   are lazily mixed, so no end rule is proven yet (a per-voice end event from
+   the fork settles it).
 9. **Not compared:** the mixed PCM and everything below the IOP command
    boundary (SPU2_OUTPUT.md).
