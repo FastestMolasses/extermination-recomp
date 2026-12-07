@@ -609,6 +609,8 @@ int ee_run(ee_cpu *e, uint32_t pc)
             pc = (uint32_t)e->r[31];
             continue;
         }
+        if (e->code_hi && (pc < e->code_lo || pc >= e->code_hi))
+            failf(e, "0x%x: outside the code under test", pc);
         uint32_t word = (uint32_t)ee_load(e, pc, 4);
         if (++steps > e->limit)
             failf(e, "step limit at 0x%x", pc);

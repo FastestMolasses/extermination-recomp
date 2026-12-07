@@ -33,6 +33,7 @@ struct ee_cpu {
     ee_hook hooks[EE_HOOKS];  /* open addressing by pc */
     int nhooks;
     uint64_t steps, limit;
+    uint32_t code_lo, code_hi; /* when code_hi: executing outside [code_lo, code_hi) fails */
     int dmac_model;         /* DiscEE: the DMAC registers below; other hardware addresses fail */
     uint32_t dmac[3][4];    /* VIF0 / VIF1 / GIF: CHCR, MADR, QWC, TADR */
     ee_kick *kicks;

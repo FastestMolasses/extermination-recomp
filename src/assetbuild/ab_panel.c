@@ -1,0 +1,406 @@
+/* ab_panel.c - see ab_panel.h. */
+#include "ab_panel.h"
+#include "ab_discstate.h"
+#include "ee/ee_cpu.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define UI 0x900000u
+
+static uint32_t elf_u32(ab_ctx *c, uint32_t address)
+{
+    if (address < 0x100000)
+        ab_fail(c, "0x%x: below the ELF image", address);
+    return ab_u32(c, ab_elf(c), address - 0x100000 + 0x300);
+}
+
+static uint64_t elf_u64(ab_ctx *c, uint32_t address)
+{
+    return ab_u64(c, ab_elf(c), address - 0x100000 + 0x300);
+}
+
+/* ---- export_ui.pack_shelf: tallest first per shelf, gutter 2, input order kept ---- */
+
+typedef struct { uint64_t token; uint8_t *rgba; int w, h, u, v; } sheet_item;
+
+static int pack_shelf(sheet_item *it, int n, int sheet_w)
+{
+    int *order = malloc(sizeof(int) * (size_t)(n + 1));
+    for (int i = 0; i < n; i++)
+        order[i] = i;
+    for (int i = 1; i < n; i++) {   /* stable insertion sort by height, tallest first */
+        int k = order[i], j = i - 1;
+        while (j >= 0 && it[order[j]].h < it[k].h) {
+            order[j + 1] = order[j];
+            j--;
+        }
+        order[j + 1] = k;
+    }
+    int x = 0, y = 0, shelf = 0;
+    for (int q = 0; q < n; q++) {
+        sheet_item *s = &it[order[q]];
+        if (x + s->w > sheet_w) {
+            y += shelf + 2;
+            x = shelf = 0;
+        }
+        s->u = x;
+        s->v = y;
+        x += s->w + 2;
+        if (s->h > shelf)
+            shelf = s->h;
+    }
+    free(order);
+    return y + shelf;
+}
+
+/* the 1024-wide atlas of the items */
+static uint8_t *atlas_of(ab_ctx *c, sheet_item *it, int n, int *height)
+{
+    *height = pack_shelf(it, n, 1024);
+    uint8_t *atlas = ab_alloc(c, (size_t)1024 * (size_t)*height * 4 + 1);
+    for (int i = 0; i < n; i++) {
+        if (it[i].w > 1024)
+            ab_fail(c, "token %#llx: %d texels wide", (unsigned long long)it[i].token, it[i].w);
+        for (int r = 0; r < it[i].h; r++)
+            memcpy(atlas + ((size_t)(it[i].v + r) * 1024 + (size_t)it[i].u) * 4, it[i].rgba + (size_t)r * it[i].w * 4,
+                   (size_t)it[i].w * 4);
+    }
+    return atlas;
+}
+
+static void decode_item(ab_ctx *c, const ab_residency *res, sheet_item *s, uint64_t token)
+{
+    size_t n;
+    ab_tex0f f = ab_tex0_fields(token);
+    s->token = token;
+    s->rgba = ab_tex_resident(c, res, token, AB_TEX_UI, &n);
+    s->w = 1 << f.tw;
+    s->h = 1 << f.th;
+}
+
+static void white_item(ab_ctx *c, sheet_item *s)
+{
+    s->token = 0;
+    s->rgba = ab_alloc(c, 4);
+    memset(s->rgba, 0xFF, 4);
+    s->w = s->h = 1;
+}
+
+/* ---- text: export_ui.parse_outer and the coloured spans ---- */
+
+typedef struct { const uint8_t *data; size_t n; } text_line;
+
+static text_line outer_line(ab_ctx *c, ab_view d, size_t outer, uint32_t want, const char *label)
+{
+    uint32_t text_off = ab_u32(c, d, outer), count = ab_u32(c, d, outer + 4), rec = ab_u32(c, d, outer + 8);
+    size_t text = outer + text_off + rec;
+    uint32_t strbase = ab_u32(c, d, text), count2 = ab_u32(c, d, text + 4);
+    if (count2 != count)
+        ab_fail(c, "%s: outer/text line counts disagree (%u vs %u)", label, count, count2);
+    size_t walk = text + strbase;
+    text_line out = {0, 0};
+    for (uint32_t i = 0; i < count; i++) {
+        size_t e = text + 0x10 + 16 * (size_t)i;
+        uint32_t off = ab_u32(c, d, e), off2 = ab_u32(c, d, e + 4), ln = ab_u32(c, d, e + 8),
+                 ln_nul = ab_u32(c, d, e + 12);
+        if (off != off2 || ln_nul != ln + 1)
+            ab_fail(c, "%s line %u: unexpected line entry", label, i);
+        ab_view s = ab_sub(c, d, text + strbase + off, ln);
+        if (walk != text + strbase + off || ab_sub(c, d, walk + ln, 1).p[0] != 0)
+            ab_fail(c, "%s line %u: line table disagrees with the NUL walk", label, i);
+        walk += ln + 1;
+        if (i == want) {
+            out.data = s.p;
+            out.n = s.n;
+        }
+    }
+    if (want >= count)
+        ab_fail(c, "%s: no line %u", label, want);
+    return out;
+}
+
+/* one length-prefixed string with its spans: u32 length + 1, u32 spans, (u32 at, u32 rgb) each,
+   the bytes and a NUL */
+static void text_record(ab_ctx *c, ab_buf *b, ab_view d, size_t outer, uint32_t line, const char *label)
+{
+    text_line s = outer_line(c, d, outer, line, label);
+    size_t e = outer + 16 + 16 * (size_t)line;
+    uint32_t off = ab_u32(c, d, e), size = ab_u32(c, d, e + 12);
+    size_t base = outer + ab_u32(c, d, outer) + off;
+    ab_put_u32(b, (uint32_t)s.n + 1);
+    ab_put_u32(b, size / 16);
+    for (uint32_t i = 0; i < size / 16; i++) {
+        uint32_t tag = ab_u32(c, d, base + 16 * i), color = ab_u32(c, d, base + 16 * i + 4),
+                 at = ab_u32(c, d, base + 16 * i + 8);
+        if (tag != 2)
+            ab_fail(c, "%s line %u: unsupported original text markup", label, line);
+        ab_put_u32(b, at);
+        ab_put_u32(b, elf_u32(c, 0x26EC10 + color * 4));
+    }
+    ab_put(b, s.data, s.n);
+    ab_put_u8(b, 0);
+}
+
+static size_t group_outer(ab_ctx *c, ab_view d, int group)
+{
+    return ab_u32(c, d, 0) + ab_u32(c, d, ab_u32(c, d, 12) + 16 * (size_t)group);
+}
+
+/* ---- BATTERY ---- */
+
+void ab_battery_emba(ab_ctx *c, const ab_residency *res, ab_buf *out)
+{
+    sheet_item it[28];
+    int n = 0;
+    for (int i = 0; i < 16; i++)
+        decode_item(c, res, &it[n++], elf_u64(c, 0x265C50 + 8 * (uint32_t)i));
+    for (int i = 0; i < 9; i++)
+        decode_item(c, res, &it[n++], elf_u64(c, 0x265CD0 + 8 * (uint32_t)i));
+    decode_item(c, res, &it[n++], 0x20042D05A1322000ull);
+    decode_item(c, res, &it[n++], 0x20043C859D422150ull);
+    white_item(c, &it[n++]);
+    int height;
+    uint8_t *atlas = atlas_of(c, it, n, &height);
+    ab_buf rec, text;
+    ab_buf_init(&rec, c);
+    ab_buf_init(&text, c);
+    for (int i = 0; i < n; i++) {
+        ab_put_u32(&rec, (uint32_t)i);
+        ab_put_u32(&rec, (uint32_t)it[i].u);
+        ab_put_u32(&rec, (uint32_t)it[i].v);
+        ab_put_u32(&rec, (uint32_t)it[i].w);
+        ab_put_u32(&rec, (uint32_t)it[i].h);
+        ab_put_u32(&rec, 0);
+        ab_put_u64(&rec, it[i].token);
+    }
+    ab_view msg = ab_extract(c, "chunk00/f02_id02.bin");
+    static const int lines[6][2] = {{5, 0}, {5, 8}, {5, 9}, {3, 27}, {3, 28}, {3, 29}};
+    int texts = 0;
+    for (int k = 0; k < 6; k++, texts++)
+        text_record(c, &text, msg, group_outer(c, msg, lines[k][0]), (uint32_t)lines[k][1],
+                    ab_fmt(c, "group%d", lines[k][0]));
+    text_record(c, &text, ab_extract(c, "chunk03/f14_id16.bin"), 0, 0x18, "global");
+    texts++;
+    text_record(c, &text, msg, group_outer(c, msg, 5), 0x19, "group5");
+    texts++;
+    for (uint32_t line = 0x1B; line <= 0x1D; line++, texts++)
+        text_record(c, &text, msg, group_outer(c, msg, 4), line, "group4");
+    ab_view background = ab_sub(c, ab_elf(c), 0x2655A0 - 0x100000 + 0x300, 3 * 32);
+    size_t payload = rec.n + text.n + background.n + (size_t)1024 * height * 4;
+    ab_put(out, "EMBA", 4);
+    ab_put_u32(out, 2);
+    ab_put_u32(out, 1024);
+    ab_put_u32(out, (uint32_t)height);
+    ab_put_u32(out, (uint32_t)n);
+    ab_put_u32(out, (uint32_t)texts);
+    ab_put_u32(out, (uint32_t)text.n);
+    ab_put_u32(out, (uint32_t)payload);
+    ab_put(out, rec.p, rec.n);
+    ab_put(out, text.p, text.n);
+    ab_put(out, background.p, background.n);
+    ab_put(out, atlas, (size_t)1024 * height * 4);
+}
+
+/* ---- ITEM root: 0020F170 / 0020F2A0 for the six selections ---- */
+
+enum { CMD_SPRITE, CMD_BACKGROUND, CMD_TRAIL };
+typedef struct { int kind, mode; uint32_t x, y, w, h, rgba; uint64_t tex0; } item_cmd;
+typedef struct {
+    ab_ctx *c;
+    int selection, mode;
+    item_cmd *cmd;
+    int n, cap;
+} item_run;
+
+static item_cmd *push_cmd(item_run *r)
+{
+    if (r->n == r->cap) {
+        r->cap = r->cap ? r->cap * 2 : 64;
+        r->cmd = ab_realloc(r->c, r->cmd, sizeof(item_cmd) * (size_t)r->cap);
+    }
+    item_cmd *m = &r->cmd[r->n++];
+    memset(m, 0, sizeof *m);
+    return m;
+}
+
+static int hook_background(ee_cpu *e, void *ud)
+{
+    item_run *r = ud;
+    item_cmd *m = push_cmd(r);
+    m->kind = CMD_BACKGROUND;
+    m->tex0 = e->r[4];
+    r->mode = 0;
+    return 0;
+}
+
+static int hook_mode(ee_cpu *e, void *ud)
+{
+    item_run *r = ud;
+    if (e->r[4] != 1 || e->r[5] > 3)
+        ab_fail(r->c, "ITEM root: 00207D00(%#llx, %#llx)", (unsigned long long)e->r[4],
+                (unsigned long long)e->r[5]);
+    r->mode = (int)e->r[5];
+    return 0;
+}
+
+static int hook_sprite(ee_cpu *e, void *ud)
+{
+    item_run *r = ud;
+    if (e->r[4] != 1)
+        ab_fail(r->c, "ITEM root: 00207E40 slot %#llx", (unsigned long long)e->r[4]);
+    item_cmd *m = push_cmd(r);
+    m->kind = CMD_SPRITE;
+    m->mode = r->mode;
+    m->x = (uint32_t)e->r[5];
+    m->y = (uint32_t)e->r[6];
+    m->w = (uint32_t)e->r[7];
+    m->h = (uint32_t)e->r[8];
+    m->rgba = (uint32_t)e->r[9];
+    m->tex0 = e->r[10];
+    return 0;
+}
+
+static int hook_hover(ee_cpu *e, void *ud)
+{
+    item_run *r = ud;
+    if (e->r[4] != UI || e->r[5] != 1)
+        ab_fail(r->c, "ITEM root: 0020D930 arguments");
+    ee_save(e, UI + 0x11, (uint64_t)r->selection, 1);
+    return 0;
+}
+
+static int hook_trail(ee_cpu *e, void *ud)
+{
+    item_run *r = ud;
+    if (e->r[5] != 0x700038A0u || e->r[6] != 0)
+        ab_fail(r->c, "ITEM root: 0020AC70 arguments");
+    item_cmd *m = push_cmd(r);
+    m->kind = CMD_TRAIL;
+    for (int k = 0; k < 2; k++) {
+        union { uint32_t u; float f; } v = {(uint32_t)ee_load(e, 0x700038A0u + 4u * (uint32_t)k, 4)};
+        double d = v.f;
+        if (!isfinite(d) || d <= -1.0 || d >= 4294967296.0)
+            ab_fail(r->c, "ITEM root: analog trail position %g", d);
+        (k ? &m->y : &m->x)[0] = (uint32_t)(int64_t)d;
+    }
+    r->mode = 1;
+    return 0;
+}
+
+static void item_layout(ab_ctx *c, item_run *r, uint8_t *image)
+{
+    uint8_t *mem = ab_alloc(c, EE_RAM);
+    memcpy(mem, image, EE_RAM);
+    ee_cpu *e = ab_alloc(c, sizeof *e);
+    ab_ee_init(c, e, mem);
+    /* the oracle's initial state (tools/test_player_reentry_reference.py, test_status_frame_reference,
+       test_panel_message_reference): actor 0x600000, the task pointer, status phase 1, the panel
+       message line */
+    e->r[5] = 1;
+    e->r[29] = 0x70001000;
+    ee_save(e, 0x600000 + 0x40, 0x500000, 4);
+    ee_save(e, 0x600000 + 0x1F0, 4, 1);
+    ee_save(e, 0x600000 + 0x1F1, 3, 1);
+    ee_save(e, 0x70003B6C, UI, 4);
+    ee_save(e, UI + 0xB, 1, 1);
+    ee_save(e, 0x2821B0, 2, 4);
+    ee_save(e, 0x2821B4, 1, 4);
+    ee_save(e, 0x2821B8, 0x80000018u, 4);
+    ee_hook_set(e, 0x20A7A0, hook_background, r);
+    ee_hook_set(e, 0x207D00, hook_mode, r);
+    ee_hook_set(e, 0x207E40, hook_sprite, r);
+    ee_hook_set(e, 0x20D930, hook_hover, r);
+    ee_hook_set(e, 0x20AC70, hook_trail, r);
+    e->code_lo = 0x20F170;
+    e->code_hi = 0x20F950;
+    e->limit = 100000;
+    uint32_t ui = UI;
+    if (ee_call(e, 0x20F170, &ui, 1) || ee_call(e, 0x20F2A0, &ui, 1))
+        ab_fail(c, "ITEM root: a drawer stopped");
+    ee_free(e);
+}
+
+void ab_item_root_emir(ab_ctx *c, const ab_residency *res, ab_buf *out)
+{
+    uint8_t *image = ab_alloc(c, EE_RAM);
+    ab_view elf = ab_elf(c);
+    memcpy(image + 0x100000, ab_sub(c, elf, 0x300, 0x175B00).p, 0x175B00);
+    item_run runs[6];
+    int counts[6], total = 0;
+    uint64_t tokens[256];
+    int ntok = 0;
+    for (int s = 0; s < 6; s++) {
+        memset(&runs[s], 0, sizeof runs[s]);
+        runs[s].c = c;
+        runs[s].selection = s;
+        item_layout(c, &runs[s], image);
+        counts[s] = runs[s].n;
+        total += runs[s].n;
+        for (int i = 0; i < runs[s].n; i++) {
+            if (runs[s].cmd[i].kind == CMD_TRAIL)
+                continue;
+            int k = 0;
+            while (k < ntok && tokens[k] != runs[s].cmd[i].tex0)
+                k++;
+            if (k == ntok) {
+                if (ntok == 255)
+                    ab_fail(c, "ITEM root: too many textures");
+                tokens[ntok++] = runs[s].cmd[i].tex0;
+            }
+        }
+    }
+    sheet_item *it = ab_alloc(c, sizeof(sheet_item) * (size_t)(ntok + 1));
+    for (int k = 0; k < ntok; k++)
+        decode_item(c, res, &it[k], tokens[k]);
+    white_item(c, &it[ntok]);
+    int n = ntok + 1, height;
+    uint8_t *atlas = atlas_of(c, it, n, &height);
+    ab_buf p;
+    ab_buf_init(&p, c);
+    for (int i = 0; i < n; i++) {
+        ab_put_u32(&p, (uint32_t)it[i].u);
+        ab_put_u32(&p, (uint32_t)it[i].v);
+        ab_put_u32(&p, (uint32_t)it[i].w);
+        ab_put_u32(&p, (uint32_t)it[i].h);
+        ab_put_u64(&p, it[i].token);
+    }
+    for (int s = 0; s < 6; s++)
+        ab_put_u32(&p, (uint32_t)counts[s]);
+    for (int s = 0; s < 6; s++)
+        for (int i = 0; i < runs[s].n; i++) {
+            const item_cmd *m = &runs[s].cmd[i];
+            uint32_t v[8] = {0};
+            int k = 0;
+            if (m->kind != CMD_TRAIL)
+                while (tokens[k] != m->tex0)
+                    k++;
+            if (m->kind == CMD_SPRITE) {
+                uint32_t sv[8] = {0, (uint32_t)m->mode, (uint32_t)k, m->x, m->y, m->w, m->h, m->rgba};
+                memcpy(v, sv, sizeof v);
+            } else if (m->kind == CMD_BACKGROUND) {
+                v[0] = 1;
+                v[2] = (uint32_t)k;
+            } else {
+                v[0] = 2;
+                v[1] = 1;
+                v[3] = m->x;
+                v[4] = m->y;
+            }
+            for (int j = 0; j < 8; j++)
+                ab_put_u32(&p, v[j]);
+        }
+    size_t text_at = p.n;
+    ab_view msg = ab_extract(c, "chunk00/f02_id02.bin");
+    size_t outer = group_outer(c, msg, 1);
+    for (uint32_t line = 0; line < 5; line++)
+        text_record(c, &p, msg, outer, line, "ITEM help group1");
+    size_t text_n = p.n - text_at;
+    ab_put(&p, atlas, (size_t)1024 * height * 4);
+    ab_put(out, "EMIR", 4);
+    uint32_t head[11] = {2, 1024, (uint32_t)height, (uint32_t)n, (uint32_t)total, 6, (uint32_t)p.n, 5,
+                         (uint32_t)text_n, (uint32_t)ntok, 0};
+    for (int i = 0; i < 11; i++)
+        ab_put_u32(out, head[i]);
+    ab_put(out, p.p, p.n);
+}

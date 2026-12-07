@@ -16,13 +16,17 @@ ab_tex0f ab_tex0_fields(uint64_t t);
 /* The texels of a PSMT8 / PSMT4 texture through its PSMCT32 CLUT (CSM1), as GS memory holds the
  * entries (R, G, B, raw alpha); width x height x 4 bytes, rows top-down. */
 uint8_t *ab_tex_decode(ab_ctx *c, const uint8_t *lm, uint64_t t, size_t *n);
+/* the UI form (the decomp's export_ui.decode_token_lm): alpha 0..0x80 scaled to 0..255 (min 255)
+   and the stored v-flip undone */
+#define AB_TEX_UI 1
+uint8_t *ab_tex_decode_as(ab_ctx *c, const uint8_t *lm, uint64_t t, int form, size_t *n);
 
 /* Residency: the memory plus two probes with every block no replay wrote filled with 0x00 / 0xA5;
  * a decode is resident when all three agree. */
 typedef struct { const uint8_t *lm; uint8_t *probe[2]; } ab_residency;
 void ab_residency_init(ab_ctx *c, ab_residency *r, const ab_gsimg *g);
 /* ab_tex_decode, failing when the texture reads a block no disc upload wrote */
-uint8_t *ab_tex_resident(ab_ctx *c, const ab_residency *r, uint64_t t, size_t *n);
+uint8_t *ab_tex_resident(ab_ctx *c, const ab_residency *r, uint64_t t, int form, size_t *n);
 
 /* {TEX0: set of user labels} */
 #define AB_TEXSET_LABELS 128

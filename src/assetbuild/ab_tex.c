@@ -27,6 +27,11 @@ ab_tex0f ab_tex0_fields(uint64_t t)
 
 uint8_t *ab_tex_decode(ab_ctx *c, const uint8_t *lm, uint64_t t, size_t *n)
 {
+    return ab_tex_decode_as(c, lm, t, 0, n);
+}
+
+uint8_t *ab_tex_decode_as(ab_ctx *c, const uint8_t *lm, uint64_t t, int form, size_t *n)
+{
     ab_tex0f f = ab_tex0_fields(t);
     if (f.tw > 10 || f.th > 10)
         ab_fail(c, "TEX0 %#llx: %dx%d texels", (unsigned long long)t, 1 << f.tw, 1 << f.th);
@@ -47,10 +52,14 @@ uint8_t *ab_tex_decode(ab_ctx *c, const uint8_t *lm, uint64_t t, size_t *n)
     } else {
         ab_fail(c, "TEX0 %#llx: PSM %#x is not PSMT8 / PSMT4", (unsigned long long)t, f.psm);
     }
+    if (form == AB_TEX_UI)
+        for (int k = 3; k < (f.psm == AB_PSMT8 ? 1024 : 64); k += 4)
+            pal[k] = pal[k] >= 0x80 ? 255 : (uint8_t)(pal[k] * 2);
     uint8_t *out = ab_alloc(c, (size_t)w * h * 4);
     uint8_t *o = out;
-    for (int y = 0; y < h; y++)
+    for (int yy = 0; yy < h; yy++)
         for (int x = 0; x < w; x++, o += 4) {
+            int y = form == AB_TEX_UI ? h - 1 - yy : yy;
             unsigned i;
             if (f.psm == AB_PSMT8) {
                 i = lm[((uint32_t)f.tbp * 256 + ab_gs_psmt8_byte(x, y, ppr)) & 0x3FFFFF];
@@ -78,12 +87,12 @@ void ab_residency_init(ab_ctx *c, ab_residency *r, const ab_gsimg *g)
     }
 }
 
-uint8_t *ab_tex_resident(ab_ctx *c, const ab_residency *r, uint64_t t, size_t *n)
+uint8_t *ab_tex_resident(ab_ctx *c, const ab_residency *r, uint64_t t, int form, size_t *n)
 {
     size_t n0, n1;
-    uint8_t *out = ab_tex_decode(c, r->lm, t, n);
-    uint8_t *p0 = ab_tex_decode(c, r->probe[0], t, &n0);
-    uint8_t *p1 = ab_tex_decode(c, r->probe[1], t, &n1);
+    uint8_t *out = ab_tex_decode_as(c, r->lm, t, form, n);
+    uint8_t *p0 = ab_tex_decode_as(c, r->probe[0], t, form, &n0);
+    uint8_t *p1 = ab_tex_decode_as(c, r->probe[1], t, form, &n1);
     if (memcmp(out, p0, *n) || memcmp(out, p1, *n))
         ab_fail(c, "TEX0 %#018llx: reads GS blocks no disc upload of the route writes",
                 (unsigned long long)t);

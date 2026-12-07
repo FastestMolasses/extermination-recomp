@@ -12,6 +12,7 @@
 #include "../ab_gs.h"
 #include "../ab_gsworld.h"
 #include "../ab_restab.h"
+#include "../ab_panel.h"
 #include "../ab_tex.h"
 #include <stdio.h>
 #include <string.h>
@@ -741,7 +742,7 @@ static void write_emot(ab_ctx *c, ab_texset *s, const ab_residency *res, const c
     uint8_t **tx = ab_alloc(c, sizeof(*tx) * (size_t)(n + 1));
     size_t *sz = ab_alloc(c, sizeof(*sz) * (size_t)(n + 1));
     for (int i = 0; i < n; i++)
-        tx[i] = ab_tex_resident(c, res, e[i]->tex0, &sz[i]);
+        tx[i] = ab_tex_resident(c, res, e[i]->tex0, 0, &sz[i]);
     ab_buf b;
     ab_buf_init(&b, c);
     ab_emot(&b, e, tx, sz, n);
@@ -869,6 +870,20 @@ void step_disc_textures(ab_ctx *c)
     ab_residency_init(c, &res, &world);
     part_objects(c, &res);
     part_page(c, &res, ov);
+    {
+        ab_gsimg page = ab_fl_page(c, &world, 0x1F);   /* ITEM root page module */
+        ab_residency pres;
+        ab_buf b;
+        ab_residency_init(c, &pres, &page);
+        ab_buf_init(&b, c);
+        ab_item_root_emir(c, &pres, &b);
+        ab_write_buf(c, "scene_snow/panel/item_root.emir", &b);
+        page = ab_fl_page(c, &world, 0x21);             /* BATTERY page module */
+        ab_residency_init(c, &pres, &page);
+        ab_buf_init(&b, c);
+        ab_battery_emba(c, &pres, &b);
+        ab_write_buf(c, "scene_snow/panel/battery.emba", &b);
+    }
     ab_first_frame(c, &s);
     part_font(c);
     part_interaction(c, &s, ov);
