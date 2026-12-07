@@ -631,7 +631,10 @@ static void out_path(ab_ctx *c, const char *rel, char *path, size_t n)
 {
     if (strncmp(rel, "assets/", 7) == 0)
         rel += 7;
-    if (rel[0] == '/' || strstr(rel, ".."))
+    /* "../build/...": the port's build/ beside the output folder, where the Python steps keep their
+       scratch trees (a later _split step reads them) */
+    const char *tail = strncmp(rel, "../build/", 9) == 0 ? rel + 9 : rel;
+    if (rel[0] == '/' || strstr(tail, ".."))
         ab_fail(c, "bad output path %s", rel);
     if ((size_t)snprintf(path, n, "%s/%s", c->out, rel) >= n)
         ab_fail(c, "output path too long: %s", rel);

@@ -175,6 +175,9 @@ def main(argv=None) -> int:
     print(f'native run {dt:.1f} s; {len(rows)} files, {bad} not identical')
     if not a.keep:
         shutil.rmtree(a.out)
+        # the scratch trees a step wrote beside the default output folder ("../build/...")
+        if a.out == SCRATCH / 'out' and (SCRATCH / 'build').is_dir():
+            shutil.rmtree(SCRATCH / 'build')
     return 1 if bad else 0
 
 
