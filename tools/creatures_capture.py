@@ -369,6 +369,38 @@ JOBS = {
                               records=(35,), kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0,
                               route=[('control',), ('walk', 380.0, 670.0, 1.5), ('walk', 370.0, 650.0, 1.5),
                                      ('door', 35, 7.0, 240), ('idle', 400), ('door', 35, 7.0, 240), ('idle', 1500)]),
+    # lane FIN-CAPS round 5, K13 played (no write), one per area: a door of the world graph (decomp route_census.py graph)
+    # found by position ('doorat'), Use, a few seconds behind it, and back
+    'fc_k13j_a03b05_door26': dict(dir='fincaps', card='a03b_05', pad='policy', policy='route', play=1500, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0,   # AREA03 sub 1, hinged id 2 (room move e3)
+                                  route=[('control',), ('doorat', 561.9, 662.5, 7.0, 240), ('idle', 400),
+                                         ('doorat', 561.9, 662.5, 7.0, 240), ('idle', 1500)]),
+    'fc_k13k_a15_door13': dict(dir='fincaps', card='a15_00', pad='policy', policy='route', play=1500, records=(),
+                               kinds='0', wait=0, delay=3, shift=0,      # AREA15 sub 0, slider id 1 (room move e2)
+                               route=[('control',), ('doorat', 923.7, 918.9, 7.0, 240), ('idle', 400),
+                                      ('doorat', 923.7, 918.9, 7.0, 240), ('idle', 1500)]),
+    'fc_k13l_a1901_door32': dict(dir='fincaps', card='a19_01', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0,    # AREA19 sub 0, hinged id 5 (room move e7)
+                                 route=[('control',), ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 1500)]),
+    'fc_k13m_a08_door1': dict(dir='fincaps', card='a08_00', pad='policy', policy='route', play=1500, records=(),
+                              kinds='0', wait=0, delay=3, shift=0,       # AREA08 sub 0, hinged id 5 (room move e1 / e2)
+                              route=[('control',), ('walk', 380.0, 670.0, 1.5), ('walk', 400.0, 657.0, 1.5),
+                                     ('doorat', 420.5, 655.5, 7.0, 240), ('idle', 400),
+                                     ('doorat', 420.5, 655.5, 7.0, 240), ('idle', 1500)]),
+    'fc_k13n_a08_door0': dict(dir='fincaps', card='a08_00', pad='policy', policy='route', play=1500, records=(),
+                              kinds='0', wait=0, delay=3, shift=0,       # AREA08 sub 0, hinged id 4 (room move e4)
+                              route=[('control',), ('walk', 380.0, 670.0, 1.5), ('walk', 370.0, 650.0, 1.5),
+                                     ('doorat', 359.0, 649.5, 7.0, 240), ('idle', 400),
+                                     ('doorat', 359.0, 649.5, 7.0, 240), ('idle', 1500)]),
+    'fc_k13o_area02_door6': dict(dir='fincaps', card='area02', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0,    # AREA02 sub 1, hinged id 2 (room move e2 / e3)
+                                 route=[('control',), ('doorat', 109.0, -252.2, 7.0, 240), ('idle', 400),
+                                        ('doorat', 109.0, -252.2, 7.0, 240), ('idle', 1500)]),
+    'fc_k13p_a0105_door17': dict(dir='fincaps', card='a01_05', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0,    # AREA01 sub 0, slider id 4 (room move e8 / e9)
+                                 route=[('control',), ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 400),
+                                        ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 1500)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
@@ -788,6 +820,18 @@ class Route:
         steps = self.spec['route']
         while self.i < len(steps):
             st = steps[self.i]
+            if st[0] == 'doorat':        # lane FIN-CAPS round 5 (K13): ('doorat', x, z, dist, n): the 'door' step on the
+                key = (self.i, st[1], st[2])  # live door record (behaviour +0x10 001BC350 / 001BB860) nearest (x, z): the
+                if getattr(self, 'doorat', {}).get(key) is None:   # world graph's position, no pool index needed
+                    raw = s.read(POOL, 0x100 * REC)
+                    best = min((math.hypot(struct.unpack_from('<f', raw, j * REC + 0xB0)[0] - st[1],
+                                           struct.unpack_from('<f', raw, j * REC + 0xB8)[0] - st[2]), j)
+                               for j in range(0x100) if raw[j * REC] and
+                               struct.unpack_from('<I', raw, j * REC + 0x10)[0] in (0x001BC350, 0x001BB860))
+                    self.doorat = getattr(self, 'doorat', {})
+                    self.doorat[key] = best[1]
+                    print(f'  frame {k}: door at ({st[1]}, {st[2]}) is pool [{best[1]}] ({best[0]:.1f} away)', flush=True)
+                st = ('door', self.doorat[key], st[3], st[4])
             if st[0] == 'go':
                 if math.hypot(st[1] - px, st[2] - pz) <= st[3]:
                     self.i += 1
