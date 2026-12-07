@@ -4,6 +4,7 @@
  * tools/export_shadow_receivers.py serializes them (EMSR), and the report beside it. */
 #include "../ab.h"
 #include "../ab_level.h"
+#include <stdlib.h>
 #include <string.h>
 
 #define STATIC_BANK_PTR 0x28A5A0u
@@ -47,7 +48,12 @@ static void put_record(ab_buf *b, const orec *o)
         ab_put(b, o->blocks + (size_t)k * BLOCK_QWORDS * 16 + 16, 128 * 16);
 }
 
-static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
+/* the EMSR of one area/sub (shared with the per-area steps in area_shadows.c) */
+void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32_t *table_out, uint32_t *nobj_out,
+                    uint32_t *blocks_out, size_t *words_out);
+
+void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32_t *table_out, uint32_t *nobj_out,
+                    uint32_t *blocks_out, size_t *words_out)
 {
     ab_level lv;
     ab_level_open(c, &lv, profile, sub);
@@ -95,6 +101,19 @@ static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
         put_record(&b, &objects[i]);
     for (int k = 0; k < 2; k++)
         put_record(&b, &boxes[k]);
+    *out = b;
+    *table_out = table;
+    *nobj_out = nobj;
+    *blocks_out = blocks;
+    *words_out = words;
+}
+
+static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
+{
+    ab_buf b;
+    uint32_t table, nobj, blocks;
+    size_t words;
+    ab_shadow_emsr(c, profile, sub, &b, &table, &nobj, &blocks, &words);
     const char *out = ab_level_outdir(c, profile, sub);
     ab_write_buf(c, ab_fmt(c, "%s/shadow_receivers.emsr", out), &b);
     ab_json *r = ab_j_obj(c);
@@ -107,7 +126,7 @@ static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
     ab_j_set(r, "compared_bytes", ab_j_int(c, 0));
     ab_j_set(r, "bytes", ab_j_int(c, (int64_t)b.n));
     ab_j_set(r, "profile", ab_j_str(c, profile));
-    ab_j_set(r, "area", ab_j_int(c, lv.area));
+    ab_j_set(r, "area", ab_j_int(c, atoi(profile)));
     ab_j_set(r, "sub", ab_j_int(c, sub));
     ab_j_set(r, "sha256", ab_j_str(c, ab_sha256_hex(c, b.p, b.n)));
     ab_j_set(r, "capture_paths", ab_j_arr(c));

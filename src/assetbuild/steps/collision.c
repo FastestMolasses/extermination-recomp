@@ -7,6 +7,8 @@
  * does (-0.0 and 0.0 are one key). The floor probe only prints and is not run. */
 #include "../ab.h"
 #include "../ab_text.h"
+#include "../ab_collision.h"
+#include <stdio.h>
 #include <math.h>
 #include <string.h>
 
@@ -150,41 +152,58 @@ static int walk_cell(const uint8_t *d, size_t L, size_t c, size_t *prims, int ma
     return n;
 }
 
-/* validate(): non-unit normals and polys with fewer than three on-plane vertices */
-static int validate(const vec3 *verts, const cpoly *polys, size_t n)
+/* validate(): non-unit normals, polys with fewer than three on-plane vertices, and warped polys
+   (three or more on the plane, one off it); counts[3] = those, its log line pushed when log is set */
+static int validate(const vec3 *verts, const cpoly *polys, size_t n, ab_lines *log, const char *label)
 {
-    int bad = 0;
+    int bad_n = 0, bad_p = 0, warped = 0;
     for (size_t i = 0; i < n; i++) {
         const cpoly *q = &polys[i];
         double sq[3];
         for (int k = 0; k < 3; k++)
             sq[k] = (double)q->plane[k] * q->plane[k];
         if (fabs(sqrt(ab_py_sum(sq, 3)) - 1.0) > 0.01)
-            bad = 1;
+            bad_n++;
         uint32_t on = 0;
+        double worst = 0;
         for (uint32_t j = 0; j < q->cnt; j++) {
             double pr[3];
             for (int k = 0; k < 3; k++)
                 pr[k] = (double)verts[q->idx[j]].v[k] * q->plane[k];
-            if (fabs(ab_py_sum(pr, 3) - q->plane[3]) <= 0.1)
+            double dev = fabs(ab_py_sum(pr, 3) - q->plane[3]);
+            if (dev <= 0.1)
                 on++;
+            if (j == 0 || dev > worst)
+                worst = dev;
         }
         if (on < 3)
-            bad = 1;
+            bad_p++;
+        else if (worst > 0.1)
+            warped++;
     }
-    return !bad;
+    if (log) {
+        char w[48] = "";
+        if (warped)
+            snprintf(w, sizeof w, ", warped quads: %d", warped);
+        ab_lines_push(log, ab_fmt(log->c, "  %s: %zu polys -- non-unit normals: %d, off-plane verts: %d%s", label, n,
+                                  bad_n, bad_p, w));
+    }
+    return bad_n == 0 && bad_p == 0;
 }
 
-void step_collision(ab_ctx *c)
+const char *ab_collision_bake(ab_ctx *c, const char *const *files, int nfiles, ab_buf *out, ab_lines *log)
 {
     ab_buf all;
     ab_buf_init(&all, c);
-    for (size_t i = 0; i < sizeof FILES / sizeof *FILES; i++) {
-        ab_view f = ab_extract(c, FILES[i]);
+    for (int i = 0; i < nfiles; i++) {
+        ab_view f = ab_extract(c, files[i]);
         ab_put(&all, f.p, f.n);
     }
-    const uint8_t *d = all.p;
-    size_t L = all.n;
+    return ab_collision_bake_bytes(c, all.p, all.n, out, log);
+}
+
+const char *ab_collision_bake_bytes(ab_ctx *c, const uint8_t *d, size_t L, ab_buf *out, ab_lines *log)
+{
     pool_t pool = {c, NULL, 0, 0, NULL, 0};
     cpoly *polys = NULL;
     size_t np = 0, cap = 0;
@@ -240,13 +259,15 @@ void step_collision(ab_ctx *c)
             q->ens = d + ea;
             q->set = 4;
         }
+        if (log)
+            ab_lines_push(log, ab_fmt(c, "grid section @0x%lX: %zu verts, %d polygon nodes", gb, vcnt, nn));
         uint32_t *remap = ab_alloc(c, (vcnt ? vcnt : 1) * sizeof *remap);
         for (size_t i = 0; i < vcnt; i++)
             remap[i] = intern(&pool, gv[i].v);
         for (size_t i = 0; i < vcnt; i++)
             if (memcmp(pool.v[remap[i]].v, gv[i].v, 12))
                 ab_fail(c, "grid vertex %zu: the de-duplicated pool changes its bits", i);
-        if (validate(gv, gp, (size_t)nn)) {
+        if (validate(gv, gp, (size_t)nn, log, "grid")) {
             flags |= 1 | 2 | 4 | 8;
             rank_count = (size_t)nn;
             for (int i = 0; i < nn; i++) {
@@ -254,8 +275,11 @@ void step_collision(ab_ctx *c)
                     gp[i].idx[k] = remap[gp[i].idx[k]];
                 PUSH(gp[i]);
             }
-        }
-    }
+        } else if (log)
+            ab_lines_push(log, "  grid validation FAILED -- exporting cells only (flat-floor fallback in the port)");
+    } else if (log)
+        ab_lines_push(log, "no grid section header found -- exporting cells only (flat-floor fallback in the port)");
+    size_t first_cell = np;
     /* the cell lists' n-gons */
     size_t *prims = ab_alloc(c, 4097 * sizeof *prims);
     uint32_t *nz = ab_alloc(c, 4096 * sizeof *nz);
@@ -315,6 +339,19 @@ void step_collision(ab_ctx *c)
             o += 4;
     }
 #undef PUSH
+    if (log) {
+        uint8_t *seen = ab_alloc(c, pool.n + 1);
+        memset(seen, 0, pool.n + 1);
+        size_t nv = 0;
+        for (size_t i = first_cell; i < np; i++)
+            for (uint32_t k = 0; k < polys[i].cnt; k++)
+                if (!seen[polys[i].idx[k]]) {
+                    seen[polys[i].idx[k]] = 1;
+                    nv++;
+                }
+        ab_lines_push(log, ab_fmt(c, "cell world: %zu n-gons (%zu verts)", np - first_cell, nv));
+        validate(pool.v, polys + first_cell, np - first_cell, log, "cells");
+    }
     if (!np)
         ab_fail(c, "nothing decoded -- refusing to write an empty EMCL");
     float bb[6];
@@ -328,8 +365,8 @@ void step_collision(ab_ctx *c)
                 bb[k + 3] = x;
         }
     }
-    ab_buf b;
-    ab_buf_init(&b, c);
+    ab_buf_init(out, c);
+    ab_buf b = *out;
     ab_put(&b, "EMCL", 4);
     ab_put_u32(&b, 1);
     ab_put_u32(&b, (uint32_t)pool.n);
@@ -387,6 +424,16 @@ void step_collision(ab_ctx *c)
         for (size_t i = 0; i < rank_count; i++)
             ab_put(&b, d + gbase + node_off + 64 * i + 0x34, 12);
     }
+    *out = b;
+    return ab_fmt(c, "(%zu bytes): %zu verts, %zu polys, %zu indices, flags=0x%X, bbox X[%.1f,%.1f] Y[%.1f,%.1f] Z[%.1f,%.1f]",
+                  b.n, pool.n, np, nidx, flags, (double)bb[0], (double)bb[3], (double)bb[1], (double)bb[4],
+                  (double)bb[2], (double)bb[5]);
+}
+
+void step_collision(ab_ctx *c)
+{
+    ab_buf b;
+    ab_collision_bake(c, FILES, (int)(sizeof FILES / sizeof *FILES), &b, NULL);
     ab_write_buf(c, "scene_snow/snow.emcl", &b);
     ab_lines L2;
     if (ab_out_exists(c, "scene_snow/scene.txt"))

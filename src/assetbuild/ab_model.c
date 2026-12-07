@@ -608,3 +608,22 @@ void ab_mesh_exact(ab_ctx *c, ab_mesh *m, ab_view d)
         }
     }
 }
+
+/* ---- the welded-mesh pieces for other builders (export_level.MeshBuilder in ab_area.c) ---- */
+
+void ab_mesh_begin(ab_ctx *c, ab_mesh *m) { mesh_init(c, m); }
+
+int ab_mesh_weld(ab_mesh *m, const char *key, const double *p, const double *nrm, uint32_t bone, const double *uv,
+                 uint32_t t)
+{
+    return weld(m, key, p, nrm, bone, uv, t);
+}
+
+void ab_mesh_tri(ab_mesh *m, int a, int b, int c3) { tri(m, a, b, c3); }
+
+uint32_t ab_mesh_tex(ab_mesh *m, uint64_t q, int psm0) { return tex_of(m, q, psm0); }
+
+int ab_mesh_key_round(char *b, size_t cap, double x, int nd, int *nan_serial)
+{
+    return key_round(b, cap, x, nd, nan_serial);
+}
