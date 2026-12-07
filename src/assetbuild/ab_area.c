@@ -444,9 +444,9 @@ void ab_area_manifest(ab_ctx *c, const char *dir, const char *key, const char *v
         ab_lines_push(log, ab_fmt(c, "manifest: %s: %s %s", ab_area_abs(c, rel), key, value));
 }
 
-ab_json *ab_area_collision(ab_ctx *c, const ab_level *lv, const char *rel_emcl)
+/* export_area02_level.grid_extent: the end of the grid section D_0028A598 names */
+static int64_t grid_end(ab_ctx *c, const ab_level *lv, uint32_t grid)
 {
-    uint32_t grid = ab_level_u32(lv, D_0028A598);
     const uint8_t *hdr = ab_level_read(c, lv, grid, 0x28).p;
     int64_t offs[9];
     for (int k = 0; k < 9; k++)
@@ -458,7 +458,59 @@ ab_json *ab_area_collision(ab_ctx *c, const ab_level *lv, const char *rel_emcl)
     for (int k = 1; k < 5; k++)
         if (cand[k] > mx)
             mx = cand[k];
-    int64_t end = (int64_t)grid + mx;
+    return (int64_t)grid + mx;
+}
+
+/* the EMCL written, its "wrote" and manifest lines, the report object */
+static ab_json *collision_report(ab_ctx *c, const char *rel_emcl, const ab_buf *emcl, ab_lines *log, const char *tail,
+                                 ab_json *files, ab_json *grid_header)
+{
+    ab_write_buf(c, rel_emcl, emcl);
+    ab_lines_push(log, ab_fmt(c, "wrote %s %s", ab_area_abs(c, rel_emcl), tail));
+    const char *slash = strrchr(rel_emcl, '/');
+    const char *dir = slash ? ab_fmt(c, "%.*s", (int)(slash - rel_emcl), rel_emcl) : ".";
+    ab_area_manifest(c, dir, "collision", slash ? slash + 1 : rel_emcl, log);
+    ab_json *o = ab_j_obj(c), *la = ab_j_arr(c);
+    for (size_t i = 0; i < log->n; i++)
+        ab_j_push(la, ab_j_str(c, log->l[i]));
+    ab_j_set(o, "files", files);
+    ab_j_set(o, "grid_header", grid_header);
+    ab_j_set(o, "log", la);
+    ab_j_set(o, "sha256", ab_j_str(c, ab_sha256_hex(c, emcl->p, emcl->n)));
+    return o;
+}
+
+ab_json *ab_area_collision_section(ab_ctx *c, const ab_level *lv, const char *rel_emcl)
+{
+    uint32_t grid = ab_level_u32(lv, D_0028A598);
+    int64_t end = grid_end(c, lv, grid);
+    ab_json *labels = ab_j_arr(c);
+    const ab_lrow *prev = NULL;
+    for (int i = 0; i < lv->nrows; i++) {
+        const ab_lrow *r = &lv->rows[i];
+        if (!((int64_t)r->addr < end && (int64_t)r->addr + r->size > grid))
+            continue;
+        if (!prev && r->addr > grid)
+            ab_fail(c, "grid section not inside mapped files");
+        if (prev && prev->addr + prev->size != r->addr)
+            ab_fail(c, "the files holding the grid are not contiguous in RAM");
+        ab_j_push(labels, ab_j_str(c, r->label));
+        prev = r;
+    }
+    if (!prev)
+        ab_fail(c, "grid section not inside mapped files");
+    ab_view sec = ab_level_read(c, lv, grid, (size_t)(end - grid));
+    ab_lines log;
+    ab_lines_init(&log, c);
+    ab_buf emcl;
+    const char *tail = ab_collision_bake_bytes(c, sec.p, sec.n, &emcl, &log);
+    return collision_report(c, rel_emcl, &emcl, &log, tail, labels, ab_j_str(c, ab_fmt(c, "0x%x", grid)));
+}
+
+ab_json *ab_area_collision(ab_ctx *c, const ab_level *lv, const char *rel_emcl)
+{
+    uint32_t grid = ab_level_u32(lv, D_0028A598);
+    int64_t end = grid_end(c, lv, grid);
     const char **files = ab_alloc(c, sizeof(char *) * ((size_t)lv->nrows + 1));
     int nf = 0;
     uint32_t first = 0;
@@ -476,21 +528,10 @@ ab_json *ab_area_collision(ab_ctx *c, const ab_level *lv, const char *rel_emcl)
     ab_lines_init(&log, c);
     ab_buf emcl;
     const char *tail = ab_collision_bake(c, files, nf, &emcl, &log);
-    ab_write_buf(c, rel_emcl, &emcl);
-    ab_lines_push(&log, ab_fmt(c, "wrote %s %s", ab_area_abs(c, rel_emcl), tail));
-    const char *slash = strrchr(rel_emcl, '/');
-    const char *dir = slash ? ab_fmt(c, "%.*s", (int)(slash - rel_emcl), rel_emcl) : ".";
-    ab_area_manifest(c, dir, "collision", slash ? slash + 1 : rel_emcl, &log);
-    ab_json *o = ab_j_obj(c), *fa = ab_j_arr(c), *la = ab_j_arr(c);
+    ab_json *fa = ab_j_arr(c);
     for (int i = 0; i < nf; i++) {
         const char *s = strrchr(files[i], '/');
         ab_j_push(fa, ab_j_str(c, s ? s + 1 : files[i]));
     }
-    for (size_t i = 0; i < log.n; i++)
-        ab_j_push(la, ab_j_str(c, log.l[i]));
-    ab_j_set(o, "files", fa);
-    ab_j_set(o, "grid_header", ab_j_int(c, grid));
-    ab_j_set(o, "log", la);
-    ab_j_set(o, "sha256", ab_j_str(c, ab_sha256_hex(c, emcl.p, emcl.n)));
-    return o;
+    return collision_report(c, rel_emcl, &emcl, &log, tail, fa, ab_j_int(c, grid));
 }

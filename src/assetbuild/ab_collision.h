@@ -8,5 +8,7 @@
 #include "ab_text.h"
 
 const char *ab_collision_bake(ab_ctx *c, const char *const *files, int nfiles, ab_buf *out, ab_lines *log);
+/* the same over bytes already gathered (export_area02_level.run_collision's grid section file) */
+const char *ab_collision_bake_bytes(ab_ctx *c, const uint8_t *d, size_t n, ab_buf *out, ab_lines *log);
 
 #endif

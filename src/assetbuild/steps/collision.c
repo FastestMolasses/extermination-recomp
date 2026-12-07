@@ -199,8 +199,11 @@ const char *ab_collision_bake(ab_ctx *c, const char *const *files, int nfiles, a
         ab_view f = ab_extract(c, files[i]);
         ab_put(&all, f.p, f.n);
     }
-    const uint8_t *d = all.p;
-    size_t L = all.n;
+    return ab_collision_bake_bytes(c, all.p, all.n, out, log);
+}
+
+const char *ab_collision_bake_bytes(ab_ctx *c, const uint8_t *d, size_t L, ab_buf *out, ab_lines *log)
+{
     pool_t pool = {c, NULL, 0, 0, NULL, 0};
     cpoly *polys = NULL;
     size_t np = 0, cap = 0;

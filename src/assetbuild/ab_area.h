@@ -77,6 +77,9 @@ int ab_area_label_order(const ab_level *lv, const char *label);
    EMCL baked to rel_emcl (export_collision.py --node-class) and its scene.txt line; the report's
    {files, grid_header, log, sha256} */
 ab_json *ab_area_collision(ab_ctx *c, const ab_level *lv, const char *rel_emcl);
+/* export_area02_level.run_collision: the grid section alone ([grid, grid_extent) read from the
+   image, the map rows holding it contiguous); files = their labels, grid_header in hex */
+ab_json *ab_area_collision_section(ab_ctx *c, const ab_level *lv, const char *rel_emcl);
 
 /* export_level.update_manifest(dir, key, value): `dir` relative to the output folder; the printed
    line goes to log when set */

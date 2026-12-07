@@ -343,3 +343,111 @@ void step_area00_level(ab_ctx *c)
     ab_j_set(top, "collision", coll);
     write_json(c, "area00/cells.json", top);
 }
+
+/* ---- the sub exporters of export_area02_level.py / export_area04_level.py: per sub, the zones,
+   the static bank (and the dynamic list where the map holds it), the cell directory, the grid
+   section's EMCL (run_collision over the section alone) and cells.json, then level.json ---- */
+
+typedef struct {
+    const char *profile;
+    int area, sub;
+    const char *dyn_note;       /* NULL: a dynamic list in the map, exported; else the "not drawn" note */
+    int flag_calls;             /* cells.json carries flag_calls */
+} sub_spec;
+
+static void sub_export(ab_ctx *c, const sub_spec *S)
+{
+    const char *out = ab_fmt(c, "area%02d/sub%d", S->area, S->sub);
+    const char *level = ab_fmt(c, "%s/level", out);
+    lvl L;
+    level_zones(c, &L, S->profile, S->sub, level, !S->dyn_note);
+    const ab_level *lvp = &L.lv;
+    if (strcmp(ab_j_as_str(ab_j_get(ab_area_block_info_json(c, lvp), "nested")),
+               ab_fmt(c, "chunk%02d.n%d", S->area + 4, S->sub)))
+        ab_fail(c, "AREA%02d sub %d: not the chunk%02d.n%d load", S->area, S->sub, S->area + 4, S->sub);
+    int in_map = ab_level_locate(lvp, L.dyn_base) != NULL;
+    if (S->dyn_note ? in_map : !in_map)
+        ab_fail(c, "sub %d: D_0028A5A4 = 0x%x %s the load map", S->sub, L.dyn_base, in_map ? "lies in" : "outside");
+    ab_view dyn_bytes = {0};
+    if (!S->dyn_note) {
+        dyn_bytes = ab_level_read(c, lvp, L.dyn_base, 0x10 + (size_t)DYN_ENTRY * L.ndyn);
+        ab_emsc_write(c, ab_fmt(c, "%s/dynamic_objects.emsc", level), L.dyn_base, dyn_bytes);
+    }
+    ab_cells cells;
+    ab_view cb = cell_bytes(c, lvp, &cells);
+    ab_write(c, ab_fmt(c, "%s/area%02d_cells.bin", out, S->area), cb.p, cb.n);
+    ab_json *cj = ab_j_obj(c), *fl = ab_j_obj(c);
+    for (uint32_t u = 0; u < cells.count; u++)
+        if (cells.present[u] && cells.flags[u])
+            ab_j_set(fl, ab_fmt(c, "%u", u), ab_j_int(c, cells.flags[u]));
+    ab_j_set(cj, "address", hexs(c, ab_level_u32(lvp, D_0028A5A8)));
+    ab_j_set(cj, "count", ab_j_int(c, cells.count));
+    ab_j_set(cj, "bytes", ab_j_int(c, cells.size));
+    ab_j_set(cj, "sha256", ab_j_str(c, ab_sha256_hex(c, cb.p, cb.n)));
+    ab_j_set(cj, "flag_uids", fl);
+    ab_j_set(cj, "moved_uids", ab_j_arr(c));
+    if (S->flag_calls)
+        ab_j_set(cj, "flag_calls", ab_j_obj(c));
+    ab_j_set(cj, "captures", ab_j_arr(c));
+    ab_json *coll = ab_area_collision_section(c, lvp, ab_fmt(c, "%s/area%02d.emcl", out, S->area));
+    ab_json *top = ab_j_obj(c);
+    ab_j_set(top, "cells", cj);
+    ab_j_set(top, "collision", coll);
+    write_json(c, ab_fmt(c, "%s/cells.json", out), top);
+
+    const char *cap = ab_area_capture_name(c, lvp);
+    ab_json *caps = ab_j_arr(c), *buf = ab_j_obj(c);
+    ab_j_push(caps, ab_j_str(c, cap));
+    ab_j_set(buf, cap, ab_j_str(c, "equal to the disc sector"));
+    ab_json *rep = ab_j_obj(c);
+    ab_j_set(rep, "area", ab_j_int(c, S->area));
+    ab_j_set(rep, "sub", ab_j_int(c, S->sub));
+    ab_j_set(rep, "captures", caps);
+    ab_j_set(rep, "load_map", ab_area_load_map_json(c, lvp));
+    ab_j_set(rep, "load_info", ab_area_block_info_json(c, lvp));
+    ab_j_set(rep, "load_map_bytes_equal", ab_j_obj(c));
+    ab_j_set(rep, "descriptor_buffer", buf);
+    ab_j_set(rep, "static_bank", static_bank_json(c, &L));
+    ab_json *dl = ab_j_obj(c);
+    if (S->dyn_note) {
+        ab_j_set(dl, "d_0028a5a4", hexs(c, L.dyn_base));
+        ab_j_set(dl, "drawn", ab_j_bool(c, 0));
+        ab_j_set(dl, "note", ab_j_str(c, S->dyn_note));
+    } else {
+        ab_j_set(dl, "address", hexs(c, L.dyn_base));
+        ab_j_set(dl, "entries", ab_j_int(c, L.ndyn));
+        ab_j_set(dl, "source", ab_j_str(c, ab_area_label_of(c, lvp, L.dyn_base)));
+        ab_j_set(dl, "sha256", ab_j_str(c, ab_sha256_hex(c, dyn_bytes.p, dyn_bytes.n)));
+        ab_j_set(dl, "note", ab_j_str(c, "kernel 0x00237450 with the entry +0x34 translation; exported raw, not as EMDL"));
+    }
+    ab_j_set(rep, "dynamic_list", dl);
+    ab_j_set(rep, "kicks", ab_j_null(c));
+    ab_j_set(rep, "distinct_level_refs", ab_j_null(c));
+    ab_j_set(rep, "level_state", level_state_json(c, L.prim));
+    ab_j_set(rep, "textures", L.textures);
+    ab_j_set(rep, "zones", L.zones);
+    ab_j_set(rep, "background", ab_j_arr(c));
+    ab_j_set(rep, "ctx_room_block", ab_j_arr(c));
+    ab_j_set(rep, "ram_source", ab_j_str(c, ab_fmt(c, "disc (%s): the RAM checks were skipped", cap)));
+    write_json(c, ab_fmt(c, "%s/level.json", level), rep);
+}
+
+/* loaded_sub_proof.json with no captures: no rows */
+static void empty_proof(ab_ctx *c, int area) { ab_write(c, ab_fmt(c, "area%02d/loaded_sub_proof.json", area), "{}\n", 3); }
+
+void step_area02_level(ab_ctx *c)
+{
+    empty_proof(c, 2);
+    for (int sub = 0; sub < 2; sub++) {
+        sub_spec S = {"02", 2, sub, "D_0028A5A4 lies outside the load map (the AREA01 value); no capture draws a "
+                                    "kernel-0x00237450 kick", 1};
+        sub_export(c, &S);
+    }
+}
+
+void step_area04_level(ab_ctx *c)
+{
+    empty_proof(c, 4);
+    sub_spec S = {"04", 4, 0, NULL, 0};
+    sub_export(c, &S);
+}
