@@ -308,6 +308,8 @@ What wiring it into the live output needs, item by item (each is evidence, not c
 2. **Register timing.** EVOL: every 0x16 the game sends (`func_001AC480` 0x5998 at the title
    menu, 0x3FFF in `anim_frame_top_b`, 0 / table values in `func_001B82D0`, `func_001B6AE0`,
    `func_00118828`), applied at the driver wake that runs it (`em_iop_stream` keeps the words).
+   The fork's stage tap over AREA18 (g42 rows 0..130) holds EVOL 0x1999 on both cores and both
+   masters at 0x3FFF throughout; the event log has every register write's sample (lane SOUND-3).
    MVOL: zero after the initialization; the movie wrapper mutes and restores it
    (`probe_spu2_master_restore.py`); the sample at which each write lands needs the fork's
    register-access sample times (lane FORK-SPU2).
@@ -337,6 +339,20 @@ and the driver reads ENVX voice by voice after the wake's commands. Settles it: 
 end event on the tap's sample axis from the fork (the FORK-SPU2 lane's request list), or a
 voice whose last samples are loud in an isolated window. `em_spu2_voice` ends a voice when
 its window passes the end block's last sample, which fits the title voice only.
+**Settled on the fork's per-voice end events (lane SOUND-3, 2026-12-07).** pcsx2-agent 0.12's
+event log puts every KON write and every voice's `end` (ENDX set and ENVX 0) on the tap's sample
+axis (`tools/capture_sound_original.py g42_area18_area14 0 130 --iop-ticks --spu --events
+--stages`, decomp `build/sndpics/orig/g42_area18_area14/spu_events_r0_130`, kept). For every
+repetition of 0x7E6 in the window (voices 36..43: pitch 0x540 twice, 0x3EE twice, two voices
+each) the end lands on the first output sample n after the KON write with
+floor(n x pitch / 4096) = 10,176, i.e. **the source index reaching the sample's length minus 16**
+(10,192 - 16; one sample earlier the index is 10,175 at both pitches); a looping sample's ENDX in
+the same window (12,152 samples, voices 34 / 35 at pitches 0x2AC / 0x285) is set at index
+12,136, the same place. With 0x7E6 that is 46 output samples before the port's old rule (the index
+passing the last sample), the "at least 26" SOUND_SECOND_HALF.md 5 item 8 inferred. The title
+voice's snapshots (on ~32,989 samples after the key-on, off at ~33,184) fit it too: the rule ends
+it at 32,990. `em_sfx_bank.c` now ends a non-looping voice there (`EM_SFX_END_LEAD`); the stage
+model is PCSX2's (the fork is the emulator), the manual does not give the latency.
 
 **The live voice path (lane SOUND-2, 2026-12-07; in the Original output).** The two live
 differences "Voice path" found are fixed, and the live path is proven against the same capture:

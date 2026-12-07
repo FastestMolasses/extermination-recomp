@@ -253,5 +253,14 @@ comparison and each first visible in every area (the first level included):
    title voice bounds the end the other way, and the fork's ENVX snapshots
    are lazily mixed, so no end rule is proven yet (a per-voice end event from
    the fork settles it).
+   **Settled and fixed 2026-12-07 (lane SOUND-3):** the fork's per-voice end
+   events (pcsx2-agent 0.12) put 0x7E6's end at the source index reaching
+   10,192 - 16, at both pitches, every repetition (`SPU2_OUTPUT.md` "The
+   non-loop end"); `em_sfx_bank.c` ends a non-looping voice there. Chain g18 to
+   g42 0..600 against the original (`compare_sound_ticks.py`, the same card
+   start for both builds): the late reset at 419783 is gone (vo 59 -> 47
+   differing ticks, envx 57 -> 45, both now first at 420286); **the key-on at
+   420286 is still two voices short** (ser 47): not the end rule, open. AREA17's
+   0x411 was not re-measured.
 9. **Not compared:** the mixed PCM and everything below the IOP command
    boundary (SPU2_OUTPUT.md).

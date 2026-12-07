@@ -95,6 +95,11 @@ def main(argv):
                          'SOUND_SECOND_HALF.md 5 item 8 (SPU2_OUTPUT.md "Voice path")')
     ap.add_argument('--iop-ticks', action='store_true',
                     help='also the IOP driver\'s ticks and RPC 0x64 calls and each vsync (iop_tick.tbl, iop_rpc.tbl, vsync.tbl)')
+    ap.add_argument('--events', action='store_true',
+                    help='with --spu: the fork\'s SPU2 event log (pcsx2-agent 0.12: key_on, key_off, endx, '
+                         'env_zero, end, vsync and register writes on the tap\'s sample axis), tap.wav.events')
+    ap.add_argument('--stages', action='store_true',
+                    help='with --spu: the fork\'s per-core SPU2 stage taps (pcsx2-agent 0.12), tap.wav.stages')
     a = ap.parse_args(argv)
     import pcsx2_session as session
     import record_guided_run as rgr
@@ -154,13 +159,19 @@ def main(argv):
             names.append('vsync')
         if a.spu:
             (out / 'spu2_ram_R0.bin').write_bytes(c.read(0, 0x200000, space='spu2'))
-            run['tap_start'] = c.call('audio_tap', action='start', path='tap.wav')
+            extra = {}
+            if a.events:
+                extra['events'] = ['write', 'key_on', 'key_off', 'endx', 'env_zero', 'end', 'vsync']
+            if a.stages:
+                extra['stages'] = True
+            run['tap_start'] = c.call('audio_tap', action='start', path='tap.wav', **extra)
         last = step(a.r1)
         c.call('run', timeout=3600, until={'ticks': last - ticks}, timeout_s=3600)
         if a.spu:
             run['tap_stop'] = c.call('audio_tap', action='stop')
-            for name in ('tap.wav', 'tap.wav.marks'):
-                os.replace(s._inst.root / name, out / name)
+            for name in ('tap.wav', 'tap.wav.marks', 'tap.wav.events', 'tap.wav.stages', 'tap.wav.stages.json'):
+                if (s._inst.root / name).exists():
+                    os.replace(s._inst.root / name, out / name)
         for name in names:
             c.call('table_remove', name=name)
             for suffix in ('.tbl', '.tbl.json'):

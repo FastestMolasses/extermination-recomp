@@ -162,7 +162,7 @@ class Spu:
                 voice['steps']=due
                 if envelope.phase=='off':del self.voices[v];break
                 index,remainder=divmod(voice['phase'],denominator)
-                if loop is None and index>=frames:del self.voices[v];break
+                if loop is None and index+16>=frames:del self.voices[v];break   # the end 16 source samples early (SPU2_OUTPUT.md "The non-loop end")
                 def at(k):
                     return pcm[k] if k<frames else pcm[frames+(k-frames)%(frames-loop)]
                 if loop is not None or index+3<frames:   # silent once i+3 passes the end

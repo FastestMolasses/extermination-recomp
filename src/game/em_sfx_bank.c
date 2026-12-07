@@ -1066,6 +1066,8 @@ static int16_t source_at(const EmSfxSample *sample, uint64_t position)
     return sample->pcm[sample->frames + (position - sample->frames) % body];
 }
 
+enum { EM_SFX_END_LEAD = 16 };   /* source samples before a non-looping sample's end */
+
 static int render_voices(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
                          unsigned frames, unsigned device_rate);
 
@@ -1108,7 +1110,13 @@ static int render_voices(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2
                 break;
             }
             const uint64_t index = voice->phase / denominator;
-            if (!loops && index >= sample->frames) {
+            /* The non-loop end (ENDX, ENVX 0): on the first output sample whose source index,
+             * counted from the KON, reaches the sample's length minus 16. Measured on the fork's
+             * per-voice end events (docs/SPU2_OUTPUT.md "The non-loop end"; SOUND_SECOND_HALF.md
+             * 5 item 8): AREA18's 0x7E6 at pitches 0x540 and 0x3EE, three repetitions each, and a
+             * looping sample's ENDX at the same place. Until 2026-12-07 the index passing the
+             * last sample (16 source samples later: one driver tick late in AREA18). */
+            if (!loops && index + EM_SFX_END_LEAD >= sample->frames) {
                 voice->on = 0;             /* non-loop end: ENVX 0 */
                 voice->envelope.level = 0;
                 voice->envelope.phase = EM_SFX_ENV_OFF;
@@ -1118,10 +1126,9 @@ static int render_voices(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2
              * pitch counter's 12-bit fraction, then ENVX and the voice volume
              * as floored Q15 products (em_spu2_gauss.h). Measured over an
              * isolated original voice (docs/SPU2_OUTPUT.md "Voice path"): the
-             * window one sample earlier is refused by the capture. A
-             * non-looping voice is silent once index + 3 passes its last
-             * sample (the measured voice's end), while its record keeps the
-             * end rule above until SOUND_SECOND_HALF.md 5 item 8 is settled.
+             * window one sample earlier is refused by the capture. The end
+             * rule above takes a non-looping voice off before its window
+             * reaches the last sample (the index + 3 guard stays for safety).
              * Linear in float until 2026-12-07. */
             if ((out || bus) && (loops || index + 3 < sample->frames)) {
                 int16_t window[4];

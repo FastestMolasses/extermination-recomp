@@ -1749,6 +1749,12 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   carry it (`em_spu2_core`: MMIX routing, core 0 into core 1 through AVOL,
   the effects, the masters) is the module that test runs. Comparison-only:
   still not in the Original output (FINISH_LINE.md section 33 step 4).
+  **The non-loop end (in the Original output since 2026-12-07, lane SOUND-3):**
+  a non-looping SFX voice ends (ENVX 0) when its source index reaches its
+  length minus 16, from the fork's per-voice end events over AREA18's 0x7E6
+  (two pitches, every repetition); AREA18's one-tick-late voice reset is gone
+  on the sound comparison (`SPU2_OUTPUT.md` "The non-loop end",
+  `SOUND_SECOND_HALF.md` 5 item 8). The fork is the emulator, not the console.
 
 **The disc drive: host speed by default, the recorded PS2 drive as a switch**
 
