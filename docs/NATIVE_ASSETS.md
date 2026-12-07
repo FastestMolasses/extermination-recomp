@@ -129,6 +129,7 @@ runs the native `check:` self-checks and compares them with the Python models ov
 | IOP image + interpreter | `ab_iop.c` | `iop_disc_image.sound_image` + `test_iop_stream_reference.Cpu` (`export_spu2_effects.execute`) | 400 effect command sequences of 1-6 commands on both cores, at the capture's module bases and moved (365 distinct results) | 400/400 identical (SHA-256 of the SPU2 register page and its written mask) |
 | table scratch trees | `steps/tables_areas.c` (`ab_tables_tree`) | `export_area03x` / `13x` / `15` / `19x` / `19s1` `_tables.py` on the disc path (`excluded_captures` read as []) | every file of the five trees (75) | 75/75 identical (SHA-256) |
 | area scratch trees | `ab_level_tree`, `ab_sfx_tree` (`steps/levels_area.c`, `steps/sfx.c`) | `export_area03x_level` / `13x` / `15` / `19x` / `19s1` and their `_sfx` exporters (`EM_DISC_ONLY=1`) | the five trees the `_split` steps read (105 files) | 105/105 identical (SHA-256; the reports' run paths: the collision log's `wrote` / manifest lines, `excluded_captures`) |
+| light-rig directions | `ab_scene.c` (`check:lightrig`) | `export_level.lightrig_angles_to_dir` (the SDK polynomial, binary32 rounding then truncation) | every light of the 45 rig records, signed zeros and turns with their binary32 neighbours, a 1/64-radian grid, 16,000 pseudo-random pairs in [-8, 8] (19,295) | 19,295/19,295 identical (the three components' binary32 bits; a planted mutation of the truncation fails 18,377) |
 
 ### JSON reports: what may differ, per file class
 
@@ -246,6 +247,18 @@ same as the disc-only Python path.
 | 152 | second_half_static | `steps/assets_second_half.c`, `steps/assets_targets.h`, `ab_assets.c` | ref and fresh: 36/36 (`static.json` lists this step's own files, the tree of a recipe-order run) |
 | 153 | second_half_all | `steps/assets_areas.c` (`step_second_half_all` over `steps/assets_targets.h`: AREA14, AREA16 subs 0 and 1, AREA17, AREA18 (global messages only, no chains), AREA20, AREA21 (its writer windows reported)); the four level backgrounds on the EE interpreter (`ab_a13_background_ram`, `ab_background_embg`) | fresh (`EM_DISC_ONLY=1`): 141/158 (`cells.json`: the collision log's paths; `level.json`: the background log's scratch path, below; the records their hashes, and `area21.json` lists `background_<TEX0>.embg` where the checkout's `assets/` already held step 154's file); against main's tree every binary identical (the four `background.embg` included), the reports' capture fields |
 | 154 | area21_ending_background | `steps/assets_areas.c` (the ending's flag through 001D2830 on the EE interpreter, then `ab_background_embg`) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
+| 17 | scene_manifest | `steps/scene_manifest.c` (`steps/scene_area11.h`: the overlay + ELF reader, deferred records, placement table, canopy, pickup-light owners), `ab_scene.c` (the light rig and its directions, `check:lightrig`) | fresh: 1/1 (`scene.txt` written whole) |
+| 19 | area11_props | `steps/scene_props.c`, `ab_model.c` (`ab_mesh_nodes_exact`: exact weld keys) | fresh as the chain `scene_manifest`, `opening_scenery`, `area11_props`: 9/9; ref: the eight binaries identical |
+| 20 | pickup_lights | `steps/scene_props.c` | fresh as the chain through `pickup_lights`: 3/3; ref: the two EMDLs identical |
+| 22 | door_original | `steps/scene_props.c` (the clips through `ab_oclip_tracks`) | ref and fresh: 3/3 (the report under `build/` is not written) |
+
+`scene_snow/scene.txt` (made by `scene_manifest` and edited in place by `opening_scenery`, `area11_props`,
+`pickup_lights`, `area11_effect` and `snow`): the native chain in recipe order (`collision` through `snow`,
+nine steps) is byte-identical to a fresh Python run of the same chain (`EM_DISC_ONLY=1 compare_native.py
+--python`: 24/24). Against main's tree its 47 non-comment lines are identical
+(`export_scene_manifest.py --check` passes on both) and only comment lines differ: main's file predates
+`export_scene_manifest.py` (it keeps the earlier exporters' comments), so it changes when main's assets are
+re-exported.
 
 ## What remains, by class
 

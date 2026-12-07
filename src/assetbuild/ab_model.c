@@ -254,8 +254,9 @@ static int same_pos(const corner *a, const corner *b)
 
 /* mode: LM_NODES (node-local, bone = the record's slot, exact attr key), LM_PLACED (identity
    placement, bone 0), LM_ATTACH (export_props.build_attached_player: bone = `node`, the attr
-   rounded to 3 places in the key as load_mesh_sections' normals are) */
-enum { LM_NODES, LM_PLACED, LM_ATTACH };
+   rounded to 3 places in the key as load_mesh_sections' normals are), LM_EXACT (as LM_NODES with
+   the position and uv exact in the key too) */
+enum { LM_NODES, LM_PLACED, LM_ATTACH, LM_EXACT };
 
 static void library_mesh(ab_ctx *c, ab_mesh *m, ab_view lib, size_t off, int mode, uint32_t node)
 {
@@ -301,7 +302,8 @@ static void library_mesh(ab_ctx *c, ab_mesh *m, ab_view lib, size_t off, int mod
                 char key[512];
                 int n = 0;
                 for (int i = 0; i < 3; i++)
-                    n += key_round(key + n, sizeof key - (size_t)n, p[i], 4, &nan_serial);
+                    n += mode == LM_EXACT ? key_exact(key + n, sizeof key - (size_t)n, p[i], &nan_serial)
+                                          : key_round(key + n, sizeof key - (size_t)n, p[i], 4, &nan_serial);
                 for (int i = 0; i < 3; i++)
                     n += mode == LM_ATTACH ? key_round(key + n, sizeof key - (size_t)n, run[j].attr[i], 3, &nan_serial)
                                            : key_exact(key + n, sizeof key - (size_t)n, run[j].attr[i], &nan_serial);
@@ -309,7 +311,8 @@ static void library_mesh(ab_ctx *c, ab_mesh *m, ab_view lib, size_t off, int mod
                 if (!placed)
                     n += snprintf(key + n, sizeof key - (size_t)n, "%u|", bone);
                 for (int i = 0; i < 2; i++)
-                    n += key_round(key + n, sizeof key - (size_t)n, run[j].uv[i], 5, &nan_serial);
+                    n += mode == LM_EXACT ? key_exact(key + n, sizeof key - (size_t)n, run[j].uv[i], &nan_serial)
+                                          : key_round(key + n, sizeof key - (size_t)n, run[j].uv[i], 5, &nan_serial);
                 snprintf(key + n, sizeof key - (size_t)n, "%u", t);
                 ids[j] = weld(m, key, p, run[j].attr, bone, run[j].uv, t);
             }
@@ -334,6 +337,12 @@ void ab_mesh_nodes(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset)
 {
     mesh_init(c, m);
     library_mesh(c, m, lib, offset, LM_NODES, 0);
+}
+
+void ab_mesh_nodes_exact(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset)
+{
+    mesh_init(c, m);
+    library_mesh(c, m, lib, offset, LM_EXACT, 0);
 }
 
 void ab_mesh_attach_begin(ab_mesh *m)
