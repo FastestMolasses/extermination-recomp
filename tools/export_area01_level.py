@@ -491,7 +491,10 @@ def check_ctx_room_block(captures, elf):
     overwritten and must rebuild the captured bytes; D_008106C8 & 0x80 is
     recorded, and flipping the area's room entry +4..+0x17 must change the
     rebuild (the dependency on the room table is real, not the constants).
-    The render_context.emrc blocks are compared with the capture too."""
+    The render_context.emrc blocks are compared with the capture too.
+    No captures: nothing to rebuild (the oracle runs over captured RAM)."""
+    if not captures:
+        return []
     import test_effect_manager_reference as EM
     import export_render_context as ERC
     emrc = C.ROOT / 'assets/render_context.emrc'
