@@ -920,3 +920,13 @@ void step_disc_textures_bg(ab_ctx *c)
     ab_first_frame(c, &s);
     part_background(c, &s);
 }
+
+/* status_models (tools/export_status_models.py): the status-models part of step 4 alone, over the
+   same first-level world */
+void step_status_models(ab_ctx *c)
+{
+    ab_gsimg world = ab_fl_world(c, 11, 0, 0, 0);
+    ab_residency res;
+    ab_residency_init(c, &res, &world);
+    part_status_models(c, &res);
+}
