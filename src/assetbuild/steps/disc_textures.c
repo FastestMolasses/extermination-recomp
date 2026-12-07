@@ -895,3 +895,11 @@ void step_disc_textures(ab_ctx *c)
     part_interaction(c, &s, ov);
     part_background(c, &s);
 }
+
+/* disc_textures_bg (export_disc_textures.py --only background): the background part alone */
+void step_disc_textures_bg(ab_ctx *c)
+{
+    ab_discstate s;
+    ab_first_frame(c, &s);
+    part_background(c, &s);
+}
