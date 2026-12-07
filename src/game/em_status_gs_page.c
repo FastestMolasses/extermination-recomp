@@ -571,8 +571,23 @@ static int p_arc(void *ctx, const float record[24])
     return done(&u, em_uip_002082B0(&u, 1, d), "002082B0");
 }
 
-static const EmStatusPagesSink k_pages_sink = {NULL,        p_background, p_blend, p_sprite,
-                                               p_rectangle, p_scissor,    p_text,  p_fan, p_arc};
+/* MAP's marker (00210F30): 00208040(slot, a, b, c, rgba), each corner the
+ * bits of its +0 and +8 floats (STATUS_FIELD.md 3k). */
+static int p_flat(void *ctx, int32_t slot, const uint32_t a[2], const uint32_t b[2], const uint32_t c[2],
+                  uint32_t rgba)
+{
+    (void)ctx;
+    G.frame_pages = 1;
+    if (G.fault) return 0;
+    if (!active()) return 1;
+    EmUip u;
+    if (!uip(&u)) return 0;
+    G.frame_page = 1;
+    return done(&u, em_uip_00208040(&u, slot, a, b, c, rgba), "00208040");
+}
+
+static const EmStatusPagesSink k_pages_sink = {NULL,        p_background, p_blend, p_sprite, p_rectangle,
+                                               p_scissor,   p_text,       p_fan,   p_arc,    p_flat};
 
 /* ---- the hub's leaves (em_status_runtime's hub sink) ----------------------
  * 0020CDC0's hub frame (STATUS_FIELD.md 3j): its 0020A7A0 at call time, then
@@ -759,21 +774,24 @@ static void put64(uint8_t *p, uint64_t v)
     for (unsigned i = 0; i < 8; ++i) p[i] = (uint8_t)(v >> (8 * i));
 }
 
-/* An object unit of the hub's models (001CB4F0's, em_owner_draw_live) where
- * its tags stand in the list: what the GS receives from it, as GIF data:
- * the GS state its REF 9 sends (D_00815360, set 1 class 0: VIF DIRECT),
- * then every triangle the VU1 programs kick (em_object_unit_run, in kick
+/* A status object unit (the hub's 001CB4F0 or MAP's 001CB480,
+ * em_owner_draw_live) where its tags stand in the list: what the GS
+ * receives from it, as GIF data: the GS state its REF 9 sends (D_00815360,
+ * set 1 class 0: VIF DIRECT; 001CB480's units have none), then every triangle the VU1 programs kick (em_object_unit_run, in kick
  * order) as A+D writes of TEX0_1, PRIM (the template's; the clip pass's
  * prim - 1) and each vertex's RGBAQ, ST and XYZF2: the register values the
  * kernel's GIF packets carry (the world frame's GS recorder takes the same,
  * gsw_object). 0, or -1 (reported). */
 static EmObjectUnitResult G_unit;
-static int unit_gif(const EmObjectUnitPieces *pc, size_t *gn)
+static int unit_gif(const EmObjectUnitPieces *pc, int own_state, size_t *gn)
 {
-    const uint8_t *state = sent(EM_OBJECT_UNIT_GS_STATE, 9u * 16u);
-    if (!state) return refuse("the object units' GS state block D_00815360 is not in the render context", NULL);
-    if (!grow(&G.gif, &G.gif_cap, *gn + 9u * 16u) || em_gs_vif_direct(state, 9u * 16u, 0, G.gif, G.gif_cap, gn) < 0)
-        return refuse("the object units' GS state block is not VIF DIRECT data", NULL);
+    if (own_state) { /* 001CB4F0's REF 9 (001CB480's units send none: the list's state holds) */
+        const uint8_t *state = sent(EM_OBJECT_UNIT_GS_STATE, 9u * 16u);
+        if (!state) return refuse("the object units' GS state block D_00815360 is not in the render context", NULL);
+        if (!grow(&G.gif, &G.gif_cap, *gn + 9u * 16u) ||
+            em_gs_vif_direct(state, 9u * 16u, 0, G.gif, G.gif_cap, gn) < 0)
+            return refuse("the object units' GS state block is not VIF DIRECT data", NULL);
+    }
     if (pc->unit.gs_class != 0u) return refuse("a status object unit of a GS class other than 0", NULL);
     if (em_object_unit_run(&pc->unit, &G_unit) < 0)
         return refuse("the VU1 programs refused a status object unit", G_unit.why);
@@ -823,9 +841,10 @@ static int list_gif(uint32_t chain, size_t *gif_bytes)
     for (unsigned tags = 0;; ++tags) {
         snprintf(at, sizeof at, "tag %08X", (unsigned)t);
         if (tags >= 0x10000u) return refuse("the kicked list does not end", at);
-        const EmObjectUnitPieces *pc = depth == 0 ? em_owner_draw_live_status_unit(t) : NULL;
+        int own_state = 1;
+        const EmObjectUnitPieces *pc = depth == 0 ? em_owner_draw_live_status_unit(t, &own_state) : NULL;
         if (pc) {
-            if (vif_flush(&vn, &gn) < 0 || unit_gif(pc, &gn) < 0) return -1;
+            if (vif_flush(&vn, &gn) < 0 || unit_gif(pc, own_state, &gn) < 0) return -1;
             t += pc->bytes;
             continue;
         }

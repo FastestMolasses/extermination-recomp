@@ -229,8 +229,22 @@ int em_owner_draw_live_001CAF60(const EmWorldModels *bank, EmOwnerServicesOwner 
  * (reported). */
 int em_owner_draw_live_001CB4F0(EmOwnerServicesOwner *owner, const uint32_t rgb[4], uint32_t record,
                                 uint32_t model, const uint8_t *model_bytes, uint32_t model_size);
-/* This frame's 001CB4F0 unit starting at `address`, or NULL; their count. */
-const EmObjectUnitPieces *em_owner_draw_live_status_unit(uint32_t address);
+/* 001CB480(owner) (the status MAP page's kind-7 draw method, decomp
+ * src/func_001CB480.c; docs/STATUS_FIELD.md section 3k): saved =
+ * 001D2910(0), 001D8C20(2), 001D2830(0, 0), 001C7420(owner, 0x3F5, 1) (its
+ * 001D89D0 in lighting mode 2), 001D3BA0(1, model) (the object pass and
+ * the clip pass), 001D2830(0, saved), on the channel-1 cursor (+0x14, the
+ * status slot-1 list, between the page's own packets). No 001D1F80: the
+ * unit has no GS state REF of its own; the slot-1 list's state stays in
+ * force. Kept with the frame's status units, as 001CB4F0's. 0, or -1
+ * (reported). */
+int em_owner_draw_live_001CB480(EmOwnerServicesOwner *owner, const uint32_t rgb[4], uint32_t record,
+                                uint32_t model, const uint8_t *model_bytes, uint32_t model_size);
+/* This frame's status unit (001CB4F0's or 001CB480's) starting at
+ * `address`, or NULL; *own_state (may be NULL) 1 when the unit REFs its GS
+ * state D_00815360 (001CB4F0's), 0 when it inherits the list's (001CB480's).
+ * Their count. */
+const EmObjectUnitPieces *em_owner_draw_live_status_unit(uint32_t address, int *own_state);
 uint32_t em_owner_draw_live_status_count(void);
 
 /* The light of a draw method other than 001CAA00 (001CB480, the status MAP

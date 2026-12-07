@@ -413,11 +413,12 @@ int em_status_pages_live_sunk(const EmStatusPagesLive *l)
 }
 
 /* EQUIPMENT, EVENT (STATUS_FIELD.md 3f), DATABASE (3g), SPR4 with its
- * part pages (3h) and HEALING (3i). */
+ * part pages (3h), HEALING (3i) and MAP (3k: its models are 001CB480's
+ * units on slot 1, em_status_models' unit hook). */
 static int bound_page(uint32_t page)
 {
     return page == 0x00214570u || page == 0x00215870u || page == 0x00214020u ||
-           page == 0x00211970u || page == 0x002160B0u;
+           page == 0x00211970u || page == 0x002160B0u || page == 0x0020F950u;
 }
 
 /* A leaf that has no packet builder yet: on a bound page it faults. */
@@ -1020,7 +1021,9 @@ static int dispatch_call(void *ctx, uint32_t target, uint32_t sp, const uint64_t
     case 0x001B0000u: {
         if (!fr->models)
             return report(l, target, "has no UI pool (no em_status_models)");
-        if (!unsunk(l, target))
+        /* on bound MAP the draws build their units in slot 1 (the unit
+         * hook); the tick checks that every draw did */
+        if (l->page != 0x0020F950u && !unsunk(l, target))
             return -1;
         const uint32_t saved = l->dispatch_sp;
         if (target == 0x001B0000u) {
@@ -1039,18 +1042,23 @@ static int dispatch_call(void *ctx, uint32_t target, uint32_t sp, const uint64_t
      * = sx32(float_to_int(x) | float_to_int(z) << 16) (z converted first):
      * X its low halfword, Y its high one. */
     case 0x00208040u: {
-        if (!unsunk(l, target))
-            return -1;
         int32_t xy[3][2];
+        uint32_t corner[3][2];
         for (unsigned i = 0; i < 3; ++i) {
             const uint8_t *v = at_byte(l, U(1 + i), 12);
             if (!v)
                 return report(l, target, "reads a corner outside the views");
-            const uint32_t hi = (uint32_t)em_player_float_to_int(get32(v + 8)) << 16;
-            const uint32_t word = (uint32_t)em_player_float_to_int(get32(v)) | hi;
+            corner[i][0] = get32(v);
+            corner[i][1] = get32(v + 8);
+            const uint32_t hi = (uint32_t)em_player_float_to_int(corner[i][1]) << 16;
+            const uint32_t word = (uint32_t)em_player_float_to_int(corner[i][0]) | hi;
             xy[i][0] = (int32_t)(word & 0xFFFFu);
             xy[i][1] = (int32_t)(word >> 16);
         }
+        /* on a bound page (MAP) the flat triangle's packet first */
+        if (l->sunk && (!s_sink->flat ||
+                        s_sink->flat(s_sink->context, I(0), corner[0], corner[1], corner[2], U(4)) != 1))
+            return report(l, target, "the sink refused the flat triangle");
         return ok0(em_page_draw_flat(l->draw, I(0), xy, U(4)));
     }
     /* The SDK leaves MAP reaches, over the views by original address. */
@@ -1533,6 +1541,12 @@ int em_status_pages_live_tick(EmStatusPagesLive *l, uint32_t page, const EmStatu
             return -1;
         }
     }
+    /* MAP is drawn as the GS field only when every model draw built its
+     * unit (a model whose bytes the loader does not hold leaves the frame
+     * to the GPU renderer). */
+    if (l->sunk && page == 0x0020F950u && em_status_models_queued(f->models) &&
+        !em_status_models_units_complete(f->models))
+        l->sunk = 0;
     /* HEALING left in state 5 (t[5]): the count-up runs on next tick. */
     l->counting = page == 0x002160B0u && f->ui[5] == 5;
     return vitals_out(l, f);

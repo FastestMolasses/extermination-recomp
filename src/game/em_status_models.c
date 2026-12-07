@@ -96,9 +96,10 @@ struct EmStatusModels {
     void *node_ctx;
     EmStatusModelsLightFn light;
     void *light_ctx;
-    /* 001CB4F0's unit (em_status_models_set_unit): the hub's draws built
-     * on channel 0 at walk time; units_missing counts this walk's draws
-     * whose model the unit hook could not place */
+    /* The draws' units (em_status_models_set_unit): the hub's 001CB4F0
+     * (channel 0) and MAP's 001CB480 (channel 1) built at walk time;
+     * units_missing counts this walk's draws whose model the unit hook
+     * could not place */
     EmStatusModelsUnitFn unit;
     void *unit_ctx;
     unsigned units_built, units_missing;
@@ -733,6 +734,35 @@ static int light_of(EmStatusModels *m, EmStatusSceneActor *a, int32_t mode, uint
     return 0;
 }
 
+/* The draw's unit through the unit hook (em_status_models_set_unit):
+ * `method` 0x001CB4F0 (channel 0) or 0x001CB480 (channel 1); its
+ * 001C7420's 001D89D0 leaves A and B in the scratch, which the GPU rig
+ * reads. 1 built, 0 none (no hook, or no original bytes), -1 a fault. */
+static int unit_of(EmStatusModels *m, EmStatusSceneActor *a, int r, uint32_t method, uint32_t fn, float la[16],
+                   float lb[16])
+{
+    if (!m->unit)
+        return 0;
+    EmOwnerServicesOwner o;
+    if (owner_view(m, a, &o) < 0)
+        return -1;
+    o.cls = a->b02;
+    o.kind = a->b03;
+    o.pose_bone = a->b98;
+    o.collapsed_bone = a->h94;
+    uint32_t rgb[4];
+    memcpy(rgb, a->f80, sizeof rgb);
+    const int built =
+        m->unit(m->unit_ctx, method, &o, rgb, EM_STATUS_SCENE_D_0028B020 + 0x2F0u * (uint32_t)r, a->w44, la, lb);
+    if (built < 0)
+        return fault(m, fn, "the draw's unit faulted");
+    if (built)
+        m->units_built++;
+    else
+        m->units_missing++;
+    return built;
+}
+
 /* 001CB580 -> 001CB4F0(a, +0x44) (src/func_001CB4F0.c): 001D2910(0) kept,
  * 001D2830(0, 0), 001D8C20(1), 001C7420(a, 0x3F5, 0), 001D1F80(0, 1, 0),
  * 001D38F0(+0x44), 001D8C20(0), 001D2830(0, kept). 001C7420's 001D89D0
@@ -751,27 +781,9 @@ static int draw(EmStatusModels *m, EmStatusSceneActor *a)
     if (a->b0C + 1u != model->model.bone_count || m->draw_count >= EM_STATUS_SCENE_POOL_RECORDS)
         return fault(m, DRAW_001CB580, "the node count differs from the exported model");
     float la[16], lb[16];
-    int built = 0;
-    if (m->unit) {
-        /* 001CB4F0 itself: the unit on channel 0 (its 001C7420's 001D89D0
-         * leaves A and B in the scratch, which the GPU rig reads) */
-        EmOwnerServicesOwner o;
-        if (owner_view(m, a, &o) < 0)
-            return -1;
-        o.cls = a->b02;
-        o.kind = a->b03;
-        o.pose_bone = a->b98;
-        o.collapsed_bone = a->h94;
-        uint32_t rgb[4];
-        memcpy(rgb, a->f80, sizeof rgb);
-        built = m->unit(m->unit_ctx, &o, rgb, EM_STATUS_SCENE_D_0028B020 + 0x2F0u * (uint32_t)r, a->w44, la, lb);
-        if (built < 0)
-            return fault(m, DRAW_001CB580, "001CB4F0's unit faulted");
-        if (built)
-            m->units_built++;
-        else
-            m->units_missing++;
-    }
+    const int built = unit_of(m, a, r, 0x001CB4F0u, DRAW_001CB580, la, lb);
+    if (built < 0)
+        return -1;
     if (!built) {
         if (light_of(m, a, 1, DRAW_001CB580, la, lb) < 0)
             return -1;
@@ -814,16 +826,21 @@ static int draw_001CB480(EmStatusModels *m, EmStatusSceneActor *a)
     if (a->h94 != -1)
         return fault(m, DRAW_001CB480, "a collapsed bone (+0x94), which the palette does not model");
     float la[16], lb[16];
-    if (light_of(m, a, 2, DRAW_001CB480, la, lb) < 0)
+    const int built = unit_of(m, a, r, 0x001CB480u, DRAW_001CB480, la, lb);
+    if (built < 0)
+        return -1;
+    if (!built && light_of(m, a, 2, DRAW_001CB480, la, lb) < 0)
         return -1;
     Draw *d = &m->draw[m->draw_count];
     d->model = m->record_model[r];
     d->bones = model->model.bone_count;
-    d->unit = 0;
+    d->unit = built;
     if (palette_of(m, a, d, DRAW_001CB480) < 0)
         return -1;
     rig_of(d, la, lb);
     m->draw_count++;
+    if (built)
+        m->drawn++;
     return 0;
 }
 

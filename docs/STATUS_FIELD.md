@@ -15,11 +15,12 @@ frames as the original's GS field, since step 3e (section 3e) the ITEM
 root's, since step 3f (section 3f) the ITEM children EQUIPMENT's and
 EVENT's, since step 3g (section 3g) the hub's DATABASE page's and since
 step 3h (section 3h) the SPR4 page's with its part pages, since step
-3i (section 3i) HEALING's and since step 3j (section 3j) the hub's (the
-count-up hub: its 2D layer and its model units). The rest
-of this section is the state before them, which still holds for MAP,
-the hub's variant frames (the infected glow among them) and the page
-transitions. Those status frames have no GS field in the port: they are drawn
+3i (section 3i) HEALING's, since step 3j (section 3j) the hub's (the
+count-up hub: its 2D layer and its model units) and since step 3k
+(section 3k) MAP's, with its map models; the page transitions draw the
+head alone, black, as the original's (3k). The rest
+of this section is the state before them, which still holds for the
+hub's variant frames (the infected glow among them). Those status frames have no GS field in the port: they are drawn
 whole by the GPU renderer
 (em_status_runtime_render: em_battery_ui, em_item_ui, em_status_hub_ui,
 em_page_draw, em_status_models), at host resolution, from the leaf calls
@@ -1050,21 +1051,103 @@ Not compared by pixels yet: the MAIN hub away from the count-up (the same
 leaves and units; the trail moving with the stick), the hub with a costume
 or the infected variant (GPU path), and the module-load frames around it.
 
-**MAP (captured, not bound).** The original's MAP list was captured with
-its RAM (decomp `build/gspics/orig/g02_map/r4000`, the guided run's MAP
-take page in g02; `g02_map_probe` holds the probe rows). Slot 1 holds the
-page's 2D layer (00208040's flat triangle among its leaves) and two model
-units; each unit is a CALL of the object kernel (0x0023C750) followed by a
-CALL of the clip program (0x002354A0, 001D3BA0's channel-1 pass), so MAP's
-units are clip units, the case em_object_unit already parses
-(EM_OBJECT_UNIT_CLIP_KERNEL). Still to do: the bound page (its sink for
-00208040), 001CB480's units with the clip pass into slot 1, and the
-comparison with this capture. Until then MAP's frames are the GPU
-renderer's.
+**MAP**: bound since section 3k.
 
 **DRAW_OTHER.** No live path reaches it: the host binds the hub and the
 pages and sets no other-page hooks, so only the fixtures draw through it.
 Nothing to bind.
+
+## 3k. Step 3, ninth part: MAP in the GS field, and the page transitions (2026-12-07)
+
+The Original profile now draws the MAP page (0020F950, the status screen's
+page 1, and the MAP take page) as the original's GS draws it (lane FIN-SWEEP
+round 4, FINISH_LINE.md L18).
+
+**The original's list** (decomp `build/gspics/orig/g02_map/r4000`, walked
+from the capture's RAM). Slot 1 holds the page's 2D layer and, at
+001B0000's place in it, one unit per drawn map model. 001CB480 (decomp
+`src/func_001CB480.c`, the kind-7 draw method 002101C0 installs) writes
+each unit on channel 1, which is slot 1 itself: 001D2910(0) kept,
+001D8C20(2), 001D2830(0, 0), 001C7420(e, 0x3F5, 1) (the colour CNT and the
+node CNT on channel 1), 001D3BA0(1, +0x44) (the skin record REF, the arena
+REF, the CALL of the object kernel 0x0023C750, the fog-off REF 2 and the
+model REF; then the same with skin record 1 and the CALL of the clip
+program 0x002354A0), 001D2830(0, kept). There is no 001D1F80: the units
+send no GS state of their own, so the slot-1 list's state (the page's
+00207D00 / 00207D90 packets before them) stays in force.
+
+**The port.** em_status_models' unit hook now takes the draw method:
+001CB480's draws build their unit with `em_owner_draw_live_001CB480` on the
+channel-1 cursor (context +0x14, the cursor the page builders append to),
+so the units land between the page's own packets in call order. The model
+is the one at the record's +0x44: D_0028A570 + its directory offset, in
+module 0x1E's resident bank, whose bytes the live screen-module loader
+delivered (`em_module_loader_memory`; size: the skeleton offset +0x0C plus
+0x50 per node). The field's list walk replaces each unit with the
+triangles the object kernel and then the clip program kick
+(em_object_unit, the clip unit form), without a state block for these
+units (`em_owner_draw_live_status_unit`'s own-state flag). 00210F30's
+00208040 reaches the pages' sink (`flat`, em_uip_00208040, the radar's
+builder). MAP is a bound page (`bound_page`); the page is sunk, and its
+frame claimed as the field, only when every model draw built its unit;
+otherwise the GPU renderer draws the frame as before.
+
+**Proved** (the guided chain from New Game into g02, `watch_takes.py --root
+../extermination-decomp/build/guided_play g01_title_newgame --from g02_area11
+--then 4150 --hidden --env EM_GS_DUMP_AT=c<n>,...`: the replay is exact to
+g02's end, so the port's counters are the original's):
+- the port's MAP fields are **0 of 114,688 pixels** off the fields the
+  original displayed at all three captured rows: c7172 / c7173 against
+  `g02_map_probe/r3960`, c7210..c7213 against `g02_map/r4000`, c7242 /
+  c7243 against `g02_map_probe/r4030` (every pairing of equal FRAME_1);
+- every MAP frame of the run (counters 7170..7251) carries two units (four
+  CALLs: kernel and clip program) and is presented as a GS field;
+- the gates of section 3j pass.
+
+**The page transitions.** The status screen's frames that draw no page (the
+page modules' load frames of 0020EE50 state 3 / the page core, and the frames
+after the page closes) are, in the original, the head alone: the
+environment and the clear, a black field (section 3h). The port draws the
+head on those frames too (em_gs_frame_live_kick: the head goes to the
+renderer, the status runtime draws nothing for DRAW_NONE) and presents a
+black picture. Measured at the MAP take's open (decomp
+`build/gspics/orig/g02_map_open`, rows 3927 / 3940 / 3955) by matching the
+port's present log (EM_PRESENT_LOG / EM_PRESENT_PX, each presented
+picture's hash) with the dumps and the original's buffers (a port frame with
+present tag t is dump c(t + 1), which is the buffer the original completes
+at loop top t + 2):
+- the port's last world frames (tags 7136, then 7137 / 7138 showing their
+  buffers again) and the original's two world buffers at loop tops
+  7139 / 7140;
+- tags 7139..7168: black pictures (the hash of an all-black target), as
+  both of the original's buffers at every captured loop top 7141..7170 (but
+  7141's other buffer, the last world frame);
+- tag 7169: a black GS field (c7170, its whole field zero), as the
+  original's at loop top 7171; tag 7170: the first MAP field, 0 pixels off
+  loop top 7172's.
+At the MAP page's close (decomp `build/gspics/orig/g02_map_close`, rows 4040
+/ 4043 / 4046 / 4048):
+- the last MAP field (c7251, tag 7250) is 0 pixels off loop tops 7252 /
+  7253;
+- tags 7252..7255 (black pictures presented without a GS field) and
+  7256..7259 (GS fields whose whole field is zero) fall on the original's black buffers at loop tops
+  7254..7261;
+- the first world frame (c7261, tag 7260: one non-black pixel, the fade's
+  first step) is 0 pixels off the original's loop top 7262.
+So the MAP take's frames, from the last world frame before it to the first
+world frame after it, are the original's (black frame for black frame, 0
+pixels off on every page and world frame compared). Not measured: the hub's
+module-load frames (0020EE50 state 3 between the hub and a page: the same
+DRAW_NONE path) and the reloads around SPR4 and DATABASE (their part
+modules' load frames are section 3h's empty bound frames, compared there).
+
+**Compare recipe.** `tools/compare_gs_frame.py`'s field read over a capture's
+buffers (`vram_field(vram, frame_1)`) and the port's `c<n>.gsfield` with the
+same FRAME_1: the port's c(n) is the buffer the original completes at loop
+top n + 1. A frame the port presents without a GS field (the present log's
+`gpu`) leaves the GS model's memory as it was: compare its present hash
+(EM_PRESENT_PX) instead; an all-black 1920 x 1440 target (the headless
+960 x 720 at a backing scale of 2) hashes to f35eea7f4c6c0325.
 
 ## 4. The captures (decomp, ignored)
 
@@ -1171,17 +1254,16 @@ not commit to the decomp).
    (done, section 3i) HEALING (002160B0) with 00208AD0's gauge and the
    translated 002082B0 arcs; (done, section 3j) the hub's 2D layer
    (00209DF0 with 00208750's ribbon) and its model units through
-   em_object_unit. Still to bind (FINISH_LINE.md L18): MAP
-   (00208040's flat triangle and 001B0000's models; its list is captured,
-   section 3j: the 2D layer and two model units on slot 1, each unit a
-   call of the object kernel and then of the clip program, which
-   em_object_unit already supports), the hub's variant frames (the
-   infected glow needs the variant textures exported raw, section 3j).
-   DRAW_OTHER needs nothing: the live game sets no other-page hooks, so
-   only the fixtures reach it (section 3j). The page transitions
-   (0020EE50 state 3's module-load frames, the page core's module loads
-   and reloads around SPR4 and DATABASE, the frames after a Circle: the
-   original's lists there are the head alone, section 3h);
+   em_object_unit; (done, section 3k) MAP with 00208040's flat triangle
+   and 001CB480's clip units on slot 1. Still to bind (FINISH_LINE.md
+   L18): the hub's variant frames (the infected glow needs the variant
+   models exported raw, section 3j). DRAW_OTHER needs nothing: the live
+   game sets no other-page hooks, so only the fixtures reach it (section
+   3j). The page transitions (0020EE50 state 3's module-load frames, the
+   page core's module loads and reloads around SPR4 and DATABASE, the
+   frames after a Circle: the original's lists there are the head alone,
+   section 3h): measured at the MAP take's open and close (section 3k:
+   black frame for black frame), not yet around the hub;
    then the video comparison's segments 8 and 14 are compared again. The ITEM root's lit frames by pixels: a designed capture
    that also writes the port's trail ring (D_00821300, D_00275C90) and
    hover byte, or an input schedule aligned to the root's trail reset as
@@ -1192,5 +1274,5 @@ not commit to the decomp).
    or a designed write of the entry's ownership byte.
 4. The hub and the pages with models (001B0000's units through the object
    kernel's GS output, as the world frames draw them), with GS-dump
-   captures; segment 5. (Done for the count-up hub, section 3j; MAP's
-   units remain.)
+   captures; segment 5. (Done for the count-up hub, section 3j, and for
+   MAP, section 3k.)

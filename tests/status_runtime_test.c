@@ -82,6 +82,8 @@ int em_status_models_call(EmStatusModels *m, uint32_t target, const uint64_t *a,
 unsigned em_status_models_free_slots(const EmStatusModels *m) { (void)m; assert(!"no UI pool"); return 0; }
 uint8_t *em_status_models_pool_bytes(EmStatusModels *m) { (void)m; assert(!"no UI pool"); return NULL; }
 uint8_t *em_status_models_view_bytes(EmStatusModels *m) { (void)m; assert(!"no UI pool"); return NULL; }
+unsigned em_status_models_queued(const EmStatusModels *m) { (void)m; assert(!"no UI pool"); return 0; }
+int em_status_models_units_complete(const EmStatusModels *m) { (void)m; assert(!"no UI pool"); return 0; }
 void em_status_models_set_node(EmStatusModels *m, uint32_t fn, EmStatusModelsNodeFn node, void *ctx)
 {
     (void)m; (void)fn; (void)node; (void)ctx;

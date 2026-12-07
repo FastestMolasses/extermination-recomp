@@ -795,7 +795,9 @@ static int models_light(void *context, int32_t mode, const EmOwnerServicesOwner 
     return em_owner_draw_live_light(mode, owner, rgb, a, b);
 }
 
-/* 001CB4F0's unit for a hub draw (em_status_models_set_unit): the model the
+/* A status draw's unit (em_status_models_set_unit). MAP's 001CB480: the
+ * model at its original address in the loader's module 0x1E bank. The
+ * hub's 001CB4F0: the model the
  * record's +0x44 token names, at its original address with its bytes: the
  * menu player D_0028A57C = D_0028A490[0x3B] (the player's own model,
  * em_player_draw_live_bank: the same resource), the equipment letters
@@ -803,12 +805,44 @@ static int models_light(void *context, int32_t mode, const EmOwnerServicesOwner 
  * library spans). The other menu-player variants (D_0028A584 / 588 / 58C /
  * 590) have no raw export yet: 0 (the draw is lit as before and the hub's
  * frame is not drawn as the GS field). */
-static int models_unit(void *context, EmOwnerServicesOwner *owner, const uint32_t rgb[4], uint32_t record,
-                       uint32_t token, float a[16], float b[16])
+static uint32_t le32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+/* A MAP draw's model (001CB480's +0x44: D_0028A570 + its directory
+ * offset, module 0x1E's resident bank): its bytes where the live
+ * screen-module loader delivered them (header, blocks, skeleton records:
+ * the skeleton offset +0x0C plus 0x50 per node +0x08). NULL when the
+ * loader holds none there. */
+static const uint8_t *map_model_bytes(uint32_t address, uint32_t *size)
+{
+    const EmModuleLoader *ml = em_module_loader_live();
+    const uint8_t *head = ml ? em_module_loader_memory(ml, address, 0x10) : NULL;
+    if (!head) return NULL;
+    const uint32_t bones = le32(head + 8), skeleton = le32(head + 12);
+    if (bones == 0 || bones > 0xFFu || skeleton > 0x01000000u) return NULL;
+    *size = skeleton + 0x50u * bones;
+    return em_module_loader_memory(ml, address, *size);
+}
+
+static int models_unit(void *context, uint32_t method, EmOwnerServicesOwner *owner, const uint32_t rgb[4],
+                       uint32_t record, uint32_t token, float a[16], float b[16])
 {
     (void)context;
     uint32_t address = 0, size = 0;
     const uint8_t *bytes = NULL;
+    if (method == 0x001CB480u) {
+        if (!(bytes = map_model_bytes(token, &size))) return 0;
+        if (em_owner_draw_live_001CB480(owner, rgb, record, token, bytes, size) < 0) return -1;
+        const uint8_t *sa = em_owner_draw_live_memory(0x70003400u, 0x40),
+                      *sb = em_owner_draw_live_memory(0x70003440u, 0x40);
+        if (!sa || !sb) return -1;
+        memcpy(a, sa, 64);
+        memcpy(b, sb, 64);
+        return 1;
+    }
+    if (method != 0x001CB4F0u) return -1;
     if (token == 0x0028A57Cu) {
         const EmWorldModels *bank = em_player_draw_live_bank();
         uint32_t word = 0;

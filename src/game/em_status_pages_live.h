@@ -182,8 +182,11 @@ unsigned em_status_pages_live_calls(const EmStatusPagesLive *live, uint32_t call
 
 /* The live packet sink of the bound pages (docs/STATUS_FIELD.md 3f, 3g,
  * 3h; bound by em_status_gs_page in both profiles). Bound: the ITEM
- * children EQUIPMENT 00214570 and EVENT 00215870, DATABASE 00214020 (3g)
- * and SPR4 00211970 with its five part pages (3h). On a
+ * children EQUIPMENT 00214570 and EVENT 00215870, DATABASE 00214020 (3g),
+ * SPR4 00211970 with its five part pages (3h), HEALING 002160B0 (3i) and
+ * MAP 0020F950 (3k: 00208040 through `flat`, its models 001CB480's units
+ * on slot 1 through em_status_models' unit hook; the page is sunk only
+ * when every model draw built one). On a
  * tick of a bound page every leaf call reaches the sink at its call time,
  * in the original's order, as well as em_page_draw: 0020A7A0 is stepped
  * there (background; em_page_draw draws that step), 00207D00, 00207D90
@@ -191,8 +194,8 @@ unsigned em_status_pages_live_calls(const EmStatusPagesLive *live, uint32_t call
  * small-font runs 001CBA50 (text, proportional 0: `style` the 8 bytes of
  * the style record, NULL for none, which the bound sink refuses) and
  * 0020AC70's trail (its 00207D00(1, 1) to blend, then fan: SPR4's selector, 3h). A
- * leaf the sink has no builder for (00208040, 00208AD0's gauge, 001B0000's
- * models) faults on a bound page. The tall-font runs 001CC1E0 go to
+ * leaf the sink has no builder for (001B0000's models on a page other
+ * than MAP) faults on a bound page. The tall-font runs 001CC1E0 go to
  * em_message_live_cc1e0, whose glyph packets reach the slot-1 list through
  * the message service's glyph sink, not this one. Each returns 1; anything else fails the page. NULL, the default
  * (the reference tests): no page is bound and the render steps the
@@ -215,6 +218,10 @@ typedef struct {
     /* 00208AD0's five 002082B0(1, record) arc bands (HEALING's health
      * gauge, STATUS_FIELD.md 3i): the record's 24 floats at the call */
     int (*arc)(void *, const float record[24]);
+    /* 00208040(slot, a, b, c, rgba) (MAP's marker, 00210F30): each corner
+     * the bits of its +0 and +8 floats (STATUS_FIELD.md 3k) */
+    int (*flat)(void *, int32_t slot, const uint32_t a[2], const uint32_t b[2], const uint32_t c[2],
+                uint32_t rgba);
 } EmStatusPagesSink;
 void em_status_pages_live_set_sink(const EmStatusPagesSink *sink);
 /* 1 when the last tick ran a bound page with the sink set (its frame's
