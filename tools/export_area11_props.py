@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Restore original AREA11 switch/elevator models and indicator bindings.
 
+Also writes the per-area models of the key item (0x0B), the fans (0x13) and
+the canopy (0x11), byte-identical to the decomp's export_props.py
+--area-items bake over the same f05+f06 table.
+
 Original callbacks: switch00159210 uses per-area04 and global child75;
 elevator00827B10 uses per-area0F and child10. Record8 is Roger, not a
 battery terminal. This removes that fabricated console from the normal
@@ -80,10 +84,29 @@ def replace_block(lines, begin_prefix, directive, replacement):
     end = ends[0]
     starts = [i for i, line in enumerate(lines[:end]) if line.startswith(begin_prefix)]
     start = starts[-1] if starts else end
+    # An earlier run's own comment lines are part of the block: a re-run
+    # replaces them instead of stacking another copy above the line.
+    comments = [line for line in replacement if line.startswith('#')]
+    while start > 0 and lines[start - 1] in comments:
+        start -= 1
     lines[start:end + 1] = replacement
 
 
+def indicator_block() -> list[str]:
+    """The manifest's indicator block (also written whole by
+    tools/export_scene_manifest.py; the lines are not read since the units
+    step)."""
+    return ['# BEGIN ORIGINAL PROP INDICATORS',
+            'prop_indicator panel props/item_75.emdl',
+            'prop_indicator elevator props/area_indicator_10.emdl',
+            '# END ORIGINAL PROP INDICATORS']
+
+
 def update_manifest(path: Path, panel: dict, elevator: dict):
+    if not path.exists():
+        print(f'{path}: no scene manifest; its lines are written by '
+              'tools/export_scene_manifest.py')
+        return
     lines = path.read_text().splitlines()
     pose = lambda row: ' '.join(format(x, '.9g') for x in (*row['position'], row['yaw']))
     replace_block(lines, '# Record 18 is the GATED GRATE',
@@ -108,7 +131,9 @@ def update_manifest(path: Path, panel: dict, elevator: dict):
         '# Elevator owner827B10: original per-area model0F, placement19.',
         '# Script helper828050 moves this actor and the player by +/-40 units.',
         'elevator props/area_elevator.emdl ' + pose(elevator)])
-    begin, end = '# BEGIN ORIGINAL PROP INDICATORS', '# END ORIGINAL PROP INDICATORS'
+    block = indicator_block()
+    begin, end = block[0], block[-1]
+    at = len(lines)
     if begin in lines or end in lines:
         if lines.count(begin) != 1 or lines.count(end) != 1:
             raise ValueError('Invalid indicator block')
@@ -116,8 +141,8 @@ def update_manifest(path: Path, panel: dict, elevator: dict):
         if first > last:
             raise ValueError('Reversed indicator block')
         del lines[first:last + 1]
-    lines += [begin, 'prop_indicator panel props/item_75.emdl',
-              'prop_indicator elevator props/area_indicator_10.emdl', end]
+        at = first
+    lines[at:at] = block   # in place: the line order does not depend on the run order
     path.write_text('\n'.join(lines) + '\n')
 
 
@@ -153,6 +178,13 @@ def main():
             (area, 0x5000, 4, 'area_item_04.emdl'),
             (area, 0x5000, 15, 'area_elevator.emdl'),
             (area, 0x5000, 16, 'area_indicator_10.emdl'),
+            # The models the level's other per-area owners bind (formerly the
+            # decomp's export_props.py --area-items over the f05+f06 pair):
+            # the key item 0015AFA0 (0x0B), the fans 00827630 (0x13) and the
+            # canopy / opening controller 00823E80 (0x11).
+            (area, 0x5000, 0x0B, 'area_item_0b.emdl'),
+            (area, 0x5000, 0x13, 'area_item_13.emdl'),
+            (area, 0x5000, 0x11, 'area_parachute.emdl'),
             (library, 0, 0x75, 'item_75.emdl')):
         offset = props.table_entry_offset(data, table, model)
         sections, textures = exact_static_mesh(props, data, offset)

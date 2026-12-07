@@ -96,8 +96,11 @@ def main():
     manifest = args.out / 'scene.txt'
     if manifest.exists():
         lines = manifest.read_text().splitlines()
+        at = next((i for i, line in enumerate(lines) if line.startswith('weather ')), None)
         lines = [line for line in lines if not line.startswith('weather ')]
-        lines.append(f'weather {weather_flags:#x} snow.emsn')
+        # In place when present (tools/export_scene_manifest.py writes the whole
+        # manifest; the line order must not depend on the order exporters run in).
+        lines.insert(len(lines) if at is None else at, f'weather {weather_flags:#x} snow.emsn')
         manifest.write_text('\n'.join(lines) + '\n')
     report = dict(descriptor_address=0x255170, lookup_address=0x2342BC,
                   rows_address=0x255200, particles_per_tile=count, tile_count=108,
