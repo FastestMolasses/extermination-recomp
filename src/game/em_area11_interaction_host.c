@@ -803,8 +803,11 @@ static int models_light(void *context, int32_t mode, const EmOwnerServicesOwner 
  * em_player_draw_live_bank: the same resource), the equipment letters
  * 001C6120(D_0028A56C, glyph) in the global library (the Roger export's
  * library spans). The other menu-player variants (D_0028A584 / 588 / 58C /
- * 590) have no raw export yet: 0 (the draw is lit as before and the hub's
- * frame is not drawn as the GS field). */
+ * 590 = D_0028A490[0x3D..0x40], the costumes and C04's infected model) load
+ * from their raw exports (tools/export_player_model_variants.py) into the
+ * same bank at the table's addresses. A record whose glow sprite (001CD520)
+ * is walked keeps the frame on the GPU path (em_status_models
+ * units_complete): its place in the list is not compared yet. */
 static uint32_t le32(const uint8_t *p)
 {
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
@@ -843,7 +846,8 @@ static int models_unit(void *context, uint32_t method, EmOwnerServicesOwner *own
         return 1;
     }
     if (method != 0x001CB4F0u) return -1;
-    if (token == 0x0028A57Cu) {
+    if (token == 0x0028A57Cu || token == 0x0028A584u || token == 0x0028A588u || token == 0x0028A58Cu ||
+        token == 0x0028A590u) {
         const EmWorldModels *bank = em_player_draw_live_bank();
         uint32_t word = 0;
         if (!bank || em_area11_roger_table_word(token, &word) < 0) return -1;

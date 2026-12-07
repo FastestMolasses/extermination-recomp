@@ -20,7 +20,7 @@ count-up hub: its 2D layer and its model units) and since step 3k
 (section 3k) MAP's, with its map models; the page transitions draw the
 head alone, black, as the original's (3k). The rest
 of this section is the state before them, which still holds for the
-hub's variant frames (the infected glow among them). Those status frames have no GS field in the port: they are drawn
+hub's frames that draw the infected glow (3k). Those status frames have no GS field in the port: they are drawn
 whole by the GPU renderer
 (em_status_runtime_render: em_battery_ui, em_item_ui, em_status_hub_ui,
 em_page_draw, em_status_models), at host resolution, from the leaf calls
@@ -990,9 +990,11 @@ letters are the library D_0028A56C's records.
 **The frame.** DRAW_HUB claims the field (`em_sgp_field_claim_hub`) when
 the hub's leaves built packets and every model of the walk was a unit
 (the host's `hub_models_field`); otherwise the GPU renderer draws the
-frame as before. Models with no raw export fall back that way: the
-menu player's variants D_0028A584 / 588 / 58C (costumes 1 and 2) and
-D_0028A590 (the infected variant, D_008104E4 == 1, so C04's glow frames).
+frame as before. Until section 3k the menu player's variants
+D_0028A584 / 588 / 58C (costumes 1 and 2) and D_0028A590 (the infected
+variant, D_008104E4 == 1, so C04's glow frames) fell back that way; since
+3k they are units too (their raw exports already existed), and only a walk
+that drew the glow still falls back.
 
 **A fix the comparison found.** During the count-up after HEALING's Yes
 (page id 8) the original's 0020E6F0 reads the counting D_00810858 /
@@ -1049,7 +1051,8 @@ differs.
 
 Not compared by pixels yet: the MAIN hub away from the count-up (the same
 leaves and units; the trail moving with the stick), the hub with a costume
-or the infected variant (GPU path), and the module-load frames around it.
+or the infected variant (units since 3k; the glow's frames on the GPU
+path), and the module-load frames around it.
 
 **MAP**: bound since section 3k.
 
@@ -1140,6 +1143,20 @@ pixels off on every page and world frame compared). Not measured: the hub's
 module-load frames (0020EE50 state 3 between the hub and a page: the same
 DRAW_NONE path) and the reloads around SPR4 and DATABASE (their part
 modules' load frames are section 3h's empty bound frames, compared there).
+
+**The hub's variants.** The menu player's other models, D_0028A584 / 588 /
+58C / 590 (D_0028A490[0x3D..0x40]: costumes 1 and 2 and the infected
+variant), needed no new exporter: their raw exports already exist
+(`tools/export_player_model_variants.py`, assets/scene_snow/
+player_model_3d/3e/3f/40.emom), loaded into the player's bank at the
+table's addresses (0xFC01C0, 0x10029C0, 0x104A9C0, 0x10991C0, the words
+D_0028A490 holds). The host's unit hook now builds them through the same
+001CB4F0 unit as D_0028A57C, so a costume's hub frame takes the GS field.
+The infected variant's 001F4BF0 also draws a glow sprite (001CD520); where
+that sprite stands in the original's slot list is not compared, so a walk
+that drew a glow keeps the frame on the GPU path
+(`em_status_models_units_complete`). Not compared by pixels: a costume's
+hub frame (no capture with a costume equipped) and the glow frames.
 
 **Compare recipe.** `tools/compare_gs_frame.py`'s field read over a capture's
 buffers (`vram_field(vram, frame_1)`) and the port's `c<n>.gsfield` with the
@@ -1256,8 +1273,8 @@ not commit to the decomp).
    (00209DF0 with 00208750's ribbon) and its model units through
    em_object_unit; (done, section 3k) MAP with 00208040's flat triangle
    and 001CB480's clip units on slot 1. Still to bind (FINISH_LINE.md
-   L18): the hub's variant frames (the infected glow needs the variant
-   models exported raw, section 3j). DRAW_OTHER needs nothing: the live
+   L18): the hub's frames that draw the infected glow (001CD520's sprite,
+   section 3k "The hub's variants"). DRAW_OTHER needs nothing: the live
    game sets no other-page hooks, so only the fixtures reach it (section
    3j). The page transitions (0020EE50 state 3's module-load frames, the
    page core's module loads and reloads around SPR4 and DATABASE, the

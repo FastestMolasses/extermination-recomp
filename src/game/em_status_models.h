@@ -169,7 +169,8 @@ typedef int (*EmStatusModelsUnitFn)(void *ctx, uint32_t method, EmOwnerServicesO
                                     uint32_t record, uint32_t model_token, float a[16], float b[16]);
 void em_status_models_set_unit(EmStatusModels *models, EmStatusModelsUnitFn unit, void *ctx);
 /* 1 when the unit hook is set and the last walk built a unit for every
- * draw. */
+ * draw and drew no 001F4BF0 glow (its sprite's place in the list is not
+ * compared yet). */
 int em_status_models_units_complete(const EmStatusModels *models);
 /* 001F4BF0's glow sprite on the infected menu player: 001CD520(a0, a1, point,
  * TEX0, rgb, w, h, zbias), the floats as bits. Unbound, the call is only

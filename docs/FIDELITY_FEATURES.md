@@ -1184,13 +1184,15 @@ long notices stay up.
   units through the object kernel and the clip program): its frames in
   the guided run's MAP take are 0 of 114,688 pixels off the fields the
   original displayed at three captured rows, and the black frames of its
-  opening (the page module's load) fall on the original's frames. Still
-  drawn by the renderer as described above: the hub with a costume or
-  the infected menu player (0020EC80 -> 001F4BF0, its logic
-  oracle-proven; those model variants have no raw export yet), whose
-  pixels wait for that binding (FINISH_LINE.md L18). The MAIN hub away
-  from the count-up takes the same field path but has not been compared
-  by pixels.
+  opening (the page module's load) and of its close fall on the
+  original's frames. A hub with a costume or the infected menu player
+  takes the same field path since 3k (the variant models were already
+  exported raw), not compared by pixels (no capture with a costume). Still
+  drawn by the renderer as described above: a hub frame that draws the
+  infected menu player's glow (0020EC80 -> 001F4BF0 -> 001CD520, its logic
+  oracle-proven; the sprite's place in the list not compared;
+  FINISH_LINE.md L18). The MAIN hub away from the count-up takes the same
+  field path but has not been compared by pixels.
 - Status: **PARTIAL**. Glyph pixels are
   drawn from the port's own atlas (the original's TEX0 / CLUT, TEST and
   ALPHA are not modelled) and are not compared (no fb2 frame shows text).
