@@ -1678,10 +1678,13 @@ removal). `SPU2_OUTPUT.md` "Sources and clean-room boundary" has the detail; its
 still required on main" list is the rest of the work.
 
 **Steps.**
-1. Restore the archived core-stage code and tools onto main (re-apply the removed parts of
+1. ~~Restore the archived core-stage code and tools onto main (re-apply the removed parts of
    `d7335c3a` against today's tree; the lane's other six commits are already on main as the
-   squash `6c045348`). Keep it behind the comparison-only switch until step 4.
-2. Check every decode and the mixer order against Sony's SPU2 manual, citing the sections
+   squash `6c045348`). Keep it behind the comparison-only switch until step 4.~~ Done
+   2026-12-07 (lane macos-complete-2): restored, comparison-only, `make test-spu2-output` and
+   `make test-spu2-a2-tools` pass (`SPU2_OUTPUT.md` "Restored").
+2. (Needs the manual: it is not in the project; the user decides where it comes from.)
+   Check every decode and the mixer order against Sony's SPU2 manual, citing the sections
    (MMIX / ATTR bits, AVOL / BVOL, effect area, master volumes, core 0 into core 1 routing).
 3. Reverb: the effect settings the game sets (`tools/export_spu2_effects.py`), the reverb work
    area and its history, the effect-return volume commands at their sample boundary.

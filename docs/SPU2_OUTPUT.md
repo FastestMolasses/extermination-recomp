@@ -76,7 +76,22 @@ is exactly what was taken out, about 660 lines, most of it comparison tooling
 and tests around a small core function). It was comparison tooling: none of
 it was ever in the port's live sound path.
 
-**State of the output today.** Main has no core stage, so the Original
+**Restored (2026-12-07, lane macos-complete-2; `FINISH_LINE.md` section 33
+step 1).** The parts `d7335c3a` removed are back on main, re-applied against
+today's tree (only `tools/spu2_stage_measure.py`'s and
+`tools/spu2_stage_state.py`'s docstrings conflicted): `em_spu2_output_core`
+and its unit case (`tests/spu2_output_test.c`), the stage bridge's core stage,
+VMIX router and two-core MMIX chain (`tests/spu2_stage_bridge.c`),
+`tools/spu2_stage_route.py`, the compare tool's cores experiment, the measure
+tool's `--cores`, the decodes in `tools/spu2_stage_state.py`. The same
+commit's unrelated level-14 expected-failure change was not touched.
+`make test-spu2-output` and `make test-spu2-a2-tools` pass. It is still
+comparison tooling: nothing calls `em_spu2_output_core` from the live render.
+Step 2 (every decode and the mixer order checked against Sony's SPU2 manual,
+with sections cited) needs the manual, which is not in the project: where it
+comes from is the user's call.
+
+**State of the output today.** The live render has no core stage, so the Original
 profile plays without SPU2 reverb, effect return, core master volumes and
 core routing. That is an audible gap against the original, and closing it is
 on the roadmap (`FINISH_LINE.md` section 33).
