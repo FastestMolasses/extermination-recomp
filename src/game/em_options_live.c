@@ -830,11 +830,11 @@ void em_options_live_free(EmOptionsLive *l)
     free(l);
 }
 
-typedef enum { RUN_0022A650, RUN_00225AC0, RUN_001AF1C0, RUN_001AF150, RUN_00200A40 } Run;
+typedef enum { RUN_0022A650, RUN_00225AC0, RUN_001AF1C0, RUN_001AF150, RUN_00200A40, RUN_0022A460 } Run;
 
 static int run(EmOptionsLive *l, const EmOptionsFrame *f, Run which, uint32_t mode, uint32_t *result)
 {
-    static const uint32_t names[5] = {0x0022A650u, 0x00225AC0u, 0x001AF1C0u, 0x001AF150u, 0x00200A40u};
+    static const uint32_t names[6] = {0x0022A650u, 0x00225AC0u, 0x001AF1C0u, 0x001AF150u, 0x00200A40u, 0x0022A460u};
     if (!l || !f || !f->settings || !f->task || !f->mc || !f->progress || !f->message || !f->busy ||
         !f->masks || !f->offset)
         return -1;
@@ -876,6 +876,7 @@ static int run(EmOptionsLive *l, const EmOptionsFrame *f, Run which, uint32_t mo
     case RUN_00225AC0: rc = em_options_00225AC0(&l->s, mode, &r); break;
     case RUN_001AF1C0: rc = em_options_001AF1C0(&l->s); break;
     case RUN_00200A40: rc = em_options_00200A40(&l->s, &r); break;
+    case RUN_0022A460: rc = em_card_0022A460(&l->s, mode, &r); break;
     default: rc = em_options_001AF150(&l->s); break;
     }
     if (rc >= 0 && check_readonly(l, f) < 0) rc = -1;
@@ -931,6 +932,10 @@ int em_options_live_00200A40(EmOptionsLive *l, const EmOptionsFrame *f, uint32_t
 }
 
 int em_options_live_001AF1C0(EmOptionsLive *l, const EmOptionsFrame *f) { return run(l, f, RUN_001AF1C0, 0, NULL); }
+int em_options_live_0022A460(EmOptionsLive *l, const EmOptionsFrame *f, uint32_t a0, uint32_t *result)
+{
+    return run(l, f, RUN_0022A460, a0, result);
+}
 int em_options_live_001AF150(EmOptionsLive *l, const EmOptionsFrame *f) { return run(l, f, RUN_001AF150, 0, NULL); }
 
 int em_options_live_render(EmOptionsLive *l, EmGfx *gfx)

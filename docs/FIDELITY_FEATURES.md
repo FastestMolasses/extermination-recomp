@@ -329,6 +329,34 @@ timing.
   run uncapped (`EM_UNCAPPED=1`), so host pacing is
   not measured by any test.
 
+**The boot's card check screen and logos follow the original's flow**
+
+From power-on the card check screen, the three logos (their 300-tick
+countdowns, fades and screen-module and bank loads) and the hand-off to the
+title follow the original boot task frame for frame.
+
+- How: `em_startup.c`'s boot flow (001AB7E0 with 001AB9D0, 001ABC60,
+  001ABE10); the task table's reset 001AB650 is `em_task_init`.
+- Evidence: `make test-boot-screens-reference` (2026-12-07): the original
+  boot task's instructions run frame by frame, every callee hooked, against
+  em_startup on the same scripted inputs (fade state, loader flag, card check
+  answer): the calls and their arguments, the screen drawn and the
+  countdowns equal on every frame to the hand-off (EM_TEST_FULL=1: 18 input
+  scripts, 17,166 frames); the task table reset byte for byte.
+- The card check itself (0022A460 and its five routines) is translated and
+  runs once a frame as on the original, over the host memory cards
+  (`SAVE_GAME.md` 6.9; `make test-card-screen-reference`, its boot group);
+  its screen is black on the original in every field (fork captures from
+  power-on, one and two cards), as in the port.
+- The boot's reset 001AB430 runs as the original's stores (the original
+  instructions against the port's settings, and the fork's boot RAM); the
+  title flow's teardown before the intro movie (001AC3B0) takes the
+  original's ticks around the movie (a fork capture from power-on).
+- Status: **PARTIAL**. 001AC3B0 has no instruction oracle and the title's
+  first drawn frame is not compared (`FINISH_LINE.md` 8.1); the card check's
+  no-card and cards-full screens are not translated (the host cards never
+  reach them but for a nearly full disk, where the boot stops).
+
 **Movies play on the game's own field clock**
 
 The intro, the New Game movie and Roger's departure movie take exactly the
@@ -1739,6 +1767,31 @@ so conversations keep the recording's pacing.
   music resumes 17 fields early after every status page (the policy;
   `FIRST_LEVEL_AUDIT.md` 1b item 8).
 
+**A controller pulled out and put back answers as the PS2's pad server does**
+
+Pulling the Mac's controller out mid-game is, to the game, a DualShock 2
+pulled out of port 1: its pad step 001B5F40 sees libpad's "disconnected",
+resets its negotiation and reads nothing (the player stops, as on a PS2).
+Putting a controller back, or pressing a mapped key (the keyboard takes
+over), plugs a fresh pad in: the game negotiates analog mode and the
+actuators again with the original's calls and reads it from the fifth frame.
+
+- How: `em_frame.c`'s libpad answers (00110B80, 00110E58, 00110F60,
+  001110B0) follow the controller's attachment; the game side is the
+  translated 001B57E0 / 001B5F40.
+- Evidence: the fork, a controller absent (`[Pad1] Type=None`) and back
+  (`tools/pad_pull_capture.py`, decomp `build/fork_refs/pad_pull/`): the
+  pad block frame by frame; `make test-frame-input` checks the port's block
+  through a pull and two put-backs (controller, keyboard) against that
+  sequence.
+- Status: **DIFFERS (host speed)**: the PS2's pad server takes 10 frames to
+  settle a pulled pad (state 7, then 0) and 88 to bring one back (detection
+  and busy frames); the port answers at once, so the phases the game runs
+  are the original's but on consecutive frames. Two answers no captured
+  byte shows (the extended mode id, the mode table's count) are chosen, not
+  measured; the game keeps nothing from either. Headless runs never pull a
+  pad (they ignore controllers).
+
 **Director beats and the Roger encounter on the original scripts, frame by frame against the recordings**
 
 The three Director beats and the Roger encounter run on the game's original
@@ -2049,6 +2102,14 @@ in progress to finish: host behaviour, `MACOS_APP.md`; a host disk or
 permission failure is answered as a failed card command, so the game's own
 failure message shows, and the card's free count is the disk's when that is
 lower than an empty card's 8000 KiB: host behaviour, `SAVE_GAME.md` section 5).
+A card folder removed while the game runs is a card taken out: GetInfo and
+GetDir answer as the original's card server answered an empty slot on the
+emulator (-11 with zero words, -12; the card put back answers -1 once), so the
+game's own card error shows (2026-12-07, `SAVE_GAME.md` section 5, "A card
+taken out": the fork captures in the decomp's `build/fork_refs/card_missing/`
+and `make test-memcard-host`, which runs the original save writer and load
+enumeration over it; an Open, Mkdir, Write or Read with no card answers -1,
+whose value the captures did not reach).
 
 - How: the screens are translated from the original instructions
   (em_options_original, `OPTIONS.md`) and run over the port's one storage at

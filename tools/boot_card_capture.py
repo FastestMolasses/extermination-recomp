@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""ORIGINAL capture of the boot's card check screen (docs/FINISH_LINE.md section 8.1,
+001AB9D0 state 3): what the player sees from power-on through the card check to the
+first logo, field by field.
+
+A cold boot of the disc on the fork (fixed RTC, hidden, the software renderer, the run
+lock build/.pcsx2.lock), with formatted memory cards: in `one` slot 1 holds the port's
+start save g74 (tools/fina2_capture.py card_for) and slot 2 is empty (disabled), the
+usual console; in `two` both slots hold that card, as the port's host card answers both
+ports; `snap` is `two` stopped at the first frame of 001AB9D0 state 3 (before 0022A460's first
+call), saved with the fork's exact snapshot (state.p2s, eeMemory.bin, scratchpad.bin, the field)
+in card_check_start/, the RAM an oracle of the boot check starts from; `title` is `one` past the
+logos (no fields): every tick from power-on through the title flow's 001AC3B0 (its sound stop, the
+E900 movie request D_00821058 / D_00275C78, the movie) to `TITLE_AFTER` ticks after the movie
+request ends, with the three task slots and the stream read phase D_00282157. Every tick until the boot task (slot 0 at D_0028A750) reaches step 2 state 4 plus
+`AFTER` ticks: the task record, the fade block D_0028A9A0..AF, the loader flag
+D_00275BD8, the card screen's record D_00810040..5F and the libmc words D_00241D68 /
+D_0027C680, plus the displayed field (gs_field: its PNG, hash and display registers). Output decomp build/fork_refs/boot_card/<job>/ (kept forever;
+disc-derived: never committed): ticks.json, fields/<tick>.png, capture.json.
+
+Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
+  ../extermination-decomp/.venv/bin/python tools/boot_card_capture.py one two
+"""
+import json
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fina2_capture as f2  # noqa: E402
+session = f2.rgr.session
+DECOMP = f2.DECOMP
+OUT = DECOMP / 'build/fork_refs/boot_card'
+TASK, FADE, BUSY, REC = 0x28A750, 0x28A9A0, 0x275BD8, 0x810040
+AFTER = 40
+LIMIT = 3000
+JOBS = {'one': dict(slot2=False), 'two': dict(slot2=True), 'snap': dict(slot2=True, snap=True),
+        'title': dict(slot2=False, title=True)}
+MOVIE, SELECTOR, READ_PHASE = 0x821058, 0x275C78, 0x282157
+TITLE_AFTER = 300
+
+
+def REC_EMPTY(s):
+    """The card screen's record before 0022A460's first call (its state byte 0)."""
+    return s.read(REC, 4)[0] == 0
+
+
+def run(job):
+    spec = JOBS[job]
+    out = OUT / job
+    if out.exists():
+        sys.exit(f'{out} exists (a capture is never overwritten)')
+    out.mkdir(parents=True)
+    (out / 'fields').mkdir()
+    tmp = Path(tempfile.mkdtemp(prefix='bootcard_'))
+    cards = tmp / 'cards'
+    cards.mkdir()
+    card = f2.card_for('g74', tmp)
+    shutil.copyfile(card, cards / 'Mcd001.ps2')
+    over = {'Folders': {'MemoryCards': str(cards)}}
+    if spec['slot2']:
+        shutil.copyfile(card, cards / 'Mcd002.ps2')
+        over['MemoryCards'] = {'Slot1_Enable': 'true', 'Slot2_Enable': 'true',
+                               'Slot1_Filename': 'Mcd001.ps2', 'Slot2_Filename': 'Mcd002.ps2'}
+    else:
+        over['MemoryCards'] = {'Slot1_Enable': 'true', 'Slot2_Enable': 'false', 'Slot1_Filename': 'Mcd001.ps2'}
+    t0 = time.time()
+    meta = dict(what='original capture: the cold boot through the card check screen', job=job, spec=spec,
+                card='g74 (tools/fina2_capture.py card_for)', ini=over)
+    ticks = []
+    try:
+        with session.ForkSession(None, log_dir=out / 'session', boundary_timeout=900.0, ini_overrides=over,
+                                 label='boot_card_capture') as s:
+            meta['identity'] = s.identity
+            c = s._client
+            end = None
+            if spec.get('title'):
+                movie_seen = False
+                for n in range(6000):
+                    slots = s.read(TASK, 0x60)
+                    mv = s.read(MOVIE, 4)[0]
+                    ticks.append(dict(tick=n, counter=s.u32(session.FRAME_COUNTER), slots=slots.hex(), movie=mv,
+                                      selector=s.read(SELECTOR, 4)[0], read_phase=s.read(READ_PHASE - 3, 4)[3],
+                                      fade=s.read(FADE, 0x10).hex()))
+                    movie_seen = movie_seen or mv == 1
+                    if end is None and movie_seen and mv == 0:
+                        end = n + TITLE_AFTER
+                    if end is not None and n >= end:
+                        break
+                    s.step(1)
+                meta['ticks'] = len(ticks)
+                raise StopIteration
+            for n in range(LIMIT):
+                task = s.read(TASK, 0x20)
+                row = dict(tick=n, counter=s.u32(session.FRAME_COUNTER), step=task[8], state=task[9], sub=task[10],
+                           task=task.hex(), fade=s.read(FADE, 0x10).hex(), busy=s.read(BUSY, 4)[0],
+                           rec=s.read(REC, 0x20).hex(), pending=struct.unpack('<i', s.read(0x241D68, 4))[0],
+                           result=struct.unpack('<i', s.read(0x27C680, 4))[0])
+                rel = f'bootcard/{n:05d}.png'
+                try:
+                    field = c.call('gs_field', path=rel)
+                except Exception as e:  # noqa: BLE001  no display circuit yet (the BIOS hand-off)
+                    row['field'] = dict(none=str(e))
+                else:
+                    row['field'] = {k: field.get(k) for k in ('width', 'height', 'psm', 'rgba_xxh3', 'regs')}
+                    shutil.move(str(s.root / rel), out / 'fields' / f'{n:05d}.png')
+                ticks.append(row)
+                if spec.get('snap') and task[8] == 2 and task[9] == 3 and task[10] == 0 and REC_EMPTY(s):
+                    meta['snapshot'] = s.snapshot(out / 'card_check_start')
+                    break
+                if end is None and task[8] == 2 and task[9] == 4:
+                    end = n + AFTER
+                if end is not None and n >= end:
+                    break
+                s.step(1)
+            meta['ticks'] = len(ticks)
+    except StopIteration:
+        pass
+    except BaseException as e:  # noqa: BLE001  a failed job is a record
+        meta['error'] = f'{type(e).__name__}: {e}'
+        print('  ERROR', meta['error'], flush=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    meta['seconds'] = round(time.time() - t0, 1)
+    (out / 'ticks.json').write_text(json.dumps(ticks, indent=0) + '\n')
+    (out / 'capture.json').write_text(json.dumps(meta, indent=1, default=str) + '\n')
+    print(job, 'done in', meta['seconds'], 's ->', out, flush=True)
+
+
+if __name__ == '__main__':
+    for j in sys.argv[1:]:
+        run(j)

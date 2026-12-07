@@ -435,6 +435,72 @@ def host_failures(tmp, beat, port):
     return len(failed) + 6
 
 
+# ---- part 1d: a card taken out under the original's code ---------------------
+
+def card_taken_out(tmp, beat, port):
+    """The slot's folder removed while the game runs: the player took the card
+    out (docs/SAVE_GAME.md section 5, "A card taken out"). em_memcard answers
+    as the fork measured with the slot empty (the decomp's
+    build/fork_refs/card_missing: GetInfo -11 with zero words, GetDir -12)
+    instead of a fail-stop; the ORIGINAL save writer 00228A90 and load
+    enumeration 002283B0 run over it and take their own failure paths (both
+    return 2, the card helpers' error flag D_00275C58 set: the card screen's
+    error step 4, as nc_save_mid showed on the fork), and
+    after the folder is made again (the card put back) both succeed.
+    Returns the number of cases."""
+    end_ram, end_spad, _start, _ = save_both(tmp, 'out-seed-%s-%d' % (beat, port), beat, 0, port, False)
+    root = Path(tmp) / ('cardout-%s-%d' % (beat, port))
+    root.mkdir()
+    slotdir = root / ('slot%d' % (port + 1))
+    ee = original_ee(end_ram, end_spad, root)
+    slotdir.rmdir()
+    cases = 0
+
+    def answered(address):
+        """The results the Syncs after `address`'s calls reported."""
+        out, last = [], None
+        for target, args, v0 in ee.calls:
+            if target != SYNC:
+                last = target
+            elif v0 == 1 and last == address:
+                out.append(struct.unpack('<i', bytes(ee.mem[args[2]:args[2] + 4]))[0])
+                last = None
+        return out
+
+    for what, entry, frames, want in (('save', 0x228A90, S.SAVE_FRAMES, 2), ('load', LOAD, 400, 2)):
+        setup_record(ee, port, 1)
+        ee.calls.clear()
+        v, used = run_frames(ee, entry, frames)
+        assert LIB.em_memcard_fault() is None, (beat, port, what, LIB.em_memcard_fault())
+        assert v == want, (beat, port, what, 'the original did not take its failure path', v, used)
+        assert not slotdir.exists(), (beat, port, what, 'the missing card was made')
+        got = answered(GETINFO) + answered(GETDIR)
+        assert got and set(got) <= {-11, -12}, (beat, port, what, got)
+        cases += 1
+    slotdir.mkdir()                            # the card put back
+    # The card screen's card check 002280F0 polls GetInfo before a save or a
+    # load (the fork: the card choice polls it every other tick while the slot
+    # is empty); the card put back answers -1 once (a card new to the port),
+    # then 0. The writer and the load do not ask it first: the load's closing
+    # GetInfo fails on a -1 (2) when no check came between.
+    read, write = ram_access(lambda a, n: bytes(ee.mem[a:a + n]), lambda a, b: ee.mem.__setitem__(a, b))
+    for want in (-1, 0):
+        rc, v0, fault = call(GETINFO, (port, 0, MC + 0x58, 0, MC + 0x60), read, write)
+        assert rc == 0 and v0 == 0, (beat, port, fault)
+        rc, v0, fault = call(SYNC, (1, MC + 0x50, MC + 0x54), read, write)
+        got = (ee.load(MC + 0x50), struct.unpack('<i', bytes(ee.mem[MC + 0x54:MC + 0x58]))[0], ee.load(MC + 0x58),
+               ee.load(MC + 0x60))
+        assert rc == 0 and v0 == 1 and got == (1, want, 2, 1), (beat, port, 'GetInfo with the card back', got)
+    setup_record(ee, port, 1)
+    v, used = run_frames(ee, 0x228A90, S.SAVE_FRAMES)
+    assert v == 1 and ee.load(MC + 3, 1) == 3, (beat, port, 'the save after the card came back', v, used)
+    v, used = original_load(ee, port)
+    files = card_files(root, port)
+    assert v == 1, (beat, port, 'the load after the card came back', v, sorted(files))
+    check_loaded(ee, files, {1}, ('card-out', beat, port))
+    return cases + 2
+
+
 # ---- part 2: em_memcard on its own -----------------------------------------
 
 class Mem:
@@ -553,6 +619,26 @@ def unit(tmp):
     m.put(FORMAT_WORD, b'\xEE' * 4)
     assert do(GETINFO, 0, 0, TYPE, 0, FORMAT_WORD) == 0 and sync() == (1, 0)
     assert m.word(TYPE) == 2 and m.word(FORMAT_WORD) == 1
+    # A card taken out (SAVE_GAME.md 5, "A card taken out"): the slot's folder
+    # removed. GetInfo -11 and zero words, GetDir -12 (the fork's answers),
+    # Open / Mkdir -1, a Write on a file opened before -1; the folder made again
+    # answers -1 once (a card new to the port), then 0.
+    assert do(OPEN, 0, 0, name(SLOTS[2]), 0x203) == 0 and sync() == (2, 0)
+    shutil.rmtree(card)
+    m.put(TYPE, b'\xEE' * 12)
+    assert do(GETINFO, 0, 0, TYPE, FREE_WORD, FORMAT_WORD) == 0 and sync() == (1, -11)
+    assert (m.word(TYPE), m.word(FREE_WORD), m.word(FORMAT_WORD)) == (0, 0, 0)
+    assert do(GETDIR, 0, 0, name(DIR + '/*'), 0, 0x12, TABLE) == 0 and sync() == (0xD, -12)
+    assert do(OPEN, 0, 0, name(SLOTS[3]), 0x203) == 0 and sync() == (2, -1)
+    assert do(MKDIR, 0, 0, name(DIR)) == 0 and sync() == (0xB, -1)
+    assert do(WRITE, 0, BUF, 4) == 0 and sync() == (6, -1)
+    assert do(GETINFO, 1, 0, TYPE, 0, 0) == 0 and sync() == (1, 0)          # slot 2 still in
+    assert LIB.em_memcard_fault() is None and not card.exists()
+    card.mkdir()
+    assert do(GETINFO, 0, 0, TYPE, 0, FORMAT_WORD) == 0 and sync() == (1, -1)
+    assert (m.word(TYPE), m.word(FORMAT_WORD)) == (2, 1)
+    assert do(GETINFO, 0, 0, TYPE, 0, 0) == 0 and sync() == (1, 0)
+    assert do(MKDIR, 0, 0, name(DIR)) == 0 and sync() == (0xB, 0) and (card / DIR).is_dir()
     # refusals (each on a fresh card; the fault latches)
     mk = lambda r: (r / 'slot1' / DIR).mkdir()      # noqa: E731
     for text in ('../x', '/' + DIR, DIR + '/../x', DIR + '//x', 'a b', 'x' * 32, DIR + '/./x', ''):
@@ -679,11 +765,15 @@ def main():
             calls += round_trip(tmp, 'trip%d' % i, beat, first, second, port)
         failures = sum(host_failures(tmp, beat, port) for beat, port in
                        ([('a4', 0)] if not RM.FULL else [('a4', 0), ('a4', 1), ('o7', 0), ('o7', 1)]))
+        taken = sum(card_taken_out(tmp, beat, port) for beat, port in
+                    ([('a4', 0)] if not RM.FULL else [('a4', 0), ('a4', 1), ('o7', 0), ('o7', 1)]))
     LIB.em_memcard_reset()
     RM.banner(f'{commands} direct em_memcard calls', RM.part(len(saves), 40, 'whole saves on both sides'),
               RM.part(len(trips), 12, 'save + save + load round trips through the original code') +
               f' ({calls} libmc calls answered)', f'{failures} host-failure cases (the original takes its own failure '
-              'paths; no fault)')
+              'paths; no fault)',
+              f'{taken} card-taken-out cases (the fork\'s no-card answers; the original fails, then saves and loads '
+              'once the card is back)')
     print('elapsed %.1f s' % (time.time() - t0))
     print('memcard host: PASS')
 

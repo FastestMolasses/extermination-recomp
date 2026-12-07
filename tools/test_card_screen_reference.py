@@ -91,7 +91,10 @@ CARD_LANE = {
     0x227300: 0x678, 0x2280F0: 0x22C, 0x228320: 0x8C, 0x2293B0: 0x288, 0x229170: 0x238, 0x227980: 0x2DC,
     0x227010: 0x14C, 0x227160: 0x10C, 0x226E90: 0x17C, 0x227C60: 0x17C, 0x227DE0: 0x28C, 0x228070: 0x7C,
     0x1FED40: 0x88, 0x227270: 0x90, 0x226B90: 0x1BC, 0x2267A0: 0x3EC, 0x226D50: 0x140,
+    # the boot's card check (section 6.9)
+    0x22A460: 0x124, 0x229770: 0x1EC, 0x229C00: 0x88, 0x229A70: 0x18C, 0x229A00: 0x70, 0x229960: 0x94,
 }
+BOOT_SCREENS = (0x229C90, 0x22A020)      # the no-card and cards-full screens: scripted on both sides
 OPTIONS_LANE = {a: O.LANE[a] for a in (0x1FCBD0, 0x1FE9A0, 0x1FECB0, 0x1FE8D0, 0x225CF0, 0x225A20, 0x226010,
                                        0x2256E0, 0x225700, 0x1FE920)}
 LANE = {**S.LANE, **L.LOAD_LANE, **OPTIONS_LANE, **CARD_LANE}
@@ -102,9 +105,10 @@ ENTRIES = {a: ([U64] * 2, True) if a == 0x1FED40 else (([], True) if a == 0x2272
 SOURCES = ['src/game/em_card_original.c', 'src/game/em_save_original.c', 'src/game/em_options_original.c',
            'src/game/em_startup_load_gaps.c']
 
-WSPEC = {**O.WSPEC, **S.WSPEC, **L.LOAD_WSPEC, FORMAT: (2, 0, 'v0'), GETINFO: (5, 0, 'v0')}
+WSPEC = {**O.WSPEC, **S.WSPEC, **L.LOAD_WSPEC, FORMAT: (2, 0, 'v0'), GETINFO: (5, 0, 'v0'),
+         **{a: (1, 0, 'v0') for a in BOOT_SCREENS}}
 TEXT_LEAVES = (0x1CC1E0, 0x1FC770)          # the glyph packets 001FCBD0 / 002293B0 draw
-STUBS = {OPEN, MKDIR, CLOSE, WRITE, READ, GETDIR, GETINFO, SYNC, FORMAT}
+STUBS = {OPEN, MKDIR, CLOSE, WRITE, READ, GETDIR, GETINFO, SYNC, FORMAT, *BOOT_SCREENS}
 
 
 def build_native():
@@ -138,7 +142,14 @@ class CardModel(L.LoadCard):
 
     def __init__(self, cfg):
         super().__init__(cfg)
-        self.ninfo = 0
+        self.ninfo = self.nscreen = 0
+
+    def answer(self, mem, save, address, args):
+        if address in BOOT_SCREENS:     # 'screens': v0 per call, the last repeating (default 0); no stores
+            n, self.nscreen = self.nscreen, self.nscreen + 1
+            self.order.append(('screen', address))
+            return self.nth(self.cfg.get('screens'), n, 0)
+        return super().answer(mem, save, address, args)
 
     @staticmethod
     def nth(seq, n, default):
@@ -740,8 +751,60 @@ def flow_case(item):
     return r
 
 
+BOOT_FRAMES = 24
+
+
+def boot_items():
+    """The boot's card check 0022A460 (section 6.9) frame by frame from its
+    record's state 0, over the card answers that steer it, with a0 0 (the
+    boot's) and 1; the routines below it on the states no flow reaches.
+    Command numbers: GetInfo port 0, port 1, then GetDir port 0, port 1.
+    The no-card and cards-full screens 00229C90 / 0022A020 are a scripted
+    boundary (CardModel 'screens': their v0, no stores): the port does not
+    translate them."""
+    out = []
+    start = [(MC, 0, 1)] + helpers()
+    cards = [
+        {'result': {2: 1}},                                            # the game's directory on port 0
+        {'result': {2: 0, 3: 1}},                                      # on port 1
+        {'result': {2: 0, 3: 0}},                                      # none, room on port 0
+        {'result': {2: 0, 3: 0}, 'frees': [0, 8000]},                  # none, room on port 1
+        {'result': {2: 0, 3: 0}, 'frees': [0, 0]},                     # none and no room: 0022A020
+        {'formats': [0, 1]}, {'formats': [1, 0]}, {'formats': [0, 0]},  # an unformatted card: done
+        {'types': [0, 0]},                                             # no PS2 card: 00229C90
+        {'types': [2, 0], 'formats': [1, 0], 'result': {2: 1}},        # one card
+        {'types': [0, 2], 'formats': [0, 1], 'result': {2: 0, 3: 1}},
+        {'types': [2, 2], 'formats': [3, 3]},                          # a format word neither 0 nor 1
+        {'infos': [NEG, 0], 'result': {2: 1}},                         # GetInfo answers -1 once
+        {'busy': 2, 'result': {2: 1}},                                 # each command busy two Syncs
+        {'issue': {2: 5}, 'result': {3: 1}},                           # GetDir refused on port 0
+        {'result': {2: NEG, 3: 1}},                                    # GetDir answers -1
+        {'issue': {0: 5}, 'result': {3: 1}},                           # GetInfo refused
+        {'issue': {3: 5}, 'result': {2: 0}},                           # GetDir refused on port 1
+        {'result': {2: 0, 3: NEG}},                                    # port 1's GetDir answers -1
+    ]
+    for beat in ('o7', 'd5'):
+        for card in cards:
+            out.append(('boot', beat, {'fn': 0x22A460, 'args': (0,), 'frames': BOOT_FRAMES, 'b': start,
+                                       'card': card}))
+        for card in ({'types': [0, 0]}, {'result': {2: 0, 3: 0}, 'frees': [0, 0]}):
+            for screens in ([0, 0, 2], [1, 0, 2, 0]):
+                for a0 in (0, 1):
+                    out.append(('boot', beat, {'fn': 0x22A460, 'args': (a0,), 'frames': BOOT_FRAMES, 'b': start,
+                                               'card': {**card, 'screens': screens}}))
+        for state in (2, 3, 4):
+            out.append(('boot', beat, {'fn': 0x22A460, 'args': (0,), 'b': [(MC, state, 1)]}))
+        out.append(('boot', beat, {'fn': 0x22A460, 'args': (1,), 'b': [(MC, 1, 1), (MC + 1, 3, 1), (MC + 0x16, 2, 1)]}))
+        for fn, at in ((0x229770, 2), (0x229C00, 3), (0x229A70, 4), (0x229A00, 5), (0x229960, 6)):
+            out.append(('boot', beat, {'fn': fn, 'b': [(MC + at, 3, 1)] + helpers()}))
+        for t0, f0, t1, f1 in ((2, 0, 0, 0), (0, 0, 2, 0), (2, 1, 0, 0), (0, 0, 2, 1), (2, 2, 2, 2), (1, 0, 1, 1)):
+            out.append(('boot', beat, {'fn': 0x229770, 'b': [(MC + 2, 2, 1), (MC + 0x30, t0, 4), (MC + 0x40, f0, 4),
+                                                             (MC + 0x34, t1, 4), (MC + 0x44, f1, 4)] + gate('ok')}))
+    return out
+
+
 def case_groups():
-    return [('unit', unit_items(), one_case), ('flow', flow_items(), flow_case)]
+    return [('unit', unit_items(), one_case), ('flow', flow_items(), flow_case), ('boot', boot_items(), one_case)]
 
 
 # Branch outcomes no input reaches. A GetInfo poll result other than 0 and

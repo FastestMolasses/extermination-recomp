@@ -33,10 +33,11 @@ to the next; the recording: every row):
     last state (the run's settle continues past the recording's end).
 
 Known difference, left out on purpose: the card record D_00810040 before
-the load row clears it. The original's boot card check (0022A460, the
-startup's 001AB9D0 state 3) leaves its last state there (3, 0, 2, ...);
-the port's boot card check is the native stand-in (em_frontend), which
-leaves it zero. Nothing reads the record before 001AF6F0 clears it.
+the load row clears it. The boot card check (0022A460, the startup's
+001AB9D0 state 3; translated, em_card_0022A460) leaves its last state
+there, which depends on the cards: the recording's (3, 0, 2, ...) its
+console's, the port's its host cards'. Nothing reads the record before
+001AF6F0 clears it.
 """
 import json
 import re

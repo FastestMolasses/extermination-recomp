@@ -99,12 +99,14 @@ static void boot_tick(EmStartup *s, const EmStartupInput *in)
             break;
         case 2:
             if (poll(s)) {
+                /* 001AB9D0 state 2 draws nothing; the card screen's draws
+                 * (001D1C50 / 001D1EF0) start in state 3 */
                 fade(s, EM_STARTUP_FADE_IN, 4);
                 s->sub = 3;
-                s->screen = EM_STARTUP_SCREEN_CARD;
             }
             break;
         case 3:
+            s->screen = EM_STARTUP_SCREEN_CARD;
             if (s->aux == 0) {
                 s->aux = 1;
                 request(s, EM_STARTUP_CARD_CHECK, 0);
@@ -113,10 +115,10 @@ static void boot_tick(EmStartup *s, const EmStartupInput *in)
                 fade(s, EM_STARTUP_FADE_OUT, 8);
                 s->aux = 2;
             } else if (s->aux == 2 && in->fade_state == 2) {
+                /* state 3 sub 1 draws the card screen on this frame too */
                 s->timer = 300;
                 s->aux = 0;
                 s->sub = 4;
-                s->screen = EM_STARTUP_SCREEN_NONE;
                 fade(s, EM_STARTUP_FADE_IN, 4);
             }
             break;
@@ -183,7 +185,8 @@ static void boot_tick(EmStartup *s, const EmStartupInput *in)
             break;
         }
         break;
-    case 5:
+    case 5:                         /* 001AB7E0 step 5: the levels, no draw */
+        s->screen = EM_STARTUP_SCREEN_NONE;
         levels(s, 0x3FFF);
         ++s->major;
         break;

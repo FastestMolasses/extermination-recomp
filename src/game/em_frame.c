@@ -56,6 +56,9 @@ static struct {
     EmPadUnpack  pad_block;   /* 0x00810E70 block + 0x00810E40 analog bytes */
     uint8_t     *pad_head;    /* D_00810E40..69 (em_pad_actuator's block) */
     uint8_t      pad_2A[6];   /* D_00810E6A..6F: +0x2A, 001B5F40's read-time mode id */
+    int          pad_out;     /* the controller pulled out (libpad answers 0) */
+    int          pad_analog;  /* the controller's mode is analog (id 7); a pad put back starts digital (4) */
+    int          gp_attached; /* the real controller attached on the previous step C */
     uint8_t      raw[8];      /* this step's native libpad read buffer */
     EmScreenFade screen_fade;         /* 001AEBE0: letterbox bars */
     EmTransitionFade transition;     /* 001AEE70: full-screen effect */
@@ -480,12 +483,27 @@ static void pad_image_store(const uint8_t image[EM_SLG_PAD_SIZE])
     u->repeat_timer = (int16_t)half(image + 0x3A);
 }
 
-/* libpad (the platform pad boundary). The native pad is a connected
- * DualShock on port 0, slot 0: scePadGetState answers 6 (stable). The pad
+/* libpad (the platform pad boundary). The native pad is a DualShock 2 on
+ * port 0, slot 0. Connected, scePadGetState answers 6 (stable); the pad
  * block starts in the state libpad's negotiation leaves (em_pad_actuator.h:
- * phase 4, mode id 7), so 001B5F40's phases 0..2 (the mode queries
- * 00110E58, the main-mode set 00110F60, the actuator alignment 001110B0)
- * are never reached; they fault if they are. */
+ * phase 4, mode id 7).
+ *
+ * A pulled-out pad (docs/FIDELITY_FEATURES.md "A controller pulled out"): the
+ * Mac's controller detached on this step answers 0 (disconnected) from this
+ * frame on, as the original's settled answer with port 1 empty (the fork,
+ * decomp build/fork_refs/pad_pull/absent: 6 once, 7 for 10 frames, then 0;
+ * the game's 001B5F40 resets the phases on 7 and on 0 alike); 001B5F40 then
+ * resets its phases and the reads stop. It is put back when a controller
+ * attaches or a mapped key is pressed (the keyboard takes over), and answers
+ * as the fork's DualShock 2 put back (pad_pull/back) without libpad's
+ * busy frames (state 5) and its 52-frame detection, at the host's
+ * speed: state 6; 00110E58 mode 1 (the current id) 4, a fresh pad being
+ * digital, until the main-mode set 00110F60(1, 3) answers 1 and makes it 7;
+ * mode 2 (the extended id) 0 (the game keeps the id from mode 1 when it is 0
+ * or the same; not measured); mode 4 (the table's count, a3 -1) 2 (only its
+ * nonzero is tested; not measured); the actuator alignment 001110B0 1. The
+ * phases then run 0, 1, 0, 2, 4 on four frames as on the fork (0, 1, 0, 2,
+ * 4 with busy frames between). */
 static int pad_00110B80(void *ctx, int32_t port, int32_t slot, int32_t *ret)
 {
     (void)ctx;
@@ -494,33 +512,58 @@ static int pad_00110B80(void *ctx, int32_t port, int32_t slot, int32_t *ret)
                 (int)port, (int)slot);
         return -1;
     }
-    *ret = 6;
+    *ret = s_frame.pad_out ? 0 : 6;
     return 0;
 }
 
-static int pad_negotiation(const char *what)
+static int pad_refused(const char *what, int32_t port, int32_t slot)
 {
-    fprintf(stderr, "em_frame: 001B5F40 reached %s: the libpad negotiation is not modelled "
-                    "(the native pad starts in phase 4)\n", what);
+    fprintf(stderr, "em_frame: %s on port %d slot %d, which the native pad does not answer\n", what, (int)port,
+            (int)slot);
     return -1;
 }
 
 static int pad_00110E58(void *ctx, int32_t port, int32_t slot, int32_t a2, int32_t a3, int32_t *ret)
 {
-    (void)ctx; (void)port; (void)slot; (void)a2; (void)a3; (void)ret;
-    return pad_negotiation("00110E58");
+    (void)ctx;
+    if (port != 0 || slot != 0 || s_frame.pad_out) return pad_refused("00110E58", port, slot);
+    if (a2 == 1 && a3 == 0) *ret = s_frame.pad_analog ? 7 : 4;
+    else if (a2 == 2 && a3 == 0) *ret = 0;
+    else if (a2 == 4 && a3 == -1) *ret = 2;
+    else return pad_refused("00110E58 with a mode other than (1, 0), (2, 0), (4, -1)", port, slot);
+    return 0;
 }
 
 static int pad_00110F60(void *ctx, int32_t port, int32_t slot, int32_t a2, int32_t a3, int32_t *ret)
 {
-    (void)ctx; (void)port; (void)slot; (void)a2; (void)a3; (void)ret;
-    return pad_negotiation("00110F60");
+    (void)ctx;
+    if (port != 0 || slot != 0 || s_frame.pad_out || a2 != 1 || a3 != 3)
+        return pad_refused("00110F60 (other than the analog lock (1, 3))", port, slot);
+    s_frame.pad_analog = 1;
+    *ret = 1;
+    return 0;
 }
 
 static int pad_001110B0(void *ctx, int32_t port, int32_t slot, uint8_t *data, int32_t *ret)
 {
-    (void)ctx; (void)port; (void)slot; (void)data; (void)ret;
-    return pad_negotiation("001110B0");
+    (void)ctx; (void)data;
+    if (port != 0 || slot != 0 || s_frame.pad_out) return pad_refused("001110B0", port, slot);
+    *ret = 1;
+    return 0;
+}
+
+/* The controller pulled out or put back, from the real pad's attachment:
+ * see the libpad comment above. */
+static void pad_presence(void)
+{
+    const int attached = em_input_gamepad_attached();
+    if (s_frame.gp_attached && !attached && !s_frame.pad_out) {
+        s_frame.pad_out = 1;
+        s_frame.pad_analog = 0;
+    } else if (s_frame.pad_out && (attached || em_input_keyboard_active())) {
+        s_frame.pad_out = 0;
+    }
+    s_frame.gp_attached = attached;
 }
 
 /* 001B5940(out, pad, analog): em_pad_unpack over the image's fields with
@@ -575,6 +618,7 @@ static int frame_input_read(void)
         return -1;
     }
     em_pad_raw(&pad, s_frame.raw);
+    pad_presence();
     static const EmSlgPadWorkers workers = {NULL, pad_00110B80, pad_00110E58, pad_00110F60,
                                             pad_001110B0, pad_001B5940};
     uint8_t image[EM_SLG_PAD_SIZE];

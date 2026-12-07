@@ -22,7 +22,7 @@ instruction of the original is reproduced here.
 | LOAD GAME after the read: the title | 001AC070 state 5's r == 2 (001AF150, D_00275BE0 = 1), state 4's 001AB790(001ACEC0); 001ACEC0 state 0 / 2, 001ADF50 on the block's area, 0x1AE040 state 0's 001B07C0(0) from the load pose, 001B0460's clear (section 6.3) | wired (save2 round 3): the title's LOAD GAME after a death enters the slot's area | the side run dmg_load_game (`make test-level-smoke-damage`) |
 | LOAD GAME on the boot's title | the same 001AC070 states 2 / 5 / 4 and 00225AC0(0) before any game (section 6.4) | wired (save2 round 5): the card screen on the boot title's own binding (the GS memory cleared, module 0x2A's upload applied), then the loaded game's handoff em_game_install_loaded_001AC070 into the slot's area | `make test-title-load-game` |
 | LOAD GAME after the read: the options | 0022A650's r == 2 (001AEBA0, 001AF150, 001D2610, D_00275BE0 = 1, the game task to 3 / 5) | bound (2026-10-28): 001D2610 is the render context's em_rcl_001D2610 (w_001D2610); the game task then runs the area read of the title's load (section 6.3). Run end to end since lane FIN-A (2026-11-20, the finder `EM_START_AT_MENU=load`, section 6.6): no fault in 16 areas; no original capture of it yet (FINISH_LINE.md K9) | test-scene-frame-reference (the r == 2 arm), test-render-context-live-reference (em_rcl_001D2610) |
-| The boot's card check | 0022A460 and its tree (00229770, 00229C00, 00229A70, 00229A00, 00229960, the no-card screen 00229C90, the full-card screen 0022A020), from 001AB9D0 state 3 | not translated: em_frontend's native_storage_ready (em_memcard_boot_check) stands in; the host card is always present, formatted and roomy, on which the original's check ends with no screen (ledger status boundary; the no-card and full-card screens are unreachable on the host card) | docs/WHOLE_GAME_LEDGER.md section 2 (from the byte-matched C; no original run of 0022A460 yet) |
+| The boot's card check | 0022A460 and its tree (00229770, 00229C00, 00229A70, 00229A00, 00229960), from 001AB9D0 state 3 | translated (em_card_0022A460 and the five below it), live: em_frontend calls it once a frame on the boot title's card binding over the record D_00810040 and the host cards until it returns 1 (section 6.9). The no-card screen 00229C90 and the cards-full screen 0022A020 are not translated (a fault): the host cards always answer a formatted PS2 card, and 0022A020 needs a host volume with under about 88 KiB free and no saved game | `make test-card-screen-reference` (the boot group: 84 cases, every branch outcome, the two screens a scripted boundary); fork captures decomp `build/fork_refs/boot_card/` (section 6.9) |
 | The host card | em_memcard (since save2 round 6 also read-only, for EM_START_AT): GetInfo (the type, the format word 1 and the free count), Sync, and the file commands Open 00114360, Mkdir 00114448, Close 00114480, Write 00114708, Read 00114630, GetDir 00114AC0 (section 5) | answered at host speed on data/memcard/slotN; the options binding routes all nine, Format 00114D18 among them, through em_memcard_call | test-memcard-host, test-options-card-live |
 | The fresh card | a card the fork's sessions create unformatted, on which the game's Format fails (section 6.2) | EM_TEST_CARD_FRESH, test input only: the takes played on those cards replay through the same screens | tools/watch_takes.py, test-memcard-host, test-options-card-live |
 | A save against the original's | the save a take's pad wrote on a formatted card in the fork (section 6.2) | all eight files byte-identical | tools/compare_card_image.py |
@@ -274,8 +274,46 @@ only the header file and its slot, so the original rejects that card (3)
 until the directory is removed; then it saves and loads. This is the
 original's own rule for an incomplete directory (00228C90's name check); a
 real card's free-space test keeps it from starting a save it cannot finish.
-The other refusals below (a missing card folder, names, modes, descriptors)
-are still fail-stops.
+The other refusals below (names, modes, descriptors) are still fail-stops.
+
+**A card taken out** (2026-12-07, lane macos-complete-5). On the Mac the
+player takes the card out by removing `data/memcard/slotN` while the game
+runs, and puts it back by making the folder again (empty, a formatted card
+with nothing on it, or with the game's directory copied back). What the
+original answers was measured on the fork with its card re-seat (the slot
+answers as empty for 3600 vsyncs, then the card comes back "not ready"):
+the decomp's `build/fork_refs/card_missing/` (never committed; jobs
+`nc_title`, `nc_title_b`, `nc_title_c`: LOAD GAME on the boot title with no
+card; `nc_options`: the options' Load row after the card was pulled in play;
+`nc_save`: pulled at a save terminal's Use; `nc_save_mid`: pulled on the card
+screen's final Yes), made by `tools/card_missing_capture.py`. Measured:
+
+- GetInfo completes with -11 and its reply buffer D_0027B5C0's type, free and
+  format words all 0, which the end callback 00114930 stores (the card check
+  002280F0's record +0x58 / +0x60 read 0).
+- GetDir completes with -12; the save writer and the load enumeration both
+  return 2 (the helpers' error flag D_00275C58), the card screen's error step
+  (step 4, about 400 ticks in `nc_save_mid`), then back to the card choice.
+- With no card, the card choice issues GetInfo every other tick for as long
+  as the card is out (1500 ticks watched in each job) and moves on only when
+  one answers.
+- The card put back: its first GetInfo completes with -1 and type 2 (a card
+  new to the port), the next with 0; the save then completes (`nc_save` and
+  `nc_save_mid` both saved once the card was back).
+- During play (no card screen) the game issues no card command, so a card
+  taken out then is noticed only at the next card screen.
+
+The port answers the same: a missing slot folder makes GetInfo complete with
+-11 and zero words and GetDir with -12, where both used to fail-stop. An Open
+or Mkdir with the folder missing, and a Write or Read on a file opened before
+it went, complete with -1 (HOST_FAILED): the fork's save and load meet GetInfo
+and GetDir first, so those were not reached there and their values are not
+measured (the helpers test only the sign). The folder made again answers -1
+once, then 0. The log gets one line per removal. `make test-memcard-host`,
+"card taken out", runs the ORIGINAL save writer 00228A90 and load enumeration
+002283B0 over a removed folder (both take their error path, nothing faults,
+nothing is made), then a GetInfo as the card check issues it (-1, then 0),
+then a save and a load that succeed; its direct cases check each answer.
 
 GetDir with a plain name stores that one entry if it exists (result 1) and
 nothing if not (0): 00228530 / 002283B0 / 00229A70 ask
@@ -979,6 +1017,55 @@ loaded game equal for 1802 ticks.
 The placement frame (C02): the area build no longer shows the player record's +0 / +4 = 1; the
 first stage's 0015C420 sets them, as on the original (player_states_spawn_withhold /
 player_states_spawn_publish). FIN-A2's captures re-proven (FINISH_LINE.md section 12).
+
+### 6.9 The boot's card check (2026-12-07)
+
+001AB9D0 state 3 (the boot task's first screen, after module 0x28's load) calls 0022A460(0) once a
+frame until it returns 1, then fades out; the record is D_00810040. The original's routine, from
+the byte-matched C:
+
+- state 0 sets the record up (00225CF0(m, 1, 7), m[9], m[0xA], m+0x24 and the frame counter
+  m+0x10 cleared, 001FE8D0);
+- step 0 (00229770): GetInfo on port 0, then port 1 (each issued, then completed on a later
+  frame's Sync), the type / free / format words kept per port (m+0x30 / 38 / 40 and m+0x34 / 3C /
+  44) and the port flags m+0x28 / m+0x2C for a PS2 card. The verdict: a PS2 card with format word
+  0 (unformatted) on either port ends the check; one with format word 1 goes to the directory
+  check; no PS2 card at all goes to the no-card screen 00229C90;
+- step 1 (00229C00): GetDir of the game's directory D_002738E0 on both ports (00229A70); found on
+  either: done. Neither: each port's free count against 00228320 (00229960); room on either: done;
+  none: the cards-full screen 0022A020.
+
+The port runs the translation (em_card_0022A460, 00229770, 00229C00, 00229A70, 00229A00, 00229960
+in em_card_original.c) on the boot title's card binding (em_options_live_0022A460; em_frontend's
+card_check_frame), once a frame from the request's tick, as the original does. With the host
+cards' immediate answers it returns 1 on its 13th call when a card holds the game's directory (the
+live boot) and on its 14th when neither does; the original's code run over em_memcard with empty
+host cards, from the fork's RAM at the check's first frame (`snap` below), also returned 1 on its
+14th call, with the same libmc calls frame by frame. The record keeps the check's last state, as on the
+original (until 001AF6F0 or the load verdict clears it).
+
+The two screens are not translated: the host cards always answer a formatted PS2 card (type 2,
+format word 1; section 5), so 00229C90 is not reached, and 0022A020 needs no saved game on either
+card and a host volume with fewer free KiB than a new directory needs (18 plus the icon's 70,
+FREE_KIB). The binding faults if one is ever called, and the game stops with the message.
+
+Oracle: `make test-card-screen-reference`, its boot group: 0022A460 called 24 frames from state 0
+over 19 card answers (directories on either port, none with and without room, unformatted cards,
+no PS2 card, one card, format words other than 0 and 1, GetInfo answering -1, busy Syncs, refused
+GetInfo and GetDir, GetDir answering -1 on each port), a0 0 and 1 with the screens' results, and
+each routine's other states; every callee entry (RAM, scratchpad, arguments) equal to the
+original's, every branch outcome of the six routines seen. The two screens are a scripted boundary
+there (their v0 only).
+
+What the player sees (fork captures, `tools/boot_card_capture.py`, decomp
+`build/fork_refs/boot_card/one` and `two`: a cold boot with the g74 card in slot 1, slot 2 empty or
+holding the same card): every displayed field from power-on to logo A's first field is the same
+opaque black field, through the whole of state 3, in both. The card check itself took 31 frames
+with two cards and 22 with one there (the card server's IOP latency); the port's count is the
+code's at host speed (STARTUP.md, the disc at host speed). `snap` keeps the fork's exact snapshot
+at the check's first frame (state 3 sub 0 before the first call), the RAM the code-over-em_memcard
+run starts from. The port draws the same black (the frontend's black frame; module 0x28's
+textures are not drawn in state 3 on the original either).
 
 ## 7. Start-point saves (round 6)
 

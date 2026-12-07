@@ -32,8 +32,10 @@
  * game's directory) is 8000, an empty formatted card's answer, or the host
  * volume's free KiB when that is lower (docs/SAVE_GAME.md section 5). A slot
  * other than 0, a port
- * other than 0 / 1 or a missing directory faults: no recording shows what the
- * card server returns then. The store of a result goes to the caller (the
+ * other than 0 / 1 faults: no recording shows what the card server returns
+ * then. A missing slot directory is a card taken out, answered as the fork
+ * measured it (-11 and zero words; docs/SAVE_GAME.md section 5, "A card taken
+ * out"); the card put back answers -1 once, a card new to the port. The store of a result goes to the caller (the
  * binder writes the words at the addresses the original passes).
  *
  * One storage for the card helpers' globals 001FE9A0 / 001FECB0 / 001FE920
@@ -94,6 +96,11 @@ extern "C" {
  * write that stops part way is retried and then answered -1, never with a
  * short count (on which the original's save writer waits for ever;
  * docs/SAVE_GAME.md section 5, "Host failures").
+ *
+ * A card taken out (the slot's folder removed while the game runs) is not a
+ * refusal either: GetDir completes with -12, as the fork measured; an Open or
+ * Mkdir, and a Write or Read on a file opened before, with -1. The folder made
+ * again is the card put back.
  *
  * GetDir: a name without a wildcard stores its one entry when it exists
  * (the result 1) and nothing when it does not (0); `D/pattern` lists "."

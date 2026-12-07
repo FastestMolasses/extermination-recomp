@@ -62,6 +62,7 @@ load), 30 to 50 s more on a first run (it builds the fixture).
 import ctypes as C
 import hashlib
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -277,7 +278,9 @@ def write_card(root, port, files):
 def flows():
     """(beat, knobs): the load-mode whole screens of test_card_screen_reference
     the host card can serve (its card always reports a formatted PS2 card;
-    a failing or missing card is not something em_memcard answers)."""
+    a failing read is not something em_memcard answers; a card taken out,
+    the slot's folder removed, answers as the fork measured an empty slot:
+    SAVE_GAME.md section 5, "A card taken out")."""
     out = []
     for beat in ('o7', 'd5'):
         def add(end, **k):
@@ -291,6 +294,7 @@ def flows():
         add(1, present=(2,), goal={'slot': 0, 'pick': 0x20})                       # Circle on the list
         add(2, present=(2,), goal={'slot': 0, 'pick': 0x10})                       # Triangle on the list
         add(2, present=None, goal={'slot': 0, 'pick': 0x10})                       # no directory
+        add(2, present=None, out=True, goal={'slot': 2, 'err': 0x20})             # the card taken out
         add(1, present=(2,), drop=('icon.sys',), goal={'err': 0x40})               # the card refused
         add(2, present=(2,), drop=('icon.sys',), goal={'err': 0x10})
         add(1, present=(2,), drop=('EX_DATA.03',), goal={'err': 0x40})             # one save file missing
@@ -328,6 +332,9 @@ def run_flow(fx, tmp, tag, beat, knobs, stats):
     live = Live(fx, ram, spad)
     g = [arr(bytes(ram[a:a + n])) for a, n in GLOBALS]
     assert fx.fx_card(str(roots[1]).encode(), *g) == 1, tag
+    if knobs.get('out'):               # taken out after both boot checks made the folders
+        for r in roots:
+            shutil.rmtree(Path(r) / ('slot%d' % (port + 1)))
     for a, n in OWN:                   # the binding's buffers start as the recording holds them
         assert fx.fx_seed(a, arr(bytes(ram[a:a + n])), n) == 0, hex(a)
     assert fx.fx_seed(SPAD, arr(bytes(spad[:SPAD_SIZE])), SPAD_SIZE) == 0

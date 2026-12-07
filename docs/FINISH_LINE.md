@@ -113,7 +113,7 @@ capture to make, section 7) and the port beyond reading its source.
 | R05 | The area script's sine for large angles | 0011C7B0's branches beyond 0x4016CBE3 | op01 kind 8 (the boot door program 0x24D900's record 0x24DA00) passes the player's facing (-pi..pi) to 0011E2A8 | **closed (FIN-F)**: the live script host binds w_0011E2A8 to the full SDK sine em_sdk_math_original (every branch of 0011C7B0 and 0011CE20, equal to the original instructions on 202,891 arguments: SDK_MATH_ORIGINAL.md); `em_area_script_sin_0011E2A8`'s -1 beyond 3pi/4 is the oracle's cross-check only, on no live path. The script ease stays in range: all 39 op00 kind 1 / op01 kind 6 / 7 records have integral durations 40..480 (decomp static walk of every chain) | - | the SDK math oracle | FIN-F |
 | R06 | Fail-stops kept on purpose | 0019DB50's no-span path (AREA03X_PORT.md); a clip lane with exponent 255 (AREA06_PORT.md); ERLENG of zero in the grid / floor / ripple VU1 programs (AREA19_PORT.md 1) | degenerate geometry | fail-stop, never met | S each | only if met | FIN-G **closed (FIN-G 2026-11-20, section 24): none reachable by a player.** 0019DB50 needs a segment from one corner of the area's collision box to the opposite one on all three axes (157 to 1,760 units); the clip lane needs a non-finite word that no game arithmetic produces; the floor / ripple ERLENG operands never came nearer than 18.8 / 44.3 units to zero over 74,000 vertices of the captures, the grid's is a view matrix times a nonzero zoom |
 | R07 | Owners with no static reference | AREA17 0x8235E0, 0x823860 and the group 0x823580 / 0x8236F0 / 0x823800; AREA08 0x8235E0 (no static ref) | unknown | reachability open (AREA17_PORT.md) | S | decomp static search | FIN-G **closed (FIN-G 2026-11-20, section 24):** AREA17's five owners are **unreachable** (no record, script, table or code names them; leftover code, CURIOSITIES candidate); AREA08 0x8235E0 is **reachable and already ported** (script 0x825880 op09, started by door 0x823630; oracle-tested, bound) |
-| R08 | The boot card check's screens | 0022A460 tree: no card 00229C90, full card 0022A020, unformatted | a real card missing or full | boundary by design: the host card is always present and roomy (WHOLE_GAME_LEDGER section 1) | - | - | none |
+| R08 | The boot card check's screens | no card 00229C90, full card 0022A020 (the check 0022A460 and its five routines: translated and live since 2026-12-07, SAVE_GAME.md 6.9) | a real card missing or full | boundary by design: the host cards are always present and formatted; 0022A020 needs a host volume with under about 88 KiB free and no save, where the boot stops with a message (WHOLE_GAME_LEDGER section 2) | - | - | none |
 | R09 | Vibration on a real controller | 001B61C0 (proven), the host actuator (`em_gamepad_mac.m`) | vibration on in OPTIONS | game side proven (DAMAGE dmg runs); the host rumble never checked on a pad | S | by hand on macOS | platform (out of scope) |
 | R10 | GPU renderer gaps | AREA21's sea grid list +0x1E8, the DOF pass 001DDE10 | `EM_GPU_RENDERER=1` (Enhanced) | the Original profile draws both in the GS model; the GPU path skips them | M | n/a (Enhanced, after the runs) | PORT-GPU-GS / later |
 | R11 | The streak / kind-2 zero-operand primitive | AREA19's VU1 programs (AREA19_PORT.md 1) | AREA19's streak rooms (common, but already handled) | dropped by the orchestrator's choice; user may veto | - | user decision | none |
@@ -173,7 +173,7 @@ many of them on purpose; whatever it does not cover is a short separate take.
 | K21 | AREA00 sub 2 (Section A): after the arena's script, keep more than 25 units from the boss for a minute or two (it rolls state 1 or 2 every 180 ticks) | C11's 0014DC30 (section 28); **done by lane BOSSES** (section 29: b_k0102_state2, played and equal) |
 | K22 | AREA21, Origin's second form (00151590): stand on the deck (below y 75) and be 100 or more from it when it turns at the end of its pool (it walks into its z bound 80 / 200, turns, then takes state 2) | C11's 00152040 (section 29); a LOAD GAME of card g78 has no second form on the deck; **done by lane HEAVY** (section 30: h_g78_deck, played and equal) |
 | K23 | AREA21 during phase 1: hit the first form with an x5 round (or a cannon shell) in the last frame of its sink after a knock-under (its sink ends in 001504D0 instead of rising again: section 30 for the one-frame window); use the cannon [61] (pool [59] at (100, 63, 69), east of the deck; mounted with action 0x39; it removes itself 255 frames after phase 2 spawns) | C11's 001504D0, L08's 0x828410 / 0x828E80 / 0x828F30 (sections 29, 30); the overheat is **done by lane HEAVY** (section 30: h_g77_overheat) |
-| K24 | AREA19 sub 1: walk into the fire [39] (0x823D10, at about (848, 377, 920)) while it burns, without the status that 0021BB00 tests; once with it | the contact 0x823CA0 (section 8.1): the player's +0xF = 0xC and the burning record 0x80000027 from 001EFE00; no recording touches it |
+| K24 | AREA19 sub 1: walk into the fire [39] (0x823D10, at about (848, 377, 920)) while it burns, without the status that 0021BB00 tests; once with it | the contact 0x823CA0 (section 8.1): the player's +0xF = 0xC and the burning record 0x80000027 from 001EFE00; **made by lane macos-complete-5 (2026-12-07), without the status:** a 478-tick pad-only branch take from the guided g11's end (decomp `build/guided_branches/k24_fire/`, its replay exact; per-tick log `k24_log.json`): two contacts with the burning fire at counters 165890 and 166002, the player's +0x1F0 1 (walking: 0021BB00 answers 0) before each, then +0xF = 0xC, the fire's +0x204 60 counting down, the knock-back +0x1F0 = 0x3E and the health 75 to 73 to 71; the port plays g01..g11 plus k24_fire (`watch_takes.py --check --root` over that folder, whose g01..g11 link to the kept takes): 164,521 ticks compared, all on the recording, k24_fire's segments included, its end position (866.86, 370.00, 915.33) the original's (the play log compares position and heading, not the health). **Left:** the contact with a status 0021BB00 answers 1 (one of the kinds it lists at +0x1F0 while touching the fire) |
 
 ## 8. Appendix A: ported, never executed by any of the 81 recordings
 
@@ -223,7 +223,7 @@ design). Rows of sections 3-5 name the player-reachable groups.
 - **boot unknown_04** (1, 1,156 bytes): 00201290
 - **boot weapon_equip** (26, 12,876 bytes): 001DB830, 001DB9D0, 001DBCB0, 001DBD50, 001DBE20, 001DBF00, 001DC020, 001DC610, 001DC890, 001DC960, 001DCD40, 001DCF40, 001DCFF0, 001DD170, 001DD2F0, 001DD600, 001DDB70, 001DEDE0, 001DEDF0, 001DF600, 001DF9D0, 001E00F0, 001E0240, 001E04E0, 001E3620, 001E3630
 
-### 8.1 Proof status (lane macos-complete-4, 2026-12-07)
+### 8.1 Proof status (lane macos-complete-4, 2026-12-07; open rows updated by lane macos-complete-5)
 
 **The list at today's head.** The section 9 rule re-run with the decomp's
 `tools/game_census.py port` and `report` over port cc6c83e0 (the recordings'
@@ -254,13 +254,13 @@ translation a passing test compares while the original's instructions run.
 | area_logic | 20 | 20 (test-player-reaction-reference among others; 0021D6C0 inside 0021C440's translation, test-player-stage-workers-reference, whose coverage assertion runs every reachable instruction of it) | | 0 |
 | AREA06, 07, 08, 13, 19, 21 | 16 | 15 (AREA07's 00823B40 by test-area08-route-reference's AREA07 pass; AREA19's two new, below) | AREA13 00828F30: an empty function, its contact matched on the original (lane FIN-H, card a13c_03) | 0 |
 | actor_anim | 19 | 18 (001834E0: test-player-floor-reference's major5 cases; 00188180: the crawl node 00188340's kind-0 step, test-level9-port-reference's `crawl 188340 0 ...` cases) | 00183240: an empty function (byte-matched C); the original's dispatch to it is compared by test-player-floor-reference | 0 |
-| frame_main | 13 | 5 | 001ACA20, 001ACE70 (the attract demos) | 001AB430, 001AB650, 001AB9D0, 001ABC60, 001ABE10, 001AC3B0 |
+| frame_main | 13 | 9 (001AB9D0, 001ABC60, 001ABE10 and 001AB650: test-boot-screens-reference, below) | 001ACA20, 001ACE70 (the attract demos); 001AB430 (the original's stores against the port's and the fork's boot RAM, test-boot-screens-reference, below) | 001AC3B0 (compared with a capture only, below) |
 | frame_update | 3 | 3 (0015C9D0: test-player-stage-workers-reference's 119 direct cases; 0015D460: test-player-floor-reference's stage cases) | | 0 |
-| lowmem | 11 | 5 (00101630 and 00101898 in test-gs-blocks-reference's 001D0F20 run and pieces; 0011DE60 in test-sdk-math-original-reference) | 00122BA8 (attract demos); 00114630 (the host card boundary em_memcard, test-memcard-host) | 00110E58, 00110F60, 001110B0, 00111C28 |
+| lowmem | 11 | 5 (00101630 and 00101898 in test-gs-blocks-reference's 001D0F20 run and pieces; 0011DE60 in test-sdk-math-original-reference) | 00122BA8 (attract demos); 00114630 (the host card boundary em_memcard, test-memcard-host); 00111C28 (the disc's file search: its answers equal the original's in every capture, below); 00110E58, 00110F60, 001110B0 (the pad server's boundary, not reachable in the port, below) | 0 |
 | init_io, input_io, ui_screens, ui_menu_lib, draw2d, sdk_gs, stream_cd, stream_archive, hud_objects, fx_render, unknown_01, unknown_04 | 28 | 28 | | 0 |
 | math_vector, entity_sys | 6 | 6 (001AF150: test-options-reference with EM_TEST_FULL=1; 001B1CE0: test-actor-collision-reference's list sweep, new, past the 0x40 cap) | | 0 |
-| stream_music, obj_registry, render_vif, anim_runtime, unknown_02 | 6 | 5 (001FA6A0, 001FA6E0: test-iop-stream's EE oracle; 001D0F20: test-gs-blocks-reference A; 001D3DA0: test-owner-draw-reference F; 001B73A0: test-area-script-reference's op19 scenarios) | | 001CAF70 |
-| **All** | **189** | **171** | **7** | **11** |
+| stream_music, obj_registry, render_vif, anim_runtime, unknown_02 | 6 | 5 (001FA6A0, 001FA6E0: test-iop-stream's EE oracle; 001D0F20: test-gs-blocks-reference A; 001D3DA0: test-owner-draw-reference F; 001B73A0: test-area-script-reference's op19 scenarios) | 001CAF70: no code gives an owner kind 6 (below) | 0 |
+| **All** | **189** | **175** | **13** | **1** |
 
 Quick mode throughout, except `make test-memcard-host` and
 test-options-reference, test-player-stage-workers-, -player-floor-,
@@ -280,9 +280,9 @@ own assumption: it expected AREA11's overlay-init words in every route capture, 
   byte-matched C: the burning reaction 0x80000027 through 0021BB00 / 001EFE00; an
   empty function), checked by test-level13-port-reference (cases `ov 823CA0 ...`,
   `ov 823770`; two mutants fail), dispatched by em_area01_runtime_a19.inc and
-  accepted by area01_contact in AREA19 (LEVEL13_PORT.md). No recording touches the
-  fire: the live contact is not compared with the original yet (a short capture:
-  section 7).
+  accepted by area01_contact in AREA19 (LEVEL13_PORT.md). The live contact was
+  captured on the fork and played by the port, equal (section 7, K24, lane
+  macos-complete-5).
 - **0015AB00's record** stores +0x34 = 0x15AAF0, an empty function, which
   area01_contact did not accept: now it returns at once there.
 - **The memory card on the host** (the player situations of the save_memcard
@@ -296,31 +296,108 @@ own assumption: it expected AREA11's overlay-init words in every route capture, 
   or an incomplete directory make the original reject the card (line 0x28; no
   fault). Unformatted and missing: not reachable on the host card (its format word
   is 1; the boot makes both folders); the fresh-card mode replays the fork's
-  unformatted cards (SAVE_GAME.md 6.2); a card folder removed during play still
-  fail-stops (no recording shows the server's answer for a missing card; the fork
-  sessions' disabled slot 2 answered GetInfo -11, a lead). Overwrite: a save into
+  unformatted cards (SAVE_GAME.md 6.2); a card folder removed during play is a
+  card taken out (2026-12-07): the fork measured the no-card answers with its card
+  re-seat (GetInfo -11 and zero words, GetDir -12, the card back -1 once; decomp
+  build/fork_refs/card_missing), em_memcard answers them instead of a fail-stop and
+  test-memcard-host runs the original save writer and load enumeration over a
+  removed folder (both take their error path) and the card put back (SAVE_GAME.md
+  5, "A card taken out"). Overwrite: a save into
   an existing directory and over a saved slot, test-save-reference, the
   test-memcard-host round trips and lane FIN-A3's K2 captures (byte-identical
   cards).
 
 **The `*` rows.** A `*` row is translated with no address constant: the
 translation is called directly by its caller's translation. Of the 34 `*` rows,
-the open ones are 00110E58, 00110F60, 001110B0 and 001AB430; every other is proven
-above.
+001AB430 is open; 00110E58, 00110F60 and 001110B0 are the pad server's boundary,
+answered from a fork measurement since 2026-12-07 (below); every other is proven above.
 
-**Open (11).** In the tests that name them these rows are hooks or workers, a
-scripted stand-in on both sides:
-- 00110E58, 00110F60, 001110B0 and 001AC3B0 in test-startup-load-gaps-reference;
-- 001AB430 and 001AB650 in test-main-loop-and-gap-reference;
-- 001ABC60 and 001ABE10 in test-disc-textures-reference (001AB7E0's boot steps 3 and 4);
-- 00111C28 in test-iop-stream-reference.
+**The open rows, round 5 (lane macos-complete-5, 2026-12-07).** In the tests that
+named them these rows were hooks or workers, a scripted stand-in on both sides. Now:
 
-001AB9D0 is named by no test. 001AB9D0, 001ABC60, 001ABE10, 001AC3B0 and 001AB650 are
-WHOLE_GAME_LEDGER "unverified" rows (the boot's frame chain).
-
-001CAF70 is model kind 6's draw method (001CAA00, then 001CABA0 with the owner's
-+0x90). em_owner_services lists its address, but em_area01_model_draw has no arm for
-it, so an owner of kind 6 would fail-stop. No capture holds one.
+- **001AB9D0, 001ABC60, 001ABE10** (the boot's card check screen and three logos):
+  `make test-boot-screens-reference` runs the ORIGINAL boot task 001AB7E0 from its
+  step 1 frame by frame, every callee hooked (the fades, the screen-module load
+  001FF080, the card check 0022A460 and its draws, the logo draw 001ABF90, the bank
+  loads 001FF1E0, the audio levels, the hand-off 001AB790), against em_startup's
+  boot flow on the same scripted inputs (the fade state, the loader's busy flag, the
+  card check's answer): the calls with their arguments, the screen drawn and the
+  logo countdowns, every frame to the hand-off (quick: one script, 986 frames;
+  EM_TEST_FULL=1: 18 scripts, 17,166 frames; three mutants of em_startup, a module id, a fade speed and a countdown, fail it).
+  It found three frames where em_startup's screen differed from the original's draw
+  (the card screen one frame early after the module load, not on the frame its
+  check ends, and logo C one frame late at step 5); em_startup now follows the
+  original. **The card check screen (lane macos-complete-6, 2026-12-07):** its
+  picture is black on the original: fork captures from power-on
+  (`tools/boot_card_capture.py`, decomp `build/fork_refs/boot_card/one` and `two`)
+  show every displayed field through 001AB9D0 state 3 as the same opaque black
+  field, with one card and with two, so the port's black frame is the original's
+  (the render heads 001D1C50 / 001D1EA0 / 001D1EF0 draw nothing visible there).
+  The check itself, 0022A460 and its five routines, is translated and live, once a
+  frame as the original (SAVE_GAME.md 6.9; `make test-card-screen-reference`, boot
+  group): the screen now lasts the code's 13 or 14 calls at host speed instead of
+  one, and the record D_00810040 keeps the check's last state. Its no-card and
+  cards-full screens stay untranslated (row R08).
+- **001AB650** (the task table's reset): the same test runs the original over random
+  records and compares every byte of the three records with em_task_init's (and
+  nothing else in RAM is written).
+- **00111C28** (the disc's file search, an IOP RPC): the port answers it from the
+  exported directory (em_iop_stream's search_file); test-iop-stream-reference's
+  capture evidence compares its answers, the stream start sectors D_00282188 /
+  D_0028218C, with every captured original image.
+- **00110E58, 00110F60, 001110B0** (libpad's mode queries, main-mode set and actuator
+  alignment, RPCs to the IOP's pad server): reached when the Mac's controller is pulled
+  out and put back (lane macos-complete-6, 2026-12-07). Measured on the fork
+  (`tools/pad_pull_capture.py`, decomp `build/fork_refs/pad_pull/`; the fork has no
+  unplug command, so the pad's absence is `[Pad1] Type=None` on a state launch, and its
+  return a launch of that run's last frame with the pad configured): pulled out, the
+  state word D_00810E4C answers 6 once, 7 for ten frames, then 0, and 001B5F40 resets
+  its phases (the reads stop, the outputs zero); put back, 0 for 52 frames, then the
+  negotiation with busy frames (state 5) between: the current id 4 (a fresh pad is
+  digital), the main-mode set, phase 1, then 0 with the actuator flag, the id 7, the
+  actuator alignment, phase 2, phase 4 and the reads (88 frames in all). em_frame.c
+  answers the same at host speed: 0 from the frame the controller detaches, and on the
+  next attachment (or the first mapped key: the keyboard takes over) state 6 and the
+  same answers with no busy or detection frames, so the phases run 0, 1, 0, 2, 4 on
+  four frames (`make test-frame-input`). Two answers the block does not show are not
+  measured: the extended id (00110E58 mode 2; 0, which keeps the id) and the mode
+  table's count (mode 4; 2, only its nonzero is tested). `FIDELITY_FEATURES.md` "A
+  controller pulled out".
+- **001CAF70** (model kind 6's draw method): no code gives an owner kind 6.
+  `tools/scan_model_kinds.py` reads the boot ELF and the 19 overlays (read only) for
+  every call of the kind setters 001CA5E0 / 001CA5F0 and the kind each passes: kinds
+  1, 2, 5, 7, 8, 10 (001CA5E0) and 3, 9, 11, 12 (001CA5F0), and two calls whose kind is
+  set before a branch, kind 0 in their decomp C (001437E0, 001455A0); 001CA6E0 passes
+  0. No word holds a setter's address or 001CAF70, and 001CAF70's address is formed
+  only inside 001CA5F0's own table. So em_area01_model_draw's missing kind-6 arm is
+  unreachable on the disc; nothing to write.
+- **001AB430** (the boot's reset; lane macos-complete-6, 2026-12-07):
+  `make test-boot-screens-reference` runs the ORIGINAL 001AB430 over the ELF image with
+  every byte it may store poisoned first (0010C648 and 001FC9B0 hooked, each called
+  once) and allows no store but its own: the settings D_00810118..23 equal to
+  em_scene_settings_001AB430's, the resource table's 0xAF words zero but D_0028A734 =
+  0xB00000, D_00810E80, D_00821058, D_00275C78 and the scratchpad's 0x70003B90 /
+  0x70003B64 zero, the fade and letterbox blocks and the fade state (001AEA50,
+  test-fade-packets-reference's), its stack; then the fork's RAM at the boot's card
+  check (decomp `build/fork_refs/boot_card/snap`) holds the same twelve settings bytes
+  (a mutant of em_scene_settings fails it). The table's words are the resource table
+  exporters' (they start from the disc's loads, not from this reset); the counters and
+  flags start at zero by construction. The row stays `*`: no native function of its
+  own.
+- **001AC3B0** (the title flow's teardown before the intro movie; compared with a
+  capture, 2026-12-07): the fork from power-on (`tools/boot_card_capture.py title`,
+  decomp `build/fork_refs/boot_card/title`, the three task slots, D_00821058,
+  D_00275C78 and D_00282157 every tick) runs 001AC070 step 1's four states on four
+  consecutive ticks (the read phase already 0, so state 1 requests the movie at once),
+  the E900 movie inside the request's tick (the main loop's blocking movie call: the
+  request is never seen at a tick boundary), and 001AC070 step 2 on the third tick
+  after the request. Counted from logo C's countdown (001AB7E0 step 4 state 1) the
+  stop comes at +368, the request at +369, step 2 at +372; the port's newgame-control
+  boot gives the same (its screen lines: logo C at engine frame 758, the movie's
+  request tick 1127; movie_tick's code puts the stop one tick before it and the menu's
+  state 0 three ticks after). Not
+  an instruction oracle; the first drawn title frame was not compared (the capture
+  keeps no fields past the card check).
 
 The tracer does not see every interpreter: test-gs-blocks-, test-iop-stream-,
 test-area-script-, test-owner-draw-, test-sdk-math-original-,
@@ -328,8 +405,8 @@ test-player-stage-workers-, test-player-floor- and test-level9-port-reference's 
 not seen. Those rows were settled by reading the tests: their lane entries, direct
 cases and coverage assertions.
 
-Next: oracle cases of their own for the hooked rows, and a kind-6 arm with an oracle
-if any disc model has kind 6.
+Next: 001AC3B0 under an instruction oracle with the frame machine's movie phase, and
+the title's first drawn frame against a captured field.
 
 ## 9. Re-running this list
 

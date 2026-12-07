@@ -179,6 +179,10 @@ void em_input_handle_event(const EmEvent *ev);
  * convenience (force feedback and the analog gait rings need one; the
  * pressure-sensitive buttons named there are an unverified claim). */
 void em_input_set_gamepad(const EmPadState *gp);
+/* 1 while a real pad's state overlays the keyboard (em_input_set_gamepad). */
+int em_input_gamepad_attached(void);
+/* 1 while a mapped key (a button or a stick direction) is held. */
+int em_input_keyboard_active(void);
 
 /* A modern controller's stick reports a ROUND range (a full diagonal is
  * about 0.707 on each axis), while the DualShock 2 the game was written for
