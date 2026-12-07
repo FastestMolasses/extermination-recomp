@@ -47,7 +47,7 @@ if '--cap' in sys.argv:   # a scouting run's folder (FLYER_SCOUT) in place of th
 work = PORT / 'build/find_compare' / job
 
 
-def run_port():
+def run_port(pokes=None):
     work.mkdir(parents=True, exist_ok=True)
     pad = work / 'pad.ema'
     if spec['pad'] == 'policy':
@@ -67,6 +67,10 @@ def run_port():
         (work / 'capture.rands').write_text(''.join(f'{k + d} {o[co + k]["rand"]:08x}\n'
                                                     for k in range(len(o) - co) if k + d >= 0))
         env['EM_START_AT_RANDS'] = str(work / 'capture.rands')
+    if pokes:   # lane FIN-CAPS round 2: the capture's writes at the matching frame end (tools/finb_poke.patch's
+        env['FINB_POKES'] = pokes     # FINB_POKES: a private build; the patch is never committed into src/)
+    if '--rand-trace' in sys.argv:   # every rand() call's caller (src/game/em_random.c; tools/rand_order.py resolves them)
+        env['EM_RAND_TRACE'] = str(work / 'rand.trace')
     if spec['card'].startswith('x_'):   # lane LASTSTATES: a constructed card (tools/finc_arsenal.py cards)
         env['EM_START_AT_DIR'] = str(PORT / 'build/finc/cards')
     if spec.get('drive') or '--drive' in sys.argv:
@@ -152,9 +156,27 @@ def control(rows):
     return None
 
 
+POKE_SHIFT = int(sys.argv[sys.argv.index('--poke-shift') + 1]) if '--poke-shift' in sys.argv else 0
+
+
+def port_pokes():
+    """FINB_POKES for the job's writes (creatures_capture.job_pokes): a first run without them finds the port's
+    control frame (the writes come after it), then each write goes to the frame end at control + its frame +
+    POKE_SHIFT (engine counter)."""
+    import creatures_capture as cc
+    pokes = cc.job_pokes(spec) if job in cc.JOBS else []
+    if not pokes:
+        return None
+    run_port()
+    rows = port_rows()
+    base = rows[control(rows)]['c']
+    return ','.join(f'c{base + f + POKE_SHIFT}:{cc.POKE_FIELDS[field][2]}:{value}' for f, field, value in pokes
+                    if cc.POKE_FIELDS[field][2])
+
+
 def main():
     if '--no-run' not in sys.argv:
-        run_port()
+        run_port(port_pokes())
     orig, port = orig_rows(), port_rows()
     co, cp = control(orig), control(port)
     print(f'{job}: original {len(orig)} rows (control at {co}), port {len(port)} rows (control at {cp}, compared from +{SHIFT})')

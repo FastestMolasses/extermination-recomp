@@ -2669,7 +2669,26 @@ int em_area11_spawn_player_children_0015C420(void)
     /* 0015C420: +0x30 = &D_00275490, after 0015C310. */
     em_live_set_u32(player, 0x30, 0x00275490u);
     /* 0015C420: 001F0120(player, 0x3B); +0x24 = player +0x14 = 0x008102B0. */
-    return em_area11_bindings_spawn_001F0120(EM_SCENE_D_008102B0, 0x3B);
+    if (em_area11_bindings_spawn_001F0120(EM_SCENE_D_008102B0, 0x3B) < 0)
+        return -1;
+    /* 0015C420: an infected player (+0x234, 001B07C0's D_00810707) gets the
+     * infection node back: +0x1C = 001EFE00(0x80000048, player), the record's
+     * +0xB0 / +0xC0 quadwords and +0x14 word (as 0021C190 at the turn). It
+     * runs at every area build, a LOAD GAME's included; without it a loaded
+     * or area-changing infected player had no particle node 001F8350 (its
+     * glow 001F4BF0 draws one rand() a frame: FINISH_LINE.md section 40). */
+    if (em_live_u8(player, 0x234) != 0) {
+        float b0[4], c0[4];
+        memcpy(b0, player->bytes + 0xB0, sizeof b0);
+        memcpy(c0, player->bytes + 0xC0, sizeof c0);
+        uint32_t node = 0;
+        if (em_effects_live_001EFE00(0x80000048u, b0, c0, em_live_u32(player, 0x14), &node) < 0)
+            return em_scene_faulted(s_scene) ? -1
+                                             : fault(em_effects_live_fault() ? em_effects_live_fault() : 0x001EFE00u,
+                                                     EM_SCENE_FAULT_WORKER_FAILED, "0015C420's 001EFE00 faulted");
+        em_live_set_u32(player, 0x1C, node);
+    }
+    return 0;
 }
 
 /* 001C1EA0 (byte-matched): v0 = 001B0070() = D_008106C8, the canonical
