@@ -30,7 +30,8 @@ def build():
         boxes.append((ident,at)+S.object_record(library,at,f'box {ident}'))
     assert {i for i in grid if i>0}<={o[0] for o in objects}
     compared=0
-    for cap in caps:
+    if not A.have_captures():print('no AREA01 capture: the RAM comparison is skipped (bank from the disc-built load image)')
+    for cap in A.recorded(caps):
         delivered=A.u32(cap.ram,0x28A5A0);lib=A.u32(cap.ram,0x28A56C)
         assert delivered==table,(cap.name,'static table identity')
         n=0x20+len(grid)*4
@@ -45,7 +46,7 @@ def build():
             assert cap.ram[lib+at:lib+at+n]==library[at:at+n],(cap.name,ident)
             compared+=n
     data=S.serialize(dict(rows=rows,stride=stride,floats=floats,grid=grid,slots=slots,objects=objects,boxes=boxes))
-    report=dict(captures=len(caps),table=hex(table),objects=len(objects),blocks=sum(o[2] for o in objects),
+    report=dict(captures=len(A.recorded(caps)),table=hex(table),objects=len(objects),blocks=sum(o[2] for o in objects),
                 grid_words=len(grid),box_models=len(boxes),compared_bytes=compared,bytes=len(data))
     return data,report
 def main():

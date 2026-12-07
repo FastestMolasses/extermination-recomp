@@ -69,13 +69,16 @@ def main(argv=None) -> int:
     import export_disc_textures_gs as G
     table = G.ResourceTable(G.Disc(args.iso, None))
     snapshots = [p for r in ROUTES for p in sorted(refs.capture(r).glob('*/eeMemory.bin'))]
+    import os
+    if os.environ.get('EM_DISC_ONLY') == '1':
+        snapshots = []
     if not snapshots:
-        raise SystemExit('no fork recordings of the middle route (reference check)')
+        print('no fork recordings of the middle route: the reference check against RAM is skipped')
     rows = {}
     for kind in KINDS:
         model = build(args.extract, kind)
         address = table.words[kind]
-        for path in snapshots:
+        for path in snapshots:  # reference check, only with recordings
             ram = path.read_bytes()
             got = epm.u32(ram, epm.RESOURCE_TABLE + 4 * kind)
             if got != address:
@@ -89,8 +92,8 @@ def main(argv=None) -> int:
         out.write_bytes(struct.pack('<4s7I', b'EMOM', 1, address, len(model), 0, 0, 0, 0) + model)
         rows[f'{kind:#x}'] = dict(address=hex(address), bytes=len(model),
                                   sha256=hashlib.sha256(model).hexdigest())
-        print(f'wrote {out.relative_to(ROOT)}: model {kind:#x} at {address:#x}, {len(model)} bytes; '
-              f'equal to RAM in {len(snapshots)} snapshots')
+        print(f'wrote {out.relative_to(ROOT)}: model {kind:#x} at {address:#x}, {len(model)} bytes'
+              + (f'; equal to RAM in {len(snapshots)} snapshots' if snapshots else ''))
     (args.out / 'player_model_variants.json').write_text(json.dumps(dict(
         models=rows, snapshots=[str(p.relative_to(DECOMP)) for p in snapshots]), indent=1) + '\n')
     return 0

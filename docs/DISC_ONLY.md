@@ -387,3 +387,27 @@ Not modelled (the lanes that need them build on this):
 - **Anything the game writes after the load:** cell hulls, pools, records, overlay
   data, and the module 0x1B slot 0x37 rewrite above.
 - **Kind-1 page modules at 0x01800000.**
+
+## disc-shadows
+
+Four steps run from the disc alone with byte-identical binary outputs: `area01_shadow_receivers`,
+`player_hull`, `player_model_variants`, `status_coat` (commands unchanged).
+
+- `area01_shadow_receivers`: the bank pointer is the cursor plus a descriptor offset, so the
+  `DiscCapture` fallback of `export_area01_common.captures()` gives the same `.emsr`. The RAM comparison
+  loop runs over `recorded(caps)` only.
+- `player_hull`: data from the chunk 27 resource file; the address 0xD1B9C0 is now asserted equal to
+  `ResourceTable(Disc()).words[0x3A]`; the AREA00 RAM check is optional.
+- `player_model_variants`: addresses were already the disc table's; the snapshot check is optional.
+- `status_coat`: texels come from the capture's `gs.bin` when present. Otherwise (or with
+  `EM_DISC_ONLY=1`) from `FirstLevel.world(11, 0, 0, 1)` frozen to
+  `build/status_models_export/gs_coat.bin`, after checking every TEX0 of the model reads only blocks a
+  disc upload writes. The 42 textures decode identically.
+
+With captures present the checks run as before. `EM_DISC_ONLY=1` skips the recordings in all four.
+
+Proof (sandbox decomp without `build/`, main's assets cloned, the ten outputs deleted): every `.emsr`,
+`.emom`, `.emdl`, `.emsk` byte-identical. JSON differences (nothing in `src/` reads them):
+`area01_shadow_receivers.json` `captures` 16 -> 0 and `compared_bytes` 43539456 -> 0;
+`player_model_variants.json` `snapshots` lists the checked recordings, `[]` without. A run with captures
+reproduces both JSON files exactly.

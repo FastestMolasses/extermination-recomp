@@ -50,9 +50,15 @@ def verify(data, paths):
         if ram[ADDRESS:ADDRESS + SIZE] != data:
             raise ValueError(f'the hull chain differs from RAM in {path}')
         count += 1
-    if not count:
-        raise ValueError('no capture to verify against')
     return count
+
+
+def disc_table_word():
+    """D_0028A490[0x3A] rebuilt from the user's disc (ResourceTable)."""
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import export_disc_textures_gs as G
+    return G.ResourceTable(G.Disc(None, None)).words[INDEX]
 
 
 def main():
@@ -67,15 +73,22 @@ def main():
     count = struct.unpack_from('<I', data, 0)[0]
     if not 0 < count < 64:
         raise ValueError(f'implausible chain count {count}')
-    paths = args.verify_ram or sorted((DECOMP / 'build/fork_refs/s87/route_a00').glob('*/eeMemory.bin'))
+    import os
+    paths = args.verify_ram or ([] if os.environ.get('EM_DISC_ONLY') == '1' else
+                                sorted((DECOMP / 'build/fork_refs/s87/route_a00').glob('*/eeMemory.bin')))
+    table = disc_table_word()
+    if table != ADDRESS:
+        raise ValueError(f'the disc resource table says {table:#x}, not {ADDRESS:#x}')
     checked = verify(data, paths)
+    if not checked:
+        print('no AREA00 capture: the RAM check is skipped (the address is the disc resource table\'s)')
     output = args.out.absolute()
     if output.is_symlink() or any(parent.is_symlink() for parent in output.parents):
         raise ValueError('Output must use the worktree\'s private directories')
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(struct.pack('<4s3I4I', b'EMOM', 1, ADDRESS, SIZE, 0, 0, 0, 0) + data)
-    print(f'Exported the player hull chain: {count} records, {SIZE} bytes at {ADDRESS:#x}; '
-          f'{checked} captures match')
+    print(f'Exported the player hull chain: {count} records, {SIZE} bytes at {ADDRESS:#x}'
+          + (f'; {checked} captures match' if checked else ''))
     return 0
 
 
