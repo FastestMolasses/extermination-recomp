@@ -138,6 +138,9 @@ static void shadow_receivers(ab_ctx *c, const char *profile, int sub)
     ab_write_buf(c, ab_fmt(c, "%s/shadow_receivers.json", out), &j);
 }
 
+/* one sub (area03x_textures runs the level tools per sub) */
+void ab_level_shadow_receivers_sub(ab_ctx *c, const char *profile, int sub) { shadow_receivers(c, profile, sub); }
+
 void step_level_shadow_receivers(ab_ctx *c)
 {
     const char *at = strchr(ab_step_name(c), '@');

@@ -29,8 +29,8 @@ int ab_level_subs(const char *profile, const int **subs)
 
 const char *ab_level_outdir(ab_ctx *c, const char *profile, int sub)
 {
-    if (!strcmp(profile, "03x") || !strcmp(profile, "04x"))
-        return NULL;
+    if (!strcmp(profile, "03x") || !strcmp(profile, "04x"))   /* export_area03x_split.py places them */
+        return ab_fmt(c, "../build/area03x/assets/tree/%.2s_%d/sub%d", profile, sub, sub);
     if (!strcmp(profile, "00s2") || !strcmp(profile, "06s1") || !strcmp(profile, "01s1") || !strcmp(profile, "02s2"))
         return ab_fmt(c, "levels/%.2s/sub%d", profile, sub);
     return ab_fmt(c, "levels/%s/sub%d", profile, sub);
