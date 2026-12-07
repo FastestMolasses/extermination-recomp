@@ -24,7 +24,7 @@ Checks (every value compared bit for bit):
              captured world matrix +0xD0 reproduces the captured RAM hulls
   retransform original 001A2370 against the native over the captured hulls
              with the owners' matrices and random matrices
-  lists      original 001B1B70/001B1D20/001AAD00 against the native lists
+  lists      original 001B1B70/001B1D20/001B1CE0/001AAD00 against the native lists
   ground     original 0019AB20 against em_actor_collision_ground_0019AB20 at
              points over the truck, crates, elevator and pickup boxes (every
              result field), plus injected drum owners (0x4000 cells) and a
@@ -71,6 +71,7 @@ OUT = ROOT / 'build/actor_collision_reference'
 
 GROUND, VERTICAL, GRID, TABLE, RANKS = 0x19AB20, 0x19F730, 0x19C830, 0x19BC40, 0x19F1A0
 RETRANSFORM, PUBLISH, PUSH4, SWAP, RESET = 0x1A2370, 0x1B1B70, 0x1B1D20, 0x1AAD00, 0x1AF8E0
+RADAR = 0x1B1CE0   # the radar list push (D_00275B54 / D_00275B58, at most 0x40)
 SQRT, ATAN, FABS = 0x11E748, 0x11DBB8, 0x11DF78
 SWAP_HOOKS = (0x1A9D20, 0x1A8DA0, 0x1A9F60, 0x1AA140, 0x1A7870, 0x1A8BE0, 0x1A9000, 0x1A97B0, 0x1A9B10)
 # Code ranges executed from captured RAM; each must equal the pinned ELF.
@@ -207,6 +208,8 @@ int bridge_push4(Bridge *b, uint32_t addr) { int i = find(b, addr); return i < 0
 void bridge_swap(Bridge *b) { em_actor_class_lists_swap_001AAD00(&b->lists); }
 void bridge_reset(Bridge *b) { em_actor_class_lists_reset(&b->lists); }
 int bridge_b58(Bridge *b) { return b->lists.count_b58; }
+int bridge_radar(Bridge *b, uint32_t addr) { int i = find(b, addr); return i < 0 ? -2 : em_actor_radar_push_001B1CE0(&b->lists, &b->rec[i]); }
+uint32_t bridge_radar_slot(Bridge *b, int i) { return addr_of(b, b->lists.radar[i]); }
 
 int bridge_retransform(Bridge *b, uint16_t uid_halfword, const float *matrix)
 {
@@ -322,7 +325,8 @@ def build_native():
     n.bridge_actor.argtypes = [V, U32, U8, U8, U16, U16, U8]
     n.bridge_list.argtypes = [V, I, C.POINTER(U32), I, I, I]
     n.bridge_list_state.argtypes = [V, I, C.POINTER(U32), C.POINTER(I), C.POINTER(I)]
-    n.bridge_publish.argtypes = n.bridge_push4.argtypes = [V, U32]
+    n.bridge_publish.argtypes = n.bridge_push4.argtypes = n.bridge_radar.argtypes = [V, U32]
+    n.bridge_radar_slot.restype = U32; n.bridge_radar_slot.argtypes = [V, I]
     n.bridge_swap.argtypes = n.bridge_reset.argtypes = n.bridge_b58.argtypes = [V]
     n.bridge_retransform.argtypes = [V, U16, PF]
     n.bridge_table.restype = C.POINTER(C.c_uint8); n.bridge_table.argtypes = [V]
@@ -628,6 +632,7 @@ def check_lists(elf, native, rng, steps):
     ee.call(RESET)
     b = native.bridge_new(struct.pack('<I', 0), 4, None)
     native.bridge_reset(b)
+    radar_base, radar_seen = ee.load(0x275B54), 0
     actors = [0x7A5640 + 0x2F0 * i for i in range(0x90)]
     classes = [0, 1, 2, 3, 4, 5, 7, 0xA, 0xD, 0x1F, 0x21, 0x24, 0x42, 0x81, 0x84, 0x8D, 0xA4, 0xC7, 0xE4, 0x8A]
     for a in actors:
@@ -637,12 +642,18 @@ def check_lists(elf, native, rng, steps):
     ops = 0
     for step in range(steps):
         op = rng.random()
-        if op < 0.05:
+        if step >= steps - 80:
+            # the last 80 steps push the radar list past its 0x40 cap
+            a = rng.choice(actors)
+            ee.call(RADAR, (a,)); assert native.bridge_radar(b, a) == 1
+        elif op < 0.05:
             ee.call(SWAP); native.bridge_swap(b)
         else:
             a = rng.choice(actors)
             if op < 0.2:
                 ee.call(PUSH4, (a,)); assert native.bridge_push4(b, a) == 1
+            elif op < 0.35:
+                ee.call(RADAR, (a,)); assert native.bridge_radar(b, a) == 1
             else:
                 ee.call(PUBLISH, (a,)); assert native.bridge_publish(b, a) == 1
         ops += 1
@@ -656,6 +667,12 @@ def check_lists(elf, native, rng, steps):
                 assert (live, pub) == (nl.value, np_.value), ('list counts', which, step, (live, pub), (nl.value, np_.value))
                 assert slots[:used] == n_slots[:used], ('list slots', which, step)
             assert ee.load(0x275B58, 2) == native.bridge_b58(b)
+            radar = ee.load(0x275B58, 2)
+            assert ee.load(0x275B54) == radar_base - 4 * radar, ('radar cursor', step)
+            assert [ee.load(radar_base - 4 * (i + 1)) for i in range(radar)] == \
+                [native.bridge_radar_slot(b, i) for i in range(radar)], ('radar slots', step)
+            radar_seen = max(radar_seen, radar)
+    assert radar_seen == 0x40, ('the radar cap was not reached', radar_seen)
     return ops
 
 

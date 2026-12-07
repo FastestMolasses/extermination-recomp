@@ -11,6 +11,7 @@ static int dispatch_area19(EmArea01Runtime *r, EmArea01Call *c)
 {
     static const struct { uint32_t fn, frame; unsigned na; } entries[] = {
         {0x00823580u, 0x30u, 1}, {0x00823780u, 0xD0u, 1}, {0x00823D10u, 0xE0u, 1}, {0x00824690u, 0xC0u, 1},
+        {0x00823770u, 0x00u, 0}, {0x00823CA0u, 0x30u, 2},   /* the +0x34 contacts (001A8660) */
         {0x00824A90u, 0xA0u, 1}, {0x00824BE0u, 0xB0u, 1}, {0x00824EF0u, 0x20u, 1}, {0x00824F70u, 0x10u, 1},
         {0x00825030u, 0x10u, 1}, {0x008250F0u, 0x20u, 1}, {0x00825240u, 0x70u, 1}, {0x00825420u, 0x70u, 1},
         {0x008255D0u, 0x20u, 1}, {0x008257C0u, 0x20u, 1}, {0x00825930u, 0x20u, 1}, {0x00825AB0u, 0x30u, 1},
@@ -74,12 +75,14 @@ static int dispatch_area19(EmArea01Runtime *r, EmArea01Call *c)
         where = f12.address; code = f12.code;
         break;
     case 0x00823780u: case 0x00823D10u: case 0x00824A90u: case 0x00826570u: case 0x00826840u:
-    case 0x00826C10u: case 0x00827430u: case 0x00827550u: case 0x008279E0u: case 0x00827B10u:
+    case 0x00823770u: case 0x00823CA0u: case 0x00826C10u: case 0x00827430u: case 0x00827550u: case 0x008279E0u: case 0x00827B10u:
     case 0x00827B20u: case 0x00827B60u: case 0x00829840u: case 0x00829A70u:
         m13_hooks(r, &h13);
         switch (c->function) {
         case 0x00823780u: rc = em_level13_port_00823780(&h13, a0, sp, &f13); break;
         case 0x00823D10u: rc = em_level13_port_00823D10(&h13, a0, sp, &f13); break;
+        case 0x00823770u: rc = em_level13_port_00823770(&h13, &f13); break;
+        case 0x00823CA0u: rc = em_level13_port_00823CA0(&h13, a0, a1, &f13); break;
         case 0x00824A90u: rc = em_level13_port_00824A90(&h13, a0, sp, &f13); break;
         case 0x00826570u: rc = em_level13_port_00826570(&h13, a0, &f13); break;
         case 0x00826840u: rc = em_level13_port_00826840(&h13, a0, &f13); break;

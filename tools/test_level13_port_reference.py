@@ -123,7 +123,9 @@ U, I, F, Q, S = 'u', 'i', 'f', 'q', 's'
 # entry stack pointer (native only; the oracle's sp is STACK_TOP).
 FUNCS = {
     # AREA19 overlay (runtime addresses)
+    0x823770: ('em_level13_port_00823770', 0x8, [], None),        # lane macos-complete-4
     0x823780: ('em_level13_port_00823780', 0x520, [U, S], None),
+    0x823CA0: ('em_level13_port_00823CA0', 0x6C, [U, U], None),    # lane macos-complete-4
     0x823D10: ('em_level13_port_00823D10', 0x97C, [U, S], None),
     0x824A90: ('em_level13_port_00824A90', 0x148, [U, S], None),
     0x826570: ('em_level13_port_00826570', 0x2CC, [U], None),
@@ -250,6 +252,7 @@ HOOKS = [
     ('w_001D6F60', 0x1D6F60, [(I, 4), (Q, 5), (I, 6)], None),
     ('w_001D8C20', 0x1D8C20, [(I, 4)], None),
     ('w_001EFD90', 0x1EFD90, [(I, 4), (U, 5), (U, 6)], None),
+    ('w_001EFE00', 0x1EFE00, [(I, 4), (U, 5)], None),
     ('w_001EFEB0', 0x1EFEB0, [(I, 4), (U, 5)], None),
     ('w_001EFF10', 0x1EFF10, [(I, 4), (U, 5), (U, 6), (U, 7), (U, 8), (U, 9), (F, 12)], U),
     ('w_001F02C0', 0x1F02C0, [(U, 4), (I, 5), (F, 12)], None),
@@ -265,6 +268,7 @@ HOOKS = [
     ('w_001FC3C0', 0x1FC3C0, [(U, 4), (U, 5), (I, 6), (F, 12), (F, 13)], None),
     ('w_001FC520', 0x1FC520, [(U, 4)], None),
     ('w_0021B9A0', 0x21B9A0, [(I, 4), (F, 12), (F, 13)], None),
+    ('w_0021BB00', 0x21BB00, [(U, 4)], I),
     ('w_0021BE40', 0x21BE40, [(U, 4), (U, 5)], I),
     ('w_0021BED0', 0x21BED0, [(U, 4)], I),
     ('w_0021BF90', 0x21BF90, [(U, 4), (U, 5)], None),
@@ -1756,6 +1760,16 @@ def overlay_cases(add, rng):
                                (2.5, 0.1, 0.3, -1, 0x10000), (1.0, 1.75, 0.01, 0x55555555, 0x2AAAAAAA)):
         add('ov 823780 cols %g %g %g' % (p0, p1, d0), B, 0x823780, [n],
             [(n + 4, b8(1)), (n + 5, b8(1)), (0x810702, b8(1)), (blk, fw(d0, 0.5, p0, p1, s0, s1))])
+    # 0x823CA0 ([39]'s +0x34, the player touching the fire) and 0x823770
+    # (0x823780's +0x34, empty): lane macos-complete-4
+    n = SUB1[0x823D10]
+    for flag in (0, 1, 2, 3, 0x82):
+        for busy in (0, 1, -1):
+            add('ov 823CA0 f%X b%d' % (flag, busy), B, 0x823CA0, [n, 0x8102B0],
+                [(0x8102B0, b8(flag))], queues={0x21BB00: [busy]})
+    add('ov 823CA0 other rec', B, 0x823CA0, [n, SUB1[0x823780]], [(SUB1[0x823780], b8(0))],
+        queues={0x21BB00: [0]})
+    add('ov 823770', B, 0x823770, [])
     # 0x823D10 ([39])
     n = SUB1[0x823D10]
     blk = n + 0x1F0
@@ -2944,6 +2958,12 @@ DEFAULT_KEEP = frozenset([
    'ov 827B60 s4',
    'ov 829840 0',
    'ov 829840 1C02000',
+   'ov 823770',
+   'ov 823CA0 f0 b0',
+   'ov 823CA0 f0 b1',
+   'ov 823CA0 f1 b0',
+   'ov 823CA0 f2 b0',
+   'ov 823CA0 f3 b-1',
    'ov 829A70 s0 0 0 0 0',
    'ov 829A70 s0 0 0 1C01000 0',
    'ov 829A70 s0 0 1 0 0',

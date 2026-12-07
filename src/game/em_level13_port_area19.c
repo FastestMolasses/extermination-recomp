@@ -149,11 +149,44 @@ static void l13_00823780(L13 *o, uint32_t self, uint32_t sp)
     }
 }
 
+/* 0x823770 (): the +0x34 word 0x823780 stores in its record; an empty
+ * function (byte-matched C func_overlay_AREA19_00823730). 001A8660 calls a
+ * record's +0x34 when the player touches it (lane macos-complete-4: no
+ * recording touched this one). */
+int em_level13_port_00823770(const H13 *h, F13 *fault)
+{
+    L13 o;
+    if (l13_begin(&o, h, fault)) return -1;
+    return l13_end(&o);
+}
+
 int em_level13_port_00823780(const H13 *h, uint32_t self, uint32_t sp, F13 *fault)
 {
     L13 o;
     if (l13_begin(&o, h, fault)) return -1;
     l13_00823780(&o, self, sp);
+    return l13_end(&o);
+}
+
+/* ------------------------------------------------------------------------
+ * 0x823CA0 (self, other): [39]'s +0x34, which 001A8660 calls when the player
+ * touches the fire (byte-matched C func_overlay_AREA19_00823C60; lane
+ * macos-complete-4: no recording touched it). Unless other's +0 has bit 1,
+ * and while 0021BB00(D_008102B0) is 0: 001EFE00(0x80000027, other), other
+ * +0xF = 0xC, self +0x204 = 60. */
+int em_level13_port_00823CA0(const H13 *h, uint32_t self, uint32_t other, F13 *fault)
+{
+    L13 o;
+    if (l13_begin(&o, h, fault)) return -1;
+    if (!(l13_u8(&o, other) & 2)) {
+        int32_t busy = 0;
+        if (l13_c_0021BB00(&o, 0x008102B0u, &busy)) return l13_end(&o);
+        if (busy == 0) {
+            if (l13_c_001EFE00(&o, (int32_t)0x80000027u, other)) return l13_end(&o);
+            l13_w8(&o, other + 0xF, 0xC);
+            l13_w32(&o, self + 0x204, 0x3C);
+        }
+    }
     return l13_end(&o);
 }
 

@@ -112,7 +112,7 @@ def type_key(t: str) -> str:
 
 
 def scan_tu(src: str) -> dict:
-    p = subprocess.run(["clang", "-Isrc", "-fsyntax-only", "-Wno-everything", "-Xclang", "-ast-dump", src],
+    p = subprocess.run(["clang", "-Isrc", "-Ibuild/gen", "-fsyntax-only", "-Wno-everything", "-Xclang", "-ast-dump", src],
                        cwd=ROOT, capture_output=True, text=True)
     if p.returncode != 0:
         raise SystemExit(f"clang failed on {src}:\n{p.stderr[:2000]}")
