@@ -1870,9 +1870,17 @@ still required on main" list is the rest of the work.
    squash `6c045348`). Keep it behind the comparison-only switch until step 4.~~ Done
    2026-12-07 (lane macos-complete-2): restored, comparison-only, `make test-spu2-output` and
    `make test-spu2-a2-tools` pass (`SPU2_OUTPUT.md` "Restored").
-2. (Needs the manual: it is not in the project; the user decides where it comes from.)
-   Check every decode and the mixer order against Sony's SPU2 manual, citing the sections
-   (MMIX / ATTR bits, AVOL / BVOL, effect area, master volumes, core 0 into core 1 routing).
+2. ~~Check every decode and the mixer order against Sony's SPU2 manual, citing the sections
+   (MMIX / ATTR bits, AVOL / BVOL, effect area, master volumes, core 0 into core 1 routing).~~
+   Done 2026-12-07 (macOS lane round 7) against the user's copy of the *SPU2 Overview* v6.0
+   (decomp `build/sony_manuals/`, ignored): every rule agrees, and the original
+   initialization's words decode consistently (core 0 MMIX 0x0FF0, core 1 0x0FFC: core 0's
+   output reaches core 1's dry path only; AVOL 0x7FFF on core 1); the rate tables check the
+   model's rate parameterization (`tests/spu2_dsp_test.c`). Not settled by the manual: the
+   ATTR bits, the effect's internal structure, saturation and inter-core latency, the
+   exponential decrement's rounding (`SPU2_OUTPUT.md` "Step 2" names the source for each).
+   The fork's `spu2_regs` reads zero (no register values from it), but its core 0 effect work
+   area in `spu2_ram` is live: the per-stage oracle for step 3.
 3. Reverb: the effect settings the game sets (`tools/export_spu2_effects.py`), the reverb work
    area and its history, the effect-return volume commands at their sample boundary.
 4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where
