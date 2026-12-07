@@ -149,6 +149,7 @@ fields (nothing in `src/` reads them):
 | `area*_shadow_receivers.json` (main's tree only) | `captures`, `compared_bytes` | as `levels/*/shadow_receivers.json`: main's tree was made with the recorded captures present |
 | `area*/loaded_sub_proof.json` (main's tree only) | every row | per capture, the differing rows of each sub's load map against its RAM; no capture, no rows: `{}` |
 | `area*/level/level.json`, `area*/**/level.json`, `area*/**/cells.json` | `collision/log` (the `wrote` and `manifest:` lines); main's tree only: the capture fields (`load_map_bytes_equal`, `descriptor_buffer`, `kicks`, `distinct_level_refs`, `static_bank/grid`, `cells/moved_uids`, `cells/captures`, `textures/texture_comparisons_with_captures`, `background`, `ctx_room_block`, the collision log's `verified against` lines, `ram_source`) | export_collision.py prints the absolute path of the file it wrote and of the scene.txt it updated, so the line names the output folder of the run; main's tree was made with the recorded AREA captures present (load-map, kick, cell-hull, collision-RAM and context checks), the disc-only path, Python or native, runs none |
+| `area*/tables.json`, `area*/**/world_models.json` (the table steps) | main's tree only: every `captures` / `captures_equal` / `verified` list, `ambiguous_sources`, `run_time_words`, `captured_behaviours`, `record_params_of_those_behaviours`, the per-capture spawn rows | main's tree was made with the recorded captures present; the disc path, Python (`EM_DISC_ONLY=1`) or native, lists none |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -218,6 +219,7 @@ same as the disc-only Python path.
 | 73, 100, 108, 120 | area01_shadow_receivers, area00_shadow_receivers, area02_shadow_receivers, area04_shadow_receivers | `steps/area_shadows.c` (`ab_shadow_emsr`, split out of `steps/level_shadows.c`) | fresh (`EM_DISC_ONLY=1`): 12/12; against main's tree every `.emsr` identical, the JSON `captures` / `compared_bytes` (below); `level_shadow_receivers@*` unchanged (66 files, the same verdicts as before the split) |
 | 97 | area00_level | `steps/area_level.c` | fresh (`EM_DISC_ONLY=1`): 12/12 (`cells.json`: the collision log's paths, above); against main's tree the binaries identical, the three reports' capture fields |
 | 105, 90 | area02_level, area04_level | `steps/area_level.c` (`sub_export`; the grid section bake `ab_area_collision_section`) | fresh (`EM_DISC_ONLY=1`): 51/51 (`cells.json`: the collision log's paths); against main's tree the binaries identical, the reports' capture fields and `loaded_sub_proof.json` (below) |
+| 84 | area01_tables | `steps/tables_areas.c`, `steps/message_data.c` (`ab_message_emmd`, split out of `message_data`) | fresh (`EM_DISC_ONLY=1`): 9/9; against main's tree 7/9, the two reports' capture fields (below); `message_data` unchanged (ref 2/2) |
 
 ## What remains, by class
 
