@@ -43,6 +43,7 @@ import level_asset_profiles as P
 import reference_root as refs
 import export_level_world_textures as LW
 import export_world_models as ewm
+import texture_census as TC
 
 PAIRS = {(0, 1): 0x3E, (0, 2): 0x3F, (1, 0): 0x40, (1, 1): 0x3E, (1, 2): 0x3F, (2, 0): 0x3D}
 FORK_ROUTES = {'06': ('s87/route_a06', 's87/route_a06b'), '22': ('s87/route_a22', 's87/route_a22b', 's87/route_a01v'),
@@ -89,6 +90,20 @@ def read_emot(data):
     return out
 
 
+def fork_recordings(C, profile, sub):
+    """{pair: [gs.bin]} of the fork recordings of FORK_ROUTES[profile] that
+    end in (AREA, sub) with one of PAIRS."""
+    recorded = {}
+    for route in FORK_ROUTES[profile]:
+        for folder in sorted(refs.capture(route).glob('*/eeMemory.bin')):
+            ram = folder.read_bytes()
+            if profile in RESIDENT_OVERLAY and ram[0x823504] != RESIDENT_OVERLAY[profile]:
+                continue
+            if (ram[0x810700], ram[0x810701]) == (C.AREA, sub) and (ram[0x810707], ram[0x810C60]) in PAIRS:
+                recorded.setdefault((ram[0x810707], ram[0x810C60]), []).append(folder.parent / 'gs.bin')
+    return recorded
+
+
 def export(profile, sub, iso=None):
     C = P.configure(profile, sub)
     import export_area01_world_textures as E
@@ -102,14 +117,13 @@ def export(profile, sub, iso=None):
     if E.O.disc_texels(loader.world(C.AREA, sub, 0, 0), fixed) != {k: base[k] for k in fixed} or set(base) != fixed:
         raise SystemExit(f'{profile}/{sub}: the (0, 0) decode differs from {base_file.name}')
     rows = []
-    recorded = {}
-    for route in FORK_ROUTES[profile]:
-        for folder in sorted(refs.capture(route).glob('*/eeMemory.bin')):
-            ram = folder.read_bytes()
-            if profile in RESIDENT_OVERLAY and ram[0x823504] != RESIDENT_OVERLAY[profile]:
-                continue
-            if (ram[0x810700], ram[0x810701]) == (C.AREA, sub) and (ram[0x810707], ram[0x810C60]) in PAIRS:
-                recorded.setdefault((ram[0x810707], ram[0x810C60]), []).append(folder.parent / 'gs.bin')
+    # The reference check reads fork recordings; with the disc-built image
+    # (no capture, or EM_DISC_ONLY=1) it is skipped and cross_checked is empty.
+    if TC.disc_run(caps):
+        recorded = {}
+        print(f'{profile}/{sub}: no capture: the fork-recording cross-check is skipped')
+    else:
+        recorded = fork_recordings(C, profile, sub)
     for (mode, costume), kind in PAIRS.items():
         model = (C.EXTRACT / MODEL_FILES[kind]).read_bytes()
         mkeys = {}

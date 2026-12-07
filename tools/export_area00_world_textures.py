@@ -14,15 +14,23 @@ import struct
 import export_area00_common as A0
 import export_area01_world_textures as E
 import reference_root as refs
+import texture_census as TC
 
 
 # Source records handed to 001CFBE0 by the byte-identical AREA00 C owners
 # 00823820, 00823EB0, 008247D0 and 00824BB0 (runtime addresses).
 PACKETS = (0x828990, 0x828A60, 0x828AF0, 0x828CD0)
 
+DISC_RUNS = {}      # sub -> True when export() ran on the disc-built image
 
-def collect(image, caps, elf, overlay):
+
+def collect(image, caps, elf, overlay, rows=None):
+    """`rows`: the captures' run-time facts (texture_census); read from
+    `caps` when None. With the disc-built image they bind over caps[0]."""
     out = {}
+    if rows is None:
+        rows = [None] * len(caps)
+    pairs = list(zip(caps, rows)) if TC.recorded(caps) else [(caps[0], row) for row in rows]
     cap = caps[0]
     table = E.A.u32(cap.ram, 0x28A59C)
     bank = image.read(table, image.span()[1] - table)
@@ -37,14 +45,14 @@ def collect(image, caps, elf, overlay):
         E.O.block_tex0(data, 0, blocks, f'AREA00 static object {ident}', out)
     # AREA00's 001D5370 stage arms do not read D_0028A5A4. That pointer
     # still names the previous area's dynamic list in these recordings.
-    for capture in caps:
-        E.library_tex0(capture, out)
-        E.resource_tex0(capture, image, out)
+    for capture, row in pairs:
+        E.library_tex0(capture, out, None if row is None else TC.bindings(row['library']))
+        E.resource_tex0(capture, image, out, None if row is None else (TC.bindings(row['resource']), TC.bindings(row['face'])))
     # Model 0 is not bound by any recorded owner; its zero TEX0 is not a
     # texture. Keep the same fail-stop contract as dormant equipment: a
     # future draw using that key must fail, not acquire substitute pixels.
     assert out.get(0) == {'AREA00 model 0'}, out.get(0)
-    for capture in caps:
+    for capture in TC.recorded(caps):
         base = E.A.u32(capture.ram, 0x28A59C)
         model0 = base + (E.A.s32(capture.ram, base + 4) >> 2 << 2)
         for n in range(E.CAPACITY):
@@ -88,14 +96,20 @@ def collect(image, caps, elf, overlay):
 def export(sub, out, iso=None, full=True):
     A = A0.configure(sub)
     all_caps = A0.captures(sub)
+    rows = TC.evidence(f'00.{sub}', all_caps)
     image = A.LoadedImage(A.build_load_map(all_caps[0])[0])
-    keys = collect(image, all_caps, A.read_elf(), A0.read_overlay())
+    keys = collect(image, all_caps, A.read_elf(), A0.read_overlay(), rows)
+    TC.check_keys(f'area00_world_textures/{sub}', keys, all_caps)
     loader = E.G.FirstLevel(E.G.Disc(iso), A.EXTRACT)
     pixels = E.O.disc_texels(loader.world(0, sub), keys)
-    caps = all_caps if full else [all_caps[0], all_caps[-1]]
-    if not all(c.gs for c in caps):
-        raise ValueError('AREA00 capture lacks its GS freeze')
-    E.O.cross_check(pixels, [c.gs for c in caps])
+    names = [r['name'] for r in rows]
+    names = names if full else [names[0], names[-1]]
+    DISC_RUNS[sub] = TC.disc_run(all_caps)
+    if not DISC_RUNS[sub]:
+        caps = all_caps if full else [all_caps[0], all_caps[-1]]
+        if not all(c.gs for c in caps):
+            raise ValueError('AREA00 capture lacks its GS freeze')
+        E.O.cross_check(pixels, [c.gs for c in caps])
     data = E.O.emot(pixels)
     if any(p.is_symlink() for p in out.parents):
         raise ValueError(f'{out}: symlink parent')
@@ -104,7 +118,7 @@ def export(sub, out, iso=None, full=True):
         out.unlink()
     out.write_bytes(data)
     report = dict(area=0, sub=sub, reference=refs.label(), count=len(keys), bytes=len(data),
-                  captures=[c.name for c in caps], sources=loader.sources,
+                  captures=names, sources=loader.sources,
                   textures=[dict(tex0=f'{key:#018x}', users=sorted(keys[key]),
                                  sha256=hashlib.sha256(pixels[key]).hexdigest()) for key in sorted(keys)])
     path = out.with_suffix('.json')
@@ -121,7 +135,8 @@ def main():
     args = ap.parse_args()
     for sub in A0.SUBS:
         _, report = export(sub, args.out/f'area00_sub{sub}_world_textures.emot', args.iso)
-        print(f'AREA00/{sub}: {report["count"]} textures, {len(report["captures"])} exact GS freezes')
+        print(f'AREA00/{sub}: {report["count"]} textures, {len(report["captures"])} '
+              + ('census captures (no GS freeze checked)' if DISC_RUNS.get(sub) else 'exact GS freezes'))
 
 
 if __name__ == '__main__':

@@ -18,35 +18,50 @@ import export_disc_textures_gs as G
 import export_object_textures as O
 import export_page_textures as P
 import export_world_models as W
+import texture_census as TC
 
 
 POOL, RECORD, CAPACITY = 0x7A5640, 0x2F0, 0x100   # D_007A5640, 001AF8E0
 
 
-def library_tex0(capture, out):
-    """The global library models (chunk27/f01_id37.bin at D_0028A56C) that
-    AREA01's own owners bind: every allocated pool record's +0x44 that is
-    the start of a library entry. The pickups 0015AFA0 (0x4D, 0x58), the
-    companions 001C5680 and the overlay owner 00826CF0 use models the
-    first level's id lists do not name (00826CF0's 0x6B is labelled Roger's
-    there and is filtered below)."""
+def library_bindings(capture):
+    """[(library id, owner)] in pool order: every allocated pool record whose
+    +0x44 is the start of a library entry (run-time state; tools/texture_census.py
+    pins it for the disc-only path)."""
     library = (A.EXTRACT/'chunk27/f01_id37.bin').read_bytes()
     base = A.u32(capture.ram,0x28A56C)
-    if capture.ram[base:base+0x40] != library[:0x40]:
-        raise SystemExit(f'{capture.name}: D_0028A56C does not hold the library')
     count = A.u32(library,0)
     starts = {A.s32(library,4+4*i)>>2<<2: i for i in range(count)}
+    out = []
     for k in range(CAPACITY):
         r = POOL+RECORD*k
         if not A.u32(capture.ram,r+0x14):   # +0x14 self: 0 when free
             continue
         m = A.u32(capture.ram,r+0x44)
         ident = starts.get(m-base) if base <= m < base+len(library) else None
-        if ident is None:
-            continue
-        off = m-base
+        if ident is not None:
+            out.append((ident, A.u32(capture.ram,r+0x10)))
+    return out
+
+
+def library_tex0(capture, out, bindings=None):
+    """The global library models (chunk27/f01_id37.bin at D_0028A56C) that
+    AREA01's own owners bind: every allocated pool record's +0x44 that is
+    the start of a library entry. The pickups 0015AFA0 (0x4D, 0x58), the
+    companions 001C5680 and the overlay owner 00826CF0 use models the
+    first level's id lists do not name (00826CF0's 0x6B is labelled Roger's
+    there and is filtered below). `bindings` (library_bindings' list) is
+    read from `capture` when None (the census gives it without a capture)."""
+    library = (A.EXTRACT/'chunk27/f01_id37.bin').read_bytes()
+    base = A.u32(capture.ram,0x28A56C)
+    if capture.ram[base:base+0x40] != library[:0x40]:
+        raise SystemExit(f'{capture.name}: D_0028A56C does not hold the library')
+    if bindings is None:
+        bindings = library_bindings(capture)
+    for ident, owner in bindings:
+        off = A.s32(library,4+4*ident)>>2<<2
         blocks = W.model_record(library,off,ident)[0]
-        O.block_tex0(library,off,blocks,f'AREA{A.AREA:02d} library model {ident:#x} (owner {A.u32(capture.ram,r+0x10):08X})',out)
+        O.block_tex0(library,off,blocks,f'AREA{A.AREA:02d} library model {ident:#x} (owner {owner:08X})',out)
 
 
 RESOURCES, RESOURCE_COUNT = 0x28A490, 0xAF   # D_0028A490, the 0xAF words 001AB430 fills
@@ -88,33 +103,57 @@ FACE_OWNERS = {0x00825350}
 FACE_BY_TYPE = {0x47: 0x88, 0x48: 0x88}
 
 
-def resource_tex0(capture, image, out):
+def resource_entries(capture):
+    """{id: D_0028A490[id]} and {address: first id holding it}."""
+    entry = {i: A.u32(capture.ram, RESOURCES + 4*i) for i in range(RESOURCE_COUNT)}
+    table = {}
+    for i, a in entry.items():
+        if a: table.setdefault(a, i)
+    return entry, table
+
+
+def resource_bindings(capture):
+    """([(resource id, owner)], [(owner, +0x0D)]) in pool order: every
+    allocated pool record whose +0x44 is a nonzero resource entry, and the
+    face type byte of every FACE_OWNERS record (run-time state;
+    tools/texture_census.py pins it for the disc-only path)."""
+    ram = capture.ram
+    _entry, table = resource_entries(capture)
+    bound, faces = [], []
+    for k in range(CAPACITY):
+        r = POOL+RECORD*k
+        if not A.u32(ram, r+0x14):
+            continue
+        owner = A.u32(ram, r+0x10)
+        ident = table.get(A.u32(ram, r+0x44))
+        if ident is not None:
+            bound.append((ident, owner))
+        if owner in FACE_OWNERS:
+            faces.append((owner, ram[r+0x0D]))
+    return bound, faces
+
+
+def global_files():
+    return {int(p.stem.split('_id')[1], 16): p for p in (A.EXTRACT/GLOBAL_CHUNK).glob('f*_id*.bin')}
+
+
+def resource_tex0(capture, image, out, bindings=None):
     """The resource-table models (D_0028A490[id]) that AREA01's own owners
     bind: every allocated pool record's +0x44 equal to a nonzero resource
     entry. In every AREA01 capture these are 00128C10 (id 0x0F),
     001BFFD0 (0x20), 001C02E0 (0x22, a face resource: 4 blocks of 0x163
     qwords) and the talk owner 00825350 (0x47); then the faces 001BA8E0
     binds (FACE_BY_TYPE). The bytes come from the user's extract; a bound
-    entry in neither source, or in neither model format, is refused."""
-    ram = capture.ram
-    table, entry = {}, {}
-    for i in range(RESOURCE_COUNT):
-        a = A.u32(ram, RESOURCES + 4*i)
-        entry[i] = a
-        if a: table.setdefault(a, i)
-    files = {int(p.stem.split('_id')[1], 16): p for p in (A.EXTRACT/GLOBAL_CHUNK).glob('f*_id*.bin')}
-    for k in range(CAPACITY):
-        r = POOL+RECORD*k
-        if not A.u32(ram, r+0x14):
-            continue
-        owner = A.u32(ram, r+0x10)
-        m = A.u32(ram, r+0x44)
-        ident = table.get(m)
-        if ident is not None:
-            data, source = resource_bytes(capture, image, ident, m, files, f'owner {owner:08X}')
-            resource_model_tex0(data, ident, f'AREA{A.AREA:02d} resource {ident:#x} ({source}, owner {owner:08X})', out)
-        if A.AREA == 1 and owner in FACE_OWNERS:
-            kind = ram[r+0x0D]
+    entry in neither source, or in neither model format, is refused.
+    `bindings` (resource_bindings' pair) is read from `capture` when None."""
+    entry, _table = resource_entries(capture)
+    files = global_files()
+    bound, faces = resource_bindings(capture) if bindings is None else bindings
+    for ident, owner in bound:
+        data, source = resource_bytes(capture, image, ident, entry[ident], files, f'owner {owner:08X}')
+        resource_model_tex0(data, ident, f'AREA{A.AREA:02d} resource {ident:#x} ({source}, owner {owner:08X})', out)
+    if A.AREA == 1:
+        for owner, kind in faces:
             if kind not in FACE_BY_TYPE:
                 raise SystemExit(f'{capture.name}: owner {owner:08X} passes 001BA8E0 type {kind:#x} (not mapped)')
             face = FACE_BY_TYPE[kind]
@@ -131,7 +170,9 @@ def resource_tex0(capture, image, out):
 FLOOR_TEX0 = (0x20048CC155422242, 0x20048E4155422256, 0x20048BA199422040)
 
 
-def collect(image, capture, elf):
+def collect(image, capture, elf, row=None):
+    """`row`: the capture's run-time facts (texture_census rows); read from
+    `capture` when None."""
     out = {}
     table = A.u32(capture.ram, 0x28A59C)
     span = image.read(table, image.span()[1]-table)
@@ -152,8 +193,8 @@ def collect(image, capture, elf):
         for v in range(3):
             key = struct.unpack_from('<Q',data,0x50+64*v)[0]&O.CLD_MASK
             out.setdefault(key,set()).add(f'AREA01 dynamic record {i}')
-    library_tex0(capture,out)
-    resource_tex0(capture,image,out)
+    library_tex0(capture,out,None if row is None else TC.bindings(row['library']))
+    resource_tex0(capture,image,out,None if row is None else (TC.bindings(row['resource']),TC.bindings(row['face'])))
     for key in FLOOR_TEX0[:2]:
         out.setdefault(key&O.CLD_MASK,set()).add('AREA01 floor field (001E9E60)')
     out.setdefault(FLOOR_TEX0[2]&O.CLD_MASK,set()).add('AREA01 ripple surface (001E7D20)')
@@ -183,14 +224,19 @@ def collect(image, capture, elf):
 
 def export(out, iso=None, captures=None):
     caps = A.captures() if captures is None else captures
+    # The keys come from caps[0]'s run-time facts; with the disc-built image
+    # they are the census row (tools/texture_census.py).
+    rows = TC.evidence(f'01.{A.SUB}', caps)
     image = A.LoadedImage(A.build_load_map(caps[0])[0])
-    refs = collect(image,caps[0],A.read_elf())
+    refs = collect(image,caps[0],A.read_elf(),rows[0])
+    TC.check_keys('area01_world_textures',refs,caps)
     loader = G.FirstLevel(G.Disc(iso),A.EXTRACT)
     world = loader.world(A.AREA,A.SUB)
     pixels = O.disc_texels(world,refs)
-    freezes = [c.gs for c in caps]
-    if not all(freezes):raise SystemExit('an AREA01 capture lacks its GS freeze')
-    O.cross_check(pixels,freezes)
+    if TC.recorded(caps):
+        freezes = [c.gs for c in caps]
+        if not all(freezes):raise SystemExit('an AREA01 capture lacks its GS freeze')
+        O.cross_check(pixels,freezes)
     data = O.emot(pixels)
     # Refuse any symlink ancestor: never redirect into the main checkout.
     if any(p.is_symlink() for p in out.parents):raise SystemExit(f'{out}: symlink parent')
@@ -200,7 +246,7 @@ def export(out, iso=None, captures=None):
     report = out.with_suffix('.json')
     if report.is_symlink():report.unlink()
     report.write_text(json.dumps(dict(area=A.AREA,sub=A.SUB,count=len(pixels),bytes=len(data),
-        captures=[c.name for c in caps],sources=loader.sources,
+        captures=[r['name'] for r in rows],sources=loader.sources,
         textures=[dict(tex0=f'{k:#018x}',users=sorted(refs[k]),bytes=len(pixels[k]),
                        sha256=hashlib.sha256(pixels[k]).hexdigest()) for k in sorted(pixels)]),indent=1)+'\n')
     return data,refs,pixels
@@ -211,7 +257,9 @@ def main():
     ap.add_argument('--out',type=Path,default=A.ROOT/'assets/area01_world_textures.emot')
     ap.add_argument('--iso',type=Path)
     args=ap.parse_args()
-    data,refs,pixels=export(args.out,args.iso)
-    print(f'wrote {args.out}: {len(refs)} textures, {len(data)} bytes; disc residency and every AREA01 GS freeze exact')
+    caps=A.captures()
+    data,refs,pixels=export(args.out,args.iso,caps)
+    checked='every AREA01 GS freeze exact' if TC.recorded(caps) else 'no capture: GS freeze checks skipped'
+    print(f'wrote {args.out}: {len(refs)} textures, {len(data)} bytes; disc residency and {checked}')
 
 if __name__=='__main__':main()
