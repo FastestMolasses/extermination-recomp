@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Restore original AREA11 switch/elevator models and indicator bindings.
 
+Also writes the per-area models of the key item (0x0B), the fans (0x13) and
+the canopy (0x11), byte-identical to the decomp's export_props.py
+--area-items bake over the same f05+f06 table.
+
 Original callbacks: switch00159210 uses per-area04 and global child75;
 elevator00827B10 uses per-area0F and child10. Record8 is Roger, not a
 battery terminal. This removes that fabricated console from the normal
@@ -174,6 +178,13 @@ def main():
             (area, 0x5000, 4, 'area_item_04.emdl'),
             (area, 0x5000, 15, 'area_elevator.emdl'),
             (area, 0x5000, 16, 'area_indicator_10.emdl'),
+            # The models the level's other per-area owners bind (formerly the
+            # decomp's export_props.py --area-items over the f05+f06 pair):
+            # the key item 0015AFA0 (0x0B), the fans 00827630 (0x13) and the
+            # canopy / opening controller 00823E80 (0x11).
+            (area, 0x5000, 0x0B, 'area_item_0b.emdl'),
+            (area, 0x5000, 0x13, 'area_item_13.emdl'),
+            (area, 0x5000, 0x11, 'area_parachute.emdl'),
             (library, 0, 0x75, 'item_75.emdl')):
         offset = props.table_entry_offset(data, table, model)
         sections, textures = exact_static_mesh(props, data, offset)
