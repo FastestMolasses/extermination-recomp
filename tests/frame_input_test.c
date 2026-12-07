@@ -106,7 +106,44 @@ int main(void)
         }
     }
     assert(repeats == 3);
+
+    /* The controller pulled out (em_frame.c, libpad's answers; the fork's
+     * decomp build/fork_refs/pad_pull): scePadGetState 0 from the frame it
+     * goes, 001B5F40's phases reset, the reads stop (the outputs zero). */
     em_input_set_gamepad(NULL);
-    printf("frame_input_test: PASS (001B5940 wiring, canonical view, repeat, clear)\n");
+    for (int frame = 0; frame < 3; ++frame) {
+        assert(em_frame_step());
+        assert(s_pad_head[0x0C] == 0 && s_pad_head[0x10] == 0 && s_pad_head[0x11] == 0 &&
+               s_pad_head[0x12] == 0 && s_pad_head[0x14] == 7);
+        assert(em_frame_input()->held == 0 && em_frame_pad_block()->held == 0);
+    }
+    /* Put back (a controller attaches): the fork's negotiation without its
+     * busy frames, one step a frame: (phase, actuator flag, +0x12, mode id)
+     * (1, 0, 0, 4), (0, 1, 0, 4), (2, 1, 0, 7), (4, 1, 1, 7), then reads. */
+    static const uint8_t neg[4][4] = {{1, 0, 0, 4}, {0, 1, 0, 4}, {2, 1, 0, 7}, {4, 1, 1, 7}};
+    for (int frame = 0; frame < 4; ++frame) {
+        in = step(EM_PAD_CROSS, 0.0f, 0.0f);
+        assert(s_pad_head[0x0C] == 6 && s_pad_head[0x10] == neg[frame][0] && s_pad_head[0x11] == neg[frame][1] &&
+               s_pad_head[0x12] == neg[frame][2] && s_pad_head[0x14] == neg[frame][3]);
+        assert(in->held == 0);
+    }
+    in = step(EM_PAD_CROSS, 0.0f, 0.0f);
+    assert(in->held == EM_PAD_CROSS && s_pad_head[0x10] == 4);
+
+    /* Pulled out again, then put back by the keyboard: the first mapped key
+     * starts the same negotiation. */
+    em_input_set_gamepad(NULL);
+    assert(em_frame_step() && s_pad_head[0x0C] == 0 && s_pad_head[0x10] == 0);
+    assert(em_frame_step() && s_pad_head[0x0C] == 0);
+    EmEvent key = {EM_EVENT_KEY_DOWN, 'k', 0, 0};
+    em_input_handle_event(&key);
+    for (int frame = 0; frame < 4; ++frame) {
+        assert(em_frame_step());
+        assert(s_pad_head[0x0C] == 6 && s_pad_head[0x10] == neg[frame][0] && s_pad_head[0x14] == neg[frame][3]);
+    }
+    assert(em_frame_step() && em_frame_input()->held == EM_PAD_CROSS);
+    key.type = EM_EVENT_KEY_UP;
+    em_input_handle_event(&key);
+    printf("frame_input_test: PASS (001B5940 wiring, canonical view, repeat, clear, a pad pulled out and put back)\n");
     return 0;
 }

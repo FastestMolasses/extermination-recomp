@@ -309,8 +309,8 @@ own assumption: it expected AREA11's overlay-init words in every route capture, 
 
 **The `*` rows.** A `*` row is translated with no address constant: the
 translation is called directly by its caller's translation. Of the 34 `*` rows,
-001AB430 is open; 00110E58, 00110F60 and 001110B0 are the pad server's boundary
-(below); every other is proven above.
+001AB430 is open; 00110E58, 00110F60 and 001110B0 are the pad server's boundary,
+answered from a fork measurement since 2026-12-07 (below); every other is proven above.
 
 **The open rows, round 5 (lane macos-complete-5, 2026-12-07).** In the tests that
 named them these rows were hooks or workers, a scripted stand-in on both sides. Now:
@@ -346,12 +346,23 @@ named them these rows were hooks or workers, a scripted stand-in on both sides. 
   capture evidence compares its answers, the stream start sectors D_00282188 /
   D_0028218C, with every captured original image.
 - **00110E58, 00110F60, 001110B0** (libpad's mode queries, main-mode set and actuator
-  alignment, RPCs to the IOP's pad server): not reachable in the port. The native pad
-  answers 001B5F40's state query 00110B80 with 6 (stable) always and starts in phase 4,
-  so the negotiation arms that call them never run (em_frame.c; they fail-stop if
-  reached). What the original does when a controller is pulled out and put back (the
-  negotiation again) is a platform difference the native pad does not reproduce; not
-  measured.
+  alignment, RPCs to the IOP's pad server): reached when the Mac's controller is pulled
+  out and put back (lane macos-complete-6, 2026-12-07). Measured on the fork
+  (`tools/pad_pull_capture.py`, decomp `build/fork_refs/pad_pull/`; the fork has no
+  unplug command, so the pad's absence is `[Pad1] Type=None` on a state launch, and its
+  return a launch of that run's last frame with the pad configured): pulled out, the
+  state word D_00810E4C answers 6 once, 7 for ten frames, then 0, and 001B5F40 resets
+  its phases (the reads stop, the outputs zero); put back, 0 for 52 frames, then the
+  negotiation with busy frames (state 5) between: the current id 4 (a fresh pad is
+  digital), the main-mode set, phase 1, then 0 with the actuator flag, the id 7, the
+  actuator alignment, phase 2, phase 4 and the reads (88 frames in all). em_frame.c
+  answers the same at host speed: 0 from the frame the controller detaches, and on the
+  next attachment (or the first mapped key: the keyboard takes over) state 6 and the
+  same answers with no busy or detection frames, so the phases run 0, 1, 0, 2, 4 on
+  four frames (`make test-frame-input`). Two answers the block does not show are not
+  measured: the extended id (00110E58 mode 2; 0, which keeps the id) and the mode
+  table's count (mode 4; 2, only its nonzero is tested). `FIDELITY_FEATURES.md` "A
+  controller pulled out".
 - **001CAF70** (model kind 6's draw method): no code gives an owner kind 6.
   `tools/scan_model_kinds.py` reads the boot ELF and the 19 overlays (read only) for
   every call of the kind setters 001CA5E0 / 001CA5F0 and the kind each passes: kinds
