@@ -4951,6 +4951,11 @@ static int area01_contact(void *ctx, uint32_t function, uint32_t entry, uint32_t
     /* The ring 001E4610's: 001E4600, an empty function (byte-matched C). */
     if (function == 0x001E4600u && player == EM_AREA01_PLAYER_BASE && player_b0 == player + 0xB0u)
         return 0;
+    /* 0015AB00's record (em_area01_exitb: +0x34 = 0x15AAF0): an empty
+     * function (byte-matched C func_0015AAF0); no recording touched it
+     * (FINISH_LINE.md section 8, lane macos-complete-4). */
+    if (function == 0x0015AAF0u && player == EM_AREA01_PLAYER_BASE && player_b0 == player + 0xB0u)
+        return 0;
     /* The flamethrower burst 001E3630's: 001E3620, empty (byte-matched C). */
     if (function == EM_EFFECT_001E3620_CONTACT && player == EM_AREA01_PLAYER_BASE && player_b0 == player + 0xB0u)
         return em_effect_001E3620();
