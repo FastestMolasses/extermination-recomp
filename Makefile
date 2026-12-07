@@ -294,8 +294,8 @@ clean:
 # Native asset builder (docs/NATIVE_ASSETS.md): the game's files from the player's disc image with
 # no Python. `make em-assets` builds build/em_assets; `make assets DISC=/path/to/game.iso` runs it
 # into assets/ (ELF=... gives a pinned boot ELF for a disc image whose SCUS_971.12 was rebuilt).
-ASSETBUILD_SRC := $(wildcard src/assetbuild/*.c src/assetbuild/steps/*.c src/assetbuild/checks/*.c)
-ASSETBUILD_HDR := $(wildcard src/assetbuild/*.h src/assetbuild/steps/*.h)
+ASSETBUILD_SRC := $(wildcard src/assetbuild/*.c src/assetbuild/steps/*.c src/assetbuild/checks/*.c src/assetbuild/ee/*.c)
+ASSETBUILD_HDR := $(wildcard src/assetbuild/*.h src/assetbuild/steps/*.h src/assetbuild/ee/*.h)
 build/em_assets: $(ASSETBUILD_SRC) $(ASSETBUILD_HDR)
 	@mkdir -p build
 	$(CC) -O2 -ffp-contract=off -Wall -Wextra -Isrc/assetbuild $(ASSETBUILD_SRC) -o $@ -lm
