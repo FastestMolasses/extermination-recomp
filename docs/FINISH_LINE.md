@@ -173,11 +173,13 @@ many of them on purpose; whatever it does not cover is a short separate take.
 | K21 | AREA00 sub 2 (Section A): after the arena's script, keep more than 25 units from the boss for a minute or two (it rolls state 1 or 2 every 180 ticks) | C11's 0014DC30 (section 28); **done by lane BOSSES** (section 29: b_k0102_state2, played and equal) |
 | K22 | AREA21, Origin's second form (00151590): stand on the deck (below y 75) and be 100 or more from it when it turns at the end of its pool (it walks into its z bound 80 / 200, turns, then takes state 2) | C11's 00152040 (section 29); a LOAD GAME of card g78 has no second form on the deck; **done by lane HEAVY** (section 30: h_g78_deck, played and equal) |
 | K23 | AREA21 during phase 1: hit the first form with an x5 round (or a cannon shell) in the last frame of its sink after a knock-under (its sink ends in 001504D0 instead of rising again: section 30 for the one-frame window); use the cannon [61] (pool [59] at (100, 63, 69), east of the deck; mounted with action 0x39; it removes itself 255 frames after phase 2 spawns) | C11's 001504D0, L08's 0x828410 / 0x828E80 / 0x828F30 (sections 29, 30); the overheat is **done by lane HEAVY** (section 30: h_g77_overheat) |
+| K24 | AREA19 sub 1: walk into the fire [39] (0x823D10, at about (848, 377, 920)) while it burns, without the status that 0021BB00 tests; once with it | the contact 0x823CA0 (section 8.1): the player's +0xF = 0xC and the burning record 0x80000027 from 001EFE00; no recording touches it |
 
 ## 8. Appendix A: ported, never executed by any of the 81 recordings
 
 From decomp `build/census_all/census.json` (class P, `executed` false; port head
-860b2442). Overlay rows are runtime addresses (link vram + 0x40). `*` marks a
+860b2442; re-run at cc6c83e0 on 2026-12-07, section 8.1: 189 rows, 001FEFE0 and
+00200360 having left as class D, ledger-unreachable). Overlay rows are runtime addresses (link vram + 0x40). `*` marks a
 function the census found translated but with no address constant in the port:
 several of those are bound through tables keyed by a state number (the +5
 states in `em_player_closure_live.c`, for example), so `*` is not a fault, only
@@ -209,10 +211,10 @@ design). Rows of sections 3-5 name the player-reachable groups.
 - **boot math_vector** (4, 1,456 bytes): 001B1CE0, 001C1500, 001C1570, 001C2420
 - **boot obj_registry** (1, 2,728 bytes): 001D0F20
 - **boot render_vif** (1, 152 bytes): 001D3DA0
-- **boot save_memcard** (8, 4,644 bytes): 00200360, 00200A40, 002288A0, 00228B60, 00228C50, 00228C90, 00228EB0, 00229680
+- **boot save_memcard** (7, 3,716 bytes): 00200A40, 002288A0, 00228B60, 00228C50, 00228C90, 00228EB0, 00229680
 - **boot sdk_gs** (2, 1,448 bytes): 0022E630, 0022E7F0
 - **boot stream_archive** (1, 296 bytes): 001E7570
-- **boot stream_cd** (3, 468 bytes): 001FE7C0, 001FEB00, 001FEFE0
+- **boot stream_cd** (2, 396 bytes): 001FE7C0, 001FEB00
 - **boot stream_music** (2, 220 bytes): 001FA6A0*, 001FA6E0
 - **boot ui_menu_lib** (2, 776 bytes): 0020BBE0, 0020BC50
 - **boot ui_screens** (8, 3,168 bytes): 00211240, 00211310, 002117D0, 002255C0*, 002267A0, 00226B90, 00226D50, 00227160
@@ -220,6 +222,102 @@ design). Rows of sections 3-5 name the player-reachable groups.
 - **boot unknown_02** (1, 708 bytes): 001B73A0
 - **boot unknown_04** (1, 1,156 bytes): 00201290
 - **boot weapon_equip** (26, 12,876 bytes): 001DB830, 001DB9D0, 001DBCB0, 001DBD50, 001DBE20, 001DBF00, 001DC020, 001DC610, 001DC890, 001DC960, 001DCD40, 001DCF40, 001DCFF0, 001DD170, 001DD2F0, 001DD600, 001DDB70, 001DEDE0, 001DEDF0, 001DF600, 001DF9D0, 001E00F0, 001E0240, 001E04E0, 001E3620, 001E3630
+
+### 8.1 Proof status (lane macos-complete-4, 2026-12-07)
+
+**The list at today's head.** The section 9 rule re-run with the decomp's
+`tools/game_census.py port` and `report` over port cc6c83e0 (the recordings'
+dynamic data unchanged: 81 takes; outputs kept outside the decomp's build tree):
+189 rows, the same as the stored census of 2026-11-20 apart from 001FEFE0 and
+00200360, class D there (ledger: unreachable) and now struck from the list
+above. Two tool fixes made it run: the port's `tools/unfilled_slots.py` now
+includes `build/gen` (em_data_root.c's generated include), and the decomp's
+`_slots_no_host_fills` must keep only the `w_<address>` keys of that scanner's
+`fills` / `reads` (it now returns other function pointers too; the decomp edit is
+the orchestrator's, the lane patched it in its wrapper).
+
+**Method.** `tools/appendix_a_oracles.py` runs every reference test that names a
+row's address with `tools/oracle_fetch_trace` on PYTHONPATH, which records the
+rows' entry addresses each original-instruction interpreter fetches, and lists per
+row the passing tests that executed the ORIGINAL entry (an overlay row only in a
+test that names it). Whether such a test compares the port's translation of that
+row, or runs it as original code on both sides, was then read from each test (a
+lane entry, a translation symbol, a case list); the counts below are rows whose
+translation a passing test compares while the original's instructions run.
+
+| Group | Rows | Proven by an oracle | Proven otherwise | Open |
+|---|---:|---:|---:|---:|
+| save_memcard | 7 | 7 (test-save-reference: 002288A0, 00229680; test-load-reference: 00228B60, 00228C50, 00228C90, 00228EB0; test-options-reference and test-title-options: 00200A40) | | 0 |
+| weapon_equip | 26 | 26 (test-sight-reference, -camera-aim-, -aim-fire-reticle-, -render-context(-live)-, -area00-hud-, -area17-creature-, -effect-001E3630-reference; 001DEDF0 inside 001DEDE0's translation) | | 0 |
+| entity_logic | 26 | 25 | 0015AAF0: an empty function (byte-matched C); its word is compared by test-area01-exitb-reference; contact route added (below) | 0 |
+| entity_update | 8 | 8 | | 0 |
+| area_logic | 20 | 19 (test-player-reaction-reference among others) | | 0021D6C0 |
+| AREA06, 07, 08, 13, 19, 21 | 16 | 15 (AREA07's 00823B40 by test-area08-route-reference's AREA07 pass; AREA19's two new, below) | AREA13 00828F30: an empty function, its contact matched on the original (lane FIN-H, card a13c_03) | 0 |
+| actor_anim | 19 | 16 | | 00183240, 001834E0, 00188180 |
+| frame_main | 13 | 5 | 001ACA20, 001ACE70 (the attract demos) | 001AB430, 001AB650, 001AB9D0, 001ABC60, 001ABE10, 001AC3B0 |
+| frame_update | 3 | 1 | | 0015C9D0, 0015D460 |
+| lowmem | 11 | 2 | 00122BA8 (attract demos); 00114630 (the host card boundary em_memcard, test-memcard-host) | 00101630, 00101898, 00110E58, 00110F60, 001110B0, 00111C28, 0011DE60 |
+| init_io, input_io, ui_screens, ui_menu_lib, draw2d, sdk_gs, stream_cd, stream_archive, hud_objects, fx_render, unknown_01, unknown_04 | 28 | 28 | | 0 |
+| math_vector, entity_sys | 6 | 4 | | 001B1CE0, 001AF150 |
+| stream_music, obj_registry, render_vif, anim_runtime, unknown_02 | 6 | 0 | | 001FA6A0, 001FA6E0, 001D0F20, 001D3DA0, 001CAF70, 001B73A0 |
+| **All** | **189** | **156** | **6** | **27** |
+
+Quick mode throughout; `make test-memcard-host` also with EM_TEST_FULL=1. One test
+fails under the tracer (test_area01_render_reference's fault cases inspect the fetch
+path); it passes untraced.
+
+**Fixed by this lane** (each a fault a player could hit):
+
+- **Touching AREA19's fire stopped the game.** 0x823D10 stores +0x34 = 0x823CA0
+  and 0x823780 stores 0x823770; the contact pass 001A8660 calls a record's +0x34
+  when the player touches it, and the port had no route for either ("a +0x34
+  contact ... with no binding"). Both are translated (em_level13_port_area19.c,
+  byte-matched C: the burning reaction 0x80000027 through 0021BB00 / 001EFE00; an
+  empty function), checked by test-level13-port-reference (cases `ov 823CA0 ...`,
+  `ov 823770`; two mutants fail), dispatched by em_area01_runtime_a19.inc and
+  accepted by area01_contact in AREA19 (LEVEL13_PORT.md). No recording touches the
+  fire: the live contact is not compared with the original yet (a short capture:
+  section 7).
+- **0015AB00's record** stores +0x34 = 0x15AAF0, an empty function, which
+  area01_contact did not accept: now it returns at once there.
+- **The memory card on the host** (the player situations of the save_memcard
+  rows). A host disk or permission failure on a card command fail-stopped the
+  game; it now completes the command with a failing result, so the original's own
+  failure path runs (SAVE_GAME.md section 5, "Host failures"; test-memcard-host
+  runs the ORIGINAL save writer and load enumeration over it). Card full: the free
+  count is the host volume's when lower than 8000 KiB, so the original's
+  "not enough space" screen 00226B90 shows (test-card-screen-reference's "card too
+  full"). Corrupt: a changed slot byte, a missing icon.sys, an unreadable slot file
+  or an incomplete directory make the original reject the card (line 0x28; no
+  fault). Unformatted and missing: not reachable on the host card (its format word
+  is 1; the boot makes both folders); the fresh-card mode replays the fork's
+  unformatted cards (SAVE_GAME.md 6.2); a card folder removed during play still
+  fail-stops (no recording shows the server's answer for a missing card; the fork
+  sessions' disabled slot 2 answered GetInfo -11, a lead). Overwrite: a save into
+  an existing directory and over a saved slot, test-save-reference, the
+  test-memcard-host round trips and lane FIN-A3's K2 captures (byte-identical
+  cards).
+
+**The `*` rows.** A `*` row is translated with no address constant: the
+translation is called directly by its caller's translation. Of the 34 `*` rows,
+the open ones are 00101630, 00101898, 00110E58, 00110F60, 001110B0, 0011DE60,
+0015C9D0, 0015D460, 00188180, 001AB430, 001FA6A0 and 0021D6C0; every other is
+proven above.
+
+**Open (27).** In the tests that name them these rows are hooks or workers (a
+scripted stand-in on both sides: 00110E58 / 00110F60 / 001110B0 in
+test-startup-load-gaps-reference, 001AB430 / 001AB650 in
+test-main-loop-and-gap-reference, 001AC3B0, 00111C28 in test-iop-stream-reference,
+001B1CE0 in test-owner-services-reference), or run in an interpreter shape the
+tracer does not see (00101630 in test-gs-blocks-reference, 001FA6A0 / 001FA6E0 in
+test-iop-stream-reference, 001B73A0 in test-area-script-reference, 001D0F20 in
+test-chain-page-reference), or are executed only by the full sweep or not at all
+(0015C9D0 and 0021D6C0 in test-player-stage-workers-reference, 00183240 / 001834E0
+/ 0015D460 in test-player-floor-reference, 001AF150 in test-options-reference).
+001AB9D0, 001ABC60, 001ABE10, 001AC3B0 and 001AB650 are WHOLE_GAME_LEDGER
+"unverified" rows; 001CAF70 is bound by its word alone. Next: read each of the
+second group's tests to settle them, and give the first group oracle cases of
+their own.
 
 ## 9. Re-running this list
 
