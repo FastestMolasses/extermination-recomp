@@ -11,6 +11,7 @@
 #include "../ab_discstate.h"
 #include "../ab_gs.h"
 #include "../ab_gsworld.h"
+#include "../ab_levels.h"
 #include "../ab_restab.h"
 #include "../ab_model.h"
 #include "../ab_panel.h"
@@ -313,10 +314,10 @@ static int dmem_is(const bg_gs *g, int at, const uint8_t *want, size_t n)
     return g->dlen[at] == n && !memcmp(g->dmem[at], want, n);
 }
 
-static void part_background(ab_ctx *c, const ab_discstate *s)
+/* export_level.export_background over an EE image of area/sub: the EMBG (header + texels) into b;
+   tex0, w, h and the summary line's values into info, the disc replay's transfers / sections too */
+void ab_background_embg(ab_ctx *c, const uint8_t *ram, int area, int sub, ab_buf *b, ab_bg_info *info)
 {
-    const uint8_t *ram = s->mem;
-    const int area = 11, sub = 0;
     if (ram[0x810700] != area || ram[0x810701] != sub)
         ab_fail(c, "background: the first frame is area 0x%x/%u", ram[0x810700], ram[0x810701]);
     uint32_t ctx = ru32(ram, 0x275670) & 0x1FFFFFF;
@@ -371,7 +372,8 @@ static void part_background(ab_ctx *c, const ab_discstate *s)
         ab_fail(c, "background: channel 3's TEST_1/ZBUF_1 state is refused");
     if (!g->has[0x08] || !g->has[0x14])
         ab_fail(c, "background: channel list sets no CLAMP_1/TEX1_1");
-    uint8_t *lm = ab_gs_area_localmem(c, area, sub);
+    uint8_t *lm = ab_gs_area_localmem_log(c, area, sub, &info->transfers, &info->ntransfers, &info->sections,
+                                          &info->nsections);
     uint32_t tbp = (uint32_t)(tex0 & 0x3FFF), tbw = (uint32_t)((tex0 >> 14) & 0x3F);
     unsigned psm = (unsigned)((tex0 >> 20) & 0x3F), tw = (unsigned)((tex0 >> 26) & 0xF), th = (unsigned)((tex0 >> 30) & 0xF);
     uint32_t cbp = (uint32_t)((tex0 >> 37) & 0x3FFF);
@@ -382,34 +384,49 @@ static void part_background(ab_ctx *c, const ab_discstate *s)
     uint8_t clut[1024];
     ab_gs_clut256(lm, cbp, clut);
     uint32_t w = 1u << tw, h = 1u << th;
-    ab_buf b;
-    ab_buf_init(&b, c);
-    ab_put(&b, "EMBG", 4);
-    ab_put_u32(&b, 2);
-    ab_put_u32(&b, w);
-    ab_put_u32(&b, h);
-    ab_put_u64(&b, tex0);
-    ab_put_u64(&b, g->regs[0x08]);
-    ab_put_u64(&b, g->regs[0x14]);
-    ab_put_u32(&b, rgbaq);
-    ab_put_u32(&b, prim);
+    ab_buf_init(b, c);
+    ab_put(b, "EMBG", 4);
+    ab_put_u32(b, 2);
+    ab_put_u32(b, w);
+    ab_put_u32(b, h);
+    ab_put_u64(b, tex0);
+    ab_put_u64(b, g->regs[0x08]);
+    ab_put_u64(b, g->regs[0x14]);
+    ab_put_u32(b, rgbaq);
+    ab_put_u32(b, prim);
     static const int fk[9] = { 0, 1, 4, 5, 8, 9, 10, 12, 13 };
     for (int k = 0; k < 9; k++)
-        ab_put(&b, consts + 4 * fk[k], 4);
-    ab_put_u32(&b, 1);
-    ab_put_u64(&b, test);
-    ab_put_u64(&b, zbuf);
+        ab_put(b, consts + 4 * fk[k], 4);
+    ab_put_u32(b, 1);
+    ab_put_u64(b, test);
+    ab_put_u64(b, zbuf);
     for (uint32_t y = 0; y < h; y++)
         for (uint32_t x = 0; x < w; x++) {
             size_t at = (size_t)tbp * 256 + ab_gs_psmt8_byte((int)x, (int)y, (int)(tbw / 2));
             if (at >= AB_GS_LOCALMEM)
                 ab_fail(c, "background: texel outside GS memory");
             const uint8_t *e = clut + lm[at] * 4;
-            ab_put_u8(&b, e[0]);
-            ab_put_u8(&b, e[1]);
-            ab_put_u8(&b, e[2]);
-            ab_put_u8(&b, e[3] * 2 > 255 ? 255 : (uint8_t)(e[3] * 2));
+            ab_put_u8(b, e[0]);
+            ab_put_u8(b, e[1]);
+            ab_put_u8(b, e[2]);
+            ab_put_u8(b, e[3] * 2 > 255 ? 255 : (uint8_t)(e[3] * 2));
         }
+    info->tex0 = tex0;
+    info->w = w;
+    info->h = h;
+    info->clamp = g->regs[0x08];
+    info->tex1 = g->regs[0x14];
+    info->test = test;
+    info->zbuf = zbuf;
+    info->rgbaq = rgbaq;
+    info->prim = prim;
+}
+
+static void part_background(ab_ctx *c, const ab_discstate *s)
+{
+    ab_buf b;
+    ab_bg_info info;
+    ab_background_embg(c, s->mem, 11, 0, &b, &info);
     ab_write_buf(c, "scene_snow/background.embg", &b);
     /* the manifest line, added (update_manifest) only when scene.txt lacks it */
     const char *line = "background background.embg";

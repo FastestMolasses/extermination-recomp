@@ -19,6 +19,11 @@ writes checks/<name>.json, and compares it with the same model computed by the P
            _tables.py, disc path): every file of each tree, byte for byte (SHA-256); the reports'
            `excluded_captures` (the developer capture folders that end in another area: none on a
            player's machine) is read as [] on the Python side.
+  levels_split  the five _split steps' scratch trees (area03x, area13x, area15, area19x, area19s1):
+           their level and sound parts as the native _split steps build them in memory, against
+           a fresh disc-only run of the Python _level and _sfx steps (build/<tree>/assets/tree/):
+           every file byte-identical, a JSON report up to the fields that name the run's own
+           output folder (docs/NATIVE_ASSETS.md) and the machine's recorded captures.
   gsworld  GS local memory from the disc uploads (export_disc_textures_gs.FirstLevel): the New Game
            world of nine area/sub/mode/costume cases, three status pages open and closed.
 """
@@ -421,7 +426,53 @@ def python_tables(native: dict) -> dict:
     return out
 
 
-CHECKS = {'restab': python_restab, 'sfx': python_sfx, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
+def _without_run_paths(j):
+    """A level report without what names the run's own folders or the machine's captures: the
+    collision log's wrote / manifest lines, the background log's asset path, excluded_captures."""
+    if isinstance(j, dict):
+        out = {}
+        for k, v in j.items():
+            if k == 'excluded_captures':
+                continue
+            if k == 'log' and isinstance(v, list):
+                v = [x for x in v if not (isinstance(x, str) and (x.startswith(('wrote ', 'manifest: ')) or
+                                                                   (x.startswith('background: /'))))]
+            out[k] = _without_run_paths(v)
+        return out
+    if isinstance(j, list):
+        return [_without_run_paths(x) for x in j]
+    return j
+
+
+def python_levels_split(native: dict) -> dict:
+    import hashlib
+    import os
+    env = dict(os.environ, EM_DISC_ONLY='1')
+    py = DECOMP / '.venv' / 'bin' / 'python'
+    trees = ('area03x', 'area13x', 'area15', 'area19x', 'area19s1')
+    for t in trees:
+        for part in ('level', 'sfx'):
+            r = subprocess.run([str(py), f'tools/export_{t}_{part}.py'], cwd=ROOT, env=env, capture_output=True,
+                               text=True)
+            if r.returncode:
+                return {f'{t}/{part}': r.stderr[-300:]}
+    out = {}
+    for t in trees:
+        tree = ROOT / 'build' / t / 'assets' / 'tree'
+        for p in sorted(tree.rglob('*')):
+            if not p.is_file():
+                continue
+            key = f'{t}/{p.relative_to(tree).as_posix()}'
+            data = p.read_bytes()
+            out[key] = hashlib.sha256(data).hexdigest()
+            mine = SCRATCH / 'checks' / 'levels_split' / key
+            if key.endswith('.json') and native.get(key) != out[key] and mine.exists() and \
+                    _without_run_paths(json.loads(mine.read_text())) == _without_run_paths(json.loads(data)):
+                out[key] = native[key]           # equal up to the run's own paths
+    return out
+
+
+CHECKS = {'levels_split': python_levels_split, 'restab': python_restab, 'sfx': python_sfx, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
           'model': python_model, 'level': python_level,
           'anim': python_anim, 'tables': python_tables}
 

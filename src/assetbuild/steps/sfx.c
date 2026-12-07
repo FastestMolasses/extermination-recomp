@@ -564,23 +564,31 @@ void step_area13_sfx(ab_ctx *c)
 
 void step_area19_sfx(ab_ctx *c) { target(c, "area19", 19, 0, "area19/sub0/sfx"); }
 
-/* The scratch-tree exporters: the Python writes these under the port's build/ for the matching
-   _split step to compare with the area's own export; natively they go to the same place beside
-   the output folder (../build/...). */
-void step_area03x_sfx(ab_ctx *c)
+/* The scratch-tree exporters (export_area03x_sfx / 13x / 15 / 19x / 19s1): the Python writes the
+   sound files under the port's build/<tree>/assets/tree/ for the matching _split step, which places
+   or compares them. Natively the _split step runs them into its memory folder (ab_sfx_tree; "mem:X"
+   stands for build/X) and the _sfx steps write nothing. */
+void ab_sfx_tree(ab_ctx *c, const char *tree)
 {
-    target(c, "area03", 3, 1, "../build/area03x/assets/tree/03_1/sub1/sfx");
-    target(c, "area03", 3, 2, "../build/area03x/assets/tree/03_2/sub2/sfx");
-    target(c, "area04", 4, 1, "../build/area03x/assets/tree/04_1/sub1/sfx");
+    if (!strcmp(tree, "area03x")) {
+        target(c, "area03", 3, 1, "mem:area03x/assets/tree/03_1/sub1/sfx");
+        target(c, "area03", 3, 2, "mem:area03x/assets/tree/03_2/sub2/sfx");
+        target(c, "area04", 4, 1, "mem:area03x/assets/tree/04_1/sub1/sfx");
+    } else if (!strcmp(tree, "area13x"))
+        target(c, "area13", 13, 0, "mem:area13x/assets/tree/sub0/sfx");
+    else if (!strcmp(tree, "area15")) {
+        target(c, "area15", 15, 0, "mem:area15/assets/tree/part0/sub0/sfx");
+        target(c, "area15", 15, 1, "mem:area15/assets/tree/part1/sub1/sfx");
+    } else if (!strcmp(tree, "area19x"))
+        target(c, "area19", 19, 0, "mem:area19x/assets/tree/sub0/sfx");
+    else if (!strcmp(tree, "area19s1"))
+        target(c, "area19", 19, 1, "mem:area19s1/assets/tree/sub1/sfx");
+    else
+        ab_fail(c, "no sound tree %s", tree);
 }
 
-void step_area13x_sfx(ab_ctx *c) { target(c, "area13", 13, 0, "../build/area13x/assets/tree/sub0/sfx"); }
-
-void step_area15_sfx(ab_ctx *c)
-{
-    target(c, "area15", 15, 0, "../build/area15/assets/tree/part0/sub0/sfx");
-    target(c, "area15", 15, 1, "../build/area15/assets/tree/part1/sub1/sfx");
-}
-
-void step_area19x_sfx(ab_ctx *c) { target(c, "area19", 19, 0, "../build/area19x/assets/tree/sub0/sfx"); }
-void step_area19s1_sfx(ab_ctx *c) { target(c, "area19", 19, 1, "../build/area19s1/assets/tree/sub1/sfx"); }
+void step_area03x_sfx(ab_ctx *c) { (void)c; }
+void step_area13x_sfx(ab_ctx *c) { (void)c; }
+void step_area15_sfx(ab_ctx *c) { (void)c; }
+void step_area19x_sfx(ab_ctx *c) { (void)c; }
+void step_area19s1_sfx(ab_ctx *c) { (void)c; }

@@ -113,6 +113,7 @@ Two kinds of proof appear below:
   that fresh output; every file is byte-identical to it.
 
 Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [restab gsworld firstframe iop model level anim tables]`
+Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [levels_split restab gsworld firstframe iop model level anim]`
 runs the native `check:` self-checks and compares them with the Python models over many cases:
 
 | model | native | Python | cases | result |
@@ -127,6 +128,7 @@ runs the native `check:` self-checks and compares them with the Python models ov
 | clip bakes | `ab_anim.c` | `export_native.bake_id74_clips`, `export_opening_actors.OpeningClip` at rate 1, and the EMPC playback as `export_door_player_clips.py` compiles and runs it | every clip of the player bank through both bakes (459 + 459), and every clip an EMPC bank can hold that plays once (314, in banks of 64; 107 refuse on both sides: root motion or a cursor past its last key) | 1232/1232 identical (SHA-256 of the float32 palettes) |
 | IOP image + interpreter | `ab_iop.c` | `iop_disc_image.sound_image` + `test_iop_stream_reference.Cpu` (`export_spu2_effects.execute`) | 400 effect command sequences of 1-6 commands on both cores, at the capture's module bases and moved (365 distinct results) | 400/400 identical (SHA-256 of the SPU2 register page and its written mask) |
 | table scratch trees | `steps/tables_areas.c` (`ab_tables_tree`) | `export_area03x` / `13x` / `15` / `19x` / `19s1` `_tables.py` on the disc path (`excluded_captures` read as []) | every file of the five trees (75) | 75/75 identical (SHA-256) |
+| area scratch trees | `ab_level_tree`, `ab_sfx_tree` (`steps/levels_area.c`, `steps/sfx.c`) | `export_area03x_level` / `13x` / `15` / `19x` / `19s1` and their `_sfx` exporters (`EM_DISC_ONLY=1`) | the five trees the `_split` steps read (105 files) | 105/105 identical (SHA-256; the reports' run paths: the collision log's `wrote` / manifest lines, `excluded_captures`) |
 
 ### JSON reports: what may differ, per file class
 
@@ -154,6 +156,8 @@ fields (nothing in `src/` reads them):
 | `area*/level/level.json`, `area*/**/level.json`, `area*/**/cells.json` | `collision/log` (the `wrote` and `manifest:` lines); main's tree only: the capture fields (`load_map_bytes_equal`, `descriptor_buffer`, `kicks`, `distinct_level_refs`, `static_bank/grid`, `cells/moved_uids`, `cells/captures`, `textures/texture_comparisons_with_captures`, `background`, `ctx_room_block`, the collision log's `verified against` lines, `ram_source`) | export_collision.py prints the absolute path of the file it wrote and of the scene.txt it updated, so the line names the output folder of the run; main's tree was made with the recorded AREA captures present (load-map, kick, cell-hull, collision-RAM and context checks), the disc-only path, Python or native, runs none |
 | `area*/tables.json`, `area*/**/world_models.json` (the table steps) | main's tree only: every `captures` / `captures_equal` / `verified` list, `ambiguous_sources`, `run_time_words`, `captured_behaviours`, `record_params_of_those_behaviours`, the per-capture spawn rows | main's tree was made with the recorded captures present; the disc path, Python (`EM_DISC_ONLY=1`) or native, lists none |
 | `area13/tables.json`, `area13/area19/tables.json`, `area19/tables.json`, `area22/tables.json` (and the scratch trees' reports) | `excluded_captures` | the Python lists the developer capture folders that end in another area, even on the disc path; a player's machine has none, so the native report lists none |
+| `area06`, `area13`, `area19`, `area22` (and the split areas') `level.json` | `excluded_captures` | the Python lists the recorded route captures that end in another area whenever their RAM files exist on the machine, even with `EM_DISC_ONLY=1`; a player's machine has none, and the native report lists none |
+| `area13/sub0/level/level.json`, `area15/sub*/level/level.json` | `background_asset/log` (its last line) | export_level.export_background prints the path of the scratch asset it wrote under the port's `build/`; the native step writes no scratch file and names the same place beside its own output folder |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -218,7 +222,7 @@ same as the disc-only Python path.
 | 92 | area11_player_variants | `steps/status_area11_variants.c` (`ab_object_tex0_fixed` in `steps/disc_textures.c`) | fresh on the disc path (`EM_REFERENCE=v263`: no guided recording): 7/7; against main's tree and a fresh run with the recording present only `variants[1].cross_checked` differs |
 | 37, 86 | sfx_registry, sfx_registry_final | `steps/sfx.c`, `ab_sfx.c` (resolver, EMSR v2 writer, the disc rule; `tools/sfx_disc_facts.json` and `tools/sfx_registry_scenes.json` embedded) | ref and fresh (disc path): 2/2 each (34299 entries, 2058 samples, 39 scopes) |
 | 98, 103, 106, 112, 123, 128, 139, 150 | area00_sfx, area01_sfx, area02_sfx, area04_sfx, area06_sfx, area13_sfx, area19_sfx, area22_sfx | `steps/sfx.c`, `ab_sfx.c` | fresh (disc path): 38/38; ref: every `.bin`/`.emsr` identical, `banks.json` json-meta (below) |
-| 116, 132, 136, 143, 147 | area03x_sfx, area13x_sfx, area15_sfx, area19x_sfx, area19s1_sfx | `steps/sfx.c`, `ab_sfx.c` | fresh (disc path): 32/32 (scratch trees under `../build/`, below) |
+| 116, 132, 136, 143, 147 | area03x_sfx, area13x_sfx, area15_sfx, area19x_sfx, area19s1_sfx | `steps/sfx.c`, `ab_sfx.c` | write nothing (their outputs are scratch trees for the `_split` steps): `--steps` and `--python` 0/0; the trees as `ab_sfx_tree` computes them in memory are proved by `check:levels_split` (below) |
 | 72 | area01_level | `steps/area_level.c`, `ab_area.c`, `ab_collision.h` (`steps/collision.c` as a callable bake) | fresh (`EM_DISC_ONLY=1`): 30/30 (`level.json`: the collision log's absolute paths, below); against main's tree 29/30 binaries and text identical, `level.json` capture fields (below) |
 | 73, 100, 108, 120 | area01_shadow_receivers, area00_shadow_receivers, area02_shadow_receivers, area04_shadow_receivers | `steps/area_shadows.c` (`ab_shadow_emsr`, split out of `steps/level_shadows.c`) | fresh (`EM_DISC_ONLY=1`): 12/12; against main's tree every `.emsr` identical, the JSON `captures` / `compared_bytes` (below); `level_shadow_receivers@*` unchanged (66 files, the same verdicts as before the split) |
 | 97 | area00_level | `steps/area_level.c` | fresh (`EM_DISC_ONLY=1`): 12/12 (`cells.json`: the collision log's paths, above); against main's tree the binaries identical, the three reports' capture fields |
@@ -230,6 +234,9 @@ same as the disc-only Python path.
 | 99, 107, 113, 124, 151 | area00_tables, area02_tables, area04_tables, area06_tables, area22_tables | `steps/tables_areas.c` | fresh (`EM_DISC_ONLY=1`): 48/48; against main's tree every binary identical, the reports' capture fields (below) |
 | 129, 140 | area13_tables, area19_tables | `steps/tables_areas.c` (`export_target`) | fresh (`EM_DISC_ONLY=1`): 24/27, the three `tables.json` differ only in `excluded_captures` (below); against main's tree every binary identical |
 | 115, 131, 135, 142, 146 | area03x_tables, area13x_tables, area15_tables, area19x_tables, area19s1_tables | `steps/tables_areas.c` (`ab_tables_tree`, `ab_tables.h`) | scratch trees only (nothing under `assets/`): the steps compute their tree and keep nothing; `check:tables` 75/75 files identical to the Python's trees (`check_foundations.py tables`) |
+| 149, 122 | area22_level, area06_level | `steps/levels_area.c` (`ab_levels.h`: the relocation lists, the id-labelled load map, the flat / ids builder info) | fresh (`EM_DISC_ONLY=1`): 18/18 binaries and text; `cells.json` the collision log's paths, `level.json` `excluded_captures` (above) |
+| 127, 138 | area13_level, area19_level | `steps/levels_area.c` (`ab_lv_export_target`; the background frame `ab_lv_background_frame` on `ee_cpu.c`, `ab_background_embg` split out of `steps/disc_textures.c`; the relaxed grid header scan `ab_collision_bake_bytes_relaxed`) | fresh (`EM_DISC_ONLY=1`): 28/28 binaries and text (`background.embg` included); the reports differ in the collision log's paths, `excluded_captures` and the background log's scratch path (above); `disc_textures`, `disc_textures_bg` and the area00/01/02/04 levels unchanged |
+| 114, 130, 134, 141, 145 | area03x_level, area13x_level, area15_level, area19x_level, area19s1_level | `steps/levels_area.c` (`ab_level_tree`: the five scratch trees in the memory folder, below) | write nothing: `--steps` and `--python` 0/0; the trees `check:levels_split` builds natively (level + sfx parts) are identical to the Python's `build/<tree>/assets/tree/` files, 105/105 (reports with the run paths removed) |
 
 ## What remains, by class
 
@@ -272,6 +279,13 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
   paths, to a native `_split` step. The chains each overlay's committed C starts are pinned in
   `steps/tables_areas.c` as the Python pins them (it re-reads the decomp's C to check the pins;
   the decomp is not on a player's machine).
+  The per-area scratch trees (`build/<name>/assets/tree/...` of `area03x`, `area13x`, `area15`,
+  `area19x`, `area19s1`) are not written either: the builder writes nothing outside its out
+  dir. Their `_level` and `_sfx` steps are no-op steps, and a native `_split` builds the tree in
+  the **memory folder**: an output path starting `mem:` (`AB_MEM`) is kept in the step's
+  arena (`ab_writev`, `ab_read_out`, `ab_out_exists`, `ab_mem_list`), never on disk;
+  `mem:X` stands for the port's `build/X` where a report names it. `check:levels_split`
+  writes the trees' level and sfx parts out under `checks/` to compare them.
 - **The texture census is embedded.** `tools/texture_census.json` (numbers and capture names:
   each recorded capture's library / resource / face bindings, page keys and texture packet, and
   each output's key digest) is compiled in by `gen_data.py`, as the disc-only Python reads it; the

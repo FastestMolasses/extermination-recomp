@@ -88,6 +88,14 @@ void ab_writev(ab_ctx *c, const char *rel, const ab_view *parts, int nparts);
 int ab_out_exists(ab_ctx *c, const char *rel);
 ab_view ab_read_out(ab_ctx *c, const char *rel);        /* a file an earlier step wrote */
 const char *ab_out_dir(ab_ctx *c);
+/* The memory folder: a path that starts with "mem:" ("mem:area03x/assets/tree/03_1/sub1/scene.txt")
+   names a scratch file kept in the step's arena. ab_write stores it, ab_read_out / ab_out_exists
+   read it, nothing reaches the disk or the --log, and it is gone when the step ends. The builder's
+   scratch trees (the Python's files under the port's build/) live here: "mem:X" stands for build/X. */
+#define AB_MEM "mem:"
+int ab_is_mem(const char *rel);
+/* the memory files whose path starts with prefix, in name order */
+int ab_mem_list(ab_ctx *c, const char *prefix, const char ***names);
 const char *ab_step_name(ab_ctx *c);                    /* the running step's recipe name */
 
 /* ---- hashes (hex, lower case, into out) ------------------------------------------------------- */
