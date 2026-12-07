@@ -176,6 +176,13 @@ int em_memcard_call(uint32_t target, const uint64_t *a, unsigned na, const EmMem
 /* Back to the boot state (no command pending, no port asked, no descriptor
  * open: the host files are closed, the globals as the boot leaves them). */
 void em_memcard_reset(void);
+/* Host quitting (main.c's quit gate, docs/MACOS_APP.md): 1 while the card is
+ * being changed, that is a descriptor is open or a Mkdir / write Open /
+ * Write was issued less than `quiet_ms` ago (a save is several commands
+ * over several frames), so that quitting waits for the save to finish
+ * instead of leaving a partial save; 0 otherwise and after a card fault.
+ * Reads the state only; nothing the game computes depends on it. */
+int em_memcard_changing(unsigned quiet_ms);
 /* The last fault text, or NULL. */
 const char *em_memcard_fault(void);
 

@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""test_macos_app.py - headless checks of build/Extermination.app (make test-app).
+
+Never opens a window and never touches the real ~/Library: every launch runs the
+bundle's executable with HOME set to a scratch folder under build/test_app/, so the
+app's data folder is <scratch>/Library/Application Support/Extermination.
+
+  1. no game data: the app finds itself in a bundle (USER data root), makes the data
+     folder, logs to extermination.log there, says the data is missing and exits 1
+     (a headless run cannot show the setup window);
+  2. the setup without a window (EM_SETUP_DISC) through the stub builder's dry run
+     (EM_ASSETS_STUB_DRY=1: lists the recipe, copies this checkout's existing assets/ as
+     an APFS clone) installs the data and stamps it, and the New Game control test
+     then passes from the data folder in the same launch (30 input ticks, 9.599849);
+  3. a second launch finds the data (no setup) and stops at once (EM_SETUP_SNAPSHOT
+     draws the setup window into a PNG and quits; nothing is shown);
+  4. an outdated stamp and a missing required file are each reported, exit 1.
+Needs the decomp's disc image and pinned ELF (../extermination-decomp); skips 2-4
+without them. About 20 s.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DECOMP = ROOT.parent / 'extermination-decomp'
+ISO = DECOMP / 'Extermination-rebuilt.iso'
+ELF = DECOMP / 'config' / 'SCUS_971.12'
+
+
+def run(exe: Path, home: Path, extra: dict, timeout=120) -> subprocess.CompletedProcess:
+    env = {k: v for k, v in os.environ.items() if not k.startswith('EM_')}
+    env.update(HOME=str(home), EM_HEADLESS='1')
+    env.update(extra)
+    return subprocess.run([str(exe)], cwd='/', env=env, capture_output=True, text=True, timeout=timeout)
+
+
+def check(cond: bool, what: str, detail: str = '') -> None:
+    print(f"{'PASS' if cond else 'FAIL'} {what}")
+    if not cond:
+        if detail:
+            print(detail[-3000:])
+        sys.exit(1)
+
+
+def remove_scratch(path: Path) -> None:
+    path = path.resolve()
+    if path.is_absolute() and (ROOT / 'build' / 'test_app') in path.parents:
+        shutil.rmtree(path)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--app', type=Path, default=ROOT / 'build' / 'Extermination.app')
+    ap.add_argument('--keep', action='store_true', help='keep the scratch home')
+    a = ap.parse_args()
+    exe = a.app.resolve() / 'Contents' / 'MacOS' / 'Extermination'
+    check(exe.is_file(), f'{exe} exists')
+    scratch = ROOT / 'build' / 'test_app' / time.strftime('%Y%m%d-%H%M%S')
+    home = scratch / 'home'
+    home.mkdir(parents=True)
+    data = home / 'Library' / 'Application Support' / 'Extermination'
+    log = data / 'extermination.log'
+
+    r = run(exe, home, {})
+    text = log.read_text(errors='replace') if log.is_file() else ''
+    check(r.returncode == 1 and data.is_dir(), '1. no data: exit 1, data folder made in Application Support',
+          r.stdout + r.stderr)
+    check('No game data has been made yet' in text and str(data) in text,
+          '1. the log in the data folder says the data is missing', text + r.stderr)
+
+    if not (ISO.is_file() and ELF.is_file()):
+        print('SKIP 2-4: no disc image / pinned ELF in ../extermination-decomp')
+        return 0
+
+    r = run(exe, home, {'EM_SETUP_DISC': str(ISO), 'EM_DISC_ELF': str(ELF), 'EM_ASSETS_STUB_DRY': '1',
+                        'EM_ASSETS_STUB_CHECKOUT': str(ROOT), 'EM_STARTUP_TEST': 'newgame-control'}, timeout=300)
+    text = log.read_text(errors='replace')
+    stamp = data / 'assets' / '.em_assets_stamp'
+    check(r.returncode == 0 and 'setup: done' in text and stamp.is_file(),
+          '2. headless setup (stub dry run) installed and stamped the data', text[-3000:] + r.stderr)
+    check('newgame control test: PASS' in text and 'displacement=9.599849' in text,
+          '2. New Game control test from the data folder', text[-3000:])
+    check(not (data / 'assets.building').exists() and not (data / 'assets.old').exists(),
+          '2. no staging folders left')
+
+    png = scratch / 'setup.png'
+    r = run(exe, home, {'EM_SETUP_SNAPSHOT': str(png)})
+    text = log.read_text(errors='replace')
+    check(r.returncode == 0 and png.is_file() and 'No game data' not in text and 'setup: disc' not in text,
+          '3. second launch: data found, no setup (window drawn offscreen only)', text + r.stderr)
+
+    first = stamp.read_text()
+    stamp.write_text(first.replace('format ', 'format 9', 1))
+    r = run(exe, home, {})
+    text = log.read_text(errors='replace')
+    check(r.returncode == 1 and 'another version of this app' in text, '4. outdated stamp reported', text)
+    stamp.write_text(first)
+
+    req = [l.strip() for l in (ROOT / 'tools' / 'asset_required.txt').read_text().splitlines()
+           if l.startswith('assets/')]
+    victim = data / req[0]
+    if victim.is_symlink() or victim.is_file():
+        victim.unlink()          # a clone (or a link) in the scratch copy only
+    r = run(exe, home, {})
+    text = log.read_text(errors='replace')
+    check(r.returncode == 1 and 'incomplete' in text and req[0] in text, '4. missing required file reported', text)
+
+    if not a.keep:
+        remove_scratch(scratch)
+    print('PASS test-app')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1693,3 +1693,43 @@ still required on main" list is the rest of the work.
 
 **Done when** the Original profile's output goes through the core stage, the comparison with the
 original's SPU2 output is recorded with its residual, and the three fidelity entries are updated.
+
+## 34. macOS completion (lane macos-complete, 2026-12-07)
+
+The user's release shape: players download `Extermination.app` from a GitHub release (no game
+data in it), give their own disc image on first launch, and play; performance work comes after.
+`MACOS_APP.md` has the design, the build and the tests. This section is the list of what the
+macOS version needs to be called complete, done and left. Out of scope here: performance, the
+launcher (option UI), other platforms, the game rows of sections 3 to 5 (their own lanes).
+
+**Done (with the evidence).**
+
+| ID | What | Evidence |
+|---|---|---|
+| M01 | Per-user data folder `~/Library/Application Support/Extermination` (assets, `data/memcard`, the log) for the app; `EM_DATA_DIR` for any folder; a checkout unchanged (`src/em_data_root.c`) | `make test-app` 1-2 (the bundle finds itself, makes the folder, logs there); `make test-newgame-control` in the checkout unchanged (9.599849, locked_ticks 1301) |
+| M02 | "Game data missing / incomplete / out of date" check at launch: the 413 files of `tools/asset_required.txt` compiled in, the install stamp's format (`EM_ASSETS_FORMAT`) | `make test-app` 1 and 4 (missing, outdated stamp, a missing file) |
+| M03 | First-launch setup window: what the app needs and why, choose the disc image, clear errors (not a disc image, raw .bin, not a PS2 disc, another game with its product code and region, a modified image), progress with the step, failure with the log and Try Again, then the game starts | `make test-disc-check` (every error class on synthetic images, SHA-1 vectors, the local image); layout checked offscreen (`EM_SETUP_SNAPSHOT`); not yet clicked through by hand (M-left 3) |
+| M04 | The install: disc check, free space, `em_assets_build` into a staging folder, required-file check, stamp, swap by renames (an old install stays usable until the new one is complete) (`src/em_data_install.c`) | `make test-app` 2: installs through the stub's dry run and passes the New Game control test from the data folder |
+| M05 | `em_assets_build` stub (`src/assetbuild/em_assets_stub.c`, runs `tools/setup_assets.py`) so the flow works before the native builder; `make app-zip` refuses to package it | `make test-app`; `make app-zip` without `APP_ALLOW_STUB=1` stops |
+| M06 | `Extermination.app` target: Info.plist (bundle id, version, build, commit, macOS 11+, high resolution, graphics switching), ad-hoc signature, universal option, zip | `make app` (`plutil -lint`, `codesign --verify --strict`); `make app APP_ARCHS="arm64 x86_64"`: zero warnings; the x86_64 slice under Rosetta passes the New Game control test equal to arm64 (9.599849, the same position) |
+| M07 | CI draft `.github/workflows/macos-app.yml` (macOS runner, never a disc): zero-warning build, data-free tests, universal app, test zip artifact; tagged draft release refused while the stub is linked; signing / notarization hook `tools/macos/sign_and_notarize.sh` | not run (needs pushing; the orchestrator pushes) |
+| M08 | Menu bar (About, Hide, Quit Cmd-Q; Window: Minimize, Zoom, Enter Full Screen Ctrl-Cmd-F); no Command shortcut on Hide / Minimize because Command is a game key | by construction; `make test-mac-platform` (the shell's quit request) |
+| M09 | Quitting: in the app Cmd-Q, the close button and Escape ask first (Escape in full screen leaves full screen); every quit, the Dock's and logout's included, waits for a memory-card save in progress (`em_frame_set_quit_gate`, `em_memcard_changing`) | `make test-mac-platform`; the gate is host-only (newgame-control unchanged); not exercised by a save-time quit yet (M-left 3) |
+| M10 | Held keys released when the window loses focus; a controller reads neutral while another app is in front | `make test-input` (focus-lost case) |
+| M11 | Keyboard letters and digits by physical position (AZERTY / QWERTZ / Dvorak play the same keys as US) | `make test-mac-platform` (AZERTY events) |
+| M12 | No display sleep while the game is in front (controller play) | by construction (`NSProcessInfo` activity) |
+| M13 | Full screen remembered with the window's size and place; pointer hidden while playing | by construction; by hand (M-left 3) |
+| M14 | A fail-stop or an unreadable file in the app ends the run with an alert (what happened, the log's last lines, Show Log) instead of a stopped picture; the log is `extermination.log` in the data folder | by construction; a checkout keeps the stopped task |
+
+**Left.**
+
+| ID | What | Who / needs |
+|---|---|---|
+| M-left 1 | The native asset builder: link it (`ASSETBUILD_SRC`), then a setup from a real unmodified disc image on a clean account, end to end | the native-asset lane; then this lane's check |
+| M-left 2 | Developer ID signing and notarization (without it Gatekeeper blocks the downloaded app; right-click > Open works around it) | **user**: Apple Developer account and the six secrets (`MACOS_APP.md` "Signing") |
+| M-left 3 | By-hand pass on a real screen: the setup window clicked through, Cmd-Q / Escape / close confirmations, a quit on the save screen, full screen on and off (and remembered), Cmd-Tab with a key held, a controller connected mid-game and with another app in front, an audio output switch (AirPods / USB) during play (the default output unit follows the system's default device by design), a second display | user or a later lane with a visible session (tests here are headless only) |
+| M-left 4 | App icon | **user**: only our own art may be used (no game-derived art without approval) |
+| M-left 5 | Older macOS: built for 11.0+, run only on this Mac's macOS; Intel Macs: the universal build compiles and its x86_64 slice passes newgame-control under Rosetta, never run on Intel hardware or through the level smoke | a test machine or VM |
+| M-left 6 | Rumble on a real controller (R09): the game side is proven, `em_gamepad_rumble` records the request but drives no motor (CoreHaptics mapping wants a pad in hand) | a lane with a pad |
+| M-left 7 | Release versioning (`APP_VERSION`, 0.1.0 now), the GitHub release text, and the README's player instructions (README.md is the user's file) | **user** |
+| M-left 8 | Nice to have: drop an .iso on the setup window or the app icon; a "Rebuild Game Data" menu item; key rebinding (a launcher option candidate, `LAUNCHER_OPTIONS.md`) | later |

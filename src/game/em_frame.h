@@ -63,6 +63,12 @@ int em_frame_step(void);
 
 /* Ask the loop to stop after the current frame completes. */
 void em_frame_request_quit(void);
+/* A quit the host asked for (the window's close, the app's Quit, Escape in
+ * a checkout) takes effect at the next step unless `gate` answers nonzero
+ * ("not now": main.c's memory card check, so that a save in progress
+ * finishes first); a gate that keeps answering nonzero is overruled after
+ * about 10 s. Faults quit at once regardless. NULL: no gate (the default). */
+void em_frame_set_quit_gate(int (*gate)(void *context), void *context);
 
 /* Host pacing only: 1 runs the frames without the NTSC wait (as
  * EM_UNCAPPED=1 does), 0 paces them again from now. EM_START_AT's boot

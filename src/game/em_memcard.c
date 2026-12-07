@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #define FDS 3                   /* the card server's handle table: descriptors 0..2 */
@@ -102,6 +103,24 @@ static void ensure(void)
 }
 
 const char *em_memcard_fault(void) { return M.fault; }
+
+/* The host clock of the last card change (em_memcard_changing); host only. */
+static struct timespec last_change;
+
+static void mark_change(void) { clock_gettime(CLOCK_MONOTONIC, &last_change); }
+
+int em_memcard_changing(unsigned quiet_ms)
+{
+    if (!M.initialised || M.fault) return 0;
+    for (unsigned i = 0; i < FDS; ++i)
+        if (M.fd[i].open) return 1;
+    if (!last_change.tv_sec && !last_change.tv_nsec) return 0;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    const long long ms = (long long)(now.tv_sec - last_change.tv_sec) * 1000 +
+                         (now.tv_nsec - last_change.tv_nsec) / 1000000;
+    return ms < (long long)quiet_ms;
+}
 
 static int slot_dir(int port, char *path, size_t size)
 {
@@ -337,6 +356,7 @@ static int open_file(int32_t port, const char *name, int32_t mode)
         return fail(errno == ENOENT ? "an Open in a missing card directory (no recording)"
                                     : "a host card file could not be opened");
     M.fd[slot] = (Fd){1, host, mode, 0};
+    if (access != 1) mark_change();
     return slot;
 }
 
@@ -360,6 +380,7 @@ int em_memcard_00114360(const EmMemcardMemory *m, int32_t port, int32_t slot, ui
         if (mkdir(path, 0700) != 0)
             return fail(errno == ENOENT ? "a Mkdir in a missing card directory (no recording)"
                                         : "a host card directory could not be made");
+        mark_change();
         issue(2, 0, v0);
         return 0;
     }
@@ -428,6 +449,7 @@ int em_memcard_00114708(const EmMemcardMemory *m, int32_t fd, uint32_t buf, int3
     const ssize_t n = size ? pwrite(f->host, data, (size_t)size, (off_t)f->offset) : 0;
     free(data);
     if (n != size) return fail("a host card file could not be written");
+    mark_change();
     f->offset += size;
     issue(6, size, v0);
     return 0;

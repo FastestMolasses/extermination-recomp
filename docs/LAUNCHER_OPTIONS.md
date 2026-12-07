@@ -87,6 +87,8 @@ file; read, never edit):
 | Move while aiming | Not possible (original) | Allowed | CANDIDATE |
 | Door transitions | Full black fade in/out on some doors (original) | No full black fade | CANDIDATE |
 | Window follows the OS theme | Fixed | macOS window updates on dark/light theme changes | CANDIDATE |
+| Keyboard key bindings (lane macos-complete, 2026-12-07) | The port's fixed map (WASD left stick, TFGH right stick, IJKL face buttons, Q / E L1 / R1, 1-4 L2 / L3 / R2 / R3, Return START, Delete SELECT; by key position since 2026-12-07) | Rebindable | CANDIDATE (the keyboard map is the port's host mapping, not the game's: the game's own button config is an original option) |
+| Pause while the app is in the background (lane macos-complete, 2026-12-07) | Keeps running (the PS2 has no focus; held keys are released and a controller reads neutral) | Pauses | CANDIDATE |
 | Subtitle fixes | Original subtitles | Corrected subtitles | CANDIDATE |
 
 ---
@@ -336,8 +338,9 @@ its statuses are the ones that count.
   OPTIONS (00200A40, bound 2026-11-18) writes the same storage, so the
   title's and the in-game screen always agree; the screen position's
   presentation is the decided (a) above for both. No conflict found. The memory cards
-  are host folders (`data/memcard/slot1`, `slot2` beside the macOS app,
-  in the iOS app's Documents) holding the card's files in the original's
+  are host folders (`data/memcard/slot1`, `slot2` in the data folder: a
+  checkout's working directory, the macOS app's `~/Library/Application
+  Support/Extermination` (`MACOS_APP.md`), the iOS app's Documents) holding the card's files in the original's
   layout: a platform mapping, not an option.
 - **The emulator's movie timing** (2026-10-16, GS_EXACT.md 10.4 "The field
   clock"): in the fork's recordings a movie's teardown RPC (00113F68) can
@@ -354,8 +357,21 @@ its statuses are the ones that count.
   code for the PS2 and put it in the ELF to test it in the emulator. That is a
   build target, not a player option.
 - **Windows and Linux support:** platform backends, not options.
+- **The macOS app's shell** (lane macos-complete, 2026-12-07; `MACOS_APP.md`):
+  the data folder, the first-launch setup, the quit confirmations (Cmd-Q,
+  the close button, Escape), a quit waiting for a memory-card save in
+  progress, full screen and the remembered window, held keys released when
+  the window loses focus, the keyboard map by key position, no display sleep
+  while in front, the alert when the game stops on a fail-stop. Host
+  presentation and input handling: nothing the game computes changes, so
+  they are not options. Their developer switches: `EM_DATA_DIR=<dir>` (the
+  data folder), `EM_SETUP_DISC=<image>` (the setup without a window),
+  `EM_SETUP_SNAPSHOT=<png>` (+ `_DISC`, `_DARK`: the setup window drawn
+  offscreen), `EM_DISC_ELF=<file>` (a rebuilt image's boot ELF), and the stub
+  builder's `EM_ASSETS_STUB_CHECKOUT`, `EM_ASSETS_STUB_PYTHON`,
+  `EM_ASSETS_STUB_DRY=1`.
 
-Last updated: 2026-12-05 (editorial: the drive-timing notes moved out of their table cell and this line made a date; no option found or decided). The last change to an option's record was 2026-11-20; earlier entries are in "Change history" below.
+Last updated: 2026-12-07 (lane macos-complete: two Controls candidates (keyboard key bindings, pause in the background); the macOS app's shell and its developer switches recorded under "Not launcher options"; the memory-card folders' place in the app). Before, 2026-12-05 (editorial: the drive-timing notes moved out of their table cell and this line made a date; no option found or decided). The last change to an option's record was 2026-11-20; earlier entries are in "Change history" below.
 
 ## Change history
 
