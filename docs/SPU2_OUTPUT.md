@@ -276,6 +276,43 @@ EVOL 0x5998 the model's return through the chain is the tap's (-2, -1) / (-1, -2
 Not proven: saturation inside the effect (never reached), modes other than 4, core 1's effect
 (its area stays zero in every capture so far), EVOL changes at their sample boundary.
 
+**Step 4: the core stage (lane SOUND-3, 2026-12-07; comparison-only, not in the Original output).**
+`src/game/em_spu2_core.{c,h}` is the two-core stage the live output will run, composed only of
+proven parts: per core, MMIX selects the voices' dry and wet sums (MSND / MSNDE) and, on core 1,
+the external input (SIN / SINE, core 0's output through AVOL); the output is the master volume of
+clamp(dry + the effect return of the previous sample), and the effect (the reverb with EVOL
+inside) takes clamp(wet). `make test-spu2-effect-output` runs this module itself (not a hand-made
+chain), configured as the original's initialization leaves the hardware (MMIX 0x0FF0 / 0x0FFC,
+ATTR bit 7 on both cores, both effects in mode 4, AVOL 0x7FFF, the masters restored to 0x3FFF,
+EVOL 0x5998), and it equals the tap on every sample; the return mixed with its own sample
+(`EM_SPU2_MUTATE_SAME_SAMPLE`) gives 32,113 differences. Not built into the executable yet (the
+Makefile's source list omits it until it is wired).
+
+What wiring it into the live output needs, item by item (each is evidence, not code):
+1. **Producers in buses.** The live producers each add a float mix (`em_bgm.c`: SFX ring, startup
+   sounds, stream voices, movie sound). The stage needs each producer's voices as four integer
+   sums: core 0 / core 1, dry / wet. Known: voices 0..23 are core 0, 24..47 core 1 (1.1.1); the
+   SFX driver's EON mask is its command 0xC (`em_sfx_bank.c` `driver->effect`; the title capture's
+   exchanges send 0x7F0 then 0xFF0: voices 4..10 / 4..11 send, the stream voices 0..3 do not). Not
+   known: the VMIX dry / wet words for every voice (the initialization probe writes them,
+   `tools/spu2_stage_state.py` decodes them; not exported to assets yet), how the startup sounds
+   and the movie's sound reach the SPU2 (voices or the sound data input, BVOL 0).
+2. **Register timing.** EVOL: every 0x16 the game sends (`func_001AC480` 0x5998 at the title
+   menu, 0x3FFF in `anim_frame_top_b`, 0 / table values in `func_001B82D0`, `func_001B6AE0`,
+   `func_00118828`), applied at the driver wake that runs it (`em_iop_stream` keeps the words).
+   MVOL: zero after the initialization; the movie wrapper mutes and restores it
+   (`probe_spu2_master_restore.py`); the sample at which each write lands needs the fork's
+   register-access sample times (lane FORK-SPU2).
+3. **Effect memory at start.** The original's effect areas hold whatever ran before (the boot's
+   tail); the port starts them at zero. Inaudible after the first few seconds of decay, but a
+   first-seconds comparison must start from a read of the area.
+4. **Envelope, loops, pitches.** The live voices' envelopes and loops are not proven against an
+   isolated original voice (the measured voice's attack is inside its silent first block; the
+   rate-0x7F sustain steps -5 about every 32,768 samples, from ENVX snapshots only).
+5. **Comparison.** The stage against the fork's tap over isolated sounds, then real gameplay
+   windows (the per-core stage taps of lane FORK-SPU2 separate core 0 from core 1); only then
+   the Original default.
+
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the
 wake ~32,989 output samples after its key-on and off at the next (~33,184). AREA18's 0x7E6

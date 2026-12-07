@@ -1928,6 +1928,11 @@ still required on main" list is the rest of the work.
 4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where
    the tap allows, whole mix otherwise), then wire the core stage into the Original output and
    drop the dry mix. Re-measure the two result rows that were withdrawn with the code.
+   **Begun (lane SOUND-3, 2026-12-07):** the stage itself exists and is proven on the isolated
+   title voice (`src/game/em_spu2_core.*`, run by `make test-spu2-effect-output`; not wired).
+   What wiring needs (producers as per-core dry / wet sums, VMIX words, EVOL / MVOL write
+   timing, the startup and movie sound's routing, envelope / loop proofs) is listed in
+   `SPU2_OUTPUT.md` "Step 4: the core stage".
 5. Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
    Original output") and `LAUNCHER_OPTIONS.md` with the evidence.
 
@@ -2162,3 +2167,16 @@ is corrected (and the native builder's embedded copy, `src/assetbuild/ab_data.c`
 native = Python re-proven for sfx_registry and sfx_registry_final (`compare_native.py --python`,
 4 of 4 files identical); main's installed report already carries the corrected wording (it was
 made by a capture-mode run), so no sound changes.
+
+**The core stage module (S01 step 4, begun; not in the Original output).** `src/game/
+em_spu2_core.{c,h}`: the two cores with MMIX routing, core 0 into core 1 through AVOL, each
+core's effect with its one-sample return latency, the masters. The reference test above runs this
+module, configured as the original's initialization leaves the hardware, and it equals the tap on
+every sample (the return without its latency: 32,113 differences). Wiring it into `em_bgm.c` needs
+the producers split into per-core dry / wet sums and evidence this lane could not get without the
+fork (`SPU2_OUTPUT.md` "Step 4: the core stage" lists it); the Original default is unchanged.
+
+**What this lane needs from the fork (lane FORK-SPU2):** register-access sample times (MVOL /
+EVOL writes against the tap), per-core stage taps over gameplay (core 0 apart from core 1),
+per-voice end events (L09 item 8) and a working `spu2_regs` (the VMIX words live, not from the
+initialization oracle).

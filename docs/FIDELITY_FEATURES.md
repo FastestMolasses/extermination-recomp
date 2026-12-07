@@ -1745,8 +1745,10 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   the model equals the original's effect memory at 23 later reads and the
   fork's mixed output (dry voices plus the return through the core chain) on
   all 36,760 samples of 18,420 frames (`make test-spu2-effect-output`,
-  `SPU2_OUTPUT.md` "Step 3: the output path"). Comparison-only: still not in
-  the Original output (FINISH_LINE.md section 33 step 4).
+  `SPU2_OUTPUT.md` "Step 3: the output path"). The two-core stage that will
+  carry it (`em_spu2_core`: MMIX routing, core 0 into core 1 through AVOL,
+  the effects, the masters) is the module that test runs. Comparison-only:
+  still not in the Original output (FINISH_LINE.md section 33 step 4).
 
 **The disc drive: host speed by default, the recorded PS2 drive as a switch**
 

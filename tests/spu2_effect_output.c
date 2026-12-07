@@ -20,8 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "game/em_spu2_dsp.h"
-#include "game/em_spu2_effects.h"
+#include "game/em_spu2_core.h"
 
 static void *slurp(const char *path, long *size)
 {
@@ -59,32 +58,38 @@ int main(int argc, char **argv)
     if (area_size != (long)size * 2 || key_on + frames >= tap_frames) return 2;
     static int16_t ram[0x100000];
     memcpy(ram + mode->start, area, (size_t)area_size);
-    EmSpu2Reverb r;
-    if (em_spu2_reverb_init(&r, ram, 0x100000, mode->start, mode->end) ||
-        em_spu2_effects_apply(&effects, 0, effects.initial_mode[0], &r)) return 3;
-    r.cursor = mode->start + cursor;
-    r.channel = 0;
-    r.write_enabled = 1;
-    r.return_volume[0] = r.return_volume[1] = evol;
-    const int16_t master = em_spu2_fixed_volume(0x3FFF), avol = 0x7FFF;
+    /* The stage as the original's initialization configures it (docs/SPU2_OUTPUT.md "Step 2"):
+     * MMIX 0x0FF0 / 0x0FFC, ATTR bit 7 set on both cores, both effects in their initial mode,
+     * AVOL 0x7FFF on core 1, the masters restored to 0x3FFF (probe_spu2_master_restore.py),
+     * EVOL as given on both cores. Core 0's effect resumes at row A's cursor, left channel. */
+    EmSpu2Core core;
+    if (em_spu2_core_init(&core, ram)) return 3;
+    core.mmix[0] = 0x0FF0;
+    core.mmix[1] = 0x0FFC;
+    core.effect_write[0] = core.effect_write[1] = 1;
+    core.avol[0] = core.avol[1] = 0x7FFF;
+    for (unsigned c = 0; c < 2; ++c) {
+        if (em_spu2_core_effect_mode(&core, &effects, c, effects.initial_mode[c])) return 3;
+        em_spu2_core_effect_volume(&core, c, (uint16_t)evol, (uint16_t)evol);
+        for (unsigned side = 0; side < 2; ++side) em_spu2_volume_write(&core.master[c][side], 0x3FFF);
+    }
+    EmSpu2Reverb *r = &core.effect[0];
+    r->cursor = mode->start + cursor;
+    r->channel = 0;
     long compared = 0, differ = 0, first_diff = -1, reads = 0, read_differ = 0;
     int next = 10;
     long best_words = 0;
     for (long f = 0; f < frames; ++f) {
-        const long b = f - offset;
-        int16_t in[2] = {0, 0}, ret[2];
-        if (b >= 0 && b < bus_frames) { in[0] = bus[2 * b]; in[1] = bus[2 * b + 1]; }
-        em_spu2_reverb_process(&r, in, ret);
-        const long d = b + 1;   /* the dry sample this return is mixed with */
-        if (f >= 40 && d >= 0) {
+        /* frame f's effect step takes bus sample f - offset: the stage's sample d = f - offset */
+        const long d = f - offset;
+        int32_t dry[2][2] = {{0, 0}, {0, 0}};
+        if (d >= 0 && d < bus_frames) { dry[0][0] = bus[2 * d]; dry[0][1] = bus[2 * d + 1]; }
+        int16_t out[2];
+        em_spu2_core_step(&core, dry, dry, out);   /* every voice sends to the effect (EON) */
+        if (f >= 41 && d >= 0) {   /* the return mixed here is frame f - 1's */
             for (int side = 0; side < 2; ++side) {
-                const int32_t dry = d < bus_frames ? bus[2 * d + side] : 0;
-                int16_t x = em_spu2_clamp(dry + ret[side]);
-                x = em_spu2_apply_gain(x, master);   /* core 0 master */
-                x = em_spu2_apply_gain(x, avol);     /* core 1 external input */
-                x = em_spu2_apply_gain(x, master);   /* core 1 master */
                 compared++;
-                if (x != tap[2 * (key_on + d) + side]) {
+                if (out[side] != tap[2 * (key_on + d) + side]) {
                     differ++;
                     if (first_diff < 0) first_diff = f;
                 }

@@ -6,8 +6,10 @@ Capture: tools/capture_spu2_voice.py title_cursor (decomp build/fork_refs/spu2_v
 title_cursor): core 0's effect work area at every main-loop top (fx.tbl), the fork's audio tap,
 the cursor sound (two voices, effect send on) alone on the title.
 
-tests/spu2_effect_output.c runs em_spu2_reverb_process (the original's mode-4 settings,
-assets/spu2/effects.emrv) from fx row 192's memory (cursor 468, found by the zero-input search
+tests/spu2_effect_output.c runs the core stage em_spu2_core (configured as the original's
+initialization leaves it: MMIX 0x0FF0 / 0x0FFC, ATTR bit 7, AVOL 0x7FFF, masters 0x3FFF; both
+effects in mode 4 from assets/spu2/effects.emrv) with core 0's effect resumed from fx row 192's
+memory (cursor 468, found by the zero-input search
 of tools/spu2_effect_input.py) with the voices' wet bus as test_spu2_voice_reference.py proves
 it, for 18,420 frames (fx rows 192..215, 0.38 s, the sound's loud part and its early decay):
   - the effect memory must equal the original's at each of the 23 later rows word for word,
@@ -22,8 +24,9 @@ The return volume is EVOL 0x5998 on both sides: the title menu's initialization 
 fitted alone against the tap it is the only value that fits.
 
 Mutations that must fail: the upsampler flooring its summed products (the model before;
-EM_SPU2_MUTATE_UPSAMPLE) on the tap, and the downsampler flooring its summed products
-(EM_SPU2_MUTATE_DOWNSAMPLE) on the memory.
+EM_SPU2_MUTATE_UPSAMPLE) and the return mixed with its own sample (EM_SPU2_MUTATE_SAME_SAMPLE)
+on the tap, and the downsampler flooring its summed products (EM_SPU2_MUTATE_DOWNSAMPLE) on the
+memory.
 
 What it proves (the fork is the emulator, not the console): the reverb's input downsampler,
 both reflections, the combs, both all-pass stages, the output upsampler, EVOL and the return's
@@ -55,7 +58,7 @@ def build(name, flags=()):
     out = ref.BIN / name
     ref.BIN.mkdir(parents=True, exist_ok=True)
     subprocess.run(['cc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-ffp-contract=off', *flags,
-                    '-Isrc', 'tests/spu2_effect_output.c', 'src/game/em_spu2_effects.c',
+                    '-Isrc', 'tests/spu2_effect_output.c', 'src/game/em_spu2_core.c', 'src/game/em_spu2_effects.c',
                     'src/game/em_spu2_reverb.c', 'src/game/em_spu2_dsp.c', '-o', str(out)], cwd=ROOT, check=True)
     return out
 
@@ -92,7 +95,8 @@ def main():
               str(key_on), str(E.CURSOR), str(E.OFFSET), hex(EVOL), str(frames), *args]
     failures = []
     for name, flags in (('model', []), ('upsample', ['-DEM_SPU2_MUTATE_UPSAMPLE']),
-                        ('downsample', ['-DEM_SPU2_MUTATE_DOWNSAMPLE'])):
+                        ('downsample', ['-DEM_SPU2_MUTATE_DOWNSAMPLE']),
+                        ('same-sample', ['-DEM_SPU2_MUTATE_SAME_SAMPLE'])):
         res = subprocess.run([str(build(f'spu2_effect_output_{name}', flags)), *common], cwd=ROOT,
                              capture_output=True, text=True)
         m = LINE.search(res.stdout)
@@ -107,6 +111,8 @@ def main():
             failures.append('the floored upsampler was not caught')
         if name == 'downsample' and not mem:
             failures.append('the floored downsampler was not caught')
+        if name == 'same-sample' and not taps:
+            failures.append('the return without its one-sample latency was not caught')
     if failures:
         print('FAIL: ' + '; '.join(failures))
         return 1
