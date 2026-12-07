@@ -6,8 +6,6 @@ mixed sound windows. The observer-to-WAV gap must be verified independently by
 the clock-origin receipt. Baseline reconstruction is checked against the actual
 native WAV before interpreting the stage differences. Errors are diagnostics;
 alignment uncertainty and missing original per-voice isolation prohibit PASS.
-Voice stages only: there is no core routing, master or core effect stage
-(docs/SPU2_OUTPUT.md "Sources and clean-room boundary": removed 2026-10-21, to be restored, FINISH_LINE.md section 33).
 """
 from __future__ import annotations
 
@@ -19,7 +17,7 @@ from spu2_stage_compare import digest, integer, private_destination
 from test_spu2_output_compare import compare_spans, evidence, wav_info
 
 
-def measure(stages_path, alignment_path, clock_path):
+def measure(stages_path, core_path, alignment_path, clock_path):
     stages = json.loads(stages_path.read_text())
     alignment = json.loads(alignment_path.read_text())
     clock = json.loads(clock_path.read_text())
@@ -43,8 +41,16 @@ def measure(stages_path, alignment_path, clock_path):
     if baseline_info["frames"] != clock["native_wav_frames"]:
         raise ValueError("baseline clock length disagrees")
     paths = {name: Path(meta["path"]) for name, meta in stages["mixed_outputs"].items()}
+    core = None
+    if core_path:
+        core = json.loads(core_path.read_text())
+        if core["provenance"]["voice_report"] != digest(stages_path):
+            raise ValueError("core stages did not use these voice stages")
+        paths.update({name: Path(meta["path"]) for name, meta in core["outputs"].items()})
     infos = {name: wav_info(path) for name, path in paths.items()}
     expected_outputs = dict(stages["mixed_outputs"])
+    if core is not None:
+        expected_outputs.update(core["outputs"])
     if any(meta["sha256"] != expected_outputs[name]["sha256"] for name, meta in infos.items()):
         raise ValueError("stage WAV differs from its generating report")
     frames = stages["mix_mapping"]["frames"]
@@ -108,9 +114,12 @@ def measure(stages_path, alignment_path, clock_path):
             "shifted_drain_spans": shifted,
             "whole_paired_mix": stats, "baseline_reconstruction": reconstruction,
             "windows": windows, "outputs": infos,
+            "reverb_increment": None if core is None else core["reverb_increment"],
             "provenance": {"voice_report": digest(stages_path),
+                           "core_report": None if core_path is None else digest(core_path),
                            "alignment": digest(alignment_path), "clock": digest(clock_path)},
-            "limits": alignment["limits"] + stages["limitations"] + [
+            "limits": alignment["limits"] + stages["limitations"] +
+                      ([] if core is None else core["limits"]) + [
                 "Only the supplied corresponding spans are compared; title/load tails are excluded.",
                 "All original comparison samples are mixed; no isolated original voice is available.",
                 "The 800-frame-style origin correction is recorded-clock evidence, never an acoustic fit.",
@@ -121,6 +130,7 @@ def measure(stages_path, alignment_path, clock_path):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--stages", type=Path, required=True)
+    p.add_argument("--cores", type=Path)
     p.add_argument("--alignment", type=Path, required=True)
     p.add_argument("--clock", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -128,7 +138,7 @@ def main():
     try:
         out = private_destination(args.out)
         out.mkdir(parents=True, exist_ok=False)
-        report = measure(args.stages, args.alignment, args.clock)
+        report = measure(args.stages, args.cores, args.alignment, args.clock)
         (out / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         for name, stats in report["whole_paired_mix"].items():
             print(f"{name}: max={stats['max_abs']} RMS={stats['rms']:.9f}")

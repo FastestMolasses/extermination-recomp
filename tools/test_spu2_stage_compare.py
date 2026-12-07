@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import ctypes as C
 import json
+import os
 from pathlib import Path
 import struct
 import time
 import unittest
 import wave
+import zlib
 
 from spu2_stage_compare import (ROOT, ROW, Event, applied_events, compile_bridge,
                                 mix_domains, observer_manifest, private_destination, run_manifest)
@@ -19,7 +21,8 @@ class StageTest(unittest.TestCase):
     def setUpClass(cls):
         cls.out = ROOT / "build/spu2-a2/offline" / f"synthetic-{time.time_ns()}"
         cls.out.mkdir(parents=True)
-        cls.lib, _ = compile_bridge(cls.out)
+        cls.lib, _ = compile_bridge(cls.out, mutation=
+            "external-gain" if os.environ.get("EM_SPU2_STAGE_TEST_MUTANT") == "1" else None)
 
     def fixture(self, name):
         base = self.out / name
@@ -61,9 +64,6 @@ class StageTest(unittest.TestCase):
         self.assertEqual(values["adsr"][:2], (0, 0))
         self.assertEqual(values["voice_volume"][:2], (0, 0))
         self.assertEqual(report["unavailable_stages"], ["core master/MMIX", "game reverb"])
-        # No core stage exists: a manifest asking for one is rejected.
-        with self.assertRaisesRegex(ValueError, "not modelled"):
-            run_manifest({**manifest, "cores": [{"core": 0}]}, base, output)
 
     def test_applied_events_preserve_order_and_effective_key_mask(self):
         base, _, events, _ = self.fixture("events")
@@ -184,6 +184,50 @@ class StageTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlapping"):
             mix_domains(self.lib, base, {0: 4, 1: 4}, spec)
 
+    def test_public_vmix_switches_and_core_chain(self):
+        from spu2_stage_route import Change, MixState, configure
+        configure(self.lib)
+        state = MixState()
+        state.dry[0][0] = 1
+        state.dry[0][1] = 1
+        changes = (Change * 2)(Change(1, 0, 0, 1, 0), Change(2, 0, 0, 0, 0))
+        voice = (C.c_int16 * 6)(4096, -4096, 4096, -4096, 4096, -4096)
+        buses = (C.c_int32 * 24)()
+        self.assertEqual(self.lib.spu2_stage_route_voice(
+            buses, voice, 3, 0, 0, C.byref(state), changes, 2), 0)
+        self.assertEqual(tuple(buses[0:4]), (4096, -4096, 0, 0))
+        self.assertEqual(tuple(buses[8:12]), (4096, -4096, 4096, 0))
+        self.assertEqual(tuple(buses[16:20]), (4096, -4096, 0, 0))
+        # Synthetic effect file: zero taps/coefficients, disjoint areas.
+        data = bytearray(2576)
+        struct.pack_into("<4s7I", data, 0, b"EMRV", 1, 96, 124, 20, 4, 4, 0)
+        data[32:64] = bytes.fromhex(  # Pinned driver SHA-256 identity, not payload.
+            "1d48142e26e5790f4830e2f5e4e56208bc3dafb8e8df4a5bdac743e04606b8b0")
+        data[64:96] = bytes([0xa5] * 32)
+        for row in range(20):
+            core = row // 10
+            struct.pack_into("<4I", data, 96 + 124 * row,
+                             core, row % 10, core * 128, core * 128 + 127)
+        struct.pack_into("<I", data, 28, zlib.crc32(data[96:]))
+        effects = self.out / "synthetic-effects.emrv"
+        effects.write_bytes(data)
+        for c in range(2):
+            state.mode[c], state.start[c], state.end[c] = 4, c * 128, c * 128 + 127
+            state.master[c][0] = state.master[c][1] = 0x2000  # exact half
+        state.mmix[0] = 0xc00  # voice dry L/R
+        state.mmix[1] = 0xc    # core0 external dry L/R
+        state.avol[1][0] = state.avol[1][1] = 0x4000  # exact half
+        master, effect = (C.c_int16 * 6)(), (C.c_int16 * 6)()
+        self.assertEqual(self.lib.spu2_stage_mix(
+            buses, 3, C.byref(state), changes, 2, str(effects).encode(), master, effect), 0)
+        # 4096 * core0(1/2) * AVOL(1/2) * core1(1/2) = 512.
+        self.assertEqual(tuple(master), (512, -512) * 3)
+        self.assertEqual(tuple(effect), tuple(master))
+        state.mmix[1] = 0
+        self.assertEqual(self.lib.spu2_stage_mix(
+            buses, 3, C.byref(state), changes, 2, str(effects).encode(), master, effect), 0)
+        self.assertEqual(tuple(master), (0,) * 6)
+
     def test_clock_origin_and_fixed_baseline_lag_are_reused(self):
         from spu2_stage_measure import measure
         from spu2_stage_compare import digest
@@ -223,7 +267,7 @@ class StageTest(unittest.TestCase):
             "reference": {"path": str(reference), "sha256": digest(reference)},
             "native": {"path": str(baseline), "sha256": digest(baseline)},
             "segments": spans, "sound_windows": [window], "limits": []}))
-        result = measure(stage_report, alignment_path, clock_path)
+        result = measure(stage_report, None, alignment_path, clock_path)
         self.assertEqual(result["baseline_reconstruction"]["max_abs"], 0)
         self.assertEqual(result["whole_paired_mix"]["native_voice_sum"]["max_abs"], 0)
         self.assertEqual(result["windows"][0]["baseline_fixed_lag_stages"]["native_voice_sum"]["max_abs"], 0)
@@ -231,14 +275,14 @@ class StageTest(unittest.TestCase):
         clock["waveform_validation"]["used_to_estimate_offset"] = True
         clock_path.write_text(json.dumps(clock))
         with self.assertRaisesRegex(ValueError, "without waveform"):
-            measure(stage_report, alignment_path, clock_path)
+            measure(stage_report, None, alignment_path, clock_path)
         clock["waveform_validation"]["used_to_estimate_offset"] = False
         clock_path.write_text(json.dumps(clock))
         with stage.open("r+b") as stream:
             stream.seek(44)
             stream.write(struct.pack("<h", 1))
         with self.assertRaisesRegex(ValueError, "generating report"):
-            measure(stage_report, alignment_path, clock_path)
+            measure(stage_report, None, alignment_path, clock_path)
 
 
 if __name__ == "__main__":

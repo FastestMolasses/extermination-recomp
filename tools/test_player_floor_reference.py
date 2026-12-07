@@ -34,6 +34,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 from player_callback_oracle import PlayerCallbackOracle, ELF_SHA256  # noqa: E402
 import reference_mode  # noqa: E402
 from test_point_light_reference import bits, number, signed, fp  # noqa: E402
+from test_player_slide_reference import SdkMath, SDK_ADAPTERS, load_sdk_tables, read_elf  # noqa: E402
 
 DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
@@ -144,10 +145,14 @@ class Floor(PlayerCallbackOracle):
             LINK_TEST: Floor.link_test,
             SURFACE39[0]: lambda o: o.record_call('surface39', 0),
             SURFACE39[1]: lambda o: o.record_call('surface39', 1),
-            ATAN2: lambda o: o.ret_float(LIBC.atan2f(number(o.f[12]), number(o.f[13]))),
-            TANGENT: lambda o: o.ret_float(LIBC.tanf(number(o.f[12]))),
-            ATAN: lambda o: o.ret_float(LIBC.atanf(number(o.f[12]))),
-            SQRT: lambda o: o.ret_float(LIBC.sqrtf(number(o.f[12]))),
+            # The SDK math: this bounded oracle cannot run the SDK's own
+            # instructions (64-bit stores in the wrappers), so it answers with
+            # em_sdk_math_original, which test_sdk_math_original_reference
+            # proves against them; never host libm (FINISH_LINE section 32).
+            ATAN2: lambda o: o.ret_float(sdk_value('atan2', number(o.f[12]), number(o.f[13]))),
+            TANGENT: lambda o: o.ret_float(sdk_value('tan', number(o.f[12]))),
+            ATAN: lambda o: o.ret_float(sdk_value('atan', number(o.f[12]))),
+            SQRT: lambda o: o.ret_float(sdk_value('sqrt', number(o.f[12]))),
         }
         for address, surface in FIRST_CONTACT.items():
             self.calls[address] = (lambda value: lambda o: o.record_call('first_contact', value))(surface)
@@ -309,7 +314,9 @@ def build_native():
     out.mkdir(parents=True, exist_ok=True)
     lib = out / ('floor.dylib' if sys.platform == 'darwin' else 'floor.so')
     cached_build(lib, ['cc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-ffp-contract=off',
-                       '-shared', '-fPIC', '-Isrc', 'src/game/em_player_floor.c', '-lm', '-o', str(lib)])
+                       '-shared', '-fPIC', '-Isrc', 'src/game/em_player_floor.c',
+                       'src/game/em_sdk_math_original.c', 'src/game/em_sdk_soft_float.c', '-lm', '-o',
+                       str(lib)])
     native = C.CDLL(str(lib))
     native.em_player_fall_check.argtypes = [C.POINTER(FallActor), C.POINTER(FallWorkers)]
     native.em_player_floor_query.argtypes = [C.POINTER(FallActor), C.POINTER(FloorTable)]
@@ -318,7 +325,21 @@ def build_native():
                                                C.POINTER(FloorWorkers)]
     native.em_player_floor_link_test.argtypes = [C.c_int, C.c_uint8, C.c_uint32]
     native.em_player_first_contact.argtypes = [C.POINTER(ContactWorkers), C.c_uint8]
+    load_sdk_tables(native, read_elf())
+    SDK[0] = SdkMath(native)
     return out, native
+
+
+# The SDK float math on both sides (em_sdk_math_original over the ELF's
+# tables): SDK[0] answers the oracle's hooks; each case binds its own context
+# for the native workers. SDK_CALLS counts the native side's calls.
+SDK, SDK_CALLS = [None], [0]
+
+
+def sdk_value(name, *args):
+    address, _ = SDK_ADAPTERS[name]
+    ctx = SDK[0]
+    return ctx.checked(getattr(ctx.native, 'em_sdk_math_original_float_' + address)(C.byref(ctx.ctx), *args))
 
 
 def random_hit(rng, kind=None):
@@ -437,6 +458,8 @@ def floor_case(elf, native, actor, search, probes, links, at_seed, ram=None, bas
     oracle.save(0x700031E4, heading.value)
     oracle.call(FLOOR_SERVICE, base, search)
     returned = oracle.r[2] & 0xFF
+    assert SDK[0].fault == 0, ('SDK math fault on the oracle side', hex(SDK[0].fault))
+    sdk = SdkMath(native)
 
     log = []
     queue, link_queue = list(probes), list(links)
@@ -461,11 +484,12 @@ def floor_case(elf, native, actor, search, probes, links, at_seed, ram=None, bas
         log.append(('first_contact', surface)); return 0
     workers = FloorWorkers(None, GROUND_FN(ground), PROBE2_FN(head), GROUND_FN(obj),
                            LINK_FN(link_test), HANDLER_FN(surface39), CONTACT_FN(first_contact),
-                           MATH2_FN(lambda _, y, x: LIBC.atan2f(y, x)),
-                           MATH1_FN(lambda _, x: LIBC.tanf(x)), MATH1_FN(lambda _, x: LIBC.atanf(x)),
-                           MATH1_FN(lambda _, x: LIBC.sqrtf(x)), C.pointer(heading))
+                           sdk.worker('atan2'), sdk.worker('tan'), sdk.worker('atan'), sdk.worker('sqrt'),
+                           C.pointer(heading))
     at = (C.c_float * 3)(*at_seed)
     result = native.em_player_floor_service(C.byref(actor), search, at, C.byref(workers))
+    assert sdk.fault == 0, ('SDK math fault', hex(sdk.fault))
+    SDK_CALLS[0] += sdk.calls
     assert result == returned, ('returned', result, returned)
     expected = list(oracle.log)   # ('link_test', +214) compared by value
     floor_hit = any(e[0] == 'ground' for e in log) and any(
@@ -2081,6 +2105,7 @@ def main():
     result['fall_fault_cases'] = 1
 
     (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+    result['sdk_math_calls'] = SDK_CALLS[0]
     print('player floor original-instruction PASS', json.dumps(result))
 
 

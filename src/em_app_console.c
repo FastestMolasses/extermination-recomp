@@ -26,6 +26,17 @@ int em_app_ensure_data(void)
     return em_app_setup_headless(NULL) == 0 ? 0 : -1;
 }
 
+int em_app_rebuild_requested(void)
+{
+    return 0;
+}
+
+int em_app_relaunch_for_rebuild(void)
+{
+    fprintf(stderr, "setup: rebuilding the game data needs the setup, which this platform does not have yet\n");
+    return 1;
+}
+
 void em_app_report_stop(const char *reason)
 {
     (void)reason;

@@ -7,7 +7,8 @@ The bounded interpreter of tools/test_player_probe_reference.py (Probe)
 runs, unmodified: 00176180 with the SDK 00102738, 00102760, 00102948 and
 001028B8. Hooked boundaries (scripted per case, recorded, compared): the
 0019AFE0 sweep (it writes the case's hit record into the scratchpad result
-block) and 0011E748 (a host sqrt on both sides; its result is unused).
+block) and 0011E748 (the SDK sqrtf translation on both sides,
+tools/sdk_math_host.py; its result is unused).
 
 Each case stages the actor bytes (+0xB0 position with a w word, +4, +5,
 +0x1F0), D_00281B50 (the first hit's delta with a w word), the target and
@@ -27,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
+from sdk_math_host import SdkMath  # noqa: E402
 from test_player_floor_reference import ProbeHit, LIBC, DECOMP, cached_build  # noqa: E402
 from test_player_probe_reference import (Probe, ProbeActor, ProbeScene, SWEEP_FN, MATH1_FN, HULL_SHOVE,  # noqa: E402
                                          load)
@@ -121,7 +123,8 @@ def run_case(elf, native, values):
         C.memmove(out, C.byref(h), C.sizeof(ProbeHit))
         return h.kind
     sweep_fn = SWEEP_FN(sweep)
-    sqrt_fn = MATH1_FN(lambda _, x: LIBC.sqrtf(x))
+    sdk = SdkMath()
+    sqrt_fn = sdk.worker('sqrt')
     cell = C.c_int32(carry)
     workers = ShoveWorkers(None, sweep_fn, sqrt_fn, C.pointer(cell))
     r = native.em_player_00176180(C.byref(actor), (C.c_float * 3)(*delta), (C.c_float * 3)(*target),

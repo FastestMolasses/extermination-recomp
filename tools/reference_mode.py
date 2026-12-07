@@ -46,6 +46,22 @@ def pick(full, quick):
     return full if FULL else quick
 
 
+def default_jobs():
+    """Workers for parallel_map when EM_TEST_JOBS is unset: min(8, cores - 2),
+    lowered to the cores the last minute's load leaves idle (never below 2),
+    so a test run beside other lanes does not oversubscribe the machine
+    (decomp docs/PIPELINE_PERF.md section 4: more workers than idle cores cost
+    memory, about 0.5 GB each, and no wall time). Results never depend on the
+    count: they come back in case order."""
+    cores = os.cpu_count() or 2
+    jobs = min(8, max(1, cores - 2))
+    try:
+        load = os.getloadavg()[0]
+    except (AttributeError, OSError):
+        return jobs
+    return max(min(2, jobs), min(jobs, int(cores - load)))
+
+
 def parallel_map(fn, items, cost=None):
     """[fn(x) for x in items], computed in forked worker processes.
 
@@ -55,10 +71,11 @@ def parallel_map(fn, items, cost=None):
     module globals must be set before the call (fork inherits it).
     Results come back in input order, so the caller compares exactly as a
     serial loop would. cost(item), if given, starts the dearest items first.
-    EM_TEST_JOBS=1 (or no fork) runs serially."""
+    EM_TEST_JOBS=N sets the worker count (1, or no fork, runs serially);
+    unset, default_jobs() picks it from the cores and the load."""
     import multiprocessing
     items = list(items)
-    jobs = int(os.environ.get('EM_TEST_JOBS', '0') or 0) or min(8, max(1, (os.cpu_count() or 2) - 2))
+    jobs = int(os.environ.get('EM_TEST_JOBS', '0') or 0) or default_jobs()
     jobs = min(jobs, len(items))
     if jobs < 2 or 'fork' not in multiprocessing.get_all_start_methods():
         return [fn(item) for item in items]

@@ -413,6 +413,8 @@ int main(void)
     const int rc = run_game();
     if (rc != 0)
         em_app_report_stop(NULL);
+    else if (em_app_rebuild_requested())
+        return em_app_relaunch_for_rebuild();   /* "Rebuild Game Data…" */
     return rc;
 }
 

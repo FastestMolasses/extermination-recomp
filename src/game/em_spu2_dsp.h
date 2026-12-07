@@ -48,7 +48,7 @@ typedef struct {
     uint32_t counter;
 } EmSpu2Volume;
 
-/* Voice volume registers, in the public PSX-SPX fixed/sweep volume format.
+/* Use the same primitive for voice and core master volume registers.
  * Initialize the struct to zero. Direct writes take effect on step, so a
  * direct write immediately replaced by a sweep does not set a start level.
  * A sweep write preserves the current level and fractional counter. */

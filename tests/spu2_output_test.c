@@ -194,6 +194,31 @@ static void loop_cases(void)
     CHECK(v->adsr.phase == EM_SPU2_ADSR_RELEASE);
 }
 
+static void core_cases(void)
+{
+    EmSpu2Volume master[2] = {{0}};
+    em_spu2_volume_write(&master[0], 0x2000);
+    em_spu2_volume_write(&master[1], 0x6000);
+    const int16_t dry[2] = {20000, 20000}, wet[2] = {0, 0};
+    int16_t out[2];
+    em_spu2_output_core(NULL, master, dry, wet, out);
+    CHECK(out[0] == 10000 && out[1] == -10000);
+    int16_t ram[64] = {0};
+    EmSpu2Reverb effect;
+    CHECK(em_spu2_reverb_init(&effect, ram, 64, 0, 63) == 0);
+    effect.return_volume[0] = effect.return_volume[1] = 32767;
+    /* A populated output history makes the wet return clip positive/negative.
+     * dry+return must saturate before the half-volume master is applied. */
+    for (unsigned i = 0; i < EM_SPU2_REVERB_FIR_TAPS; ++i) {
+        effect.output_history[0][i] = 30000;
+        effect.output_history[1][i] = -30000;
+    }
+    const int16_t clipping_dry[2] = {20000, -20000};
+    em_spu2_volume_write(&master[1], 0x2000);
+    em_spu2_output_core(&effect, master, clipping_dry, wet, out);
+    CHECK(out[0] == 16383 && out[1] == -16384);
+}
+
 static void one_shot_cases(void)
 {
     int16_t one_shot_pcm[] = {12000, -16000, 20000, -24000};
@@ -236,6 +261,7 @@ int main(void)
     routing_cases();
     loop_cases();
     one_shot_cases();
+    core_cases();
     printf("SPU2 output observer: %u checks, %u failures\n", checks, failures);
     return failures != 0;
 }

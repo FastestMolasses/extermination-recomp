@@ -109,6 +109,18 @@ int em_spu2_output_step(EmSpu2Output *o, int16_t dry[2][2],
     return 0;
 }
 
+void em_spu2_output_core(EmSpu2Reverb *effect, EmSpu2Volume master[2],
+                          const int16_t dry[2], const int16_t wet[2],
+                          int16_t out[2])
+{
+    int16_t returning[2] = {0, 0};
+    if (effect) em_spu2_reverb_process(effect, wet, returning);
+    for (unsigned side = 0; side < 2; ++side)
+        out[side] = em_spu2_apply_gain(
+            em_spu2_clamp((int32_t)dry[side] + returning[side]),
+            em_spu2_volume_step(&master[side]));
+}
+
 int em_spu2_output_render(EmSfxDriver *driver, float *out, unsigned frames,
                            unsigned rate, uint64_t first_frame,
                            const uint32_t (*pending)[4], unsigned pending_count)

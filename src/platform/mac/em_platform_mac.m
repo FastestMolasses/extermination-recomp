@@ -30,6 +30,8 @@ void em_mac_shell_set_quit_handler(void (*handler)(void)) { s_quit_handler = han
 
 static void (*s_open_handler)(const char *);
 void em_mac_shell_set_open_handler(void (*handler)(const char *path)) { s_open_handler = handler; }
+static void (*s_rebuild_handler)(void);
+void em_mac_shell_set_rebuild_handler(void (*handler)(void)) { s_rebuild_handler = handler; }
 
 int em_mac_shell_confirm_quit(const char *detail)
 {
@@ -53,6 +55,16 @@ int em_mac_shell_confirm_quit(const char *detail)
     (void)sender;
     if (s_quit_handler) s_quit_handler();
     else em_mac_shell_request_quit();
+}
+- (void)rebuild:(id)sender
+{
+    (void)sender;
+    if (s_rebuild_handler) s_rebuild_handler();
+}
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+    if (item.action == @selector(rebuild:)) return s_rebuild_handler != NULL;
+    return YES;
 }
 @end
 
@@ -116,6 +128,11 @@ void em_mac_shell_install(int visible)
         NSMenu *app = [[[NSMenu alloc] initWithTitle:name] autorelease];
         add_item(app, [@"About " stringByAppendingString:name], @selector(orderFrontStandardAboutPanel:), @"", 0, nil);
         [app addItem:[NSMenuItem separatorItem]];
+        /* The player's app only (a checkout makes its data with setup_assets.py). */
+        if (em_data_root_kind() != EM_DATA_ROOT_CHECKOUT) {
+            add_item(app, @"Rebuild Game Data…", @selector(rebuild:), @"", 0, target);
+            [app addItem:[NSMenuItem separatorItem]];
+        }
         add_item(app, [@"Hide " stringByAppendingString:name], @selector(hide:), @"", 0, nil);
         add_item(app, @"Hide Others", @selector(hideOtherApplications:), @"", 0, nil);
         add_item(app, @"Show All", @selector(unhideAllApplications:), @"", 0, nil);
