@@ -144,6 +144,8 @@ fields (nothing in `src/` reads them):
 | `levels/*/shadow_receivers.json` | `captures`, `compared_bytes`, `capture_paths` (main's tree only) | main's tree was made with the recorded captures present (each compared with the bank); the disc-only path, Python or native, has none: 0, 0, [] |
 | `levels/*/player_texture_variants.json` | `variants[].cross_checked` (main's tree only) | the same: the fork-recording cross-check runs only where recordings exist |
 | `scene_snow/world_models.json` | `models[].placed_behaviours`, `models[].captured_behaviours`, `verified` (main's tree only) | with the developers' AREA11 captures present the Python verifies the bank against each and lists the behaviours it saw bound; the disc path (no captures; `--no-verify` in a fresh run) lists none and takes the placed behaviours from the seven REQUIRED owners, as the native step does |
+| `area*/**/sfx/banks.json` | `captures`, `slots` (main's tree only) | main's tree was made with the recorded captures present (each capture's driver tables checked against the disc rule); the disc path, Python (`EM_DISC_ONLY=1`) or native, lists none |
+| `area04/sub0/sfx/sfx_registry.json`, `area22/sub0/sfx/sfx_registry.json` | the key-on fields `pan_level`, `level`, `product`, `slide`, `pan_slide` (main's tree only) | main's files predate those fields (their `.emsr` is identical); a fresh Python run writes them, as the native one does |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -206,6 +208,9 @@ same as the disc-only Python path.
 | 39 | roger_resources | `steps/status_roger.c`, `ab_model.c` (`ab_mesh_exact`) | ref and fresh: 4/4 |
 | 82 | roger_cinematic | `steps/status_roger.c` | ref and fresh: the three binaries identical; `encounter_camera.json` differs only in `source` (decomp-relative, like `opening_camera.json`) |
 | 92 | area11_player_variants | `steps/status_area11_variants.c` (`ab_object_tex0_fixed` in `steps/disc_textures.c`) | fresh on the disc path (`EM_REFERENCE=v263`: no guided recording): 7/7; against main's tree and a fresh run with the recording present only `variants[1].cross_checked` differs |
+| 37, 86 | sfx_registry, sfx_registry_final | `steps/sfx.c`, `ab_sfx.c` (resolver, EMSR v2 writer, the disc rule; `tools/sfx_disc_facts.json` and `tools/sfx_registry_scenes.json` embedded) | ref and fresh (disc path): 2/2 each (34299 entries, 2058 samples, 39 scopes) |
+| 98, 103, 106, 112, 123, 128, 139, 150 | area00_sfx, area01_sfx, area02_sfx, area04_sfx, area06_sfx, area13_sfx, area19_sfx, area22_sfx | `steps/sfx.c`, `ab_sfx.c` | fresh (disc path): 38/38; ref: every `.bin`/`.emsr` identical, `banks.json` json-meta (below) |
+| 116, 132, 136, 143, 147 | area03x_sfx, area13x_sfx, area15_sfx, area19x_sfx, area19s1_sfx | `steps/sfx.c`, `ab_sfx.c` | fresh (disc path): 32/32 (scratch trees under `../build/`, below) |
 
 ## What remains, by class
 
@@ -236,6 +241,11 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
 - **Scratch outputs under `build/` are not written.** A recipe output outside `assets/` (step 4's
   `build/disc_textures/first_level_gs.bin`, the GS memory as a PCSX2 freeze blob) only feeds later
   Python steps; the game never reads it, and native steps rebuild the same memory in memory.
+  The per-area scratch trees are the exception while their `_split` steps run in Python: the
+  `area03x` / `area13x` / `area15` / `area19x` / `area19s1` `_sfx` steps write
+  `build/<name>/assets/tree/...` as the Python does, through the output path `../build/...` (the
+  port's `build/` beside `assets/`; `ab_write` accepts that one prefix). `compare_native.py`
+  compares them with the Python's `build/` files and removes its own scratch copy.
 - **The texture census is embedded.** `tools/texture_census.json` (numbers and capture names:
   each recorded capture's library / resource / face bindings, page keys and texture packet, and
   each output's key digest) is compiled in by `gen_data.py`, as the disc-only Python reads it; the

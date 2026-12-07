@@ -19,6 +19,8 @@ FILES = [
     'tools/boot_constants_runs.json',
     'tools/disc_cursors.json',
     'tools/texture_census.json',
+    'tools/sfx_disc_facts.json',
+    'tools/sfx_registry_scenes.json',
 ]
 
 

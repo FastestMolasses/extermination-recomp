@@ -13,6 +13,8 @@ writes checks/<name>.json, and compares it with the same model computed by the P
            SHA-256 of the EE RAM and scratchpad, the actor list, freed nodes, every DMA kick.
   iop      the sound driver's effect dispatcher on the IOP interpreter (export_spu2_effects.execute):
            400 command sequences, the SPU2 register page and its written mask.
+  sfx      the sound-bank disc rule (tools/sfx_disc_rule.py) for every area/sub of INDEX.IDX: the
+           container upload section 0 holds (chunk, size, SHA-256, banks) and the rule's slots.
   gsworld  GS local memory from the disc uploads (export_disc_textures_gs.FirstLevel): the New Game
            world of nine area/sub/mode/costume cases, three status pages open and closed.
 """
@@ -352,7 +354,28 @@ def python_level(native: dict) -> dict:
     return out
 
 
-CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
+def python_sfx(native: dict) -> dict:
+    import hashlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import sfx_disc_rule as D
+    gdata, gparsed = D.global_container()
+    out = {}
+    for key in native:
+        area, sub = (int(x) for x in key.split('.'))
+        try:
+            chunk, _files, _sections, data, parsed = D.container(area, sub)
+        except (SystemExit, ValueError, IndexError):
+            out[key] = {'error': True}
+            continue
+        rule = D.rule_slots({D.X.GLOBAL_CONTAINER: (gdata, gparsed), 'area': (data, parsed)})
+        out[key] = {'chunk': chunk, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
+                    'banks': [[b['hd'], b['type'], b['body_base'], b['body_size']] for b in parsed['banks']],
+                    'slots': {f'{g}.{i}': f'{"global" if n == D.X.GLOBAL_CONTAINER else "area"}#{row}'
+                              for (g, i), (n, row) in sorted(rule.items())}}
+    return out
+
+
+CHECKS = {'restab': python_restab, 'sfx': python_sfx, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
           'model': python_model, 'level': python_level,
           'anim': python_anim}
 
