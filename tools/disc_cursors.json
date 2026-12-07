@@ -1,0 +1,367 @@
+{
+ "what": "D_0028A73C as each export profile's load-map capture holds it after the area load (tools/disc_capture.py; regenerate with tools/disc_cursors.py derive). Keys: \"<area>.<sub>\"; \"default\" names the profile DiscCapture uses when none is given.",
+ "areas": {
+  "00.0": {
+   "00": {
+    "cursor73c": "0x1335f40",
+    "first_capture": "fork_refs/s87/route_a01/a01_07_level_exit",
+    "captures": 9,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "00"
+  },
+  "00.1": {
+   "00": {
+    "cursor73c": "0x1335f40",
+    "first_capture": "fork_refs/s87/route_a00/a00_08_switch",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "00"
+  },
+  "00.2": {
+   "00s2": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261102-1/s87/route_k01/k01_00_load",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "00s2"
+  },
+  "01.0": {
+   "01": {
+    "cursor73c": "0x1335f40",
+    "first_capture": "s87/route_a01/a01_00_train_room",
+    "captures": 16,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "01"
+  },
+  "01.1": {
+   "01s1": {
+    "cursor73c": "0x134b2c0",
+    "first_capture": "fork_refs/guided-20261117/s87/route_g49/g58_area04_area01",
+    "captures": 1,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "01s1"
+  },
+  "02.0": {
+   "02": {
+    "cursor73c": "0x1335f40",
+    "first_capture": "s87/route_a02/a02_00_duct",
+    "captures": 5,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "02"
+  },
+  "02.1": {
+   "02": {
+    "cursor73c": "0x1335f40",
+    "first_capture": "s87/route_a01r/a01r_03_door16",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "02"
+  },
+  "02.2": {
+   "02s2": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261102-1/s87/route_a04e/a04e_01_door41",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "02s2"
+  },
+  "03.0": {
+   "03": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "s87/route_a19e/a19e_07_door25",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "03"
+  },
+  "03.1": {
+   "03x": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261030-1/s87/route_a03b/a03b_00_door13",
+    "captures": 8,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "03x"
+  },
+  "03.2": {
+   "03x": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261030-1/s87/route_a03b/a03b_05_slider",
+    "captures": 1,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "03x"
+  },
+  "04.0": {
+   "04": {
+    "cursor73c": "0x1335f40",
+    "first_capture": "s87/route_a02/a02_05_progression_exit",
+    "captures": 10,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "04"
+  },
+  "04.1": {
+   "04x": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261030-1/s87/route_a03c/a03c_03_door24",
+    "captures": 3,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "04x"
+  },
+  "06.0": {
+   "06": {
+    "cursor73c": "0x1337500",
+    "first_capture": "s87/route_a01u/a01u_02_progression_exit",
+    "captures": 8,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "06"
+  },
+  "06.1": {
+   "06s1": {
+    "cursor73c": "0x134b2c0",
+    "first_capture": "fork_refs/guided-20261117/s87/route_g16/g59_area01_area06",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "06s1"
+  },
+  "07.0": {
+   "07": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261030-1/s87/route_a04c/a04c_02_lift",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "07"
+  },
+  "07.2": {
+   "07": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261031-1/s87/route_a07b/a07b_01_sub2",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "07"
+  },
+  "07.3": {
+   "07": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261031-1/s87/route_a07b/a07b_03_sub3",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "07"
+  },
+  "08.0": {
+   "08": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261030-1/s87/route_a03b/a03b_06_lift",
+    "captures": 4,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "08"
+  },
+  "08.2": {
+   "08": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261030-1/s87/route_a08/a08_03_slider",
+    "captures": 1,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "08"
+  },
+  "08.3": {
+   "08": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "fork_refs/levels-recordings-20261030-1/s87/route_a08/a08_04_ceiling",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "08"
+  },
+  "11.0": {
+   "default": "11",
+   "11": {
+    "cursor73c": "0x1335f40",
+    "source": "ResourceTable (New Game straight into AREA11)",
+    "captures": 0
+   }
+  },
+  "13.0": {
+   "13": {
+    "cursor73c": "0x133a640",
+    "first_capture": "s87/route_a04b/a04b_04_lift",
+    "captures": 6,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "13",
+   "13x": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "s87/route_a13b/a13b_00_ladder_up",
+    "captures": 13,
+    "all_equal": true,
+    "others": []
+   }
+  },
+  "14.0": {
+   "14": {
+    "cursor73c": "0x133d400",
+    "first_capture": "fork_refs/levels-recordings-20261102-1/s87/route_k01/k01_02_item26",
+    "captures": 4,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "14"
+  },
+  "15.0": {
+   "15": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "s87/route_a19d/a19d_20_door50",
+    "captures": 1,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "15"
+  },
+  "15.1": {
+   "15": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "s87/route_a15/a15_01_door51",
+    "captures": 1,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "15"
+  },
+  "16.0": {
+   "16": {
+    "cursor73c": "0x134b2c0",
+    "first_capture": "fork_refs/guided-20261117/s87/route_g16/g60_area06_area16",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "16"
+  },
+  "16.1": {
+   "16": {
+    "cursor73c": "0x134b2c0",
+    "first_capture": "fork_refs/guided-20261117/s87/route_g16/g62_area16_sub1",
+    "captures": 5,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "16"
+  },
+  "17.0": {
+   "17": {
+    "cursor73c": "0x1348f80",
+    "first_capture": "fork_refs/guided-20261117/s87/route_g17/g46_area17_ramp",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "17"
+  },
+  "18.0": {
+   "18": {
+    "cursor73c": "0x1343980",
+    "first_capture": "fork_refs/guided-20261117/s87/route_g18/g41_area14_area18",
+    "captures": 1,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "18"
+  },
+  "19.0": {
+   "19": {
+    "cursor73c": "0x133a640",
+    "first_capture": "s87/route_a13/a13_05_shaft",
+    "captures": 4,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "19",
+   "19x": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "s87/route_a19b/a19b_00_arrival",
+    "captures": 3,
+    "all_equal": true,
+    "others": []
+   }
+  },
+  "19.1": {
+   "19s1": {
+    "cursor73c": "0x133c1c0",
+    "first_capture": "s87/route_a19c/a19c_06_ladder959",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "19s1"
+  },
+  "20.0": {
+   "20": {
+    "cursor73c": "0x1350880",
+    "first_capture": "fork_refs/guided-20261117/s87/route_g20/g73_area04_area20",
+    "captures": 2,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "20"
+  },
+  "21.0": {
+   "21": {
+    "cursor73c": "0x1351f80",
+    "first_capture": "fork_refs/guided-20261117/s87/route_g20/g75_area20_area21",
+    "captures": 4,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "21"
+  },
+  "22.0": {
+   "22": {
+    "cursor73c": "0x1337500",
+    "first_capture": "s87/route_a04/a04_05_progression_exit",
+    "captures": 6,
+    "all_equal": true,
+    "others": []
+   },
+   "default": "22"
+  }
+ }
+}

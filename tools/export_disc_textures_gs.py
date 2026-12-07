@@ -461,18 +461,36 @@ class ResourceTable:
       6. New Game 001AD1A0: 001FF080(0, 3) -> 001FF830 kind 0 from
          D_0028A738: D_0028A73C = that base + the resident size (state 5);
       7. the area load 001FFCD0 (INDEX.IDX sector area + 4):
-         001FF590(0xAB, 0) reads entry 0 (the sound bank) to D_0028A73C
-         and 001FB370 returns D_0028A73C = its bank_end; state 5:
-         D_0028A740 = D_0028A73C + the resident size; state 7: the
-         pointer words from D_0028A73C, and with no nested block
-         D_0028A744 = D_0028A748 = D_0028A740.
+         001FF590(0xAB, 0) reads entry 0 (the sound bank, when hdr[0x0C]
+         is set) to D_0028A73C and 001FB370 returns D_0028A73C = its
+         bank_end; state 5: D_0028A740 = D_0028A73C + the resident size;
+         state 7: the pointer words from D_0028A73C, and with no nested
+         block D_0028A744 = D_0028A748 = D_0028A740;
+      8. a nested area (hdr[0x18] blocks; the top block has no bank):
+         states 8 .. 11 repeat the steps for the block at D_00289BC0 +
+         0x100 + 0x70 * sub from D_0028A740 (001FF590(0xAC, 0) and
+         001FB370 move D_0028A740 to the sub's bank_end), its pointer
+         words from there, D_0028A744 = D_0028A748 = its resident end.
     The six cursors are words 0xA9 .. 0xAE of the same cleared range.
+    The model equals the words each load writes and the cursors in every
+    capture the decomp's build/ holds (tools/disc_capture.py verify;
+    docs/DISC_ONLY.md "disc-foundation"). `blocks` is the Block of each
+    load, `banks` the area sound banks (caller, Block, address, end).
     """
 
-    def __init__(self, disc: Disc, area: int = FIRST_LEVEL_AREA, sub: int = 0):
+    def __init__(self, disc: Disc, area: int = FIRST_LEVEL_AREA, sub: int = 0, cursor73c: int | None = None):
+        """`cursor73c`: D_0028A73C as the area load leaves it (None: the New
+        Game value, the load straight after 001AD1A0). The cursor only grows
+        with play: no caller resets it, so every flat area's bank header
+        (below) stays allocated, and a later load starts higher (what the
+        earlier areas left resident; tools/disc_cursors.json pins the values
+        the exports use). For a flat area the value entering the load is
+        derived from it by inverting bank_end (both are 0x40-aligned)."""
         self.disc = disc
         self.words = [0] * TABLE_WORDS
         self.loads = []            # (caller, sector, base, resident size, slots)
+        self.blocks = []           # the Block of each load (None: no region)
+        self.banks = []            # (caller, Block, bank address, bank_end): area sound banks
         c = {'D_0028A734': FIRST_ADDRESS}
         end = self._module('boot 001AAE40: 001FF1E0(0)', 0, FIRST_ADDRESS)
         c['D_0028A734'] = c['D_0028A738'] = end
@@ -482,6 +500,7 @@ class ResourceTable:
         c['D_0028A734'] = c['D_0028A738'] = r
         # (no region: the bank stays in module 0's resident region)
         self.loads.append(('001AB7E0 step 1: 001FB370(D_0028A4A4)', 0, self.words[5], 0, []))
+        self.blocks.append(None)
         for module, caller in ((0x28, '001AB9D0'), (0x29, '001ABC60'), (1, '001AC480: 001FF080(0, 1)')):
             self._module(f'{caller}: 001FF830({module:#x}) kind 1', module, TITLE_ADDRESS)
         for module, step in ((0x1B, 3), (0x1C, 4)):
@@ -489,26 +508,64 @@ class ResourceTable:
                 f'001AB7E0 step {step}: 001FF1E0({module:#x})', module, c['D_0028A734'])
         c['D_0028A73C'] = self._module('001AD1A0: 001FF080(0, 3) -> 001FF830 kind 0', PLAYER_TEXTURE_MODULE,
                                        c['D_0028A738'])
+        self.new_game_73c = c['D_0028A73C']
         sector = area + 4
         raw = disc.descriptor(sector)
-        if u32(raw, 0x18):
-            raise SystemExit(f'sector {sector}: a nested block (room {sub}) is not modelled')
         top = Block(raw[:0x100], f'sector {sector}')
-        if not top.first:
+        nested = u32(raw, 0x18)
+        if nested and not 0 <= sub < nested:
+            raise SystemExit(f'sector {sector}: sub {sub} outside the nested count {nested}')
+        if not nested and not top.first:
             raise SystemExit(f'sector {sector}: no sound bank entry 0')
-        e0, _size = top.entry(0)
-        c['D_0028A73C'] = bank_end(disc.read(top.offset + e0, 0x40), c['D_0028A73C'])
+        # state 4: 001FF590(0xAB, 0) reads entry 0 (when hdr[0x0C] is set) to
+        # D_0028A73C and 001FB370 moves the cursor to the bank's end
+        if top.first:
+            e0, _size = top.entry(0)
+            head = disc.read(top.offset + e0, 0x40)
+            if cursor73c is None:
+                entry = c['D_0028A73C']
+            else:
+                entry = cursor73c - (bank_end(head, 0) & ~0x3F)
+                if entry & 0x3F or cursor73c & 0x3F or bank_end(head, entry) != cursor73c:
+                    raise SystemExit(f'sector {sector}: D_0028A73C {cursor73c:#x} is no bank end')
+            c['D_0028A73C'] = bank_end(head, entry)
+            self.banks.append((f'001FFCD0 area {area} state 4: 001FF590(0xAB, 0)', top, entry, c['D_0028A73C']))
+        elif cursor73c is not None:
+            c['D_0028A73C'] = cursor73c
+        # state 5: the resident region at D_0028A73C; state 7: its pointer words
         base = c['D_0028A73C']
         slots = []
         for slot, off in top.slot_entries(module_table_index(top, 'area')):
             self.words[slot] = base + off
             slots.append(slot)
         c['D_0028A740'] = base + (top.size - top.resident)
-        c['D_0028A744'] = c['D_0028A748'] = c['D_0028A740']
         self.loads.append((f'001FFCD0 area {area}', sector, base, top.size - top.resident, slots))
+        self.blocks.append(top)
+        if not nested:
+            c['D_0028A744'] = c['D_0028A748'] = c['D_0028A740']
+        else:
+            # states 8 .. 11: the nested block D_00289BC0 + 0x100 + 0x70 * sub,
+            # the same steps from D_0028A740 (001FF590(0xAC, ..)), D_0028A744 =
+            # D_0028A748 = its resident end
+            n = nested_block(disc, sector, sub)
+            if n.first:
+                e0, _size = n.entry(0)
+                at = c['D_0028A740']
+                c['D_0028A740'] = bank_end(disc.read(n.offset + e0, 0x40), at)
+                self.banks.append((f'001FFCD0 area {area} sub {sub} state 8: 001FF590(0xAC, 0)', n, at,
+                                   c['D_0028A740']))
+            base = c['D_0028A740']
+            slots = []
+            for slot, off in n.slot_entries(module_table_index(n, 'area')):
+                self.words[slot] = base + off
+                slots.append(slot)
+            c['D_0028A744'] = c['D_0028A748'] = base + (n.size - n.resident)
+            self.loads.append((f'001FFCD0 area {area} sub {sub}', sector, base, n.size - n.resident, slots))
+            self.blocks.append(n)
         for name, slot in CURSOR_SLOTS.items():
             self.words[slot] = c[name]
         self.cursors = c
+        self.area, self.sub = area, sub
 
     def _module(self, caller: str, sector: int, base: int) -> int:
         block = top_block(self.disc, sector)
@@ -518,24 +575,28 @@ class ResourceTable:
             slots.append(slot)
         size = block.size - block.resident
         self.loads.append((caller, sector, base, size, slots))
+        self.blocks.append(block)
         return base + size
 
     def region(self, address: int):
         """(sector, base, size) of the resident region holding `address`,
         latest load first (the regions the loads leave in RAM)."""
-        for _caller, sector, base, size, _slots in reversed(self.loads):
+        return self._region(address)[:3]
+
+    def _region(self, address: int):
+        for k in range(len(self.loads) - 1, -1, -1):
+            _caller, sector, base, size, _slots = self.loads[k]
             if size and base <= address < base + size and sector not in (0x28, 0x29):
-                return sector, base, size
+                return sector, base, size, self.blocks[k]
         raise SystemExit(f'{address:#x}: in no resident region of the model')
 
     def resident_bytes(self, address: int, size: int) -> bytes:
         """The disc bytes the loads leave at [address, address + size): the
         resident region of the load that owns the address (checked to hold
         the whole range)."""
-        sector, base, rsize = self.region(address)
+        _sector, base, rsize, block = self._region(address)
         if address + size > base + rsize:
             raise SystemExit(f'{address:#x} + {size:#x}: leaves the resident region at {base:#x}')
-        block = top_block(self.disc, sector)
         return self.disc.read(block.offset + block.resident + (address - base), size)
 
 
@@ -555,10 +616,9 @@ def first_level_memory(elf: bytes, table: 'ResourceTable') -> bytearray:
     bss, bank bytes a script changes) are not, so a consumer must be shown
     to read only modelled bytes (compare it with a capture)."""
     mem = elf_image(elf)
-    for _caller, sector, base, size, _slots in table.loads:
+    for (_caller, sector, base, size, _slots), block in zip(table.loads, table.blocks):
         if not size or sector in (0x28, 0x29):
             continue
-        block = top_block(table.disc, sector)
         mem[base:base + size] = table.disc.read(block.offset + block.resident, size)
     for i, w in enumerate(table.words):
         mem[TABLE_ADDRESS + 4 * i:TABLE_ADDRESS + 4 * i + 4] = w.to_bytes(4, 'little')
