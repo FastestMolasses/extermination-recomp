@@ -246,6 +246,8 @@ same as the disc-only Python path.
 | 152 | second_half_static | `steps/assets_second_half.c`, `steps/assets_targets.h`, `ab_assets.c` | ref and fresh: 36/36 (`static.json` lists this step's own files, the tree of a recipe-order run) |
 | 153 | second_half_all | `steps/assets_areas.c` (`step_second_half_all` over `steps/assets_targets.h`: AREA14, AREA16 subs 0 and 1, AREA17, AREA18 (global messages only, no chains), AREA20, AREA21 (its writer windows reported)); the four level backgrounds on the EE interpreter (`ab_a13_background_ram`, `ab_background_embg`) | fresh (`EM_DISC_ONLY=1`): 141/158 (`cells.json`: the collision log's paths; `level.json`: the background log's scratch path, below; the records their hashes, and `area21.json` lists `background_<TEX0>.embg` where the checkout's `assets/` already held step 154's file); against main's tree every binary identical (the four `background.embg` included), the reports' capture fields |
 | 154 | area21_ending_background | `steps/assets_areas.c` (the ending's flag through 001D2830 on the EE interpreter, then `ab_background_embg`) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
+| 60, 61 | object_textures, page_textures | `steps/disc_textures.c` (step 4's object and page parts alone over the same first-level world, as `status_models`) | fresh (`EM_DISC_ONLY=1`): 4/4; against main's tree 3/4, `page_textures.json` `textures[4].users` (above) |
+| 66 | static_world | `steps/pages_static_world.c` (the bank extent from its own entry table over `ab_chunk15`, the ELF .data block, both resource-table checks; the `--verify-ram` capture pass is developer-only and not ported) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
 
 ## What remains, by class
 

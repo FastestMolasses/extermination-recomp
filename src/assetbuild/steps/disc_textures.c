@@ -948,6 +948,26 @@ void step_status_models(ab_ctx *c)
     part_status_models(c, &res);
 }
 
+/* object_textures (tools/export_object_textures.py, no --gs / --route-captures: the recipe runs it
+   without captures) and page_textures (tools/export_page_textures.py, no --route-captures): step
+   4's object and page parts alone, over the same first-level world */
+void step_object_textures(ab_ctx *c)
+{
+    ab_gsimg world = ab_fl_world(c, 11, 0, 0, 0);
+    ab_residency res;
+    ab_residency_init(c, &res, &world);
+    part_objects(c, &res);
+}
+
+void step_page_textures(ab_ctx *c)
+{
+    ab_view ov = ab_extract(c, "OVERLAY/AREA11.BIN");
+    ab_gsimg world = ab_fl_world(c, 11, 0, 0, 0);
+    ab_residency res;
+    ab_residency_init(c, &res, &world);
+    part_page(c, &res, ov);
+}
+
 /* export_object_textures.tex0_set's kept set: the object units' TEX0s with their labels, the
    left-out forms (equipment only) marked dead (area11_player_variants) */
 void ab_object_tex0_fixed(ab_ctx *c, ab_texset *s)
