@@ -468,13 +468,18 @@ def main():
     parser.add_argument('--out', type=Path, default=E.ROOT / 'assets/effect_tables.emet')
     args = parser.parse_args()
     data = blocks(args.elf.read_bytes())
-    paths = captures(args.decomp)
-    count = verify_windows(data, paths)
-    verify_area02_windows(dict(data), args.decomp)
-    verify_mid_windows(dict(data), args.decomp)
-    verify_area15_windows(dict(data), args.decomp)
-    verify_area08_windows(dict(data), args.decomp)
-    verify_area19_windows(dict(data), args.decomp)
+    paths = [p for p in captures(args.decomp) if p.exists()]
+    count = 0
+    if (args.decomp / 'build/fork_refs').is_dir() and paths:
+        count = verify_windows(data, paths)
+        verify_area02_windows(dict(data), args.decomp)
+        verify_mid_windows(dict(data), args.decomp)
+        verify_area15_windows(dict(data), args.decomp)
+        verify_area08_windows(dict(data), args.decomp)
+        verify_area19_windows(dict(data), args.decomp)
+    else:
+        print('AREA00 runtime tables: no original captures here; skipping the capture checks '
+              '(the windows are the ELF\'s bytes either way)')
     output = args.out.absolute()
     if output.is_symlink() or any(parent.is_symlink() for parent in output.parents):
         raise ValueError('Output must use the worktree\'s private directories')

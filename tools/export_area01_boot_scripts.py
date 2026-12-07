@@ -34,7 +34,13 @@ def main():
     # No writes through assets/ symlinks into a different checkout.
     for parent in (args.out,*args.out.parents):
         if parent.is_symlink(): raise SystemExit(f'refusing symlink output component: {parent}')
-    read=A.static_reader(A.read_elf(),A.read_overlay());caps=A.captures()
+    read=A.static_reader(A.read_elf(),A.read_overlay())
+    # Captures only feed the manifest's capture_mutated_words and a check; the
+    # bytes are the disc's. Without captures (disc-only) both are skipped.
+    if any(A.ROUTE_A01.glob('a01_*/eeMemory.bin')) or (A.ARRIVAL/'eeMemory.bin').exists(): caps=A.captures()
+    else:
+        caps=[];print('AREA01 boot scripts: no original captures here; skipping the capture checks '
+                      '(capture_mutated_words is empty in the manifest)')
     args.out.mkdir(parents=True,exist_ok=True);report=[]
     for name,lo,hi,entry,entries in WINDOWS:
         data=read(lo,hi-lo)

@@ -187,7 +187,12 @@ def verify(data, library):
     extended = [(a, raw) for a, _, _, raw in regions if a in starts]
     count = live = 0
     husks = 0
-    for path in snapshots():
+    paths = [p for p in snapshots() if p.exists()]
+    a13_paths = [p for p in sorted(refs.capture('levels-recordings-20261018-10/s87/route_a13').glob('a13_0[0-2]*/eeMemory.bin'))]
+    if not paths and not a13_paths:
+        print('middle route library: no original captures here; skipping the capture checks '
+              '(disc models are still checked exactly)')
+    for path in paths:
         ram = path.read_bytes()
         if ram[0x810700] in (1, 6):
             # AREA06: a broken crate's +0x44 is the husk's library address
@@ -216,17 +221,17 @@ def verify(data, library):
             if model not in spans or B.u32(ram, a + 0x44) != spans[model]:
                 raise ValueError(f'{path.parent.name}: live pickup {slot} handle differs from its library model')
             live += 1
-    if not count or not live or not husks:
+    if paths and (not count or not live or not husks):
         raise ValueError('no AREA22 snapshot with a live library pickup, or no AREA06 crate husk')
     npc = base + (B.u32(library, 4 + 4 * A13_LAST) & ~3)
     a13 = 0
-    for path in sorted(refs.capture('levels-recordings-20261018-10/s87/route_a13').glob('a13_0[0-2]*/eeMemory.bin')):
+    for path in a13_paths:
         ram = path.read_bytes()
         if B.u32(ram, 0x7AAE60 + 0x10) == 0x823A40:
             if B.u32(ram, 0x7AAE60 + 0x44) != npc:
                 raise ValueError(f'{path.parent.name}: [4]\'s +0x44 is not the library model 0x5F')
             a13 += 1
-    if not a13 or not any(a <= npc < a + len(raw) for a, _, _, raw in regions):
+    if (a13_paths and not a13) or not any(a <= npc < a + len(raw) for a, _, _, raw in regions):
         raise ValueError('AREA13\'s model 0x5F is not delivered')
     return dict(models=len(spans), snapshots=count, live_handles=live, crate_husks=husks, regions=len(regions),
                 extended_span_bytes=sum(len(raw) for _, raw in extended))

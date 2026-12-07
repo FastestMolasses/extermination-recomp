@@ -110,7 +110,10 @@ def verify(data, library):
             raise ValueError('Required pickup model is not delivered exactly')
         spans[model] = (address, expected)
     from export_area00_runtime_tables import captures
-    paths = captures(A.DECOMP)
+    paths = [p for p in captures(A.DECOMP) if p.exists()]
+    if not paths:
+        print('AREA00 library: no original captures here; skipping the capture checks '
+              '(disc models are still checked exactly)')
     extended_starts = {base + (B.u32(library, 4 + 4 * first) & ~3) for first, _ in SPANS}
     extended = [(address, raw) for address, _, _, raw in regions if address in extended_starts]
     observations = 0
