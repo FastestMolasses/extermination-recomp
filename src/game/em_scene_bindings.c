@@ -4951,6 +4951,11 @@ static int area01_contact(void *ctx, uint32_t function, uint32_t entry, uint32_t
     /* The ring 001E4610's: 001E4600, an empty function (byte-matched C). */
     if (function == 0x001E4600u && player == EM_AREA01_PLAYER_BASE && player_b0 == player + 0xB0u)
         return 0;
+    /* 0015AB00's record (em_area01_exitb: +0x34 = 0x15AAF0): an empty
+     * function (byte-matched C func_0015AAF0); no recording touched it
+     * (FINISH_LINE.md section 8, lane macos-complete-4). */
+    if (function == 0x0015AAF0u && player == EM_AREA01_PLAYER_BASE && player_b0 == player + 0xB0u)
+        return 0;
     /* The flamethrower burst 001E3630's: 001E3620, empty (byte-matched C). */
     if (function == EM_EFFECT_001E3620_CONTACT && player == EM_AREA01_PLAYER_BASE && player_b0 == player + 0xB0u)
         return em_effect_001E3620();
@@ -4967,6 +4972,11 @@ static int area01_contact(void *ctx, uint32_t function, uint32_t entry, uint32_t
                          * a13c_03 touches it 482 frames after control, as the original
                          * (decomp build/fork_refs/find/h_a13c_idle; lane FIN-H) */
                         (s_state.d810700 == 0x0D && function == 0x00828F30u) ||
+                        /* AREA19's [39] fire (0x823D10 stores +0x34 = 0x823CA0, the
+                         * player set burning) and 0x823780's record (+0x34 = 0x823770,
+                         * an empty function): em_level13_port, test_level13_port_reference;
+                         * no recording touched either (lane macos-complete-4) */
+                        (s_state.d810700 == 0x13 && (function == 0x00823CA0u || function == 0x00823770u)) ||
                         (s_state.d810700 == 0 && function == 0x008247C0u);
     if (!contact || player != EM_AREA01_PLAYER_BASE || player_b0 != player + 0xB0u) {
         fprintf(stderr, "em_area01: 001A8660: a +0x34 contact %08X (entry %08X, player %08X) with no binding\n",

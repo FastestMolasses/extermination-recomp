@@ -41,6 +41,9 @@ on both recordings.
 import ctypes as C
 import hashlib
 import os
+import resource
+import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -326,6 +329,112 @@ def round_trip(tmp, tag, beat, first, second, port):
     return len(ee.calls)
 
 
+# ---- part 1c: host failures under the original's code -----------------------
+
+def host_failures(tmp, beat, port):
+    """The host folder not writable, the disk full (a file size limit stands
+    in: Write fails outright, or after part of the bytes), a slot file not
+    readable: em_memcard answers the command with a failing result
+    (HOST_FAILED) instead of a fail-stop, and the ORIGINAL save writer 00228A90 and
+    load enumeration 002283B0 take their own failure paths (the writer's
+    result 2: the card screen's failure message; the load's 3: the card
+    rejected). Three failed saves leave three descriptors the game dropped;
+    the save after the host recovers reuses them and succeeds. The directory
+    the first failure left incomplete makes the original reject the card
+    until it is removed (the player's repair); then it saves and loads.
+    Returns the number of cases."""
+    end_ram, end_spad, _start, _ = save_both(tmp, 'hf-seed-%s-%d' % (beat, port), beat, 0, port, False)
+    root = Path(tmp) / ('hostfail-%s-%d' % (beat, port))
+    root.mkdir()
+    slotdir = root / ('slot%d' % (port + 1))
+    ee = original_ee(end_ram, end_spad, root)
+
+    def save(chosen, limit=None):
+        setup_record(ee, port, chosen)
+        old = resource.getrlimit(resource.RLIMIT_FSIZE)
+        handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        try:
+            if limit is not None:
+                resource.setrlimit(resource.RLIMIT_FSIZE, (limit, old[1]))
+            v, frames = run_frames(ee, 0x228A90, S.SAVE_FRAMES)
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, old)
+            signal.signal(signal.SIGXFSZ, handler)
+        fault = LIB.em_memcard_fault()
+        assert fault is None, (beat, port, 'em_memcard faulted on a host failure', fault)
+        return v
+
+    failed = []
+    slotdir.chmod(0o500)                       # the folder not writable: Mkdir fails
+    try:
+        failed.append(('mkdir', save(1)))
+    finally:
+        slotdir.chmod(0o700)
+    assert not any(slotdir.iterdir()), (beat, port, 'a failed Mkdir left files')
+    failed.append(('write', save(1, 0)))       # Write fails outright
+    failed.append(('short', save(1, 0x100)))   # Write writes 0x100 bytes of more
+    failed.append(('write', save(1, 0)))
+    for what, v in failed:
+        assert v == 2, (beat, port, what, 'the original writer did not report its failure', v)
+    issued = [c for c in ee.calls if c[0] != SYNC and c[2] & 0x80000000]
+    assert not issued, (beat, port, 'a call itself failed', issued)
+    # Why a partial host write is not answered with its count: on a short
+    # count the original's file writer 001FE6B0 returns -1 with the error
+    # flag clear, and the save writer then issues nothing and returns 0.
+    setup_record(ee, port, 1)
+    ee.calls.clear()
+    short = {WRITE}
+    keep = dict(ee.hooks)
+
+    def short_write(e):
+        keep[WRITE](e)
+        if WRITE in short:                     # the next Sync reports half the count
+            short.clear()
+            e.calls.append(('short',))
+    ee.hooks[WRITE] = short_write
+    real_sync = keep[SYNC]
+
+    def sync(e):
+        real_sync(e)
+        if ee.calls and ee.calls[-2:-1] == [('short',)] and e.r[2] & MASK == 1:
+            res = e.r[6] & MASK
+            e.save(res, e.load(res) // 2)
+    ee.hooks[SYNC] = sync
+    v, frames = run_frames(ee, 0x228A90, 200)
+    ee.hooks = keep
+    assert v == 0 and frames == 200, (beat, port, 'the original on a short Write count', v, frames)
+    v = save(1)
+    assert v == 1 and ee.load(MC + 3, 1) == 3, (beat, port, 'the save after the host recovered', v)
+    # The first failure left the game's directory made but incomplete, and a
+    # save into an existing directory writes only its slot (and the header
+    # file), so the original's load enumeration rejects the card (3: the
+    # card screen's line 0x28), as it would any incomplete directory.
+    files = card_files(root, port)
+    assert sorted(files) == [DIR + '/' + DIR, SLOTS[1]], (beat, port, sorted(files))
+    v, frames = original_load(ee, port)
+    assert v == 3, (beat, port, 'the original accepted an incomplete directory', v)
+    # The player's repair: the incomplete directory removed on the host.
+    shutil.rmtree(slotdir / DIR)
+    v = save(1)
+    assert v == 1 and ee.load(MC + 3, 1) == 3, (beat, port, 'the save after the repair', v)
+    v, frames = original_load(ee, port)
+    files = card_files(root, port)
+    assert v == 1, (beat, port, 'the original rejected the repaired card', v, sorted(files))
+    check_loaded(ee, files, {1}, ('host-failures', beat, port))
+    slot = Path(root) / ('slot%d' % (port + 1)) / SLOTS[1]
+    slot.chmod(0)                              # a slot file not readable: Open fails
+    try:
+        bad = original_ee(end_ram, end_spad, root)
+        v, frames = original_load(bad, port)
+        assert LIB.em_memcard_fault() is None, (beat, port, LIB.em_memcard_fault())
+        assert v == 3, (beat, port, 'an unreadable slot was not rejected', v)
+    finally:
+        slot.chmod(0o600)
+    again = original_ee(end_ram, end_spad, root)
+    assert original_load(again, port)[0] == 1, (beat, port, 'readable again')
+    return len(failed) + 6
+
+
 # ---- part 2: em_memcard on its own -----------------------------------------
 
 class Mem:
@@ -568,10 +677,13 @@ def main():
         calls = 0
         for i, (beat, first, second, port) in enumerate(trips):
             calls += round_trip(tmp, 'trip%d' % i, beat, first, second, port)
+        failures = sum(host_failures(tmp, beat, port) for beat, port in
+                       ([('a4', 0)] if not RM.FULL else [('a4', 0), ('a4', 1), ('o7', 0), ('o7', 1)]))
     LIB.em_memcard_reset()
     RM.banner(f'{commands} direct em_memcard calls', RM.part(len(saves), 40, 'whole saves on both sides'),
               RM.part(len(trips), 12, 'save + save + load round trips through the original code') +
-              f' ({calls} libmc calls answered)')
+              f' ({calls} libmc calls answered)', f'{failures} host-failure cases (the original takes its own failure '
+              'paths; no fault)')
     print('elapsed %.1f s' % (time.time() - t0))
     print('memcard host: PASS')
 

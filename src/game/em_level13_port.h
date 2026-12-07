@@ -145,6 +145,7 @@ typedef struct {
     int (*w_001D6F60)(void *ctx, int32_t n0, uint64_t q1, int32_t n2);
     int (*w_001D8C20)(void *ctx, int32_t n0);
     int (*w_001EFD90)(void *ctx, int32_t n0, uint32_t a1, uint32_t a2);
+    int (*w_001EFE00)(void *ctx, int32_t n0, uint32_t a1);
     int (*w_001EFEB0)(void *ctx, int32_t n0, uint32_t a1);
     int (*w_001EFF10)(void *ctx, int32_t n0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, float f6, uint32_t *result);
     int (*w_001F02C0)(void *ctx, uint32_t a0, int32_t n1, float f2);
@@ -160,6 +161,7 @@ typedef struct {
     int (*w_001FC3C0)(void *ctx, uint32_t a0, uint32_t a1, int32_t n2, float f3, float f4);
     int (*w_001FC520)(void *ctx, uint32_t a0);
     int (*w_0021B9A0)(void *ctx, int32_t n0, float f1, float f2);
+    int (*w_0021BB00)(void *ctx, uint32_t a0, int32_t *result);
     int (*w_0021BE40)(void *ctx, uint32_t a0, uint32_t a1, int32_t *result);
     int (*w_0021BED0)(void *ctx, uint32_t a0, int32_t *result);
     int (*w_0021BF90)(void *ctx, uint32_t a0, uint32_t a1);
@@ -174,7 +176,9 @@ typedef EmLevel13PortHooks H13;
 typedef EmLevel13PortFault F13;
 
 /* ---- AREA19 overlay (runtime addresses; self = the pool node) ---- */
+int em_level13_port_00823770(const H13 *h, F13 *fault);
 int em_level13_port_00823780(const H13 *h, uint32_t self, uint32_t sp, F13 *fault);
+int em_level13_port_00823CA0(const H13 *h, uint32_t self, uint32_t other, F13 *fault);
 int em_level13_port_00823D10(const H13 *h, uint32_t self, uint32_t sp, F13 *fault);
 int em_level13_port_00824A90(const H13 *h, uint32_t self, uint32_t sp, F13 *fault);
 int em_level13_port_00826570(const H13 *h, uint32_t self, F13 *fault);

@@ -19,7 +19,7 @@ it runs. Nothing is bound: no port code calls these entries yet.
 |---|---|
 | `src/game/em_level13_port.h` | public API: 31 entries, the hook table (88 hooks and the indirect-call callback), fault codes |
 | `src/game/em_level13_port_internal.h` | memory view, fault latch, EE float helpers (with the MULA / MADD pair), one typed wrapper per hook (written from the test's HOOKS table; section 1, Hooks), the internal entry points |
-| `src/game/em_level13_port_area19.c` | AREA19 0x823780, 0x823D10, 0x824A90, 0x826570, 0x826840, 0x826C10, 0x827430, 0x827550, 0x8279E0, 0x827B10, 0x827B20, 0x827B60, 0x829840, 0x829A70 |
+| `src/game/em_level13_port_area19.c` | AREA19 0x823770, 0x823780, 0x823CA0, 0x823D10, 0x824A90, 0x826570, 0x826840, 0x826C10, 0x827430, 0x827550, 0x8279E0, 0x827B10, 0x827B20, 0x827B60, 0x829840, 0x829A70 |
 | `src/game/em_level13_port_creature.c` | 001386E0's behaviours 00139240, 001399F0 (lane FLYER), 00139E00, 0013A3B0; the tendrils 001545B0, 00154F00 |
 | `src/game/em_level13_port_boot.c` | 00194240, 00197390, 001B2B80, 001B3250, 001B34F0, 001B37D0, 001CB140, 001CB1F0, 001D42E0, 001D4430, 001F6AC0, 001F6B90 |
 | `tools/test_level13_port_reference.py` | original-instruction oracle and comparison |
@@ -150,6 +150,8 @@ sources gives the field-level behaviour; in short:
 |---|---|
 | 0x823780 ([40], two flame columns) | init: random phases / seeds, the position (870, 370, 910), +0x30 = 0x82AFE0, +0x34 = 0x823770; with D_0081077B and D_00810778 both 0xFF 001B6660(0x82AB00) and state 3; D_008107F8 set -> +5 = 1. Nothing while D_00810702 is 8 / 5 / 4 / 2 (001FC520 of the sound handle). +5 0 waits for D_008107F8 (then sound 0x8E8); +5 1: per column four packets 0x82AF50 (scaled by blk +4) at (870, 448, 938 / 880) with phase and seed, the phase advancing by blk +0 (wrapped above 2), the sound 0x8E9 kept (001FC3C0), 001B17A0 |
 | 0x823D10 ([39], the fire) | init: the position (848, 377, 920), +0x30 = the parent's +0x1F0, +0x34 = 0x823CA0, a seed, the size blk +0x24 = 1; state 3 at once with D_008107FB 0xFF or D_008107F8 set. Then (not while D_00810702 is 5 / 4 / 2): state 2 once D_008107F8 is set; three flame packets 0x82B120 (z 940 / 920 / 900); with the size set and D_008107F9 bit 7 clear three smoke columns (0x82B000 sized 4 j and by the size, 0x82B090); 0021B9A0 between; in state 2 after 60 frames the size shrinks by 1/240 a frame and blk +0x28 grows by 0.01, past 5 state 3; the sound 0x413 in state 1; blk +0..+8 = (18, 45 size, 35); 001B1B70 |
+| 0x823CA0 ([39]'s +0x34; lane macos-complete-4) | the contact 001A8660 calls when the player touches the fire: unless the toucher's +0 has bit 1, and while 0021BB00(D_008102B0) is 0, 001EFE00(0x80000027, toucher), toucher +0xF = 0xC (the burning reaction), self +0x204 = 60 |
+| 0x823770 (0x823780's +0x34; lane macos-complete-4) | an empty function |
 | 0x824A90 (an effect of [7]'s script) | init: the matrix from +0xC0 / +0xB0, a random blk +4; each frame the packet 0x82B2D0, blk +0 += 0.02, past 1.5 state 3 |
 | 0x826570 ([38], the valve) | init (001B0FD0 zero): state 2 when story bit 0x20 or 0x23 is set (001BA1C0), else 0019C6F0(7, 1), +0x30 = 0x82CC60, state 1. Use (+0xB bit 2): script 0x82CA20, 001B6F00 to (0, 0, 5) facing pi; the sound 0x19A at frame 120; at the script's end 001F6BA0, 0019C6F0(7, 0), D_00810778 = D_008107F8 = 0xFF (the fires end), 001B6660(0x82AB00) with D_0081077B 0xFF, state 2. The light (0x80, 0, 0x80) at (890.4, 384.9, 836.37) |
 | 0x826840 ([37], the lift valve) | init: state 2 with D_00810779 0xFF, else +8 = 1, +0x30 = 0x82D270, state 1. Use: script 0x82CFF0 (D_008107F9 low nibble set) or 0x82CC70 with D_008107F9 bit 7; 001B6F00 to (0, 0, 6.2); the lift's (+0x18) +0x2EC = 0x8A; at the end +5 = +0xB = 0, D_008107F9 bit 7 cleared. The light at (819.4, 384.9, 836.35) |
@@ -495,6 +497,20 @@ Nothing calls these entries. To run them live a host must:
   not re-checked here. The stubbed callees (every hook not in the RUN list)
   are not verified here, and the helpers run as original code need port
   translations paired by address.
+
+## The AREA19 contacts (lane macos-complete-4, 2026-12-07)
+
+FINISH_LINE.md section 8 lists 0x823CA0 and 0x823770 among the ported functions no recording
+ever executed. Both are +0x34 words of AREA19 records (0x823D10 and 0x823780 store them), which
+the contact pass 001A8660 calls when the player touches the record; the port stored the words
+but had no route for them, so touching AREA19's fire would have stopped the game ("a +0x34
+contact ... with no binding"). They are now translated here (byte-matched C
+func_overlay_AREA19_00823C60 and _00823730; hooks w_0021BB00 and w_001EFE00), checked by
+test_level13_port_reference (cases `ov 823CA0 f<flag> b<0021BB00>` and `ov 823770`: the
+toucher's +0 with and without bit 1, 0021BB00 zero and not; two mutants, the bit and the
++0x204 store, fail the default run), dispatched by em_area01_runtime_a19.inc and accepted by
+em_scene_bindings' area01_contact in AREA19. No recording touches the fire, so the live
+contact (001EFE00's burning record 0x27 in AREA19) is not yet compared with the original.
 
 ## Known gaps
 
