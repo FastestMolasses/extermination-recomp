@@ -130,6 +130,9 @@ int ab_j_is_null(const ab_json *j);
    repository path, e.g. "tools/boot_constants_runs.json"; fails if absent */
 ab_json *ab_data_json(ab_ctx *c, const char *repo_path);
 
+/* Python's sum() over floats (CPython 3.12+: compensated, Neumaier; 0 for none) */
+double ab_py_sum(const double *x, int n);
+
 /* Python repr(float) */
 void ab_py_float(ab_buf *b, double v);
 char *ab_py_float_str(ab_ctx *c, double v);
