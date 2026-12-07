@@ -240,6 +240,50 @@ JOBS = {
     'fc_k4_g50_light': dict(dir='fincaps', card='x_light_g50', pad='policy', policy='shoot', square=True, play=900,
                            records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
                            wait=20, shift=0),
+    # lane FIN-CAPS, K5 / C07 (fc_k5b_*: 60 idle ticks first; the fc_k5_* captures pressed R1 / SQUARE inside the loaded
+    # game's placement hold, so only the handgun fired): the units on AREA11's return visit (card g49, AREA11 entry 3, its own bindings):
+    # constructed cards x_<variant>_g49; R1, R1 + SQUARE 30 ticks (the unit's sub-weapon), eight shots
+    # (R1 + CIRCLE 2 ticks, R1 14), then a quarter turn and eight more
+    'fc_k5b_g49_gl1': dict(dir='fincaps', card='x_gl1_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('idle', 60), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5b_g49_flame': dict(dir='fincaps', card='x_flame_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('idle', 60), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5b_g49_icpt': dict(dir='fincaps', card='x_icpt_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('idle', 60), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5b_g49_missile': dict(dir='fincaps', card='x_missile_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('idle', 60), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5b_g49_shot': dict(dir='fincaps', card='x_shot_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('idle', 60), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5_g49_gl1': dict(dir='fincaps', card='x_gl1_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5_g49_flame': dict(dir='fincaps', card='x_flame_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5_g49_icpt': dict(dir='fincaps', card='x_icpt_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5_g49_missile': dict(dir='fincaps', card='x_missile_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    'fc_k5_g49_shot': dict(dir='fincaps', card='x_shot_g49', pad='policy', policy='route', play=900, records=(),
+                          kinds='0', wait=0, delay=3, shift=0,
+                          route=[('control',), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
+                          + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
     # lane FIN-CAPS, K16 / L15: the AREA17 creature 00133E30 [58]'s haze (move 0's phase 1: the cry 0x84B and
     # 001E04E0's ring, ~70 frames) comes only when move 0's step 0 rolls clip 6 or one time in 16 clip 0 (rand());
     # the move recurs about every 430 frames, so b_g47_idle's 9000 ticks and pagewalk's 3000 missed it. A long

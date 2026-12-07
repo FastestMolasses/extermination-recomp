@@ -90,9 +90,13 @@ def main_takes(argv):
         print(f'  seg {i:5d}  {a0:>9} -> {a1:<9} original {o:4d}  port {p:4d}{host}{mark}')
     print(f'{eq} of {len(rows)} load segments take the original frame count with the recorded drive timing '
           f'({sum(o == p for _, o, p, _, a0, a1 in area)} of {len(area)} where the place changes)')
-    if rows and rows[0][3] is not None:
-        print(f'host speed: original {sum(r[1] for r in rows)} load frames, port {sum(r[3] for r in rows)}; '
-              f'{sum(r[3] > r[1] for r in rows)} loads longer than the original\'s')
+    hosted = [r for r in rows if r[3] is not None]
+    if hosted:
+        # a host-speed run of a chain recorded under the PS2's drive leaves the recording at the first scene whose
+        # length the disc sets (the pad was timed to the original's scene): only the loads it reached count
+        print(f'host speed: {len(hosted)} of {len(rows)} loads reached; original {sum(r[1] for r in hosted)} load '
+              f'frames, port {sum(r[3] for r in hosted)}; {sum(r[3] > r[1] for r in hosted)} loads longer than the '
+              f'original\'s; the shortest host load {min(r[3] for r in hosted)} frames')
     return 0 if eq == len(rows) else 1
 
 
