@@ -6,7 +6,7 @@
   "tools/export_movie.py": "fef35f944026754a"
  },
  "startup_audio": {
-  "tools/export_startup_audio.py": "bf8b895acdb7de34"
+  "tools/export_startup_audio.py": "05a66fb550b756d1"
  },
  "disc_textures": {
   "tools/export_disc_textures.py": "aab16d0f3286c047"
@@ -81,7 +81,7 @@
   "tools/export_opening_camera.py": "d26a638e6eba0873"
  },
  "opening_media": {
-  "tools/export_opening_media.py": "31ebf6e7d96da66a"
+  "tools/export_opening_media.py": "9e7ef2c3ea88da01"
  },
  "area11_roster": {
   "tools/export_area11_roster.py": "2f106a412184729f"
@@ -108,7 +108,7 @@
   "tools/export_pickup_programs.py": "992aeba969da00c7"
  },
  "sfx_registry": {
-  "tools/export_sfx_registry.py": "fc091ca55e53016f"
+  "tools/export_sfx_registry.py": "637f99be4189ef86"
  },
  "area11_scripts": {
   "tools/export_area11_scripts.py": "db6a06f678ac7364"
@@ -255,7 +255,7 @@
   "tools/export_module_loader.py": "274c2dd6a03ca036"
  },
  "sfx_registry_final": {
-  "tools/export_sfx_registry.py": "fc091ca55e53016f"
+  "tools/export_sfx_registry.py": "637f99be4189ef86"
  },
  "streams_final": {
   "tools/export_streams.py": "66a7f3ddc56b9839"
@@ -276,7 +276,7 @@
   "tools/export_area11_player_variants.py": "7560d1a06ef0fb35"
  },
  "roger_media": {
-  "tools/export_roger_media.py": "eb102a9641425980"
+  "tools/export_roger_media.py": "e374152bbd315110"
  },
  "credits": {
   "tools/export_credits.py": "a7f74ef28e906a70"

@@ -1672,8 +1672,10 @@ compared.
   and track indices, the footstep variants in the side runs (counted
   only), and cage_roof's sounds (its cue states only). No claim about
   what reaches the speakers.
-  The audible stages (reverb, interpolation, ADSR, levels) are the port's
-  documented model. Corrected 2026-12-05: a recording of the original's
+  The audible stages (reverb, ADSR, levels) are the port's documented
+  model; the interpolation and the ADPCM decode are measured since
+  2026-12-07 (an isolated original voice through the live renderer equals
+  the fork's tap, `SPU2_OUTPUT.md` "The live voice path"). Corrected 2026-12-05: a recording of the original's
   output can be made (the debugging fork records SPU2 output headlessly in
   emulated time; decomp `docs/VIDEO_COMPARE.md`, `--audio`), and the port's
   mixed output was measured against such recordings
@@ -1719,10 +1721,20 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   chain equals the fork's mixed output sample for sample over an isolated
   original voice (the title's cursor sound, 1,900 samples, both sides;
   `make test-spu2-voice`, `SPU2_OUTPUT.md` "Voice path"). Two differences of
-  the port's live sound follow from it and are **not fixed yet**: the port's
-  ADPCM decoder (the exporters' and `em_iop_stream`'s) truncates the
-  prediction where the fork rounds it (`+32 >> 6`), and the live renderers
-  interpolate linearly where the fork uses the Gaussian over samples i..i+3.
+  the port's live sound followed from it and are **fixed in the Original
+  output since 2026-12-07 (lane SOUND-2)**: every ADPCM decoder the port
+  plays from (the SFX registry and startup-audio exporters and their native
+  builder steps, `em_iop_stream`) rounds the prediction (`+32 >> 6`) instead
+  of truncating it, and every live renderer (SFX, streams, startup sounds)
+  interpolates with the Gaussian over samples i..i+3 with ENVX and the volume
+  as floored Q15 products instead of linearly (streams: not at all). Evidence:
+  the live SFX path (the registry exporter's decode of the capture's sample,
+  the port's own driver and `em_sfx_driver_render`) plus the proven core
+  chain equals the fork's tap over the same 1,900 samples, both sides, and the
+  old truncating decode is caught on it (`make test-spu2-voice` "live";
+  `SPU2_OUTPUT.md` "The live voice path"). Stream voices share the code at
+  pitch 0x1000 but have no isolated capture of their own. Still not in the
+  Original output: the core stage (reverb, effect return, master volumes).
 
 **The disc drive: host speed by default, the recorded PS2 drive as a switch**
 
@@ -3478,7 +3490,8 @@ core master volumes in the Original output, and no Windows or Linux
 renderer.
 
 - audio output (on the roadmap since 2026-12-05: `FINISH_LINE.md` section 33, row S01):
-  no SPU2 reverb, Gaussian interpolation or master volumes;
+  no SPU2 reverb or master volumes (the Gaussian interpolation and the
+  rounding ADPCM decode are in since 2026-12-07, measured on one isolated voice);
   sounds are not compared in the smoke;
 - visuals: pixels not compared with the reference frames (no harness);
   the GS-exact renderer is queued (the clean-room GS model of `GS_EXACT.md`

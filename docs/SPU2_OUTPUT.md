@@ -1,7 +1,7 @@
 # SPU2 output: public DSP model and comparison boundary
 
 > **What is applied and what is a proposal (status 2026-12-05, checked against the tree).**
-> - **Applied (on main):** the DSP modules `src/game/em_spu2_dsp.*`, `em_spu2_reverb.*`, `em_spu2_effects.*` and `em_spu2_output.*`; the comparison-only switch `EM_SPU2_OUTPUT_TEST=voice` (recorded in STARTUP.md "Developer switches" and LAUNCHER_OPTIONS.md "Not launcher options"); the tests `make test-spu2-output` and `make test-spu2-a2-tools`; since 2026-12-07 the voice model `em_spu2_voice.*` and `make test-spu2-voice` ("Voice path"). None of it changes the Original output: reverb and core master volumes are not enabled.
+> - **Applied (on main):** the DSP modules `src/game/em_spu2_dsp.*`, `em_spu2_reverb.*`, `em_spu2_effects.*` and `em_spu2_output.*`; the comparison-only switch `EM_SPU2_OUTPUT_TEST=voice` (recorded in STARTUP.md "Developer switches" and LAUNCHER_OPTIONS.md "Not launcher options"); the tests `make test-spu2-output` and `make test-spu2-a2-tools`; since 2026-12-07 the voice model `em_spu2_voice.*` and `make test-spu2-voice` ("Voice path"). None of that changes the Original output: reverb and core master volumes are not enabled. **Changed in the Original output on 2026-12-07 (lane SOUND-2):** the ADPCM decode rounds and every live renderer uses the Gaussian with Q15 products ("The live voice path").
 > - **Back in scope (user, 2026-12-05): the SPU2 core stage.** The source rule that kept it out is withdrawn (Sony's SDK manuals are permitted sources now); the first version of it, removed on 2026-10-21, is preserved on two local branches. See "Sources" below and `FINISH_LINE.md` section 33.
 > - **Proposal only, NOT applied:** the code patch under "Exact observation patch for main (not applied)" (`em_iop_stream_set_output_observers` and the rest of that diff are not in `src/`), and the six items of "Integration still required".
 > - **Proposal only, superseded:** the documentation diff under "Proposed audit wording" was never applied as written. On 2026-12-05 the statements it targets were corrected in place in other words (FIDELITY_FEATURES.md, FIRST_LEVEL_AUDIT.md 1b item 1, LEVEL_SMOKE.md); do not apply the diff.
@@ -182,12 +182,15 @@ its own effect return arrives) by `em_spu2_voice` (new, comparison-only) and the
    port's decoder (`tools/audio_export.py` decode_adpcm, the SFX registry export, the native
    builder's mirror and `em_iop_stream` `spu_load_block`) truncates: 374 of the 3,800 compared
    samples differ that way (mutation `EM_SPU2_MUTATE_ADPCM_ROUND`). **Every decoded sample the
-   port plays can differ by a few LSB from the fork's, the error carried by the filter.**
+   port plays could differ by a few LSB from the fork's, the error carried by the filter**
+   (fixed 2026-12-07: "The live voice path").
 2. **Interpolation**: output n is the Gaussian (`em_spu2_gaussian`, the public table, each
    product floored) over the decoded samples i..i+3, i = counter >> 12, counter 0 at key-on
    plus the pitch per sample. The window one sample earlier gives 3,550 differences (mutation
-   `EM_SPU2_MUTATE_WINDOW`). The live renderers interpolate linearly (`em_sfx_driver_render`)
-   or not at all (`em_iop_stream`, pitch 0x1000).
+   `EM_SPU2_MUTATE_WINDOW`). The live renderers interpolated linearly (`em_sfx_driver_render`)
+   or not at all (`em_iop_stream`, pitch 0x1000) until 2026-12-07 ("The live voice path"). The
+   window cannot be traded for i-3..i with a later key-on: at pitch 0xEB3 a shift of three
+   source samples is not a whole number of output samples, so the fractions would differ.
 3. **Key-on**: the driver wake that applies the exchange's KON sits at tap sample 153768
    (marks: EE : IOP = 8 : 1, 768 IOP cycles per sample; the fork mixes lazily, its
    EXACTNESS.md AUD-02); the voice's sample 0 is tap sample 153772 (searched, unique).
@@ -240,6 +243,51 @@ and the driver reads ENVX voice by voice after the wake's commands. Settles it: 
 end event on the tap's sample axis from the fork (the FORK-SPU2 lane's request list), or a
 voice whose last samples are loud in an isolated window. `em_spu2_voice` ends a voice when
 its window passes the end block's last sample, which fits the title voice only.
+
+**The live voice path (lane SOUND-2, 2026-12-07; in the Original output).** The two live
+differences "Voice path" found are fixed, and the live path is proven against the same capture:
+1. **ADPCM decode rounds everywhere the port decodes**: `em_iop_stream` (`adpcm_decode`), the
+   SFX registry exporter (`tools/export_sfx_registry.py` `decode_blocks`) and its native mirror
+   (`src/assetbuild/ab_sfx.c`), and the port's own Python decoder `tools/spu2_adpcm.py` (the
+   startup-audio, opening and Roger media and AREA11 SFX exporters used the decomp's
+   `tools/audio_export.py` `decode_adpcm` before; the native mirror `ab_audio.c` rounds too). The
+   decomp's `decode_adpcm` is fixed on its branch `sound2`. Re-proven native = Python:
+   `compare_native.py --python` over startup_audio, opening_media, roger_media, sfx_registry,
+   area00/01/02/04/06/13/19/22_sfx, sfx_registry_final (only json-meta capture fields differ),
+   then re-pinned. The re-exported files differ from the old ones (every sample with a nonzero
+   prediction can move by a few LSB).
+2. **Gaussian over i..i+3 in every live renderer**, through one header (`em_spu2_gauss.h`: the
+   public table, the floored products, Q15 gains; `em_spu2_dsp` now uses it too): the SFX driver
+   (`em_sfx_driver_render`: ENVX and the volume as floored Q15 products, the voice's float output
+   an exact multiple of 1/32768), the stream voices (`em_iop_stream` `spu_sample`: the next
+   block's first three samples decoded ahead from the current history, without touching NAX, LSA
+   or the flags, which change only when the voice enters the block as before) and the startup
+   sounds (`em_startup_audio_mix`; its notes' ADSR is still not applied, as before).
+3. **The non-loop end, output only**: a non-looping voice is silent once i + 3 passes its last
+   sample (the measured title voice's end, "The non-loop end"), while the SFX voice record and its
+   ENVX feedback keep their end rule (the source index passing the last sample) until
+   SOUND_SECOND_HALF.md 5 item 8 is settled: the command-level comparisons are unchanged.
+**Evidence.** `make test-spu2-voice` now also takes the capture's sample from its SPU2 memory,
+decodes it with the registry exporter's own `sample_pcm`, keys two voices in the port's SFX driver
+(`em_sfx_driver_apply` KON) and renders them with `em_sfx_driver_render` (`tests/
+spu2_live_capture.c`); with the core chain added (not in the live output yet) it equals the tap
+over the 1,900 samples on both sides, at the same key-on sample (153772) as `em_spu2_voice`, and
+the old truncating decode gives 374 differences. Tests that encoded the old behaviour were
+updated (`test_area11_sfx_runtime.py`'s independent model, `startup_audio_test.c`'s expected
+samples, `spu2_output_test.c`'s check that the comparison bus differs, the observer patch
+anchors, the independent decodes of `test_iop_stream_reference.py` and
+`test_area01_assets_reference.py`). The comparison-only bus of `em_spu2_output.c` still
+interpolates over i-3..i (the window the capture refuses); step 4 replaces it.
+**Why earlier sound proofs passed with a truncating decoder.** None of them compared a decoded
+sample with the original's output: IOP_STREAM.md's continuity check compared the backend's played
+samples with "an independent decode" in its test that used the same truncating formula (a
+buffer-path proof), the AREA01 registry re-derivation decoded with the same rule, the SFX runtime
+test's "independent SPU2 model" was written with linear interpolation, and the registry export
+cross-checked itself against the decomp's truncating `decode_adpcm`. The rule was a stated model
+("no rounding", IOP_STREAM.md) until an isolated original voice measured it.
+**Not proven:** the stream path has no isolated stream voice on the fork (it shares the code and
+the arithmetic, not a capture); loops, pitches other than 0xEB3, envelope curves, the attack's
+first samples (the measured voice's first block is silent) and the core stage.
 
 **State of the output today.** The live render has no core stage, so the Original
 profile plays without SPU2 reverb, effect return, core master volumes and
@@ -905,15 +953,15 @@ Part A requirements.
      EmIopSpuVoice spu[EM_IOP_VOICES];
      uint16_t evol[2][2];
      uint8_t trans_busy;
-@@ -228,6 +231,8 @@
+@@ -284,6 +287,8 @@
                  spu_block_end(s, p);
          }
      }
 +    if (s->output_observers.frame_end)
 +        s->output_observers.frame_end(s->output_observers.ctx, s->samples);
+     *l = (float)sum[0] / 32768.0f;
+     *r = (float)sum[1] / 32768.0f;
  }
-
- /* The ring the audio thread drains; every frame also feeds the digest. */
 @@ -276,17 +281,35 @@
      return &s->spu[core * 24 + v];
  }

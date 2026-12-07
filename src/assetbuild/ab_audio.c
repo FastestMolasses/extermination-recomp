@@ -19,7 +19,7 @@ ab_view ab_adpcm_decode(ab_ctx *c, ab_view data, size_t start_frame, long n_fram
             int byte = p[2 + (i >> 1)];
             int nib = (i & 1) == 0 ? byte & 0xF : byte >> 4;
             if (nib > 7) nib -= 16;
-            int s = nib * (1 << (12 - shift)) + ((hist1 * c1 + hist2 * c2) >> 6);
+            int s = nib * (1 << (12 - shift)) + ((hist1 * c1 + hist2 * c2 + 32) >> 6);
             s = s < -32768 ? -32768 : s > 32767 ? 32767 : s;
             hist2 = hist1;
             hist1 = s;

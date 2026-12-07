@@ -1,5 +1,6 @@
 #include <stdatomic.h>
 #include "game/em_sfx_bank.h"
+#include "game/em_spu2_gauss.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1046,6 +1047,15 @@ void em_sfx_driver_tick(EmSfxDriver *driver, EmSfxCommandSink sink,
     }
 }
 
+/* The voice volume word as a Q15 gain: em_sfx_volume_gain's value doubled to
+ * an integer (the signed 15-bit value x 2). */
+static int16_t volume_q15(uint16_t word)
+{
+    int32_t value = word & 0x7FFF;
+    if (value & 0x4000) value -= 0x8000;
+    return em_spu2_sat16(value * 2);
+}
+
 static int16_t source_at(const EmSfxSample *sample, uint64_t position)
 {
     if (position < sample->frames) return sample->pcm[position];
@@ -1065,8 +1075,8 @@ int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
         const EmSfxSample *sample = voice->sample;
         const int loops = sample->loop_start != EMSR_NO_LOOP;
         const uint16_t pitch = voice->pitch > 0x3FFF ? 0x3FFF : voice->pitch;
-        const float left = em_sfx_volume_gain(voice->volume[0]);
-        const float right = em_sfx_volume_gain(voice->volume[1]);
+        const int16_t left = volume_q15(voice->volume[0]);
+        const int16_t right = volume_q15(voice->volume[1]);
         for (unsigned f = 0; f < frames && voice->on; ++f) {
             /* The level used for output frame n is ENVX after
              * floor(n * 48000 / rate) SPU samples since key-on. */
@@ -1087,16 +1097,25 @@ int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
                 voice->envelope.phase = EM_SFX_ENV_OFF;
                 break;
             }
-            if (out) {
-                const uint64_t next = !loops && index + 1 >= sample->frames
-                                    ? sample->frames - 1 : index + 1;
-                const float a = source_at(sample, index), b = source_at(sample, next);
-                const float fraction =
-                    (float)((double)(voice->phase % denominator) / (double)denominator);
-                const float value = (a + (b - a) * fraction) / 32768.0f *
-                                    ((float)voice->envelope.level / 32768.0f);
-                out[2 * f] += value * left;
-                out[2 * f + 1] += value * right;
+            /* The SPU2 Gaussian over source samples index..index+3 at the
+             * pitch counter's 12-bit fraction, then ENVX and the voice volume
+             * as floored Q15 products (em_spu2_gauss.h). Measured over an
+             * isolated original voice (docs/SPU2_OUTPUT.md "Voice path"): the
+             * window one sample earlier is refused by the capture. A
+             * non-looping voice is silent once index + 3 passes its last
+             * sample (the measured voice's end), while its record keeps the
+             * end rule above until SOUND_SECOND_HALF.md 5 item 8 is settled.
+             * Linear in float until 2026-12-07. */
+            if (out && (loops || index + 3 < sample->frames)) {
+                int16_t window[4];
+                for (unsigned k = 0; k < 4; ++k)
+                    window[k] = source_at(sample, index + k);
+                const uint32_t fraction =
+                    (uint32_t)((voice->phase % denominator) / device_rate);
+                const int16_t interpolated = em_spu2_interp4(window, fraction);
+                const int16_t value = em_spu2_q15(interpolated, (int16_t)voice->envelope.level);
+                out[2 * f] += (float)em_spu2_q15(value, left) / 32768.0f;
+                out[2 * f + 1] += (float)em_spu2_q15(value, right) / 32768.0f;
             }
             produced++;
             voice->phase += 48000u * (uint64_t)pitch;

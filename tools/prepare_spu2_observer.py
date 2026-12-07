@@ -111,11 +111,10 @@ def prepare(build, destination=DEFAULT_DEST):
     live = DEST / "src/game/em_stream_live.c"
     for p in (stream, sfx, bank):
         replace(p, "#include <stdio.h>", '#include <stdio.h>\n#include "game/em_spu2_observer_capture.h"')
-    replace(stream, "    int shift = b[0] & 0xF, filter = b[0] >> 4, i;",
+    replace(stream, "    p->ahead_state = 0;\n    adpcm_decode(b, &p->s1, &p->s2, p->block, 28);\n}",
+            "    p->ahead_state = 0;\n"
             "    const int32_t observer_h1 = p->s1, observer_h2 = p->s2;\n"
-            "    int shift = b[0] & 0xF, filter = b[0] >> 4, i;")
-    replace(stream, "        p->block[i] = (int16_t)x;\n    }\n}",
-            "        p->block[i] = (int16_t)x;\n    }\n"
+            "    adpcm_decode(b, &p->s1, &p->s2, p->block, 28);\n"
             "    a2_stream_block(s->samples, (int)(p - s->spu), p, observer_h1, observer_h2);\n}")
     replace(stream, "    p->nax = p->lsa = p->ssa & ~15u;",
             "    a2_stream_key_on((int)(p - s->spu));\n    p->nax = p->lsa = p->ssa & ~15u;")
@@ -148,10 +147,10 @@ def prepare(build, destination=DEFAULT_DEST):
     replace(sfx, "    const uint64_t n = w - r < (uint64_t)frames ? w - r : (uint64_t)frames;",
             "    const uint64_t n = w - r < (uint64_t)frames ? w - r : (uint64_t)frames;\n"
             "    a2_mix_range(0, r, n, (unsigned)frames);")
-    replace(bank, "                out[2 * f] += value * left;",
-            "                if (a2_enabled()) a2_sfx_voice((unsigned)i, f, voice, index, fraction,\n"
-            "                                                a + (b - a) * fraction);\n"
-            "                out[2 * f] += value * left;")
+    replace(bank, "                out[2 * f] += (float)em_spu2_q15(value, left) / 32768.0f;",
+            "                if (a2_enabled()) a2_sfx_voice((unsigned)i, f, voice, index, fraction / 4096.0f,\n"
+            "                                                interpolated);\n"
+            "                out[2 * f] += (float)em_spu2_q15(value, left) / 32768.0f;")
 
     # Comparison alignment is deliberately separate from observing sound.
     # Boot initializes the drive table in main before em_frame_run. Step C's

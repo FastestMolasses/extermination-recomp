@@ -1,5 +1,6 @@
 #include "game/em_startup_audio.h"
 #include "game/em_bgm.h"
+#include "game/em_spu2_gauss.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -45,7 +46,7 @@ void em_startup_sequencer_tick(EmStartupSequencer *seq,
 }
 
 typedef struct { EmStartupNote note; unsigned generation; } QueuedNote;
-typedef struct { EmStartupNote note; double position; int active; } Voice;
+typedef struct { EmStartupNote note; uint64_t phase; int active; } Voice; /* phase: 1/(4096 x rate) source samples */
 
 static struct {
     EmStartupSequencer sequencer;             /* game thread only */
@@ -237,20 +238,28 @@ void em_startup_audio_mix(float *out, int frames, int device_rate)
         Voice *voice = &s.voices[i];
         if (!voice->active) continue;
         const EmBgmWav *sample = &s.samples[voice->note.sample];
-        double step = voice->note.pitch * (48000.0 / 4096.0) / device_rate;
+        const uint64_t denominator = 4096u * (uint64_t)device_rate;
+        /* direct volume words (0..0x3FFF, the manifest's check) doubled to Q15 */
+        const int16_t left = (int16_t)(voice->note.left * 2), right = (int16_t)(voice->note.right * 2);
         for (int frame = 0; frame < frames; ++frame) {
-            if (voice->position >= sample->nframes) {
+            const uint64_t at = voice->phase / denominator;
+            /* The SPU2 Gaussian over samples at..at+3 at the 12-bit fraction,
+             * then the volumes as floored Q15 products (em_spu2_gauss.h); the
+             * voice ends once at + 3 passes the last sample (docs/
+             * SPU2_OUTPUT.md "Voice path" and "The non-loop end"; linear in
+             * float, ending at the last sample, until 2026-12-07). The note's
+             * ADSR is still not applied (as before). */
+            if (at + 3 >= (uint64_t)sample->nframes) {
                 voice->active = 0;
                 break;
             }
-            long at = (long)voice->position;
-            long next = at + 1 < sample->nframes ? at + 1 : at;
-            float fraction = (float)(voice->position - at);
-            float pcm = ((float)sample->pcm[at] +
-                ((float)sample->pcm[next] - sample->pcm[at]) * fraction) / 32768.0f;
-            out[frame * 2] += pcm * (voice->note.left / 16384.0f);
-            out[frame * 2 + 1] += pcm * (voice->note.right / 16384.0f);
-            voice->position += step;
+            int16_t window[4];
+            for (unsigned k = 0; k < 4; ++k)
+                window[k] = sample->pcm[at + k];
+            const int16_t pcm = em_spu2_interp4(window, (uint32_t)((voice->phase % denominator) / (uint64_t)device_rate));
+            out[frame * 2] += (float)em_spu2_q15(pcm, left) / 32768.0f;
+            out[frame * 2 + 1] += (float)em_spu2_q15(pcm, right) / 32768.0f;
+            voice->phase += 48000u * (uint64_t)voice->note.pitch;
         }
     }
 }

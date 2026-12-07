@@ -104,14 +104,19 @@ static void runtime(void)
     for (unsigned i = 0; i < 20; ++i) assert(pcm[i] == 0);
     assert(!em_startup_audio_tick());
     em_startup_audio_mix(pcm, 10, 48000);
-    const float expected[] = {.25f,.125f,.125f,.0625f,-.125f,-.0625f,-.25f,-.125f};
-    for (unsigned i = 0; i < 8; ++i) assert(pcm[i] == expected[i]);
-    for (unsigned i = 8; i < 20; ++i) assert(pcm[i] == 0);
+    /* The SPU2 Gaussian over samples i..i+3, then the volumes as floored Q15
+     * products; the voice ends once i + 3 passes the last sample, so the
+     * four-sample fixture sounds once. Values (in 1/32768) worked out from the
+     * public table and the floors independently of the mixer (2026-12-07; it
+     * was linear before, over every sample). */
+    const float q = 1.0f / 32768.0f;
+    assert(pcm[0] == 3462 * q && pcm[1] == 1731 * q);
+    for (unsigned i = 2; i < 20; ++i) assert(pcm[i] == 0);
     memset(pcm, 0, sizeof(pcm));
     assert(!em_startup_audio_play(6));
     assert(!em_startup_audio_tick());
     em_startup_audio_mix(pcm, 3, 48000);
-    assert(pcm[0] == .25f && pcm[2] == .1875f && pcm[4] == .125f);
+    assert(pcm[0] == 3462 * q && pcm[2] == -15 * q && pcm[4] == 0); /* pitch 0x800: fractions 0, 0x800 */
     assert(pcm[1] == 0 && pcm[3] == 0 && pcm[5] == 0);
     em_startup_audio_stop(); /* stops live sample AND delayed second layer */
     memset(pcm, 0, sizeof(pcm));
@@ -124,7 +129,7 @@ static void runtime(void)
     assert(!em_startup_audio_play(5));
     assert(!em_startup_audio_tick()); /* keep only the new-generation note */
     em_startup_audio_mix(pcm, 1, 48000);
-    assert(pcm[0] == .25f && pcm[1] == .125f);
+    assert(pcm[0] == 3462 * q && pcm[1] == 1731 * q);
     close_audio();
     const char *bad[] = {
         "EMSA 2\n", "EMSA 1\nsamples 0\n",

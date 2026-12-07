@@ -2023,8 +2023,10 @@ pool's free list (item 5): those are port work that needs no new recording
    AUDIO, compared tick by tick with the original at the command level (the
    level smoke's sound check, LEVEL_SMOKE.md "The sound state"; FIRST_LEVEL
    CENSUS 1.66). What reaches the speakers is the port's own SPU2 voice
-   model, and nothing compares it with the original: the mixer is dry (no
-   reverb bus, no Gaussian interpolation, no core master volumes), the ADSR
+   model: the mixer is dry (no reverb bus, no core master volumes; the
+   Gaussian interpolation and the rounding ADPCM decode are in since
+   2026-12-07 and equal the fork's tap over one isolated voice,
+   SPU2_OUTPUT.md "The live voice path"), the ADSR
    stepping is a documented-semantics model (the captures' ENVX words show
    the 80FF / 5FD0 sustain's first step about three fields earlier in PCSX2
    than the model), the bank handle's volume D_002819C0 is unread (the

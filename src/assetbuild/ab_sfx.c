@@ -441,7 +441,7 @@ static void decode_blocks(const uint8_t *raw, size_t first, size_t count, int *h
         for (int i = 0; i < 28; i++) {
             int nib = f[2 + (i >> 1)] >> (4 * (i & 1)) & 0xF;
             if (nib > 7) nib -= 16;
-            int v = (nib << (12 - shift)) + ((hist1 * c1 + hist2 * c2) >> 6);
+            int v = (nib << (12 - shift)) + ((hist1 * c1 + hist2 * c2 + 32) >> 6);
             if (v < -32768) v = -32768;
             if (v > 32767) v = 32767;
             hist2 = hist1;
