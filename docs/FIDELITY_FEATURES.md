@@ -2044,7 +2044,8 @@ on the boot's title. The
 settings, the button masks and the screen offset are the game's own bytes,
 read where the original reads them (the rumble, the sound mix, the
 controls). The memory cards are two host folders in the original's data
-layout.
+layout (in the macOS app, in its data folder; a quit waits for a card write
+in progress to finish: host behaviour, `MACOS_APP.md`).
 
 - How: the screens are translated from the original instructions
   (em_options_original, `OPTIONS.md`) and run over the port's one storage at

@@ -281,6 +281,24 @@ int main(void)
         assert(ox == 0.0f && fabsf(oy - (0.5f - 0.12f) / 0.88f) < 1e-6f);
     }
 
+    /* Focus lost (EM_EVENT_FOCUS_LOST): every held key and modifier is let
+     * go, since their key-ups go to another window. */
+    {
+        em_input_init();
+        press('w'); press('k'); press(EM_KEY_ALT); press(EM_KEY_RETURN);
+        EmPadState p = pad();
+        assert(p.buttons != 0 && p.ly < 0.0f);
+        EmEvent lost = {0};
+        lost.type = EM_EVENT_FOCUS_LOST;
+        em_input_handle_event(&lost);
+        p = pad();
+        assert(p.buttons == 0 && p.lx == 0.0f && p.ly == 0.0f && p.rx == 0.0f && p.ry == 0.0f);
+        press('d');            /* keys pressed after the return count again, at full deflection */
+        p = pad();
+        assert(p.lx == EM_INPUT_DEFLECT_FULL);
+        release('d');
+    }
+
     /* Button-name helper covers the canonical order. */
     assert(strcmp(em_pad_button_name(0),  "SELECT")   == 0);
     assert(strcmp(em_pad_button_name(3),  "START")    == 0);

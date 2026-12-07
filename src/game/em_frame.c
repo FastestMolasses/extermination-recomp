@@ -128,6 +128,32 @@ void em_frame_init(EmWindow *win, EmGfx *gfx)
 
 void em_frame_request_quit(void)        { s_frame.quit = true; }
 
+/* The host's quit and its gate (em_frame_set_quit_gate); host only. */
+static int (*s_quit_gate)(void *);
+static void *s_quit_gate_context;
+static bool s_host_quit;
+static uint32_t s_host_quit_wait;
+
+void em_frame_set_quit_gate(int (*gate)(void *context), void *context)
+{
+    s_quit_gate = gate;
+    s_quit_gate_context = context;
+}
+
+static void host_quit_request(void) { s_host_quit = true; }
+
+/* After step C's events: a host quit becomes the quit unless the gate holds
+ * it (then it is asked again at each step C). */
+static void host_quit_gate(void)
+{
+    if (!s_host_quit || s_frame.quit) return;
+    if (s_quit_gate && s_host_quit_wait < 600u && s_quit_gate(s_quit_gate_context)) {
+        if (s_host_quit_wait++ == 0) printf("quit: waiting for the memory card to finish\n");
+        return;
+    }
+    s_frame.quit = true;
+}
+
 void em_frame_fade_start(int dir, int speed)
 {
     em_frame_fade_start_colour(dir, speed, EM_FADE_BLACK);
@@ -524,15 +550,17 @@ static int frame_input_read(void)
         if (!s_frame.input_scripted) em_input_handle_event(&ev);
         switch (ev.type) {
             case EM_EVENT_QUIT:
-                s_frame.quit = true;
+                host_quit_request();
                 break;
             case EM_EVENT_KEY_DOWN:
-                if (ev.key == EM_KEY_ESCAPE) s_frame.quit = true;
+                if (ev.key == EM_KEY_ESCAPE) host_quit_request();
                 break;
             default:
                 break;
         }
     }
+    /* Ungated, a host quit stops the loop after this step, as it always did. */
+    host_quit_gate();
 
     EmPadState pad;
     em_input_pad(&pad);

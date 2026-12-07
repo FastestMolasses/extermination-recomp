@@ -16,6 +16,7 @@ test-%: SHELL = $(CURDIR)/tools/quiet_shell
 endif
 
 BIN     := build/extermination
+.DEFAULT_GOAL := all
 # -ffp-contract=off: no fused multiply-add anywhere (docs/PERFORMANCE.md
 # "Progress", P1). Each a * b + c rounds the product and the sum separately,
 # as the source is written and as the PS2's EE FPU and VU (which have no
@@ -32,8 +33,15 @@ BIN     := build/extermination
 # costs the game thread about 0.3 ms a tick, LTO the GS workers about 0.2
 # ms), and -mcpu=apple-m1 is already Apple clang's default for arm64 macOS.
 # The reference tests build their libraries with -O2: change them with it.
-CFLAGS  := -O2 -ffp-contract=off -Wall -Wextra -Isrc
+CFLAGS  := -O2 -ffp-contract=off -Wall -Wextra -Isrc -Ibuild/gen
+# The required-asset list compiled into the data check (src/em_data_root.c):
+# tools/asset_required.txt as C strings.
+ASSET_REQUIRED_INC := build/gen/em_asset_required.inc
+$(ASSET_REQUIRED_INC): tools/asset_required.txt
+	@mkdir -p $(@D)
+	sed -n 's#^\(assets/[^ "\\]*\)$$#"\1",#p' $< > $@.tmp && mv $@.tmp $@
 COMMON  := src/main.c src/em_model.c src/em_input.c src/em_settings.c \
+           src/em_data_root.c src/em_disc_check.c \
            src/game/em_area15_route.c src/game/em_area08_route.c src/game/em_area07_route.c src/game/em_area07_probe.c \
            src/game/em_area03_route_misc.c src/game/em_area03_route_turret.c \
            src/game/em_area03_arrival_actors.c src/game/em_area03_arrival_probe.c \
@@ -142,11 +150,20 @@ COMMON  := src/main.c src/em_model.c src/em_input.c src/em_settings.c \
 # ---------------------------------------------------------------- macOS
 # (the GPU GS model, EM_GS_GPU=1, an experiment: docs/GS_GPU_DESIGN.md section 18)
 GS_GPU_LIVE_SRC := src/gs/gpu/em_gs_gpu_pack.c src/gs/gpu/em_gs_gpu.m src/gs/gpu/em_gs_gpu_live.m
+# The asset builder behind the first-launch setup (em_data_install.c): the
+# native builder of src/assetbuild/ when it lands (set ASSETBUILD_SRC to its
+# sources), until then the stub that runs tools/setup_assets.py.
+ASSETBUILD_SRC ?= src/assetbuild/em_assets_stub.c
+ifneq ($(findstring em_assets_stub,$(ASSETBUILD_SRC)),)
+ASSETBUILD_DEFS := -DEM_ASSETS_STUB
+endif
 ifeq ($(UNAME),Darwin)
 CC        := clang
+CFLAGS    += $(ASSETBUILD_DEFS)
 SRC       := $(COMMON) \
              src/platform/mac/em_platform_mac.m src/platform/mac/em_gamepad_mac.m \
              src/platform/mac/em_movie_mac.m \
+             src/platform/mac/em_app_mac.m src/em_data_install.c $(ASSETBUILD_SRC) \
              src/gfx/metal/em_gfx_metal.m \
              src/audio/mac/em_audio_mac.c $(GS_GPU_LIVE_SRC)
 FRAMEWORKS := -framework Cocoa -framework GameController -framework Metal -framework QuartzCore \
@@ -167,7 +184,7 @@ LINUX_GFX := src/gfx/vulkan/em_gfx_vk.c
 ifeq ($(HEADLESS),1)
 LINUX_GFX := src/gfx/offscreen/em_gfx_offscreen.c
 endif
-SRC       := $(COMMON) \
+SRC       := $(COMMON) src/em_app_console.c \
              src/platform/linux/em_movie_cache.c \
              src/platform/linux/em_platform_linux.c \
              src/platform/linux/em_gamepad_linux.c \
@@ -182,6 +199,7 @@ LINUX_OBJ := $(SRC:%.c=$(LINUX_OBJ_DIR)/%.o)
 $(BIN): $(LINUX_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LINUX_OBJ) $(LDFLAGS) -o $@
+$(LINUX_OBJ_DIR)/src/em_data_root.o: $(ASSET_REQUIRED_INC)
 $(LINUX_OBJ_DIR)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
@@ -210,6 +228,7 @@ MAC_OBJ := $(SRC:%=$(MAC_OBJ_DIR)/%.o)
 $(BIN): $(MAC_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(MAC_OBJ) $(LDFLAGS) -o $@
+$(MAC_OBJ_DIR)/src/em_data_root.c.o: $(ASSET_REQUIRED_INC)
 $(MAC_OBJ_DIR)/%.c.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
@@ -218,7 +237,7 @@ $(MAC_OBJ_DIR)/%.m.o: %.m Makefile
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 -include $(MAC_OBJ:.o=.d)
 else
-$(BIN): $(SRC) $(wildcard src/*.h src/game/*.h src/game/*.inc)
+$(BIN): $(SRC) $(wildcard src/*.h src/game/*.h src/game/*.inc) $(ASSET_REQUIRED_INC)
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(SRC) $(LDFLAGS) -o $(BIN)
 endif
@@ -226,6 +245,83 @@ endif
 
 run: $(BIN)
 	$(BIN)
+
+# ---------------------------------------------------------------- macOS app
+# build/Extermination.app: the player's build (docs/MACOS_APP.md). The same
+# sources as $(BIN), compiled for a minimum macOS and chosen architectures
+# into their own objects. The app keeps its data (the game data made from the
+# player's disc, the saves, the log) in ~/Library/Application Support/
+# Extermination (src/em_data_root.h) and runs the first-launch setup when it
+# is missing.
+#   make app                              this Mac's architecture, ad-hoc signed
+#   make app APP_ARCHS="arm64 x86_64"     universal
+#   make app-zip                          build/Extermination-<version>-macos.zip
+#   make test-app                         the bundle's headless checks (~15 s)
+# Signing with a Developer ID and notarizing: tools/macos/sign_and_notarize.sh
+# (needs the user's Apple Developer account; never run by CI).
+ifeq ($(UNAME),Darwin)
+APP_NAME      := Extermination
+APP           := build/$(APP_NAME).app
+APP_ARCHS     ?=
+APP_MIN_MACOS ?= 11.0
+APP_VERSION   ?= 0.1.0
+# (immediate: a recipe's quiet shell, test-*, must not wrap these)
+APP_BUILD     := $(or $(APP_BUILD),$(shell git rev-list --count HEAD 2>/dev/null || echo 0))
+APP_COMMIT    := $(or $(APP_COMMIT),$(shell git rev-parse --short HEAD 2>/dev/null || echo unknown))
+APP_BUNDLE_ID ?= com.exterminationport.game
+APP_SIGN      ?= -
+APP_ARCH_TAG  := $(if $(strip $(APP_ARCHS)),$(subst $(eval) ,-,$(strip $(APP_ARCHS))),native)
+APP_OBJ_DIR   := build/app-obj-$(APP_ARCH_TAG)
+APP_CFLAGS    := $(CFLAGS) -mmacosx-version-min=$(APP_MIN_MACOS) $(foreach a,$(APP_ARCHS),-arch $(a))
+APP_OBJ       := $(SRC:%=$(APP_OBJ_DIR)/%.o)
+APP_EXE       := $(APP_OBJ_DIR)/$(APP_NAME)
+APP_ZIP       := build/$(APP_NAME)-$(APP_VERSION)-macos.zip
+
+$(APP_OBJ_DIR)/src/em_data_root.c.o: $(ASSET_REQUIRED_INC)
+$(APP_OBJ_DIR)/%.c.o: %.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(APP_CFLAGS) -MMD -MP -c $< -o $@
+$(APP_OBJ_DIR)/%.m.o: %.m Makefile
+	@mkdir -p $(@D)
+	$(CC) $(APP_CFLAGS) -MMD -MP -c $< -o $@
+-include $(wildcard $(APP_OBJ:.o=.d))
+$(APP_EXE): $(APP_OBJ)
+	$(CC) $(APP_CFLAGS) $(APP_OBJ) $(LDFLAGS) -o $@
+
+.PHONY: app app-zip test-app
+app: $(APP_EXE) tools/macos/Info.plist.in
+	@rm -rf $(APP)
+	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
+	cp $(APP_EXE) $(APP)/Contents/MacOS/$(APP_NAME)
+	sed -e 's/@BUNDLE_ID@/$(APP_BUNDLE_ID)/' -e 's/@VERSION@/$(APP_VERSION)/' -e 's/@BUILD@/$(APP_BUILD)/' \
+	    -e 's/@COMMIT@/$(APP_COMMIT)/' -e 's/@MIN_MACOS@/$(APP_MIN_MACOS)/' tools/macos/Info.plist.in \
+	    > $(APP)/Contents/Info.plist
+	plutil -lint $(APP)/Contents/Info.plist
+	printf 'APPL????' > $(APP)/Contents/PkgInfo
+	codesign --force --sign $(APP_SIGN) $(if $(filter-out -,$(APP_SIGN)),--options runtime --timestamp,) $(APP)
+	codesign --verify --strict $(APP)
+	@echo "app: $(APP) ($(APP_ARCH_TAG), macOS $(APP_MIN_MACOS)+, builder: $(ASSETBUILD_SRC))"
+
+# The release zip. Refused while the first-launch setup links the stub
+# builder (it needs this checkout and Python: a player's machine has
+# neither) unless APP_ALLOW_STUB=1 (CI's test artifact).
+app-zip: app
+ifneq ($(ASSETBUILD_DEFS),)
+ifneq ($(APP_ALLOW_STUB),1)
+	@echo "app-zip: the setup still links the stub builder ($(ASSETBUILD_SRC)); a player cannot make the game data with it. Set ASSETBUILD_SRC to the native builder (or APP_ALLOW_STUB=1 for a test build)." >&2; exit 1
+endif
+endif
+	@rm -f $(APP_ZIP)
+	ditto -c -k --sequesterRsrc --keepParent $(APP) $(APP_ZIP)
+	@echo "app-zip: $(APP_ZIP)"
+
+# Headless checks of the bundle: it detects itself, its data folder goes to
+# the (scratch) home's Application Support, the setup's checks and the stub's
+# dry run install the data there, and the New Game control test passes from
+# it. Never opens a window. tools/test_macos_app.py.
+test-app: app
+	python3 tools/test_macos_app.py --app $(APP)
+endif
 
 # ---------------------------------------------------------------- iOS
 # Cross-built on macOS with the iOS SDK (docs/IOS.md): the same game code,
@@ -241,7 +337,7 @@ IOS_MIN    := 17.0
 IOS_DIR    := build/ios/$(IOS_SDK)
 IOS_TRIPLE := arm64-apple-ios$(IOS_MIN)$(if $(filter iphonesimulator,$(IOS_SDK)),-simulator,)
 IOS_CC     := xcrun --sdk $(IOS_SDK) clang -target $(IOS_TRIPLE)
-IOS_SRC    := $(COMMON) \
+IOS_SRC    := $(COMMON) src/em_app_console.c \
               src/platform/ios/em_platform_ios.m \
               src/platform/mac/em_gamepad_mac.m src/platform/mac/em_movie_mac.m \
               src/gfx/metal/em_gfx_metal.m \
@@ -257,6 +353,7 @@ $(IOS_LIB): $(IOS_OBJ)
 	xcrun --sdk $(IOS_SDK) libtool -static -o $@ $(IOS_OBJ)
 
 $(IOS_DIR)/obj/src/main.c.o: IOS_DEFS := -Dmain=em_port_main
+$(IOS_DIR)/obj/src/em_data_root.c.o: $(ASSET_REQUIRED_INC)
 
 $(IOS_DIR)/obj/%.o: %
 	@mkdir -p $(@D)
@@ -270,6 +367,26 @@ test-input: tests/input_test.c src/em_input.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) tests/input_test.c src/em_input.c -o build/input_test
 	./build/input_test
+
+# The first-launch disc check (em_disc_check.c): synthetic images and the
+# SHA-1 vectors; the decomp's disc image too when it is there.
+.PHONY: test-disc-check
+test-disc-check: tests/disc_check_test.c src/em_disc_check.c src/em_disc_check.h
+	@mkdir -p build
+	$(CC) $(CFLAGS) tests/disc_check_test.c src/em_disc_check.c -o build/disc_check_test
+	./build/disc_check_test
+
+# The macOS window layer's input with a hidden window and synthesized key
+# events (keys by position, the modifiers, the shell's quit, Escape).
+ifeq ($(UNAME),Darwin)
+.PHONY: test-mac-platform
+test-mac-platform: tests/mac_platform_test.m src/platform/mac/em_platform_mac.m src/em_data_root.c \
+                   $(ASSET_REQUIRED_INC)
+	@mkdir -p build
+	$(CC) $(CFLAGS) tests/mac_platform_test.m src/platform/mac/em_platform_mac.m src/em_data_root.c \
+	    -framework Cocoa -framework QuartzCore -o build/mac_platform_test
+	./build/mac_platform_test
+endif
 
 # OS-free task table checks: registration, promotion, dispatch ordering,
 # current-task replacement, and the original's preserved trailing bytes.

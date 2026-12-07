@@ -26,7 +26,11 @@ typedef enum {
     EM_EVENT_QUIT,        /* window closed / app asked to quit */
     EM_EVENT_RESIZE,      /* width/height carry the new client size (points) */
     EM_EVENT_KEY_DOWN,    /* key carries an EmKey code */
-    EM_EVENT_KEY_UP
+    EM_EVENT_KEY_UP,
+    EM_EVENT_FOCUS_LOST   /* the window stopped receiving keys (another app or
+                           * window came to the front): keys held then never
+                           * report their release, so the input model lets
+                           * go of every key (em_input_handle_event) */
 } EmEventType;
 
 /* Platform-neutral key codes. Printable ASCII keys use their ASCII value;

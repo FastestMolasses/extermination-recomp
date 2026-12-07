@@ -1,0 +1,111 @@
+# macOS app: compile the port and package build/Extermination.app on a macOS runner.
+#
+# No game data ever exists on CI: nothing here has a disc image, and the app it builds
+# contains no game data (players make it from their own disc on first launch;
+# docs/MACOS_APP.md). Compile and the data-free unit tests only.
+#
+# Pushes and pull requests: build with zero warnings, run the data-free tests, build
+# the universal app and keep it as a workflow artifact (a test build).
+# Tags v*: the release job packages the app for a GitHub release. It refuses to run
+# while the first-launch setup links the stub asset builder (make app-zip checks), and
+# it signs and notarizes only when the Developer ID secrets exist (the user's Apple
+# account; tools/macos/sign_and_notarize.sh documents them). Without them the zip is
+# ad-hoc signed and Gatekeeper will warn players.
+name: macOS app
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the bundle's build number counts commits
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcrun --show-sdk-version
+          clang --version
+
+      - name: Build (zero warnings)
+        run: |
+          mkdir -p build
+          make -j"$(sysctl -n hw.ncpu)" INC=1 all 2>&1 | tee build/ci-build.log || exit 1
+          if grep -q 'warning:' build/ci-build.log; then echo "::error::compiler warnings"; exit 1; fi
+        shell: bash -o pipefail {0}
+
+      - name: Data-free tests
+        run: make test-input test-disc-check
+
+      - name: App bundle (universal, macOS 11+)
+        run: |
+          make -j"$(sysctl -n hw.ncpu)" app APP_ARCHS="arm64 x86_64" 2>&1 | tee build/ci-app.log || exit 1
+          if grep -q 'warning:' build/ci-app.log; then echo "::error::compiler warnings"; exit 1; fi
+          lipo -info build/Extermination.app/Contents/MacOS/Extermination
+        shell: bash -o pipefail {0}
+
+      - name: Test zip (stub builder allowed)
+        run: make app-zip APP_ARCHS="arm64 x86_64" APP_ALLOW_STUB=1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Extermination-macos-test-build
+          path: build/Extermination-*-macos.zip
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: macos-15
+    permissions:
+      contents: write
+    env:
+      APP_VERSION: ${{ github.ref_name }}
+      HAVE_SIGNING: ${{ secrets.MACOS_CERT_P12 != '' && secrets.MACOS_SIGN_IDENTITY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Import the Developer ID certificate (when the secrets exist)
+        if: env.HAVE_SIGNING == 'true'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          KC="$RUNNER_TEMP/build.keychain-db"
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p ci "$KC"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
+          security list-keychains -d user -s "$KC"
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Package (refused while the stub builder is linked)
+        run: make -j"$(sysctl -n hw.ncpu)" app-zip APP_ARCHS="arm64 x86_64" APP_VERSION="${APP_VERSION#v}"
+
+      - name: Sign and notarize (when the secrets exist)
+        if: env.HAVE_SIGNING == 'true'
+        env:
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: tools/macos/sign_and_notarize.sh build/Extermination.app build/Extermination-*-macos.zip
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" build/Extermination-*-macos.zip --draft --title "Extermination ${{ github.ref_name }}" --generate-notes
