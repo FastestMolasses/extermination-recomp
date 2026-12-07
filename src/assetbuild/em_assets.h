@@ -20,7 +20,7 @@ extern "C" {
 typedef void (*em_assets_progress_fn)(int done, int total, const char *step, void *ud);
 
 /* Build every asset from the disc image at disc_path into out_dir (created if missing).
- * Returns EM_ASSETS_OK (0) when every file was made. On failure returns a nonzero code and
+ * Returns EM_ASSETS_BUILD_OK (0) when every file was made. On failure returns a nonzero code and
  * em_assets_error() says why in one human-readable sentence (which step, what went wrong).
  * Not reentrant: one build at a time per process. */
 int em_assets_build(const char *disc_path, const char *out_dir,
@@ -30,11 +30,11 @@ int em_assets_build(const char *disc_path, const char *out_dir,
 const char *em_assets_error(void);
 
 enum {
-    EM_ASSETS_OK = 0,
-    EM_ASSETS_ERR_DISC = 1,       /* not an ISO9660 image, unreadable, or not SCUS-97112 */
-    EM_ASSETS_ERR_STEP = 2,       /* a step failed (the error names it) */
-    EM_ASSETS_ERR_OUTPUT = 3,     /* out_dir could not be written */
-    EM_ASSETS_INCOMPLETE = 4      /* every native step ran, but some steps have no native port yet */
+    EM_ASSETS_BUILD_OK = 0,
+    EM_ASSETS_BUILD_ERR_DISC = 1,       /* not an ISO9660 image, unreadable, or not SCUS-97112 */
+    EM_ASSETS_BUILD_ERR_STEP = 2,       /* a step failed (the error names it) */
+    EM_ASSETS_BUILD_ERR_OUTPUT = 3,     /* out_dir could not be written */
+    EM_ASSETS_BUILD_INCOMPLETE = 4      /* every native step ran, but some steps have no native port yet */
 };
 
 /* ---- Tool options (the CLI and the proof scripts; the app needs none of this) ---------------- */

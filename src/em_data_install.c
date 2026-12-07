@@ -82,6 +82,11 @@ int em_data_install(const char *disc, EmInstallProgress progress, void *ud, char
     const int rc = em_assets_build(disc, building, progress, ud);
     if (rc != 0) {
         const char *log = em_data_root_log_path();
+#if defined(EM_HAVE_ASSETS_H) && !defined(EM_ASSETS_STUB)
+        /* the native builder says why in one sentence (which step, what went wrong) */
+        const char *why = em_assets_error();
+        fprintf(stderr, "setup: builder: %s\n", why && why[0] ? why : "(no message)");
+#endif
         snprintf(msg, sizeof msg, "Making the game data failed (builder code %d). %s%s", rc,
                  log ? "The details are in the log: " : "The details are in the terminal output.",
                  log ? log : "");

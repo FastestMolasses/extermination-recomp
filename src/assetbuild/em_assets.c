@@ -55,20 +55,20 @@ int em_assets_build_ex(const em_assets_opts *o)
 {
     g_err[0] = 0;
     if (!o || !o->disc_path || !o->out_dir)
-        return set_err(EM_ASSETS_ERR_DISC, "no disc image or output folder given%s%s", "", "");
+        return set_err(EM_ASSETS_BUILD_ERR_DISC, "no disc image or output folder given%s%s", "", "");
     ab_ctx *c = calloc(1, sizeof *c);
     if (!c)
-        return set_err(EM_ASSETS_ERR_STEP, "out of memory%s%s", "", "");
-    int rc = EM_ASSETS_OK;
+        return set_err(EM_ASSETS_BUILD_ERR_STEP, "out of memory%s%s", "", "");
+    int rc = EM_ASSETS_BUILD_OK;
     if (ab_disc_map(&c->disc, o->disc_path, c->err, sizeof c->err)) {
-        rc = set_err(EM_ASSETS_ERR_DISC, "%s%s", c->err, "");
+        rc = set_err(EM_ASSETS_BUILD_ERR_DISC, "%s%s", c->err, "");
         goto done;
     }
     /* the boot ELF: the disc's, or a given copy (a rebuilt test image); either way the pinned one */
     if (o->elf_path) {
         size_t n;
         if (read_file(o->elf_path, &c->elf_own, &n)) {
-            rc = set_err(EM_ASSETS_ERR_DISC, "cannot read the boot ELF %s%s", o->elf_path, "");
+            rc = set_err(EM_ASSETS_BUILD_ERR_DISC, "cannot read the boot ELF %s%s", o->elf_path, "");
             goto done;
         }
         c->elf.p = c->elf_own;
@@ -78,7 +78,7 @@ int em_assets_build_ex(const em_assets_opts *o)
         int dir;
         if (!ab_disc_find(&c->disc, "SCUS_971.12", &ext, &len, &dir) || dir ||
             (uint64_t)ext * 2048 + len > c->disc.n) {
-            rc = set_err(EM_ASSETS_ERR_DISC, "this disc has no SCUS_971.12: it needs the USA release of "
+            rc = set_err(EM_ASSETS_BUILD_ERR_DISC, "this disc has no SCUS_971.12: it needs the USA release of "
                          "Extermination (SCUS-97112)%s%s", "", "");
             goto done;
         }
@@ -92,13 +92,13 @@ int em_assets_build_ex(const em_assets_opts *o)
         for (int i = 0; i < 20; i++)
             snprintf(hex + 2 * i, 3, "%02x", d[i]);
         if (strcmp(hex, ELF_SHA1)) {
-            rc = set_err(EM_ASSETS_ERR_DISC, "this disc's SCUS_971.12 is not the one this port is built for: it "
+            rc = set_err(EM_ASSETS_BUILD_ERR_DISC, "this disc's SCUS_971.12 is not the one this port is built for: it "
                          "needs the USA release of Extermination (SCUS-97112), unmodified%s%s", "", "");
             goto done;
         }
     }
     if (ab_archive_open(&c->arc, &c->disc, c->err, sizeof c->err)) {
-        rc = set_err(EM_ASSETS_ERR_DISC, "%s%s", c->err, "");
+        rc = set_err(EM_ASSETS_BUILD_ERR_DISC, "%s%s", c->err, "");
         goto done;
     }
     snprintf(c->out, sizeof c->out, "%s", o->out_dir);
@@ -110,13 +110,13 @@ int em_assets_build_ex(const em_assets_opts *o)
     if (o->ref_dir)
         snprintf(c->ref, sizeof c->ref, "%s", o->ref_dir);
     if (ab_mkdirs(c->out)) {
-        rc = set_err(EM_ASSETS_ERR_OUTPUT, "cannot make the output folder %s%s", c->out, "");
+        rc = set_err(EM_ASSETS_BUILD_ERR_OUTPUT, "cannot make the output folder %s%s", c->out, "");
         goto done;
     }
     if (o->log_path) {
         c->log = fopen(o->log_path, "w");
         if (!c->log) {
-            rc = set_err(EM_ASSETS_ERR_OUTPUT, "cannot write the log %s%s", o->log_path, "");
+            rc = set_err(EM_ASSETS_BUILD_ERR_OUTPUT, "cannot write the log %s%s", o->log_path, "");
             goto done;
         }
     }
@@ -136,7 +136,7 @@ int em_assets_build_ex(const em_assets_opts *o)
             continue;
         ab_step_fn fn = ab_step_lookup(name);
         if (i >= ab_nsteps && !fn) {
-            rc = set_err(EM_ASSETS_ERR_STEP, "no self-check %s%s", name, "");
+            rc = set_err(EM_ASSETS_BUILD_ERR_STEP, "no self-check %s%s", name, "");
             goto done;
         }
         if (o->progress && i < ab_nsteps)
@@ -155,7 +155,7 @@ int em_assets_build_ex(const em_assets_opts *o)
         } else {
             if (!failed++)
                 snprintf(g_err, sizeof g_err, "step %s failed: %s", name, c->err);
-            rc = EM_ASSETS_ERR_STEP;
+            rc = EM_ASSETS_BUILD_ERR_STEP;
             if (!o->keep_going) {
                 c->jb = NULL;
                 ab_arena_free(c);
@@ -171,10 +171,10 @@ int em_assets_build_ex(const em_assets_opts *o)
     }
     if (o->progress)
         o->progress(total, total, NULL, o->ud);
-    if (rc == EM_ASSETS_OK && missing) {
+    if (rc == EM_ASSETS_BUILD_OK && missing) {
         snprintf(g_err, sizeof g_err, "%d of %d steps have no native port yet (the first is %s); "
                  "run tools/setup_assets.py for those", missing, total, first_missing);
-        rc = EM_ASSETS_INCOMPLETE;
+        rc = EM_ASSETS_BUILD_INCOMPLETE;
     }
 done:
     if (c->log)
@@ -192,6 +192,10 @@ int em_assets_build(const char *disc_path, const char *out_dir, em_assets_progre
     memset(&o, 0, sizeof o);
     o.disc_path = disc_path;
     o.out_dir = out_dir;
+    /* the developer aid the setup stub honours too: a pinned boot ELF for a disc image whose
+       SCUS_971.12 was rebuilt (it must still be the original's, by hash) */
+    const char *elf = getenv("EM_DISC_ELF");
+    o.elf_path = elf && elf[0] ? elf : NULL;
     o.progress = progress;
     o.ud = ud;
     return em_assets_build_ex(&o);

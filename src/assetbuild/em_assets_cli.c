@@ -87,6 +87,6 @@ int main(int argc, char **argv)
     double t = now() - t0;
     if (rc)
         fprintf(stderr, "em_assets: %s\n", em_assets_error());
-    printf("%s in %.1f s\n", rc == 0 ? "done" : rc == EM_ASSETS_INCOMPLETE ? "native steps done" : "failed", t);
+    printf("%s in %.1f s\n", rc == 0 ? "done" : rc == EM_ASSETS_BUILD_INCOMPLETE ? "native steps done" : "failed", t);
     return rc;
 }
