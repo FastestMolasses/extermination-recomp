@@ -1,0 +1,214 @@
+# Native asset builder
+
+The port's game files made from the player's own disc image by C code alone: no Python, no
+emulator, no decomp checkout. It replaces `tools/setup_assets.py` (docs/DISC_ONLY.md "The one
+command") step by step; until every step is native, the Python recipe stays the reference and the
+fallback.
+
+## Shape
+
+- `src/assetbuild/em_assets.h`: the app's one entry point,
+  `int em_assets_build(const char *disc_path, const char *out_dir, void (*progress)(int done, int total, const char *step, void *ud), void *ud);`
+  returning `EM_ASSETS_BUILD_OK` (0) or an error code, with `em_assets_error()` for the sentence.
+  `EM_ASSETS_BUILD_INCOMPLETE` (4) means every native step ran and some steps have no native port yet.
+  `em_assets_build_ex()` adds the tool options (a pinned ELF for a rebuilt test image, one step
+  at a time, a log of the files each step wrote, a reference tree for testing one step).
+- `src/assetbuild/ab_core.c`: the disc image mapped read-only (POSIX mmap / Win32 file mapping),
+  ISO9660 lookup, the pinned boot ELF check (SHA-1), the DATA.DAT archive index under the names
+  the decomp's `tools/extract_data.py` gives (`chunk15/f07_id52.bin`, regions `chunkNN.nI`, the
+  same tiling check), `OVERLAY/*.BIN` from the disc, the per-step arena (freed when a step ends,
+  failure by `ab_fail`), output files written atomically (`.part` then rename), SHA-1/SHA-256/MD5.
+  Nothing is unpacked to disk: every input is a view into the mapped image.
+- `src/assetbuild/ab_json.c`: JSON written byte for byte as Python's `json.dumps` writes it
+  (both separators styles, `indent=N`, `sort_keys`, `ensure_ascii`) and Python's `repr(float)`.
+- `src/assetbuild/ab_gs.c`: GS local-memory addressing (Sony GS User's Manual, local memory
+  chapter: PSMCT32/PSMT8/PSMT4 page, block and column arrangement) and the texture-packet scans.
+- `src/assetbuild/ab_restab.c`: the resource table D_0028A490 and the loader cursors after a New
+  Game into any area/sub, from the INDEX.IDX descriptors (the port's ResourceTable in
+  `tools/export_disc_textures_gs.py`), and the EE RAM those loads leave (`first_level_memory`).
+- `src/assetbuild/ab_gsworld.c`: GS local memory rebuilt from the disc's texture uploads (the VIF1
+  source chain and DIRECT GIF data of each section, the decomp's `export_level._bg_section_chain` /
+  `_bg_gs_upload`; the loaders' section rules, `FirstLevel`: library, slot 0x35, area, player
+  texture, status pages open and closed) and the freeze-blob layout the texture exporters read.
+- `src/assetbuild/ee/ee_float.c`: the EE float model (the port's `tools/ee_float_model.py` /
+  `ee_cop1.py`, measured on hardware): COP1 with denormals as zero, truncation and saturation, the
+  ADD/SUB operand pre-trim, the VU0 macro forms table, VDIV and VSQRT. Python's arbitrary
+  precision becomes 64-bit words with a sticky bit for exponent gaps over 39, a long-division
+  quotient and a two-word integer square root.
+- `src/assetbuild/ee/ee_cpu.c`: the EE interpreter the original instructions run on (the port's
+  Python `test_player_slide_reference.EE`, `RvrEE` and `export_disc_state.DiscEE`): 128-bit GPRs,
+  COP1 and VU0 macro on the float model, the MMI subset the executed code uses, delay slots and
+  branch-likely, hooks by address, an optional code range, and DiscEE's three DMAC channels (a kick
+  is recorded; any other hardware address fails the run).
+- `src/assetbuild/ab_discstate.c`: AREA11's first world frame on that interpreter
+  (`export_disc_state.first_frame`: boot render, task install, the area bytes, the overlay and its
+  init, the first tick, the flame held, the second walk); `disc_textures`' interaction and
+  background parts read it.
+- `src/assetbuild/ab_tex.c`: textures decoded by TEX0 from rebuilt GS memory (PSMT8 / PSMT4
+  through a PSMCT32 CSM1 CLUT; the UI form with alpha scaled and the v-flip undone), the residency
+  check (the decode must not change when every block no upload wrote is filled with 0x00 or 0xA5),
+  TEX0 sets with their users and the EMOT layout.
+- `src/assetbuild/ab_model.c`: model export: the VU1 block streams of skinned and library models
+  decoded to welded triangle meshes (`export_native.load_mesh_sections`,
+  `export_props.build_placed_mesh` / `build_office0_door_mesh`, with Python's `round()` weld keys),
+  first-use texture ids, the texture blob from GS memory (`build_texture_blob`), the EMD3 file of
+  one identity frame (`write_emdl`), skeleton records and an id-0x74 clip's key streams
+  (`export_opening_actors.channel_keys`).
+- `src/assetbuild/ab_panel.c`: the status panel's files: BATTERY, the ITEM root (its drawers
+  0020F170 / 0020F2A0 on the EE interpreter) and the status hub atlas (00209DF0 for six hovers x
+  two infection states and the fixture pass), with `export_ui.pack_shelf` and the text records.
+- `src/assetbuild/ab_iop.c`: IOP modules from the disc (IRX parse, relocation, import linking:
+  `tools/iop_disc_image.py`) and the bounded IOP interpreter of `test_iop_stream_reference.Cpu`
+  (32-bit, the load-delay hazard refused, hooks, the SPU2 register page, the run's footprint).
+- `src/assetbuild/ab_audio.c`: SPU2 ADPCM (Sony SPU2 manual, the ADPCM block format), WAV as
+  Python's `wave` writes it, the SShd container, MUSIC.DAT cue rows and stream reads.
+- `src/assetbuild/ab_data.c` (generated by `tools/assetbuild/gen_data.py`): the committed non-disc
+  tables some steps read (`tools/boot_constants_runs.json`, `tools/disc_cursors.json`), compiled in
+  as C string literals so a released app needs no `tools/` folder.
+- `src/assetbuild/ab_steps.c`: the recipe's 244 step names in order; `ab_step_list.h` binds the
+  native ones to their functions in `src/assetbuild/steps/`, and the `check:` self-checks
+  (`src/assetbuild/checks/`) that only run when named.
+- The app can link the builder: `make app ASSETBUILD=native` sets `ASSETBUILD_SRC` to the
+  builder's library sources (`NATIVE_ASSETS_LIB`: `src/assetbuild/` without the stub and the CLI),
+  so the macOS first-launch setup (`src/em_data_install.c`) calls the native `em_assets_build` and
+  logs `em_assets_error()` when it fails. The default stays `ASSETBUILD=stub` (the developer stub
+  that runs `tools/setup_assets.py`) until the native builder covers the whole recipe and returns
+  0; until then it returns 4 and the setup refuses the data, as the setup contract says.
+  `em_assets_build` honours `EM_DISC_ELF` (a pinned boot ELF for a rebuilt test image), as the
+  stub does. The return codes are `EM_ASSETS_BUILD_*` (`em_data_root.h` owns the `EM_ASSETS_*`
+  data-check names).
+- CLI: `make em-assets` builds `build/em_assets`; `make assets DISC=/path/to/game.iso` runs it into
+  `assets/` (`ELF=` for a rebuilt image). `build/em_assets --list` shows which steps are native.
+
+## Proof
+
+`python3 tools/assetbuild/compare_native.py --steps a,b` (or `--all-native`) runs the native steps
+into `build/native_assets/out` with `--ref ../extermination-recomp/assets` (the finished tree the
+Python recipe made: its 912 binaries are byte-identical to a fresh disc-only run, docs/DISC_ONLY.md)
+and compares every file each step wrote. `--check-table` checks the step table against
+`tools/asset_recipe.json`.
+
+Two kinds of proof appear below:
+
+- **ref**: every file the step writes is byte-identical to the main checkout's finished tree.
+- **fresh**: a later step edits one of the step's files in place, so the finished tree holds only
+  the last edit. `compare_native.py --python` first runs the step's own Python command in this
+  checkout (its `assets/` is an APFS copy-on-write clone of main's, `cp -cR`) and compares with
+  that fresh output; every file is byte-identical to it.
+
+Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [restab gsworld firstframe iop model]`
+runs the native `check:` self-checks and compares them with the Python models over many cases:
+
+| model | native | Python | cases | result |
+|-------|--------|--------|-------|--------|
+| resource table + cursors + loads | `ab_restab.c` | `export_disc_textures_gs.ResourceTable` | every area/sub New Game load and every pinned cursor of `tools/disc_cursors.json` (74) | 74/74 identical (words, New Game D_0028A73C, each load's sector/base/size) |
+| GS memory from the disc uploads | `ab_gsworld.c` | `export_disc_textures_gs.FirstLevel` | nine area/sub/mode/costume worlds, three status pages open and closed (15) | 15/15 identical (SHA-256 of the 4 MB and of the covered-block map) |
+| AREA11's first world frame | `ab_discstate.c` on `ee_cpu.c` | `export_disc_state.first_frame` | the frame (6 keys) | 6/6 identical: SHA-256 of the 32 MB EE RAM and the scratchpad, the actor list, the freed nodes, every DMA kick, the flame count |
+| EE float model | `ee_float.c` | `ee_float_model.py` / `ee_cop1.py` | 20,249 recorded vectors + 620,000 random operands (`tools/assetbuild/check_eefloat.py`) | 0 mismatches |
+| EE interpreter | `ee_cpu.c` | `export_disc_state.DiscEE` | 7,000 random programs of 80 instructions (`tools/assetbuild/check_eecpu.py`; a planted mutation is caught) | 0 differ |
+| model decoders | `ab_model.c` | `export_native.load_mesh_sections` / `build_texture_blob`, `export_props.build_placed_mesh` / `build_office0_door_mesh`, `export_status_models.skeleton`, `export_opening_actors.channel_keys` | every raw skinned blob in the extract (42), every equipment-library model placed, node-local and its skeleton (3 x 126), every clip of the player bank (459); textures over the first level's GS memory (879; the Python enumerates its own cases too) | 879/879 identical (vertices, triangles, TEX0 keys, texture blob; skeleton records; each node's three key streams) |
+| IOP image + interpreter | `ab_iop.c` | `iop_disc_image.sound_image` + `test_iop_stream_reference.Cpu` (`export_spu2_effects.execute`) | 400 effect command sequences of 1-6 commands on both cores, at the capture's module bases and moved (365 distinct results) | 400/400 identical (SHA-256 of the SPU2 register page and its written mask) |
+
+### JSON reports: what may differ, per file class
+
+The binaries are always byte-identical. A JSON report is byte-identical too, except for these
+fields (nothing in `src/` reads them):
+
+| file class | fields | why |
+|------------|--------|-----|
+| `startup/game_over.json`, `startup/ending_*.json` | `source` | the Python writes the absolute path of its own extract folder (the reference holds an old machine's path); the native report names the same file decomp-relative, `../extermination-decomp/extract/chunkNN/...`, like `opening_camera.json` |
+| `startup/game_over.json` | `capture_check` | the reference was made with a capture folder; the disc-only recipe passes none, so a fresh Python run has no such field either |
+| `scene_snow/opening_camera.json` | `source` | the reference names the decomp's old folder name (`../Extermination/extract/...`); a fresh Python run and the native one say `../extermination-decomp/extract/...` |
+| `spu2/effects.json` | `method` | the native builder states the disc path (`... LIBSD, loaded from the disc`), as the Python does when no capture exists; with the developers' capture present the Python says `captured resident LIBSD` (the binary is identical either way: its header carries the capture's digest constant) |
+| `scene_snow/page_textures.json` | `textures[4].users` (main's tree only) | main's file predates the `0x00255320` source block (001E7050's breath); a fresh Python run lists it, as the native one does |
+| `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
+
+Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
+`build/area11_scripts/export.json`, `build/player_tables/export.json`, `build/elevator_reference/export.json`)
+are not assets and are not made natively. Capture checks (RAM dumps, GS freezes) run in the Python
+only where the captures exist; a player's machine has none, so the native steps skip them, the
+same as the disc-only Python path.
+
+## Progress
+
+46 of the 244 steps are native and proven; the other 198 still run in Python.
+
+| # | step | native in | proof |
+|---|------|-----------|-------|
+| 1 | startup_screens | `steps/startup_screens.c` | ref: 7/7 (6 emui + manifest.json) |
+| 2, 71, 229-235 | movie_intro, movie_e001, movie_e006s1 .. movie_e64s5 | `steps/movie.c` | ref: 9/9 .mov |
+| 3 | startup_audio | `steps/startup_audio.c` | ref: 4/4 |
+| 5 | message_data | `steps/message_data.c` | ref: 2/2 (EMMD + EMMP) |
+| 4 | disc_textures: `font.emfn`, `interaction.emis`, `background.embg`, `object_textures.emot/.json`, `page_textures.emot/.json`, `panel/item_root.emir`, `panel/battery.emba`, `panel/status_hub_atlas.emha`, `status_models/*` (23: the menu player and its clips, 17 letters, three variants, `models.emsk`) | `steps/disc_textures.c`, `ab_tex.c`, `ab_panel.c`, `ab_model.c` | fresh: 33/33 (its scratch `build/disc_textures/first_level_gs.bin` is not written, below) |
+| 15 | player_tables | `steps/elf_tables.c` | ref: 3/3 |
+| 18 | opening_scenery | `steps/area11_small.c` | ref and fresh (edits `scene.txt` in place) |
+| 21 | area11_panel_collision | `steps/area11_small.c` | ref |
+| 25, 87 | streams, streams_final | `steps/streams.c` | ref: 2/2 |
+| 26 | area11_opening | `steps/opening.c` | ref: 2/2 |
+| 27 | opening_camera | `steps/opening.c` | fresh: 2/2 (`source`, above) |
+| 28 | opening_media | `steps/opening.c` | fresh: 4/4 |
+| 29 | area11_roster | `steps/area11_media.c` | ref |
+| 30, 57 | spawn_table, camera_tables | `steps/elf_tables.c` | ref |
+| 32, 34 | elevator, sdk_math_tables | `steps/area11_small.c` | ref |
+| 40 | disc_textures_bg | `steps/disc_textures.c` | ref: 1/1 |
+| 36 | pickup_programs | `steps/opening.c` | ref: 2/2 |
+| 38 | area11_scripts | `steps/opening.c` | ref: 2/2 |
+| 46, 47, 67, 68, 70, 77, 94 | box_tables, pad_tables, aim_fire_tables, collision_contact, script_walk_clips, door_program, credits | `steps/elf_tables.c` | ref |
+| 58, 69, 95 | render_context, area_title, sight_tables | `steps/elf_tables.c` | ref |
+| 76 | gs_memory | `steps/gs_memory.c` | ref: 1/1 (gs_library.emgm) |
+| 83 | boot_constants | `steps/elf_tables.c` | ref |
+| 88, 89 | game_over, ending_screens | `steps/startup_screens.c` | ref: 3/3 emui; JSON `source` / `capture_check` (above) |
+| 91 | player_hull | `steps/elf_tables.c` | ref (address from the native resource table) |
+| 93 | roger_media | `steps/area11_media.c` | fresh: 3/3 |
+| 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
+
+## What remains, by class
+
+The remaining 199 steps fall into a few classes. Each needs one shared model ported once; the
+steps on top are then small. `tools/assetbuild/trace_step.py <step>` measures the Python lines a
+step actually executes (its static import closure is far larger).
+
+| class | steps | the shared model it needs | route and estimate |
+|-------|-------|---------------------------|--------------------|
+| **disc first frame** | done: the EE interpreter and float model, the first frame, step 4, step 40, the IOP path of `spu2_effects` | - | - |
+| **textures** | the 73 `level_world_textures@*` / `level_shadow_receivers@*` / `player_texture_variants@*` | `ab_gsworld.c` + `ab_tex.c` (done) + the per-area model TEX0 scans | 1 session; the per-profile steps should share one function each |
+| **model export** | the decoders are done (`ab_model.c`, `check:model`); left: the player chain (6-14: `player_native` and the clip steps that edit `player.emdl` in place), `world_models`, `roger_banks`, the shadow proxies (41-43, 236-244, via `export_native.py`) | the decomp's `export_native.py` / `export_gltf.py` / `anim_decoder.py` / `extract_models.py` (~460 lines executed for the player) | 2 sessions; `door_player_clips` compiles the port's `src/game/em_player_pose.c`, which the builder can link directly |
+| **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, the libraries (51-56), `module_loader`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
+
+Total estimate for the rest: 6-7 sessions of this size; the per-profile texture steps next.
+The texture steps read `build/disc_textures/first_level_gs.bin`, a scratch file the Python writes;
+the native steps rebuild the same memory with `ab_fl_world()` instead of reading it.
+
+## Decisions
+
+- **The disc is mapped, nothing is unpacked.** Every input is a view into the image: the
+  decomp's `extract/` names (`chunk15/f07_id52.bin`) are resolved to DATA.DAT ranges with the
+  same tiling check `tools/extract_data.py` makes. The Python's extract-vs-DATA.DAT
+  cross-checks therefore have nothing to compare and are not ported.
+- **Steps that edit an earlier step's file** read it through `ab_read_out()` from the output
+  tree (or `--ref` when one step is tested alone), exactly as the Python reads `assets/`.
+- **Scratch outputs under `build/` are not written.** A recipe output outside `assets/` (step 4's
+  `build/disc_textures/first_level_gs.bin`, the GS memory as a PCSX2 freeze blob) only feeds later
+  Python steps; the game never reads it, and native steps rebuild the same memory in memory.
+- **Self-checks** (`check:` names, `src/assetbuild/checks/`) never run in a normal build; they
+  exist so a shared model can be proved over many more cases than the recipe uses.
+- **The original instructions are the oracle.** Steps the Python computes by executing original
+  code (the first frame, the ITEM root and status hub drawers, the sound driver's effect path) run
+  the same instructions on the C interpreters, never the port's translated game code.
+- **Hook boundaries follow the Python oracles.** Where an oracle answers a call itself (a sprite
+  drawer that records its TEX0, string copies, LIBSD stubs), the native hook does the same and
+  nothing more. One exception: the status hub's glow-marker call runs 00208750 on a separate
+  Python interpreter instance only to check its line strips; it leaves the hub run's state alone
+  and draws no texture, so the native hook checks its argument and returns.
+- **Oracle self-checks are kept** where cheap: the IOP run's footprint (only the two modules and
+  the pinned stack residue read; no unlinked import reached) and the moved-bases rerun.
+- **The emulator is not needed** for any step so far, and no planned route needs one.
+
+## Timing
+
+All 46 native steps run in 6.5 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
+a second; `streams` reads the music and voice archives in about 3 s), writing 620 MB. Step 4
+takes 0.4 s natively, its 23 status models included (the Python's other parts about 30 s, its
+`status_models` part 3.7 s); `spu2_effects` 0.1 s; every foundation self-check together 14 s
+(`check:model` 0.3 s native). The full
+Python recipe takes 18 minutes; the native steps replace the Python steps for the same files.

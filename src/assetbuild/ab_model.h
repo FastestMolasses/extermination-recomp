@@ -1,0 +1,56 @@
+/* ab_model.h - model export: the VU1 block streams of the original's skinned and library models
+ * decoded to welded triangle meshes, their textures from rebuilt GS memory, and the port's EMD3
+ * file (the decomp's tools/export_native.py load_mesh_sections / build_texture_blob / write_emdl,
+ * tools/export_props.py build_placed_mesh / build_office0_door_mesh, export_opening_actors'
+ * clip key streams). Block layout: STCYCL 4,4 + UNPACK V4-32 to TOPS, 32 records of 4 qwords
+ * (TEX0, ST, normal, position with the node slot and strip flags in the W word's bits). */
+#ifndef AB_MODEL_H
+#define AB_MODEL_H
+#include "ab.h"
+
+typedef struct { uint64_t key; int tbp, tbw, psm, tw, th, cbp; } ab_mtex;
+
+typedef struct {
+    ab_ctx *c;
+    double *pos, *nrm, *uv;     /* 3, 3, 2 per vertex (float32 values) */
+    uint32_t *bone, *tex;
+    int nv, capv;
+    uint32_t *tri;
+    int ntri, captri;           /* index count */
+    ab_mtex *texes;
+    int ntex, captex;
+    int max_slot;
+    /* weld and texture-id maps */
+    char **wkeys;
+    int *wvals, nw;
+    uint64_t *tkeys;
+    uint32_t *tvals;
+    int ntk, captk;
+} ab_mesh;
+
+/* export_native.load_mesh_sections (the raw-blob form: header word 0 < 0x1000 and the first
+   UNPACK at +0x48) */
+void ab_mesh_skinned(ab_ctx *c, ab_mesh *m, ab_view d);
+/* export_props.build_placed_mesh(d, {id: [IDENT34]}) over a library directory */
+void ab_mesh_placed(ab_ctx *c, ab_mesh *m, ab_view lib, uint32_t id);
+/* export_props.build_office0_door_mesh(d, offset): node-local, bone = the record's slot */
+void ab_mesh_nodes(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset);
+
+/* build_texture_blob over GS memory: per texture (w, h, offset) and the RGBA8 texels with alpha
+   scaled 0..0x80 -> 0..255 (PSMT4 through a 16-entry CLUT; anything else read as PSMT8) */
+typedef struct { uint32_t w, h, off; } ab_mtexel;
+void ab_mesh_texels(ab_ctx *c, const ab_mesh *m, const uint8_t *lm, ab_mtexel *ent, ab_buf *blob);
+
+/* write_emdl with one identity frame of `bones` nodes, one clip, fps 30 */
+void ab_emdl_static(ab_ctx *c, ab_buf *out, const ab_mesh *m, const int32_t *parents, int bones,
+                    const uint8_t *lm, uint32_t flags);
+
+/* 001C6150's node count and the bind records: parents[i], bind[i] (64 bytes) */
+int ab_skeleton(ab_ctx *c, ab_view model, int32_t *parents, const uint8_t **bind, int cap);
+
+/* one channel's keys of an id-0x74 clip (export_opening_actors.channel_keys): time, the values
+   (4 x 20-bit or 3 x 26-bit truncated floats), hold; the terminal key repeats the last values */
+typedef struct { uint16_t time; float v[4]; int hold; } ab_ckey;
+int ab_channel_keys(ab_ctx *c, ab_view d, size_t table, int bone, int rot, ab_ckey **out);
+
+#endif

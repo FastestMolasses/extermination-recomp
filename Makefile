@@ -150,10 +150,24 @@ COMMON  := src/main.c src/em_model.c src/em_input.c src/em_settings.c \
 # ---------------------------------------------------------------- macOS
 # (the GPU GS model, EM_GS_GPU=1, an experiment: docs/GS_GPU_DESIGN.md section 18)
 GS_GPU_LIVE_SRC := src/gs/gpu/em_gs_gpu_pack.c src/gs/gpu/em_gs_gpu.m src/gs/gpu/em_gs_gpu_live.m
-# The asset builder behind the first-launch setup (em_data_install.c): the
-# native builder of src/assetbuild/ when it lands (set ASSETBUILD_SRC to its
-# sources), until then the stub that runs tools/setup_assets.py.
+# The asset builder behind the first-launch setup (em_data_install.c).
+#   ASSETBUILD=stub (default)  the developer stub that runs tools/setup_assets.py
+#   ASSETBUILD=native          the native builder of src/assetbuild/ (docs/NATIVE_ASSETS.md:
+#                              its library sources, without the stub and the em_assets CLI)
+# The default stays the stub until the native builder covers the whole recipe:
+# until then it returns EM_ASSETS_BUILD_INCOMPLETE (4) and the setup refuses the
+# data. ASSETBUILD_SRC may still be set directly.
+NATIVE_ASSETS_LIB := $(filter-out src/assetbuild/em_assets_stub.c src/assetbuild/em_assets_cli.c,\
+                     $(wildcard src/assetbuild/*.c src/assetbuild/steps/*.c src/assetbuild/checks/*.c \
+                                src/assetbuild/ee/*.c))
+ASSETBUILD ?= stub
+ifeq ($(ASSETBUILD),native)
+ASSETBUILD_SRC ?= $(NATIVE_ASSETS_LIB)
+else ifeq ($(ASSETBUILD),stub)
 ASSETBUILD_SRC ?= src/assetbuild/em_assets_stub.c
+else
+$(error ASSETBUILD must be stub or native, not $(ASSETBUILD))
+endif
 ifneq ($(findstring em_assets_stub,$(ASSETBUILD_SRC)),)
 ASSETBUILD_DEFS := -DEM_ASSETS_STUB
 endif
@@ -271,7 +285,7 @@ APP_COMMIT    := $(or $(APP_COMMIT),$(shell git rev-parse --short HEAD 2>/dev/nu
 APP_BUNDLE_ID ?= com.exterminationport.game
 APP_SIGN      ?= -
 APP_ARCH_TAG  := $(if $(strip $(APP_ARCHS)),$(subst $(eval) ,-,$(strip $(APP_ARCHS))),native)
-APP_OBJ_DIR   := build/app-obj-$(APP_ARCH_TAG)
+APP_OBJ_DIR   := build/app-obj-$(APP_ARCH_TAG)$(if $(ASSETBUILD_DEFS),,-native-builder)
 APP_CFLAGS    := $(CFLAGS) -mmacosx-version-min=$(APP_MIN_MACOS) $(foreach a,$(APP_ARCHS),-arch $(a))
 APP_OBJ       := $(SRC:%=$(APP_OBJ_DIR)/%.o)
 APP_EXE       := $(APP_OBJ_DIR)/$(APP_NAME)
@@ -308,7 +322,7 @@ app: $(APP_EXE) tools/macos/Info.plist.in
 app-zip: app
 ifneq ($(ASSETBUILD_DEFS),)
 ifneq ($(APP_ALLOW_STUB),1)
-	@echo "app-zip: the setup still links the stub builder ($(ASSETBUILD_SRC)); a player cannot make the game data with it. Set ASSETBUILD_SRC to the native builder (or APP_ALLOW_STUB=1 for a test build)." >&2; exit 1
+	@echo "app-zip: the setup still links the stub builder ($(ASSETBUILD_SRC)); a player cannot make the game data with it. Build with ASSETBUILD=native once the native builder covers the recipe (or APP_ALLOW_STUB=1 for a test build)." >&2; exit 1
 endif
 endif
 	@rm -f $(APP_ZIP)
@@ -407,6 +421,20 @@ test-fade: tests/fade_test.c src/game/em_fade.c src/game/em_fade.h \
 
 clean:
 	rm -rf build
+
+# Native asset builder (docs/NATIVE_ASSETS.md): the game's files from the player's disc image with
+# no Python. `make em-assets` builds build/em_assets; `make assets DISC=/path/to/game.iso` runs it
+# into assets/ (ELF=... gives a pinned boot ELF for a disc image whose SCUS_971.12 was rebuilt).
+NATIVE_ASSETS_HDR := $(wildcard src/assetbuild/*.h src/assetbuild/steps/*.h src/assetbuild/ee/*.h)
+build/em_assets: $(NATIVE_ASSETS_LIB) src/assetbuild/em_assets_cli.c $(NATIVE_ASSETS_HDR)
+	@mkdir -p build
+	$(CC) -O2 -ffp-contract=off -Wall -Wextra -Isrc/assetbuild $(NATIVE_ASSETS_LIB) src/assetbuild/em_assets_cli.c \
+	    -o $@ -lm
+
+.PHONY: em-assets assets
+em-assets: build/em_assets
+assets: build/em_assets
+	build/em_assets --disc "$(DISC)" --out assets $(if $(ELF),--elf "$(ELF)")
 
 .PHONY: test-startup test-movie-export test-startup-audio test-movie-field
 
