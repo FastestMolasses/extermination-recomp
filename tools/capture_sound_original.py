@@ -100,6 +100,9 @@ def main(argv):
     ap.add_argument('--events', action='store_true',
                     help='with --spu: the fork\'s SPU2 event log (pcsx2-agent 0.12: key_on, key_off, endx, '
                          'env_zero, end, vsync and register writes on the tap\'s sample axis), tap.wav.events')
+    ap.add_argument('--event-reads', action='store_true',
+                    help='with --events: also every register read (the driver\'s ENVX polls: the envelope at '
+                         'each tick\'s sample; about 190 KB per emulated second)')
     ap.add_argument('--stages', action='store_true',
                     help='with --spu: the fork\'s per-core SPU2 stage taps (pcsx2-agent 0.12), tap.wav.stages')
     ap.add_argument('--fx', action='store_true',
@@ -172,7 +175,8 @@ def main(argv):
             (out / 'spu2_regs_R0.bin').write_bytes(c.read(0x1F900000, 0x800, space='iop'))
             extra = {}
             if a.events:
-                extra['events'] = ['write', 'key_on', 'key_off', 'endx', 'env_zero', 'end', 'vsync']
+                extra['events'] = ['write', 'key_on', 'key_off', 'endx', 'env_zero', 'end', 'vsync'] + \
+                    (['read'] if a.event_reads else [])
             if a.stages:
                 extra['stages'] = True
             run['tap_start'] = c.call('audio_tap', action='start', path='tap.wav', **extra)

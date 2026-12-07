@@ -369,6 +369,31 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    gameplay"); next the port's own producers' sums against the same columns, then windows with
    register writes; only then the Original default.
 
+**The envelope steps first (lane SOUND-5, 2026-12-07; in the Original output).** The port's
+SFX voices now equal the original's per-core voice sums sample for sample. Capture:
+`capture_sound_original.py g02_area11 0 250 --spu --iop-ticks --events --event-reads --stages`
+(decomp `build/sndpics/orig/g02_area11/spu_reads_r0_250`, kept; `--event-reads` is new: the
+event log then holds every register read, among them the driver's ENVX polls). Core 1 is silent
+until the window's key-ons (one voice at tap sample 122,667, two at 143,365), so every voice it
+sums is keyed inside the window. The port's SFX driver, driven with the commands the event log
+rebuilds (its VOL / ADSR / SSA / PITCH writes and its keys, each from the sample it takes effect
+in) over the samples the registry exporter decodes from the capture's SPU2 memory, renders core
+1's dry and wet buses equal to the fork's `voices_dry` / `voices_wet` on all 199,402 samples, and
+every one of the 24,528 ENVX reads of core 1's voices equals the model's envelope (`make
+test-spu2-sfx-voices`, `tools/test_spu2_sfx_voices_reference.py`, `tests/spu2_sfx_voices.c`,
+about 1 s). The rule it settled: **the envelope steps before the sample it scales** (output
+frame n since the key-on uses ENVX after n + 1 steps). The port stepped it after (ENVX after n
+steps): exact on the title voice, whose attack lies inside its silent first block, but on voice
+24's fast exponential attack (ADSR1 0x80C0, rate 0) the decay ran one sample late, 44 ENVX reads
+up to 8 high and 1,060 samples one LSB high (`EM_SFX_MUTATE_ENV_LATE` restores it and must fail).
+The ENVX reads also bound the curves themselves: the exponential attack (two steps of 14,336,
+then four samples per step above 0x6000) and the exponential decay (-8 x level >> 15, floored,
+every two samples at rate 48, from 32,767 down to 3,231) match the model on every read, and all
+three sounds end by the non-loop end rule (ENVX 0 at the read after it). Not covered: the
+sustain phase's steps (voice 25 holds 32,767 at rate 0x7F for 18,500 samples, under one step's
+32,768), core 0 (its stream voices sound from before the window), loops, releases, the command
+timing (the IOP tick phase).
+
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the
 wake ~32,989 output samples after its key-on and off at the next (~33,184). AREA18's 0x7E6

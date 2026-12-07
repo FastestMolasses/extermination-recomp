@@ -2910,3 +2910,9 @@ test-spu2-effect-output:
 .PHONY: test-spu2-core-gameplay
 test-spu2-core-gameplay:
 	$(QUIET) python3 tools/test_spu2_core_gameplay_reference.py
+
+# The port's SFX voices against the original's core 1 voice sums and ENVX over AREA11
+# (docs/SPU2_OUTPUT.md "The envelope steps first"): 199,402 samples, 24,528 ENVX reads.
+.PHONY: test-spu2-sfx-voices
+test-spu2-sfx-voices:
+	$(QUIET) python3 tools/test_spu2_sfx_voices_reference.py
