@@ -2,7 +2,7 @@ diff --git a/src/game/em_start_at.c b/src/game/em_start_at.c
 index ae52bb11..6d8e8d41 100644
 --- a/src/game/em_start_at.c
 +++ b/src/game/em_start_at.c
-@@ -938,8 +938,43 @@ static struct {
+@@ -938,8 +938,45 @@ static struct {
      uint8_t s8d;                       /* 0x70003B8D */
  } frame_start;
  
@@ -15,11 +15,11 @@ index ae52bb11..6d8e8d41 100644
 +static void finb_poke(unsigned counter)
 +{
 +    static int n, parsed, cnt;
-+    static struct { int n, by_counter; char f[16]; float v; } pk[32];
++    static struct { int n, by_counter; char f[16]; float v; } pk[4096];
 +    if (!parsed) {
 +        parsed = 1;
 +        const char *e = getenv("FINB_POKES");
-+        while (e && *e && cnt < 32) {
++        while (e && *e && cnt < 4096) {
 +            int used = 0;
 +            pk[cnt].by_counter = *e == 'c';
 +            if (pk[cnt].by_counter) e++;
@@ -35,6 +35,8 @@ index ae52bb11..6d8e8d41 100644
 +        else if (!strcmp(pk[i].f, "infection")) em_scene_state()->d81085C = pk[i].v;
 +        else if (!strcmp(pk[i].f, "quit")) em_frame_request_quit();
 +        else if (!strcmp(pk[i].f, "posy")) g.pos[1] = pk[i].v;
++        else if (!strcmp(pk[i].f, "posx")) g.pos[0] = pk[i].v;
++        else if (!strcmp(pk[i].f, "posz")) g.pos[2] = pk[i].v;
 +        else if (!strncmp(pk[i].f, "rec8_", 5)) player_states_actor_mut()->bytes[strtoul(pk[i].f + 5, NULL, 16)] = (uint8_t)pk[i].v;
 +        else if (!strncmp(pk[i].f, "recf_", 5)) memcpy(player_states_actor_mut()->bytes + strtoul(pk[i].f + 5, NULL, 16), &pk[i].v, 4);
 +        fprintf(stderr, "FINB poke frame-end %d (counter %u): %s = %g\n", n, counter, pk[i].f, pk[i].v);

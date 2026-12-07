@@ -35,7 +35,8 @@ Tables as find_capture.py ('fa' and 'cr', with the records' span when the job na
 build/fork_refs/creatures/<job>/ (lane CREATURES2's jobs, dir 'creatures2': build/fork_refs/creatures2/<job>/;
 kept forever; disc-derived: never committed); CREATURES_SCOUT=<dir>
 writes a scouting run there instead (scratch), CREATURES_PLAY=<n> shortens it, CREATURES_RANDLOG=1 logs every
-rand() call (a probe on 00122BB8 from control: randlog.bin, the fork's 64-byte call records).
+rand() call (a probe on 00122BB8 from control: randlog.bin, the fork's 64-byte call records), CREATURES_PROBES=<hex pc>,...
+logs the calls of those PCs the same way (probe_<pc>.bin).
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
   ../extermination-decomp/.venv/bin/python tools/creatures_capture.py <job> [<job> ...]
@@ -292,6 +293,19 @@ JOBS = {
     'fc_k16_g47_idle': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=36000, kind=0x00133E30,
                             records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30', drive=True,
                             route=[('idle', 36000)]),
+    # lane FIN-CAPS round 2, K13 / K3 constructed: card a07_00 (latched, 32 health), the health rewritten to 100 every
+    # 30 ticks (the room's creatures knock him back, FIN-CAPS round 1); walk to AREA07's door [15] and press Use: the
+    # room move into AREA07 sub 0 entry 1 (the room-list release 001F6E80), a few seconds there
+    'fc_k13_a07_door15': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=1800, records=(),
+                              kinds='0', wait=0, delay=3, shift=0, heal=(60, 30, 100.0),
+                              place=(70, 332.6, 239.7, 589.1),
+                              route=[('control',), ('idle', 72)] + [('press', 0x4000, 6), ('idle', 6)] * 8
+                                    + [('idle', 1800)]),
+    # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
+    # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
+    'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
+                            records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30', drive=True,
+                            heal=(60, 30, 100.0), route=[('idle', 30000)]),
     # lane FIN-CAPS, K12 / C10: AREA04 sub 1 (card a04c_00), the fountains 001BECC0 [21] / [22] (+0x34 60 HP):
     # the 'shoot' aim with the handgun at the nearest; struck to 0 it takes state 2 and starts its emitter
     # 001C1500 / 001C1570 (FINISH_LINE section 15), then closes (state 3)
@@ -302,7 +316,36 @@ JOBS = {
                                  route=[('control',), ('walk', 334.0, 338.0, 2.0), ('walk', 334.0, 326.0, 2.0),
                                         ('walk', 350.0, 330.0, 2.0), ('shoot', 21, 900), ('shoot', 22, 900),
                                         ('idle', 3000)]),
+    # lane FIN-CAPS round 2 (the card-start class): K12's route with the bugs [11] / [12] read whole (+0..+0x100)
+    'fc_k12s_bugs': dict(dir='fincaps', card='a04c_00', pad='policy', policy='route', play=400,
+                         kind=0x001BECC0, records=(11, 12, 21), kinds='12a5d0,1becc0', span=(0, 0x100),
+                         delay=3, wait=0, shift=0,
+                         route=[('control',), ('walk', 334.0, 338.0, 2.0), ('walk', 334.0, 326.0, 2.0),
+                                ('walk', 350.0, 330.0, 2.0), ('shoot', 21, 900), ('idle', 3000)]),
 }
+
+
+# lane FIN-CAPS round 2: constructed captures. A job's `pokes` [(frame from control, field, value)] and `heal`
+# (first, every, value: health and the record's +0x220 rewritten) write the original's memory before that frame's
+# step; tools/find_compare.py gives the port the same writes (tools/finb_poke.patch's FINB_POKES, a private build)
+# at the matching frame end. The poke only places the player; the code under test runs unmodified.
+POKE_FIELDS = {'health': (0x00810858, '<f', 'health'), 'vit': (P + 0x220, '<f', 'recf_220'),
+               'infection': (0x0081085C, '<f', 'infection'),
+               # the position: the record's +0xA0 / +0xB0 copies on the original (FIN-B's height pokes), g.pos in the port
+               'posx': (P + 0xA0, '<f', 'posx'), 'posy': (P + 0xA4, '<f', 'posy'), 'posz': (P + 0xA8, '<f', 'posz'),
+               'pos2x': (P + 0xB0, '<f', None), 'pos2y': (P + 0xB4, '<f', None), 'pos2z': (P + 0xB8, '<f', None)}
+
+
+def job_pokes(spec):
+    out = list(spec.get('pokes', ()))
+    if spec.get('place'):     # (frame, x, y, z): the player put there (both copies)
+        f, x, y, z = spec['place']
+        out += [(f, 'posx', x), (f, 'posy', y), (f, 'posz', z), (f, 'pos2x', x), (f, 'pos2y', y), (f, 'pos2z', z)]
+    if spec.get('heal'):
+        first, every, value = spec['heal']
+        for f in range(first, spec['play'], every):
+            out += [(f, 'health', value), (f, 'vit', value)]
+    return out
 
 
 def f3(s, a):
@@ -838,7 +881,10 @@ def run(job):
     try:
         with rgr.GuidedSession(rgr.TITLE, scratch, card, 'replay', blocks='canonical') as s:
             c = s._client
-            c.call('table_add', name='fa', path='fa.tbl', trigger='tick', spans=fa2.FA)
+            # lane FIN-CAPS round 2: the world clock 0x70003B68 and the saved frame counter D_00810750 (the card-start class)
+            c.call('table_add', name='fa', path='fa.tbl', trigger='tick',
+                   spans=fa2.FA + [dict(name='clock', src='ee', addr='0x70003B68', len=4),
+                                   dict(name='wfc', src='ee', addr='0x00810750', len=4)])
             c.call('table_add', name='cr', path='cr.tbl', trigger='tick',
                    spans=fc.cr_spans(spec['records'], spec.get('span')))
             r = fa2.Run(s, out)
@@ -847,10 +893,18 @@ def run(job):
                 if os.environ.get('CREATURES_RANDLOG'):   # scouting: every rand() call (00122BB8) from control
                     c.call('probe_add', pc=0x00122BB8, action='log', path='randlog.bin')
                     r.note(f"rand log from tick {c.call('state').get('tick')}")
+                for pc in filter(None, os.environ.get('CREATURES_PROBES', '').split(',')):   # scouting: a call log per PC
+                    c.call('probe_add', pc=int(pc, 16), action='log', path=f'probe_{int(pc, 16):08x}.bin')
                 r.note('closed-loop pad from control')
                 shift = fa2.LATENCY - 1 - spec.get('delay', 0)
                 for k in range(spec['play'] + shift):
                     f = k + shift
+                    for pf, field, value in job_pokes(spec):   # lane FIN-CAPS round 2: constructed (each write in run.json)
+                        if pf == f:
+                            addr, fmt = POKE_FIELDS[field][:2]
+                            data = struct.pack(fmt, value).hex()
+                            c.call('write_memory', cpu='ee', address=hex(addr), data=data)
+                            meta['writes'].append(dict(at_frame=f, at_step=r.n, field=field, addr=hex(addr), bytes=data))
                     if 0 <= f < spec['play']:
                         rows.append(policy.row(s, f))
                         b, lx, ly = rows[-1]
@@ -864,7 +918,7 @@ def run(job):
                 meta['error'] = f'{type(e).__name__}: {e}'
                 print('  ERROR', meta['error'], flush=True)
             meta['steps'], meta['log'], meta['events'] = r.n, r.log, policy.events
-            if os.environ.get('CREATURES_RANDLOG'):
+            if os.environ.get('CREATURES_RANDLOG') or os.environ.get('CREATURES_PROBES'):
                 c.call('probe_remove', all=True)
             for t in ('fa', 'cr'):
                 c.call('table_remove', name=t)
@@ -874,6 +928,8 @@ def run(job):
                     shutil.copyfile(s.root / f'{t}{ext}', out / f'{t}{ext}')
             if (s.root / 'randlog.bin').exists():
                 shutil.copyfile(s.root / 'randlog.bin', out / 'randlog.bin')
+            for f in s.root.glob('probe_*.bin'):
+                shutil.copyfile(f, out / f.name)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(scratch, ignore_errors=True)

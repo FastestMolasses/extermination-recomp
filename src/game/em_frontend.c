@@ -1745,8 +1745,8 @@ static void menu_tick(void)
  * D_00810040, the transition D_0028A9A0, the player's +0 / +4 / +5, the
  * position, health D_00810858, the pending damage +0x224, the rand() word,
  * 0x70003B8D, the area bytes, the pad word D_00810E70 and the frame index
- * D_00810E80; and the whole progress block at each control in a loaded
- * area. */
+ * D_00810E80, the world clock 0x70003B68 and the frame counter D_00810750;
+ * and the whole progress block at each control in a loaded area. */
 static void reload_trace_frame(void)
 {
     static FILE *tf;
@@ -1789,9 +1789,9 @@ static void reload_trace_frame(void)
     fprintf(tf, "\", \"fd\": [%d, %d], ", em_frame_transition()->substate, em_frame_transition()->level);
     if (a) fprintf(tf, "\"pl\": [%u, %u, %u], ", em_live_u8(a, 0), em_live_u8(a, 4), em_live_u8(a, 5));
     fprintf(tf, "\"pos\": [%.5f, %.5f, %.5f], \"hp\": %.3f, \"pend\": %.3f, \"rand\": %u, \"s8d\": %u, "
-            "\"area\": [%u, %u, %u], \"pad\": %u, \"e80\": %u}\n", g.pos[0], g.pos[1], g.pos[2], sc->d810858,
-            g.pd_pend_hp, (unsigned)em_random_peek(), sc->spad3B8D, sc->d810700, sc->d810701, sc->d810702,
-            (unsigned)sc->d810E70, e80);
+            "\"area\": [%u, %u, %u], \"pad\": %u, \"e80\": %u, \"clk\": %d, \"wfc\": %d}\n", g.pos[0], g.pos[1],
+            g.pos[2], sc->d810858, g.pd_pend_hp, (unsigned)em_random_peek(), sc->spad3B8D, sc->d810700, sc->d810701,
+            sc->d810702, (unsigned)sc->d810E70, e80, (int)sc->spad3B68, (int)sc->d810750);
     /* EM_RELOAD_HOLD=<EM_PAD_* word, hex> (comparison only): hold that pad from
      * the first card screen's end (lt.phase 3) until 300 frames after the
      * first control, so the first moving frame after a LOAD GAME can be
