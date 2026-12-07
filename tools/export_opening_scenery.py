@@ -47,6 +47,10 @@ def canopy_placement(overlay: bytes) -> dict:
 
 
 def update_manifest(path: Path, record: dict) -> None:
+    if not path.exists():
+        print(f'{path}: no scene manifest; its canopy line is written by '
+              'tools/export_scene_manifest.py')
+        return
     lines=path.read_text().splitlines()
     matches=[i for i,line in enumerate(lines)
              if line.startswith('pickup ') and MODEL in line.split()]

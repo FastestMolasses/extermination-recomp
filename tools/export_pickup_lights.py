@@ -106,9 +106,25 @@ def pickup_records(read) -> list[dict]:
     return records
 
 
+def light_block(records: list[dict], model: str, color: tuple[float, ...]) -> list[str]:
+    """The manifest's generated pickup-light block (also written whole by
+    tools/export_scene_manifest.py)."""
+    fields = ' '.join(format(v, '.9g') for v in color)
+    return ([BEGIN, '# 00219550 child: model73 / 001C5680 / GS additive RGB.'] +
+            [f"pickup_light {r['uid']:#06x} {model} {fields}" for r in records] + [END])
+
+
 def write_bindings(path: Path, records: list[dict], model: str,
                    color: tuple[float, ...]) -> None:
+    """Replace the light block where it stands (append it when absent), so
+    the manifest's line order does not depend on the order the exporters
+    run in."""
+    if not path.exists():
+        print(f'{path}: no scene manifest; its light block is written by '
+              'tools/export_scene_manifest.py')
+        return
     lines = path.read_text().splitlines()
+    at = None
     if BEGIN in lines or END in lines:
         if lines.count(BEGIN) != 1 or lines.count(END) != 1:
             raise ValueError('Invalid generated light block')
@@ -116,6 +132,7 @@ def write_bindings(path: Path, records: list[dict], model: str,
         if end < start:
             raise ValueError('Reversed generated light block')
         del lines[start:end + 1]
+        at = start
     for rec in records:
         matches = [line.split() for line in lines
                    if line.startswith('pickup ') and
@@ -126,25 +143,15 @@ def write_bindings(path: Path, records: list[dict], model: str,
         if any(abs(a - b) > 0.0001 for a, b in
                zip(values, (*rec['position'], rec['yaw']))):
             raise ValueError('Native pickup transform differs from original record')
-    fields = ' '.join(format(v, '.9g') for v in color)
-    lines += [BEGIN, '# 00219550 child: model73 / 001C5680 / GS additive RGB.']
-    lines += [f"pickup_light {r['uid']:#06x} {model} {fields}" for r in records]
-    lines += [END]
+    block = light_block(records, model, color)
+    lines[len(lines) if at is None else at:len(lines) if at is None else at] = block
     path.write_text('\n'.join(lines) + '\n')
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'extermination-decomp')
-    parser.add_argument('--gs', type=Path, help='a GS freeze blob to take the texels from; default: the '
-                        'first level\'s GS memory rebuilt from the disc (docs/DISC_TEXTURES.md)')
-    parser.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
-    parser.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
-    parser.add_argument('--scene', type=Path, default=ROOT/'assets/scene_snow')
-    args = parser.parse_args()
-    decomp = args.decomp_root.resolve()
-    sys.path.insert(0, str(decomp/'tools'))
-    props = load_tool(decomp/'tools/export_props.py', '_pickup_light_props')
+def original_bindings(decomp: Path):
+    """(records, model id, color, elf reader) of the 00219550 owners: the
+    deferred records D_0024D820[11] and the child's model and colour from
+    the owner initializer's immediates (boot ELF)."""
     audio = load_tool(decomp/'tools/audio_export.py', '_pickup_light_elf')
     elf = audio.ElfImage(decomp/'config/SCUS_971.12')
     overlay = (decomp/'extract/OVERLAY/AREA11.BIN').read_bytes()
@@ -175,6 +182,22 @@ def main() -> None:
     model_id = model_instruction & 0xFFFF
     if model_id != 0x73 or color != (0.0, 1.0, 0.0, 0.25):
         raise ValueError('Unverified pickup child variant')
+    return records, model_id, color
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'extermination-decomp')
+    parser.add_argument('--gs', type=Path, help='a GS freeze blob to take the texels from; default: the '
+                        'first level\'s GS memory rebuilt from the disc (docs/DISC_TEXTURES.md)')
+    parser.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
+    parser.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
+    parser.add_argument('--scene', type=Path, default=ROOT/'assets/scene_snow')
+    args = parser.parse_args()
+    decomp = args.decomp_root.resolve()
+    sys.path.insert(0, str(decomp/'tools'))
+    props = load_tool(decomp/'tools/export_props.py', '_pickup_light_props')
+    records, model_id, color = original_bindings(decomp)
     library = (decomp/'extract/chunk27/f01_id37.bin').read_bytes()
     gs, world = args.gs, None
     if gs is None:

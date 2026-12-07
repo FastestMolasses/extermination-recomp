@@ -73,10 +73,15 @@ def main():
     manifest=args.out/'scene.txt'
     if manifest.exists():
         lines=manifest.read_text().splitlines()
-        lines=[line for line in lines if not line.startswith(('steam ','area11effect ','# Legacy steam audio/FX',
-                '# Original AREA11 runtime owner008235F0, placement record7.'))]
-        lines+=['# Original AREA11 runtime owner008235F0, placement record7.',
-                'area11effect area11_effect.emef']
+        stale=('steam ','area11effect ','# Legacy steam audio/FX',
+               '# Original AREA11 runtime owner008235F0, placement record7.')
+        at=next((i for i,line in enumerate(lines) if line.startswith(stale)),None)
+        lines=[line for line in lines if not line.startswith(stale)]
+        # In place when present (tools/export_scene_manifest.py writes the whole
+        # manifest; the line order must not depend on the order exporters run in).
+        at=len(lines) if at is None else at
+        lines[at:at]=['# Original AREA11 runtime owner008235F0, placement record7.',
+                      'area11effect area11_effect.emef']
         manifest.write_text('\n'.join(lines)+'\n')
     report={'original_elf_sha256':hashlib.sha256(elf).hexdigest(),
             'original_overlay_sha256':hashlib.sha256(overlay).hexdigest(),
