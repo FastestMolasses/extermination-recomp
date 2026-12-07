@@ -220,6 +220,7 @@ same as the disc-only Python path.
 | 97 | area00_level | `steps/area_level.c` | fresh (`EM_DISC_ONLY=1`): 12/12 (`cells.json`: the collision log's paths, above); against main's tree the binaries identical, the three reports' capture fields |
 | 105, 90 | area02_level, area04_level | `steps/area_level.c` (`sub_export`; the grid section bake `ab_area_collision_section`) | fresh (`EM_DISC_ONLY=1`): 51/51 (`cells.json`: the collision log's paths); against main's tree the binaries identical, the reports' capture fields and `loaded_sub_proof.json` (below) |
 | 102 | area00s2_assets | `steps/assets_areas.c`, `ab_assets_level.c` (export_area13_level / export_area15_level over one target), `ab_assets_tables.c` (export_area13_tables), `ab_assets.c` | fresh (`EM_DISC_ONLY=1`): 14/18 (`cells.json`: the collision log's paths; `level.json`, `tables.json`: `excluded_captures`; `sub2.json` their hashes); against main's tree every binary identical, the reports' capture fields |
+| 104, 110, 125 | area01s1_assets, area02s2_assets, area06s1_assets | `steps/assets_areas.c` (as `area00s2_assets`; AREA01 sub 1 is the dynamic-list case, AREA02 sub 2 the no-area-bank case) | fresh (`EM_DISC_ONLY=1`): 49/55 (`cells.json`: the collision log's paths; each `sub<s>.json` its hash); against main's tree every binary identical, the reports' capture fields |
 | 152 | second_half_static | `steps/assets_second_half.c`, `steps/assets_targets.h`, `ab_assets.c` | ref and fresh: 36/36 (`static.json` lists this step's own files, the tree of a recipe-order run) |
 
 ## What remains, by class

@@ -66,3 +66,44 @@ void step_area00s2_assets(ab_ctx *c)
                               E, 15, D, 4, 0x24DF80, 0};
     single(c, &O);
 }
+
+/* export_area01s1_assets: AREA01 sub 1 (MWo3 id 2, chunk05, nested); the chains:
+   export_area01_tables.SCRIPT_ENTRIES; the door row D_0024E140[1] */
+void step_area01s1_assets(ab_ctx *c)
+{
+    static const uint32_t E[] = {0x829860, 0x8298E0, 0x829E60, 0x829FA0, 0x82A660, 0x82A7B0, 0x82AA90,
+                                 0x82AC10, 0x82AD10, 0x82AD90, 0x82B0D0, 0x82B4D0, 0x82B590, 0x82BAD0};
+    static const uint32_t D[] = {BOOT_DOORS};
+    /* export_area01_common's AREA01.BIN */
+    static const one_sub O = {{"area01", 1, 1, 0x9800, 2,
+                               "91269b993bba3a98c6608bc9013a2e2a177d92c2202869489f0de6fd1776f63a", 1},  /* overlay sha256 */
+                              "01s1", "g57_area19_area04", "build/area01s1/assets/scratch",
+                              E, 14, D, 2, 0x24DFA0, 0};
+    single(c, &O);
+}
+
+/* export_area02s2_assets: AREA02 sub 2 (MWo3 id 3, chunk06, nested); no id 0x41 in its list, so
+   no area message bank (NO_AREA_BANK) */
+void step_area02s2_assets(ab_ctx *c)
+{
+    static const uint32_t E[] = {0x826780, 0x826980, 0x8269C0, 0x826A00, 0x826A40, 0x826A80,
+                                 0x826AC0, 0x826B40, 0x826F40, 0x827670, 0x828C50, 0x828E10};
+    static const uint32_t D[] = {BOOT_DOORS};
+    static const one_sub O = {{"area02", 2, 2, 0x5D80, 3,
+                               "10740d88df2a328c7e966a94525e9ddc1dbbb35f4d6b08aa46e629dbf6587f93", 1},  /* overlay sha256 */
+                              "02s2", "a04e_00_hall", "build/area02s2/assets/scratch",
+                              E, 12, D, 2, 0x24DFC0, 1};
+    single(c, &O);
+}
+
+/* export_area06s1_assets: AREA06 sub 1 (MWo3 id 6, chunk10, nested) */
+void step_area06s1_assets(ab_ctx *c)
+{
+    static const uint32_t E[] = {0x826D40, 0x827040, 0x827180, 0x8276C0};
+    static const uint32_t D[] = {BOOT_DOORS};
+    static const one_sub O = {{"area06", 6, 1, 0x5A00, 6,
+                               "eb5bd82c38ad27084dd67bd8ed5b9f42830b6f13d57c1d1fe04f73097dadc997", 1},  /* overlay sha256 */
+                              "06s1", "g58_area04_area01", "build/area06s1/assets/scratch",
+                              E, 4, D, 2, 0x24E028, 0};
+    single(c, &O);
+}
