@@ -67,11 +67,12 @@ OUT = ROOT / 'build/ui_packet_reference'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 SOURCES = ['tests/ui_packet_reference_bridge.c', 'src/game/em_ui_packet_original.c',
            'src/game/em_message_glyph_original.c', 'src/game/em_ui_font_raw.c', 'src/game/em_item_sdk_math.c',
-           'src/game/em_interaction_scan.c']
+           'src/game/em_interaction_scan.c', 'src/game/em_sdk_math_original.c']
 
-B_7D00, B_7D90, B_7E40, B_7F80, B_8040, B_CC8A0, B_CBC20, B_CC3B0, B_CBA50, B_1D66A0 = range(10)
+B_7D00, B_7D90, B_7E40, B_7F80, B_8040, B_CC8A0, B_CBC20, B_CC3B0, B_CBA50, B_1D66A0, B_82B0 = range(11)
 ENTRY = {B_7D00: 0x207D00, B_7D90: 0x207D90, B_7E40: 0x207E40, B_7F80: 0x207F80, B_8040: 0x208040,
-         B_CC8A0: 0x1CC8A0, B_CBC20: 0x1CBC20, B_CC3B0: 0x1CC3B0, B_CBA50: 0x1CBA50, B_1D66A0: 0x1D66A0}
+         B_CC8A0: 0x1CC8A0, B_CBC20: 0x1CBC20, B_CC3B0: 0x1CC3B0, B_CBA50: 0x1CBA50, B_1D66A0: 0x1D66A0,
+         B_82B0: 0x2082B0}
 NAME = {B_7D00: '00207D00', B_7D90: '00207D90', B_7E40: '00207E40', B_7F80: '00207F80', B_8040: '00208040',
         B_CC8A0: '001CC8A0', B_CBC20: '001CBC20', B_CC3B0: '001CC3B0', B_CBA50: '001CBA50',
         B_1D66A0: '001D66A0'}
@@ -88,8 +89,12 @@ FAN_REST_A1 = FAN_REST[FAN_REST_CENTRE]
 FAN_REST_A2, FAN_A3 = (16, 16, 16, 0), (0, 0, 0, 0)   # A3: D_00273580, sixteen zero bytes of the ELF
 EXECUTED = ((0x207D00, 0x84), (0x207D90, 0xAC), (0x207E40, 0x134), (0x207F80, 0xB8), (0x208040, 0x160),
             (0x1CC8A0, 0x254), (0x1CCE80, 0xEC), (0x1CBC20, 0x1F0), (0x1CC3B0, 0x4E8), (0x1281C0, 0x8C),
-            (0x1CBA50, 0x1C4), (0x1232E0, 0x138), (0x1CCB00, 0x8))
+            (0x1CBA50, 0x1C4), (0x1232E0, 0x138), (0x1CCB00, 0x8), (0x2082B0, 0x4A0), (0x1028B8, 0x18),
+            (0x1028D0, 0x18), (0x102850, 0x20), (0x102948, 0x38), (0x11DE90, 0xE8), (0x11E2A8, 0xF0))
 FLOAT_TO_INT = 0x1281C0
+ARC, SIN, COS = 0x2082B0, 0x11E2A8, 0x11DE90
+ARC_SCRATCH = (0x70003600, 0x70003640)   # 002082B0's colour ramps (EmUip does not model them)
+RECORD = 0x1F48400                             # the arc's record in the oracle's image
 CONTEXT_PTR, GS_BLOCKS_PTR = 0x275670, 0x275674
 NIBBLES, FONT_TALL_PTR, FONT_SMALL_PTR = 0x26E350, 0x28A490, 0x28A494
 FONT_TALL_SIZE = FONT_SMALL_SIZE = 0x3000     # the two resources' spacing in the captures
@@ -114,6 +119,7 @@ def fail(msg: str) -> None:
 
 
 TO_INT = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_uint32, C.POINTER(C.c_int32))
+TRIG = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_int, C.c_uint32, C.POINTER(C.c_uint32))
 
 
 def float_to_int(bits: int) -> int | None:
@@ -144,7 +150,8 @@ def build() -> C.CDLL:
     digest = hashlib.sha256(' '.join(cmd).encode())
     for path in SOURCES + ['src/game/em_ui_packet_original.h', 'src/game/em_message_glyph_original.h',
                            'src/game/em_message_draw_original.h', 'src/game/em_ui_font_raw.h',
-                           'src/game/em_ee_float.h', 'src/game/em_item_sdk_math.h']:
+                           'src/game/em_ee_float.h', 'src/game/em_item_sdk_math.h',
+                           'src/game/em_sdk_math_original.h']:
         digest.update(path.encode() + b'\0' + (ROOT / path).read_bytes())
     stamp = lib.with_suffix('.sha256')
     if not lib.exists() or not stamp.exists() or stamp.read_text() != digest.hexdigest():
@@ -167,6 +174,11 @@ def build() -> C.CDLL:
                                C.c_int32, P(C.c_uint32), P(C.c_uint32), P(C.c_uint32), C.c_uint32, C.c_char_p,
                                C.c_uint32]
     n.uipb_fan_sdk.restype = C.c_int
+    n.uipb_arc.argtypes = [P(C.c_uint32), P(C.c_uint32), P(C.c_void_p), C.c_uint32, C.c_uint32, TO_INT, C.c_void_p,
+                           C.c_int32, P(C.c_uint32), C.c_char_p, C.c_uint32]
+    n.uipb_arc.restype = C.c_int
+    n.uipb_arc_tables.argtypes = [C.c_char_p, C.c_uint32]
+    n.uipb_arc_tables.restype = C.c_int
     return n
 
 
@@ -229,6 +241,18 @@ class Original:
         ee.r[31] = RETURN
         ee.run(FLOAT_TO_INT)
         value = s32(ee.r[2])
+        ee.r, ee.rh, ee.f = saved
+        return value
+
+    def trig(self, cosine: int, bits: int) -> int:
+        """0011DE90 (cos) or 0011E2A8 (sin) as original instructions: f0's bits."""
+        ee = self.ee
+        saved = (list(ee.r), list(ee.rh), list(ee.f))
+        ee.f[12] = bits & 0xFFFFFFFF
+        ee.r[29] = 0x7F0F0000
+        ee.r[31] = RETURN
+        ee.run(COS if cosine else SIN)
+        value = ee.f[0] & 0xFFFFFFFF
         ee.r, ee.rh, ee.f = saved
         return value
 
@@ -430,6 +454,81 @@ def run_oracle(o: Original, n: Native, case) -> str | None:
     return None
 
 
+def f32(v: float) -> int:
+    return struct.unpack('<I', struct.pack('<f', v))[0]
+
+
+def arc_cases(r: random.Random) -> list[tuple]:
+    """(slot, cursor offset, record words, edge) for 002082B0: the gauge's
+    shape (a centre in the page's 1/16 pixels, the four radii, two colour
+    pairs) over spans that give 0 to 254 columns, a fraction or none,
+    either direction; then random records inside that domain."""
+    def record(cx, cy, a0, a1, radii, cols):
+        return tuple(f32(v) for v in (cx, cy, a0, a1, *radii, *cols))
+    gauge = ((448 + 0x700) * 16.0, (112 + 0x790) * 16.0)
+    cols = (192.0, 224.0, 0.0, 128.0, 224.0, 128.0, 24.0, 128.0, 160.0, 0.0, 0.0, 128.0, 192.0, 0.0, 0.0, 128.0)
+    cases = []
+    for a0, a1 in ((180.0, 540.0), (-180.0, 180.0), (120.0, 180.0), (180.0, 240.0), (0.0, 0.0), (10.0, 26.0),
+                   (10.0, 27.5), (300.0, 100.25), (-0.5, 0.75), (0.0, 16.0 * 254), (0.0, 16.0 * 254 + 15.5)):
+        cases.append((1, 0, record(*gauge, a0, a1, (2.0, 2.0, 4.0, 4.0), cols), True))
+    cases.append((3, 0x10, record(*gauge, 180.0, 300.0, (0.0, 1.5, 64.0, 63.25), cols[8:] + cols[:8]), True))
+    for _ in range(40):
+        a0 = r.uniform(-720.0, 720.0)
+        span = r.choice((r.uniform(-200.0, 200.0), r.uniform(-16.0 * 60, 16.0 * 60), 16.0 * r.randrange(-12, 13)))
+        cx, cy = r.uniform(1792.0, 2304.0) * 16, r.uniform(1936.0, 2160.0) * 16
+        radii = tuple(r.uniform(0.0, 80.0) for _ in range(4))
+        cs = tuple(float(r.randrange(0, 256)) if r.random() < 0.7 else r.uniform(0.0, 255.0) for _ in range(16))
+        cases.append((r.choice((1, 1, 0, 2)), r.randrange(0, 0x40, 16), record(cx, cy, a0, a0 + span, radii, cs),
+                      False))
+    return cases
+
+
+ARC_AREA = 0x2100     # (2 * 256 + 5) quadwords: 254 columns' packet
+
+
+def run_arc(o: 'Original', n: 'Native', case, trig) -> str | None:
+    """002082B0 over a record at RECORD: the area, the cursor and the stores
+    (the packet, the cursor word, the 0x70003600..3F ramps) compared."""
+    slot, off, rec = case[:3]
+    ee = o.ee
+    cell = (o.context + 0x10 + 4 * slot) & 0xFFFFFFFF
+    saved_cell = ee.load(cell)
+    fill = bytes([0xA5]) * ARC_AREA
+    ee.write(PACKET, fill)
+    ee.write(RECORD, struct.pack('<24I', *rec))
+    ee.save(cell, PACKET + off)
+    o.stores.clear()
+    o.run(B_82B0, [sx32(slot), RECORD])
+    want_area = ee.read(PACKET, ARC_AREA)
+    want_cell = ee.load(cell)
+    stray = sorted(a for a in o.stores if not (PACKET <= a < PACKET + ARC_AREA or cell <= a < cell + 4 or
+                                               ARC_SCRATCH[0] <= a < ARC_SCRATCH[1]))
+    ee.save(cell, saved_cell)
+    results = []
+    for t in (trig, None):
+        area, cbuf = bytearray(fill), bytearray(struct.pack('<I', PACKET + off))
+        regions = [(cell, cbuf), (PACKET, area)]
+        keep = [(C.c_char * len(b)).from_buffer(b) for _, b in regions]
+        addr = (C.c_uint32 * 2)(*[a for a, _ in regions])
+        size = (C.c_uint32 * 2)(*[len(b) for _, b in regions])
+        ptrs = (C.c_void_p * 2)(*[C.addressof(k) for k in keep])
+        words = (C.c_uint32 * 24)(*rec)
+        rc = n.lib.uipb_arc(addr, size, ptrs, 2, n.context, n.to_int, t, slot, words, n.fault, 128)
+        del keep, ptrs
+        results.append((rc, n.fault.value.decode(), bytes(area), struct.unpack('<I', cbuf)[0]))
+    if stray:
+        return f'the original stores outside the packet: {[hex(a) for a in stray[:4]]}'
+    for label, (rc, why, area, cur) in zip(('original sin / cos', 'the live sin / cos'), results):
+        if rc != 0:
+            return f'native ({label}) refused: {why}'
+        if area != want_area:
+            i = next(i for i in range(ARC_AREA) if area[i] != want_area[i])
+            return f'({label}) byte +{i - off:#x} of the packet: native {area[i]:#04x}, original {want_area[i]:#04x}'
+        if cur != want_cell:
+            return f'({label}) cursor {cur:#x}, original {want_cell:#x}'
+    return None
+
+
 def part_a(elf: bytes, ram: bytes, lib) -> dict:
     o = Original(elf, ram)
     n = Native(lib, ram, o.context, o.blocks)
@@ -451,6 +550,24 @@ def part_a(elf: bytes, ram: bytes, lib) -> dict:
             if len(FAILS) > 20:
                 break
     print(f'  A: {len(cases)} cases equal to the original, every byte and the cursor: {counts}')
+
+    def trig(ctx, cosine, bits, out):
+        out[0] = o.trig(cosine, bits)
+        return 1
+    trig_cb = TRIG(trig)
+    if lib.uipb_arc_tables(elf, len(elf)) != 0:
+        fail('the SDK math tables do not load from the pinned ELF')
+    arcs = arc_cases(random.Random(0x2082B0))
+    arcs = select(arcs, 14, 0x2082B0, axes=(lambda c: c[0], lambda c: c[1]), keep=lambda i, c: c[3] and i < 6)
+    columns = []
+    for case in arcs:
+        bad = run_arc(o, n, case, trig_cb)
+        columns.append(struct.unpack('<I', o.ee.read(PACKET + case[1] + 0x40, 4))[0] & 0x7FFF)
+        if bad:
+            fail(f'A 002082B0 slot {case[0]} record {[hex(w) for w in case[2][:4]]}: {bad}')
+    print(f'  A: {len(arcs)} 002082B0 arc bands equal to the original (columns + 2: {sorted(set(columns))}), every '
+          f'byte, the cursor and the stores; with the live game\'s translated sin / cos too')
+    counts['002082B0'] = len(arcs)
     return {'cases': counts, 'fail_stop': fail_stop(n, o.context)}
 
 

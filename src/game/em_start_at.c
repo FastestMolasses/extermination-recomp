@@ -3,6 +3,7 @@
 #include "game/em_memcard.h"
 #include "game/em_start_at.h"
 #include "game/em_status_background.h"
+#include "game/em_area11_interaction_host.h"
 #include "game/em_frame.h"
 #include "game/em_random.h"
 #include "em_input.h"
@@ -1591,10 +1592,26 @@ void em_start_at_gs_dump(void)
             const EmSceneState *sc = em_scene_state();
             uint16_t e80 = 0, e88 = 0;
             em_frame_loop_top(&e80, &e88, NULL);
+            /* The status pages' shared background D_002655A0 after this
+             * frame (a frame that steps it: the next page frame starts from
+             * these bytes) and the steps taken so far: a status capture is
+             * given them (tools/capture_gs_original.py --write). */
+            EmStatusBackground bg;
+            em_status_background_live_state(&bg);
+            char bg_hex[2 * sizeof bg + 1];
+            for (size_t k = 0; k < sizeof bg; ++k)
+                snprintf(bg_hex + 2 * k, 3, "%02x", ((const unsigned char *)&bg)[k]);
+            /* The status screen's shared clock UI+0x20 (D_00810150) after this
+             * frame: 0020E060 clears it at the screen's open and the pages
+             * advance it (00208AD0's gauge sweep reads it); a page capture
+             * is given it with the background. */
+            const EmStatusRuntime *status = em_area11_interaction_host_status();
             fprintf(j, "{\"name\": \"%s\", \"counter\": %u, \"frame_1\": \"0x%016llx\", \"e80\": %u, \"e88\": %u, "
-                       "\"area\": [%u, %u, %u], \"rand\": \"%08x\"}\n",
+                       "\"area\": [%u, %u, %u], \"rand\": \"%08x\", \"bg\": \"%s\", \"bg_steps\": %lu, "
+                       "\"ui_clock\": %u}\n",
                     name, (unsigned)em_frame_counter(), (unsigned long long)frame, e80, e88, sc->d810700,
-                    sc->d810701, sc->d810702, (unsigned)em_random_peek());
+                    sc->d810701, sc->d810702, (unsigned)em_random_peek(), bg_hex,
+                    em_status_background_live_steps(), status ? (unsigned)em_status_runtime_ui_clock(status) : 0u);
             fclose(j);
         }
         printf("startup: EM_GS_DUMP_AT: %s -> %s/%s.gsfield%s (comparison only)\n", name, gsd.dir, name,

@@ -280,6 +280,95 @@ int em_uip_001D66A0(EmUip *u, int32_t slot, const uint32_t a1[4], const uint32_t
     return 0;
 }
 
+/* 002082B0(slot, d): see the header. The FPU operations follow the
+ * original's instructions in order and operand order (no fused forms):
+ * span = (d[3] - d[2]) / 16, then per pair angle = (pi * y) / 180 and each
+ * point x + 0.8 ((16 r) s), y + 0.5 ((16 r) c). */
+#define F_PI 0x40490FDBu
+#define F_180 0x43340000u
+#define F_1 0x3F800000u
+
+static int vu(int st) { return st == EM_EE_FLOAT_OK; }
+
+int em_uip_002082B0(EmUip *u, int32_t slot, const uint32_t d[24])
+{
+    if (!u || u->fault) return -1;
+    if (!d) return fail(u, "002082B0 record missing");
+    if (!u->mem.to_int || !u->mem.trig) return fail(u, "002082B0 worker missing");
+    int32_t t, t2;
+    uint32_t span = em_ee_div_bits(em_ee_sub_bits(d[3], d[2]), F_16);
+    uint32_t y0 = d[2];
+    if (!u->mem.to_int(u->mem.ctx, span, &t)) return fail(u, "001281C0 worker failed");
+    const uint32_t count = t < 0 ? 0u - (uint32_t)t : (uint32_t)t;
+    if (count > EM_UIP_002082B0_MAX_COLUMNS) return fail(u, "002082B0 column count beyond any built arc");
+    if (!u->mem.to_int(u->mem.ctx, span, &t2)) return fail(u, "001281C0 worker failed");
+    span = em_ee_mul_bits(em_ee_sub_bits(span, em_ee_cvt_s_w_bits((uint32_t)t2)), F_16);
+
+    /* 001028D0 twice, 00102850 twice (Q = vf0.w / rate, then MULQ),
+     * 00102948 twice. */
+    uint32_t r600[4], r610[4], c620[4], c630[4], q = 0;
+    const uint32_t rate = em_ee_cvt_s_w_bits(count + 2u);
+    if (!vu(em_vu_vec_bits(EM_VU_SUB, 15, -1, d + 16, d + 8, 0, NULL, r600)) ||
+        !vu(em_vu_vec_bits(EM_VU_SUB, 15, -1, d + 20, d + 12, 0, NULL, r610)) ||
+        !vu(em_vu_div_bits(F_1, rate, 3, 0, &q)) ||
+        !vu(em_vu_vec_bits(EM_VU_MULQ, 15, -1, r600, NULL, q, NULL, r600)) ||
+        !vu(em_vu_div_bits(F_1, rate, 3, 0, &q)) ||
+        !vu(em_vu_vec_bits(EM_VU_MULQ, 15, -1, r610, NULL, q, NULL, r610)))
+        return fail(u, "002082B0 VU0 form refused");
+    memcpy(c620, d + 8, sizeof c620);
+    memcpy(c630, d + 12, sizeof c630);
+
+    const uint32_t n = count + 2u, nloop = n * 2u + 4u, size = (nloop + 1u) * 16u;
+    uint64_t vtx[EM_UIP_002082B0_MAX_COLUMNS + 2][4];
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint32_t angle = em_ee_div_bits(em_ee_mul_bits(F_PI, y0), F_180);
+        uint32_t sn, cs;
+        int32_t p[4], col[8];
+        if (!u->mem.trig(u->mem.ctx, 0, angle, &sn) || !u->mem.trig(u->mem.ctx, 1, angle, &cs))
+            return fail(u, "002082B0 sin / cos worker failed");
+        const uint32_t pt[4] = {
+            em_ee_add_bits(d[0], em_ee_mul_bits(F_0_8, em_ee_mul_bits(em_ee_mul_bits(F_16, d[4]), sn))),
+            em_ee_add_bits(d[1], em_ee_mul_bits(F_0_5, em_ee_mul_bits(em_ee_mul_bits(F_16, d[5]), cs))),
+            em_ee_add_bits(d[0], em_ee_mul_bits(F_0_8, em_ee_mul_bits(em_ee_mul_bits(F_16, d[6]), sn))),
+            em_ee_add_bits(d[1], em_ee_mul_bits(F_0_5, em_ee_mul_bits(em_ee_mul_bits(F_16, d[7]), cs)))};
+        for (unsigned k = 0; k < 4; ++k)
+            if (!u->mem.to_int(u->mem.ctx, pt[k], &p[k])) return fail(u, "001281C0 worker failed");
+        for (unsigned k = 0; k < 4; ++k)
+            if (!u->mem.to_int(u->mem.ctx, c620[k], &col[k]) ||
+                !u->mem.to_int(u->mem.ctx, c630[k], &col[4 + k]))
+                return fail(u, "001281C0 worker failed");
+        const uint32_t w0 = (uint32_t)col[0] | (uint32_t)col[1] << 8 | (uint32_t)col[2] << 16 |
+                            (uint32_t)col[3] << 24;
+        const uint32_t w1 = (uint32_t)col[4] | (uint32_t)col[5] << 8 | (uint32_t)col[6] << 16 |
+                            (uint32_t)col[7] << 24;
+        vtx[i][0] = sx(w0);
+        vtx[i][1] = sx((uint32_t)p[0] | (uint32_t)p[1] << 16) | XYZ_Z;
+        vtx[i][2] = sx(w1);
+        vtx[i][3] = sx((uint32_t)p[2] | (uint32_t)p[3] << 16) | XYZ_Z;
+        if (!vu(em_vu_vec_bits(EM_VU_ADD, 15, -1, c620, r600, 0, NULL, c620)) ||
+            !vu(em_vu_vec_bits(EM_VU_ADD, 15, -1, c630, r610, 0, NULL, c630)))
+            return fail(u, "002082B0 VU0 form refused");
+        y0 = em_ee_add_bits(y0, i == count ? span : F_16);
+    }
+
+    Slot s;
+    if (open_slot(u, slot, size, &s) < 0) return -1;
+    if (s.at & 15u) return fail(u, "002082B0 packet not quadword aligned (its quadword store)");
+    tag(s.p, 0, 0x10u, 0u, nloop);
+    advance(&s, size);
+    w128_zero(s.p, 0x10);
+    w32(s.p, 0x1C, (nloop - 1u) | 0x50000000u);
+    w64(s.p, 0x20, 0x8001u | (uint64_t)0x10000000u << 32);
+    w64(s.p, 0x28, 0xEu);
+    w64(s.p, 0x30, 0x14Cu);
+    w64(s.p, 0x38, 0u);
+    w64(s.p, 0x40, (uint64_t)n | 0x8000u | (uint64_t)0x44000000u << 32);
+    w64(s.p, 0x48, 0x4141u);
+    for (uint32_t i = 0; i < n; ++i)
+        for (unsigned k = 0; k < 4; ++k) w64(s.p, 0x50u + 0x20u * i + 8u * k, vtx[i][k]);
+    return 0;
+}
+
 /* 001CCE80(pkt, dbp, dbw, dpsm, dsax, dsay, rrw, rrh, qwc): the 7-quadword
  * host-to-local transfer header (word asm in the decomp; its readable
  * comment and the instructions agree). */

@@ -84,6 +84,7 @@ enum {
     EM_UIP_00208040_BYTES = 0x60,
     EM_UIP_001D66A0_BYTES = 0x870,
     EM_UIP_001D66A0_PAIRS = 0x21,          /* 33 centre / rim vertex pairs */
+    EM_UIP_002082B0_MAX_COLUMNS = 0xFE,    /* the largest |count| built (a larger one faults) */
     EM_UIP_001CC8A0_SMALL_BYTES = 0x100,   /* mode 0 */
     EM_UIP_001CC8A0_TALL_BYTES = 0x280,    /* mode 1 */
     EM_UIP_001CBC20_BYTES = 0x80,
@@ -100,6 +101,10 @@ typedef struct {
     /* 001281C0 float_to_int(f12) on the raw binary32 bits: *result. 1, or
      * 0 (failure). Needed by 00208040 and 001D66A0 only. */
     int (*to_int)(void *ctx, uint32_t bits, int32_t *result);
+    /* 0011E2A8 sinf (cosine 0) or 0011DE90 cosf (cosine 1) on the raw
+     * binary32 bits: *result the result's bits. 1, or 0 (failure). Needed
+     * by 002082B0 only. */
+    int (*trig)(void *ctx, int cosine, uint32_t bits, uint32_t *result);
 } EmUipMemory;
 
 typedef struct {
@@ -139,6 +144,25 @@ int em_uip_00208040(EmUip *u, int32_t slot, const uint32_t a[2], const uint32_t 
  * original zeroes +0x10 with one quadword store). */
 int em_uip_001D66A0(EmUip *u, int32_t slot, const uint32_t a1[4], const uint32_t a2[4], const uint32_t a3[4],
                     const uint32_t trig[4]);
+/* 002082B0(slot, d): the arc band 00208AD0's health gauge draws (decomp
+ * src/func_002082B0.c, byte-matched). d is the binary32 bits of the 24
+ * floats of its record: +0 / +4 the centre x / y, +8 / +0xC the start and
+ * end angle in degrees, +0x10..+0x1C four radii (inner x, inner y, outer
+ * x, outer y), +0x20 / +0x30 the inner / outer start colours, +0x40 /
+ * +0x50 the end colours. count = |float_to_int((end - start) / 16)|, the
+ * last column's step the fraction ((end - start) / 16 - count') * 16;
+ * count + 2 vertex pairs on a Gouraud triangle strip (PRIM 0x14C), each
+ * pair the two colours (four float_to_int lanes each, packed a byte each)
+ * and the inner / outer point (x + 0.8 (16 r) sin, y + 0.5 (16 r) cos of
+ * pi angle / 180, through float_to_int); the colours step by the VU0
+ * ramps (end - start) / (count + 2) (001028D0, 00102850, 001028B8: the
+ * em_ee_float VU0 model). Its EE FPU arithmetic is em_ee_float's, sin /
+ * cos and float_to_int are workers. Every value is computed before the
+ * first store. Not modelled: the scratchpad words 0x70003600..0x7000363F
+ * the original leaves holding its ramps (no status frame reads them). A
+ * count above EM_UIP_002082B0_MAX_COLUMNS faults. The cursor must be
+ * quadword aligned (the original zeroes +0x10 with one quadword store). */
+int em_uip_002082B0(EmUip *u, int32_t slot, const uint32_t d[24]);
 /* 001CC8A0(mode, x, y, offset): always slot 1. A mode other than 0 or 1
  * writes nothing and returns 0, as the original. */
 int em_uip_001CC8A0(EmUip *u, int32_t mode, int32_t x, int32_t y, int32_t offset);

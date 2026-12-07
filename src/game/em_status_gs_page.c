@@ -8,12 +8,14 @@
 #include "em_gfx.h"
 #include "em_settings.h"
 #include "game/em_battery_ui.h"
+#include "game/em_collision_world.h"
 #include "game/em_fade_packets.h"
 #include "game/em_frame.h"
 #include "game/em_message_glyph_original.h"
 #include "game/em_message_live.h"
 #include "game/em_player_stage_workers.h"
 #include "game/em_render_context_live.h"
+#include "game/em_sdk_math_original.h"
 #include "game/em_status_background.h"
 #include "game/em_status_pages_live.h"
 #include "game/em_status_runtime.h"
@@ -131,6 +133,22 @@ static int to_int(void *ctx, uint32_t bits, int32_t *result)
     return 1;
 }
 
+/* 0011E2A8 / 0011DE90 (em_sdk_math_original over the loaded world's tables,
+ * em_collision_world_sdk): 1, or 0 when no world is loaded or the
+ * translation faulted (its fault word). */
+static int trig(void *ctx, int cosine, uint32_t bits, uint32_t *result)
+{
+    (void)ctx;
+    EmSdkMathContext *sdk = em_collision_world_sdk();
+    if (!sdk || sdk->fault) return 0;
+    float x;
+    memcpy(&x, &bits, 4);
+    const float r = cosine ? em_sdk_math_original_float_0011DE90(sdk, x) : em_sdk_math_original_float_0011E2A8(sdk, x);
+    if (sdk->fault) return 0;
+    memcpy(result, &r, 4);
+    return 1;
+}
+
 static int active(void)
 {
     return G.installed && em_rcl_bound();
@@ -141,7 +159,7 @@ static int uip(EmUip *u)
 {
     uint32_t context, blocks;
     if (!word(D_00275670, &context) || !word(D_00275674, &blocks)) return fault("D_00275670 / D_00275674 unmapped", NULL);
-    static const EmUipMemory mem = {NULL, bytes, to_int};
+    static const EmUipMemory mem = {NULL, bytes, to_int, trig};
     if (!em_uip_init(u, &mem, context, blocks)) return fault("em_uip_init", NULL);
     u->nibbles = G.nibbles;
     u->font_tall = G.fonts.tall;
@@ -532,8 +550,24 @@ static int p_fan(void *ctx, const float pos[4], int32_t colour, float angle, con
     return s_fan(ctx, pos, colour, angle, trig);
 }
 
+/* 00208AD0's arc bands (HEALING's health gauge: STATUS_FIELD.md 3i):
+ * 002082B0(1, record) over the record's 24 floats. */
+static int p_arc(void *ctx, const float record[24])
+{
+    (void)ctx;
+    G.frame_pages = 1;
+    if (G.fault) return 0;
+    if (!active()) return 1;
+    EmUip u;
+    if (!uip(&u)) return 0;
+    uint32_t d[24];
+    memcpy(d, record, sizeof d);
+    G.frame_page = 1;
+    return done(&u, em_uip_002082B0(&u, 1, d), "002082B0");
+}
+
 static const EmStatusPagesSink k_pages_sink = {NULL,        p_background, p_blend, p_sprite,
-                                               p_rectangle, p_scissor,    p_text,  p_fan};
+                                               p_rectangle, p_scissor,    p_text,  p_fan, p_arc};
 
 /* ---- 001CCB10: the glyph strip page and its CLUT ----------------------------
  * The boot's 001CCB10 (decomp src/func_001CCB10.c, func_001CCBD0.c,

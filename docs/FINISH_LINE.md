@@ -61,7 +61,7 @@ history.
 | Priority | Meaning | Rows | Closed | Open | User | Other lanes |
 |---|---|---:|---:|---:|---:|---|
 | Critical | a normal playthrough will very likely hit it: a fail-stop, or core behaviour no recording has proven | 17 | 14 (C01-C13, H1) | 0 | 0 | PB1-PB3 (macOS lane) |
-| Likely | a thorough run can hit it; ported but unproven, or a static fail-stop on a less common path | 18 | 13 (L01-L08, L12, L14-L17) | 1 (L10) | 0 | L09, PB4 (macOS lane); L11, L13 (FIN-CAPS) |
+| Likely | a thorough run can hit it; ported but unproven, or a static fail-stop on a less common path | 19 | 13 (L01-L08, L12, L14-L17) | 2 (L10, L18) | 0 | L09, PB4 (macOS lane); L11, L13 (FIN-CAPS) |
 | Rare | off the normal path, by-design boundaries, or decisions | 13 | 9 (R01-R07, R12, R13) | 0 | 3 (R09, R10, R11) | R08 (macOS lane) |
 | Sound (added 2026-12-05) | the SPU2 core stage: reverb, effect return, master volumes, core routing; heard in every playthrough | 1 | | | | S01 (macOS lane, section 33) |
 
@@ -103,7 +103,7 @@ history.
 | L08 | The AREA21 cannon and other AREA21 owners in other states | see C11 | AREA21 outside the guided line | **Closed** (audit 2026-12-07). The Gatling's overheat 0x829F10 / 0x829F40 played and equal (h_g77_overheat, 7650 rows; HEAVY, section 30); the cannon [61] 0x828410 / 0x828E80 and its shell 0x828F30 oracle-proven (`tools/test_area21_overlay_reference.py`; section 8.1); the seat is not reached from a card. Optional: K23 (FIN-CAPS) | - | done (K23 optional) | FIN-D (done) |
 | L09 | New sound items | SOUND_SECOND_HALF.md 5.x: AREA18 0x7E6 reset late and two key-on voices refused (5.8), AREA17 0x411 on track 0, the music refill read phase (5.2), the stale D_00281F30 slot 1 (5.3), bank handle 0 vs 0xFFFF (5.4); the AREA16 / AREA21 / credits windows are unmeasured | everywhere sound plays | measured differences, open | M | `capture_sound_original.py` windows (decomp build/sndpics) | SOUND (after the runs) |
 | PB4 | `EM_SOUND_DUMP` runs fault with a GIF packet fault at 006673BC near g60 row ~1584 | the dump path only (without it g16 is on the row) | a comparison tool, not play; it blocks the AREA16 / AREA21 / credits sound windows | fault | S | the dump run | **lane PORT-BUGS** |
-| L10 | GS picture residuals | 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); pixels never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00) | everywhere | **Open** (audit 2026-12-07): measured differences, unchanged since 2026-11-20: 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00); not drawn as the GS field at all yet (the renderer draws them; STATUS_FIELD.md section 5, items 3 and 4): the status hub's 2D layer and its models, the HEALING, MAP and DRAW_OTHER pages and the page transitions, which include C04's infected glow on the menu player (0020EC80 -> 001F4BF0 -> 001CD520, oracle-proven) and the latched HEALING gauge; an original reference for those two is kept: decomp `build/gspics/orig/c04_cure_latched/r2800` (constructed from g66, section 35) | M | `capture_gs_original.py` + `compare_gs_frame.py` (decomp build/gspics) | FIN-SWEEP |
+| L10 | GS picture residuals | 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); pixels never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00) | everywhere | **Open** (audit 2026-12-07): measured differences, unchanged since 2026-11-20: 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00); the status screens not yet drawn as the GS field moved to row L18 (2026-12-07) | M | `capture_gs_original.py` + `compare_gs_frame.py` (decomp build/gspics) | FIN-SWEEP |
 | L11 | Area-load frame counts against the original | the load chain 001FF080 / 001FFCD0 / the bank transfers | every area load | the recorded drive replay is a comparison aid; the per-load frame count against the original is open (watch_takes writes no trace; use guided_chain's) | S | guided_chain traces over the kept takes | FIN-E **FIN-E 2026-11-20 (section 18): closed for the area loads.** `tools/fine_load_frames.py` over the chains g16 / g18 / g20 (with the recorded drive timing): 32 of 32 area loads take the original's frame count exactly; at host speed (the default without the drive replay) loads are shorter, as the 2026-09-27 decision allows. The ending's handoff is not equal: row L13 |
 | L12 | Stale "not ported" claims to re-check | AREA04_PORT.md "Not translated: 0x824320, 0x8245F0, 0x825510"; AREA13_LATER.md "none of the beasts' callees are bound"; STATUS_HUB.md "DATABASE, SPR4, MAP fault"; STATUS_PAGES.md "passcode pages not translated"; SECOND_HALF_AREAS.md 5 first bullet ("only AREA14 runs there yet") | n/a | **Closed** (FIN-E 2026-11-20, section 18): AREA04_PORT.md, STATUS_HUB.md, STATUS_PAGES.md and SECOND_HALF_AREAS.md corrected against the census; AREA13_LATER.md by FIN-D | - | done | FIN-E (done) |
 | L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) **ENDING 2026-11-20 (section 25): closed.** Not code: the comparison aid read the ending's 50 drawn-nothing frames as a load (labels 49 behind), so the drive replay missed module 0x37's two reads (host speed: 10 frames against 28). The aid now counts those frames and anchors the load at its end; every +A / +B step of 001AD740 lands on the take's counter (slot-0 tick log), the handoff takes 31 / 31; module 0x37's reads (busy 6 / 12) are disc time: host speed by default, measured under the drive switch |
@@ -111,6 +111,7 @@ history.
 | L15 | AREA17 card g47 drawn: the chain page refuses a GIF packet | the frame's chain page walk (em_chain_page, "GIF packet fault at 0057A5FC (0000004C)", "the page cannot be walked as the original's (at 001CB800)") | EM_START_AT=g47 drawn (not with EM_NO_RENDER), the Roger scene (the player's +4 = 4), about 1000 frames from control | **Closed for the fault; pixels not compared** (audit 2026-12-07). The list was AREA17's creature haze 001E04E0, now filed as a pass of its own (PAGEWALK, section 22); the haze is oracle-proven (section 8.1, test-area17-creature-reference); a headless fail-stop exits with status 1; the drawn sweep plays 201 / 201 cards and the arsenal cards without a fault. Its pixels against the original: capture K16 (FIN-CAPS) | - | K16 (FIN-CAPS) | PAGEWALK (done) |
 | L16 | R1 from a constructed card in AREA21: the camera cut to the aim view one weapon-raise late (lane GSSTRIP, section 21) | the aim camera switch on R1 (0017A970 / 0017AAD0 draw, the camera's aim mode) | R1 from card x_flame_g76 | **Closed, not a port difference** (AIMVIEW 2026-11-20, section 23): the capture pressed every pad row 5 frames early; re-captured, the camera block, +4..+7 and +0x230 equal on all 120 ticks and the aim cut falls on the same frame; a played R1 (g79 row 643, chain g20) equals the original to 114,656..114,679 of 114,688 pixels | - | done | AIMVIEW (done) |
 | L17 | The AREA21 radar is not drawn in the aim view (lane GSSTRIP, section 21) | the radar drawers 0022E7F0 / 0022E630 (L05) in AREA21 | radar fitted (CA5 = 6), R1 in AREA21 | **Closed, not a port difference** (AIMVIEW 2026-11-20, section 23): the same 5-frame offset; aligned, the port draws the radar from f116, the original's first radar frame, its rings, blip and arrow equal | - | done | AIMVIEW (done) |
+| L18 | The status hub and its pages drawn as the GS field (STATUS_FIELD.md section 5, items 3 and 4) | the hub's 2D layer (em_status_hub_ui) and its models (001AF7C0, 001CB5B0, 001C62C0, 001C6380, 001CB480; 001B0000 on MAP), HEALING 002160B0 with the gauge 00208AD0 / 002082B0, MAP 00208040, DRAW_OTHER, the page transitions | every player opens START | **Open** (FIN-SWEEP round 2, 2026-12-07). **HEALING closed** (STATUS_FIELD.md 3i): 002082B0 translated (em_uip_002082B0, byte-equal to the original instructions over 52 records, 2 to 256 vertex pairs), the page bound, its live field 0 of 114,688 pixels off a constructed original capture (the port's D_002655A0 and status clock UI+0x20 written into the original at the page's prompt). Left, drawn by the renderer: the hub's 2D layer and its models (C04's infected glow on the menu player, 0020EC80 -> 001F4BF0 -> 001CD520, oracle-proven, among them; reference kept: decomp `build/gspics/orig/c04_cure_latched/r2800`), MAP (00208040's flat triangle and 001B0000's models), DRAW_OTHER and the page transitions | L | per page: a capture of its list (VU1 code or DIRECT only), the leaves bound to builders, the models through the object kernel's GS output (em_object_unit) as the world frames draw them; then a constructed capture as 3i | FIN-SWEEP |
 
 ## 5. Rare
 
@@ -139,7 +140,7 @@ macOS lane. Owners since 2026-12-07:
 
 | Lane | Rows | Owns (files) |
 |---|---|---|
-| FIN-SWEEP (branch fin-sweep) | the tables of sections 2-5: every C / H / L / R row below that is not listed for another lane; open: L10 | the files each fix needs, outside the two lanes below |
+| FIN-SWEEP (branch fin-sweep-2) | the tables of sections 2-5: every C / H / L / R row below that is not listed for another lane; open: L10, L18 | the files each fix needs, outside the two lanes below |
 | macOS (branch macos-complete-7) | PB1-PB4, R08, S01, L09, sections 32-34 | memory card and card screens, SPU2, the platform layer |
 | FIN-CAPS | section 7 (the short original takes), L11, L13 | capture tools and their comparisons |
 | native-assets | none of these rows | src/assetbuild/, tools/setup_assets* |
@@ -2002,3 +2003,33 @@ is a picture gap shared by every status frame of those pages, so it moved to L10
   script-frame key never dumps one; the counter key does). Then `tools/compare_gs_frame.py <run>
   g66_area16_bed:2800 --orig-take c04_cure_latched` (new `--orig-take`). Today the dump holds the
   last world field (0.61 % of pixels equal), which is what "not in the GS field" means.
+
+## 36. Lane FIN-SWEEP round 2 (2026-12-07): L18 started (HEALING), L10 unchanged
+
+**New row L18** (section 4): the status screens drawn as the GS field, split out of L10 by the
+coordinator because every player opens START.
+
+**HEALING closed** (STATUS_FIELD.md 3i). 00208AD0's ring builder 002082B0 is translated
+(`em_uip_002082B0`) and proven against the original instructions in `make
+test-ui-packet-reference` (52 records under EM_TEST_FULL=1, 2 to 256 vertex pairs, the bytes, the
+cursor and the stores; 4 of 4 mutations killed). The page is bound to the GS field; its leaves and
+the gauge's reach the slot-1 packets at their call time. Against constructed original captures
+from g66: the live list equals the original's at every byte but the DMA tags' unsent words once the
+status clock UI+0x20 is aligned, and the port's prompt frame is 0 of 114,688 pixels off the
+original's displayed field. The one difference before alignment (the gauge's sweep bands, 3 clock
+steps) is the status screen's open-to-page frame count: the page modules load at host speed.
+
+**Comparison aids.** EM_GS_DUMP_AT's json gives `bg` / `bg_steps` / `ui_clock`;
+`capture_gs_original.py --write rROW:ADDR:HEX` writes them at a row's loop top. A `c<n>` field is
+frame n - 1's list, and a constructed row's list may land in the other buffer from the port
+frame's: compare equal FRAME_1s (STATUS_FIELD.md 3i). When a frame differs, replaying the captured
+list (`--ram`'s s1.ee) through the CPU GS model, alone and with the port's slot-1 bytes substituted,
+separates a list difference from a GS-model difference in seconds. Here the model drew the
+original's list exactly.
+
+**Left on L18:** the hub's 2D layer and its models through the object kernel's GS output (C04's
+glow on the menu player among them), MAP (00208040 and 001B0000's models), DRAW_OTHER and the page
+transitions; per page: capture its list, bind its leaves, then compare a constructed capture as
+above. **L10** is unchanged this round: its residuals still need the DRAW_LIST_AUDIT section 4
+trace, and its never-compared items still need captures. No Python exporter changed, so the native
+asset steps need no change.
