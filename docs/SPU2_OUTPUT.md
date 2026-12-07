@@ -328,7 +328,11 @@ the title voice never reached, each with a mutation the test must catch:
   pair exchanged (every guided take and the title state), as the fork's mixing uses it. So the
   exchange is the emulator's decode of core 1's two registers, not something the game writes.
   Whether the console decodes them the same way is not known; the port follows the fork (the
-  oracle of every capture). The title test runs core 0 only, so it cannot see this.
+  oracle of every capture). The title test runs core 0 only, so it cannot see this. Sony's SPU2
+  Overview v6.0 does not settle it (lane SOUND-5): of the effect registers its register list
+  (chapter 3, pp. 39-67) documents only ESAH/L (p. 59), EEAH (p. 60) and EVOLL/R (p. 64), and
+  section 2.5 (p. 33) leaves the effect's procedures to the sound library document. The choice
+  is the user's (LAUNCHER_OPTIONS.md "Core 1's reverb DIFF source pair").
 The title tests (`make test-spu2-effect-output`, `test-spu2-reverb-memory`) still pass with all
 three rules (their levels never reach them). Still not proven: saturation of the reflections'
 and combs' words (never reached), modes other than 4, register writes at their event-log sample
