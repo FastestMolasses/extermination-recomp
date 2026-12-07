@@ -306,13 +306,13 @@ item). Default run: the opening, START on the first
 accepting frame, about 7 s; `EM_TEST_FULL=1` adds the opening 45 frames
 later and the four route scenes (about 2 min, run in parallel). A build
 whose clip-rate worker refuses -1 fails it with the user's fault line.
-Open item: the transition substate's 3 -> 2 step comes one row later in
-the port than in the original in all six runs (rel 33 against 32). Both
-traces are sampled between frames and aligned on the promotion, so a
-sampling offset does not explain it; the port may step the transition
-substate at a different point relative to the node pass. The landing,
-which waits on substate 2, runs on the same frame in both, and the drawn
-fade level (0x28A8D0) is not compared yet. Not
+The transition substate's 3 -> 2 step falls on the same row in the port
+and the original (rel 32) since 2026-12-07 (lane FIN-SWEEP). It had read one
+row late in the port: the fixture sampled each row inside the world frame
+(step E), before step G's 001AEE70, which makes that step, while the
+original's captures read the loop top, after G. The fixture now takes each
+row at the end of the main-loop step (em_frame_after_step); the drawn fade
+level (0x28A8D0) is not compared yet. Not
 exercised: the manager 008257A0's 0x829E80 and Roger's armed talk 0x828810 (both
 skippable, ending in op18; no route beat reaches them) and the level
 exit's departure movie (a movie skip, not a 3B91 skip).
@@ -379,8 +379,8 @@ next area. On drawbridge b8964ba no skip of the first three levels faults:
   sample after control while the capture's rows show 1 for three rows; a
   trace of 0x1AE040 shows the same three passes (the classifier's page
   request, state 3 sub-step 0, the page's 001AED80) between those two
-  samples. The fade substate's 3 -> 2 step one row late (above) is the
-  same in all eight new scenes.
+  samples. The fade substate's 3 -> 2 step (above) is on the original's
+  row in all eight new scenes since the fixture samples at the step's end.
 - **What was changed:** test instrumentation only. The skip fixture begins
   in a loaded game as well (em_game_install_loaded_001AC070), the pad
   script's filter ORs the test buttons in (it replaced the whole pad, so a
@@ -404,8 +404,10 @@ port-side finder (`tools/finf_skip_finder.py`) skipped scenes from all 200 start
 guided chains with no fault; original skip captures from the guided takes and from a LOAD GAME
 (`tools/finf_skip_capture.py`, decomp `build/fork_refs/finf/`) compared with
 `tools/finf_skip_compare.py`: AREA20's arrival equal on every field and on position, facing,
-health and rand() to control + 600. The fade substate's 3 -> 2 step one row late (above) shows in
-these too. The press latency: a capture's START at the accepting row + d pairs with the fixture's
+health and rand() to control + 600. The fade substate's 3 -> 2 step is on the original's row in
+these too since 2026-12-07 (above), and the facing is compared as the port's g.yaw (the record's
++C4 is the port's in-stage copy between stages, projected from g.yaw by every player view; read
+there, a LOAD GAME's placement one row after control showed one row late). The press latency: a capture's START at the accepting row + d pairs with the fixture's
 EM_SKIP_DELAY d - 1.
 
 The sine (FINISH_LINE.md R05): the live host binds w_0011E2A8 to em_sdk_math_original, the whole

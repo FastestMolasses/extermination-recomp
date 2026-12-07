@@ -141,9 +141,14 @@ static void fail(const char *reason)
  * em_input_set_test_buttons (the smoke drives the gamepad overlay), and
  * prints the skip fields every frame from 2 frames before 3B91 becomes 2
  * until 8 frames after control returns: the scratchpad bytes, the
- * transition substate, the player record's +4/+5/+1F0/+20C/+2F3/+34/+204/
- * +C4 and D_008101E4, and the player's position (g.pos: the port keeps it
- * at record +B0, where the original holds it at +A0). The driver compares
+ * transition substate, the player record's +4/+5/+1F0/+20C/+2F3/+34/+204
+ * and D_008101E4, and the player's position and facing (g.pos / g.yaw: the
+ * record's +A0..+BF and +C4 are the port's in-stage representation, which
+ * every player view projects from g and the next stage reloads; the
+ * original holds them in the record). A world frame's row is taken at the
+ * end of its main-loop step (em_frame_after_step), where the original's
+ * captures read it, the loop top: after step G's 001AEE70, which steps the
+ * transition substate 3 -> 2 and 1 -> 0. The driver compares
  * those rows with the original's skip captures. Only input is driven; the
  * record is read, never written. The fixture fails when the run ends
  * before control returned (a fault stops the game), or when control does
@@ -162,6 +167,8 @@ static struct {
     int rises, prev3B91, armed_frame, press_frame, released;
     int promo_frame, control_frame, end_frame, prev_frame;
     int clip_minus1, clip_bad;
+    int due, due_frame;                /* a world frame ran: its row at the step's end */
+    void (*chained)(void);             /* the after-step hook registered before ours */
     char pre[SKIP_PRE][256];           /* the samples before the promotion */
     int pre_frames[SKIP_PRE];
 } skip;
@@ -180,6 +187,8 @@ static int skip_env(const char *name, int fallback)
     return value && *value ? atoi(value) : fallback;
 }
 
+static void skip_step_end(void);
+
 static void skip_begin(void)
 {
     memset(&skip, 0, sizeof skip);
@@ -195,6 +204,10 @@ static void skip_begin(void)
     skip.run_after = skip_env("EM_SKIP_RUN", 120);
     skip.armed_frame = skip.press_frame = skip.promo_frame = skip.control_frame = -1;
     skip.prev_frame = -1;
+    if (skip.active) {
+        skip.chained = em_frame_after_step();
+        em_frame_set_after_step(skip_step_end);
+    }
 }
 
 static uint32_t rec_w(unsigned at) { return em_live_u32(player_states_actor(), at); }
@@ -211,7 +224,7 @@ static void skip_format(char *out, size_t size)
              (int)(int16_t)em_live_u16(player_states_actor(), 0x20C), rec_u8(0x2F3),
              (unsigned)rec_w(0x34), (unsigned)rec_w(0x204),
              f32_bits(g.pos[0]), f32_bits(g.pos[1]), f32_bits(g.pos[2]),
-             (unsigned)rec_w(0xC4), cam ? (int)*cam : -1);
+             f32_bits(g.yaw), cam ? (int)*cam : -1);
 }
 
 /* The story bytes a skip's landing and the scene's owner leave: the event
@@ -259,12 +272,31 @@ static void skip_before_frame(void)
     }
 }
 
-/* After the frame: the samples. */
+/* After the world frame: its row is due at the step's end. */
 static void skip_after_frame(void)
 {
     if (!skip.active || skip.failed || skip.passed) return;
     if (g.frame_no == skip.prev_frame) return;
     skip.prev_frame = g.frame_no;
+    skip.due = 1;
+    skip.due_frame = g.frame_no;
+}
+
+static void skip_row(int frame);
+
+/* The main-loop step's end (em_frame_after_step): the due row. */
+static void skip_step_end(void)
+{
+    if (skip.chained) skip.chained();
+    if (!skip.due) return;
+    skip.due = 0;
+    if (!skip.active || skip.failed || skip.passed) return;
+    skip_row(skip.due_frame);
+}
+
+/* A world frame's row (frame: its g.frame_no). */
+static void skip_row(int frame)
+{
     char line[256];
     skip_format(line, sizeof line);
     if (skip.promo_frame < 0) {
@@ -273,28 +305,28 @@ static void skip_after_frame(void)
             memmove(skip.pre[0], skip.pre[1], sizeof skip.pre[0] * (SKIP_PRE - 1));
             memmove(&skip.pre_frames[0], &skip.pre_frames[1], sizeof skip.pre_frames[0] * (SKIP_PRE - 1));
             snprintf(skip.pre[SKIP_PRE - 1], sizeof skip.pre[0], "%s", line);
-            skip.pre_frames[SKIP_PRE - 1] = g.frame_no;
-            if (g.frame_no > skip.press_frame + 30) skip_fail("START did not promote 0x70003B91 to 2");
+            skip.pre_frames[SKIP_PRE - 1] = frame;
+            if (frame > skip.press_frame + 30) skip_fail("START did not promote 0x70003B91 to 2");
             return;
         }
-        skip.promo_frame = g.frame_no;
+        skip.promo_frame = frame;
         for (int i = 0; i < SKIP_PRE; ++i)
             if (skip.pre[i][0])
                 fprintf(stderr, "skip sample: scene=%d rel=%d frame=%d %s\n", skip.scene,
                         skip.pre_frames[i] - skip.promo_frame, skip.pre_frames[i], skip.pre[i]);
     }
-    int rel = g.frame_no - skip.promo_frame;
+    int rel = frame - skip.promo_frame;
     int16_t clip = (int16_t)em_live_u16(player_states_actor(), 0x20C);
     if (clip == -1) ++skip.clip_minus1;
     if (clip < -1 || clip >= 459) ++skip.clip_bad;
-    if (skip.control_frame < 0 || g.frame_no <= skip.control_frame + SKIP_AFTER_CONTROL)
-        fprintf(stderr, "skip sample: scene=%d rel=%d frame=%d %s\n", skip.scene, rel, g.frame_no, line);
+    if (skip.control_frame < 0 || frame <= skip.control_frame + SKIP_AFTER_CONTROL)
+        fprintf(stderr, "skip sample: scene=%d rel=%d frame=%d %s\n", skip.scene, rel, frame, line);
     if (skip.control_frame < 0) {
         if (em_scene_state()->spad3B91 == 0 && em_scene_state()->spad3B8D == 0 && rec_u8(4) == 1) {
-            skip.control_frame = g.frame_no;
-            skip.end_frame = g.frame_no + skip.run_after;
+            skip.control_frame = frame;
+            skip.end_frame = frame + skip.run_after;
             fprintf(stderr, "cutscene skip: control at frame %d (promotion + %d), +0x20C was -1 "
-                    "on %d sample(s)\n", g.frame_no, rel, skip.clip_minus1);
+                    "on %d sample(s)\n", frame, rel, skip.clip_minus1);
             skip_story("control");
         } else if (rel > SKIP_CONTROL_LIMIT) {
             skip_fail("control did not return after the skip");
@@ -302,14 +334,14 @@ static void skip_after_frame(void)
         return;
     }
     if (skip.clip_bad) {skip_fail("+0x20C left the clip rows -1..458");return;}
-    if (skip.quit_run && g.frame_no < skip.end_frame) return;
-    if (skip.quit_run || g.frame_no >= skip.control_frame + SKIP_AFTER_CONTROL) {
+    if (skip.quit_run && frame < skip.end_frame) return;
+    if (skip.quit_run || frame >= skip.control_frame + SKIP_AFTER_CONTROL) {
         skip_story("end");
         const uint8_t *event39 = em_scene_progress_at(em_scene_state(), 0x00810791u, 1);
         fprintf(stderr, "cutscene skip test: PASS scene=%d press=%d promotion=%d control=%d "
                 "(promotion + %d) ran_to=%d event39=%u\n", skip.scene, skip.press_frame,
                 skip.promo_frame, skip.control_frame, skip.control_frame - skip.promo_frame,
-                g.frame_no, event39 ? *event39 : 0u);
+                frame, event39 ? *event39 : 0u);
         skip.passed = 1;
         if (skip.quit_run) em_frame_request_quit();
     }

@@ -94,7 +94,15 @@ def main(argv):
     ap.add_argument('--gs-dump', action='store_true', help='also record the GS stream from loop top R + 1 on for '
                     'three fields (the fork\'s gs_dump, upstream GS dump format: every GIF transfer of the field '
                     'drawn in R + 1 -> R + 2; r<R>/s1.gs.zst, tools/gs_dump_prims.py reads it)')
+    ap.add_argument('--write', action='append', default=[], metavar='VSYNC:ADDR:HEX',
+                    help='a CONSTRUCTED start (a test aid, listed in run.json; the result is then no take): '
+                    'write these EE bytes once VSYNC vsyncs have run from the start state, as '
+                    'tools/finb_constructed_capture.py does; each stop\'s take.rec check then only reports')
     a = ap.parse_args(argv)
+    writes = []
+    for w in a.write:
+        v, addr, data = w.split(':')
+        writes.append((int(v), int(addr, 0), data))
     import pcsx2_session as session
     import record_guided_run as rgr
 
@@ -112,6 +120,8 @@ def main(argv):
     blocks = start.get('blocks', 'upstream')
     pads = rgr.timeline(session_records(take), start['vsync'])
     run = dict(take=take, blocks=blocks, renderer=a.renderer, state=start['state_abs'], rows=targets, stops=[])
+    if writes:
+        run['constructed'] = [dict(at_vsync_from_start=v, addr=hex(ad), bytes=d) for v, ad, d in sorted(writes)]
     t0 = time.time()
     with session.ForkSession(Path(start['state_abs']), log_dir=out / 'logs', renderer=a.renderer, mtvu=False,
                              upstream_blocks=blocks == 'upstream', align=False,
@@ -132,6 +142,17 @@ def main(argv):
                   f'against {start["vsync"]})', flush=True)
         c.call('input_timeline', entries=pads, index='vsync', mode='replace')
         ticks = extra = 0
+        if writes:
+            done = 0
+            for v, ad, d in sorted(writes):
+                if v > done:
+                    c.call('run', timeout=3600, until={'vsyncs': v - done}, timeout_s=3600)
+                    done = v
+                # a constructed start (run.json lists it); the fork's write, not a guided take's input
+                c.call('write_memory', cpu='ee', address=hex(ad), data=d)
+            # the loop tops passed so far: row 0's is the first (the state stands before it)
+            ticks = s.u32(session.FRAME_COUNTER) - (int(trace[0]['counter']) - 1)
+            run['ticks_before_first_stop'] = ticks
         for R in targets:
             for k in STOPS:
                 want = trace[R + k]

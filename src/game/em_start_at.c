@@ -1495,7 +1495,9 @@ int em_start_at_pad_mark(void)
  *   <f>          script frame f of EM_START_AT_PAD (the frame whose head hook
  *                traced the recording's row f, EM_START_AT_TRACE's "t");
  *   <seg>:<off>  the EM_INPUT_PLAY tick that plays segment seg, offset off
- *                (em_replay.c's pair, the one watch_takes.py compares).
+ *                (em_replay.c's pair, the one watch_takes.py compares);
+ *   c<n>         the frame whose engine counter is n at its end (any frame,
+ *                a status page's included: their frames step no head hook).
  * Files in EM_GS_DUMP_DIR (default build/gspics/port): f<f> or s<seg>_<off>
  * .gsfield (512 x 224 x 4 bytes, R, G, B, A as the GS model's memory holds
  * them: em_gfx_gs_field_read, the field the frame drew) and .json (the
@@ -1503,13 +1505,13 @@ int em_start_at_pad_mark(void)
  * counter, the area bytes, the rand() word).
  * With EM_GS_DUMP_MEM=1 also <name>.gsmem, the GS model's whole local
  * memory then (4 MiB, the GS's own layout). The run quits after the last
- * one. A status frame (no head hook) is never dumped. The variable's name turns the GS model's raster on and
+ * one. A status frame (no head hook) is dumped only by its counter (c<n>). The variable's name turns the GS model's raster on and
  * EM_NO_RENDER off (em_gs_world_raster_wanted, em_norender.h): every frame
  * is drawn, as the Original profile draws it. Unset: nothing is read,
  * written or changed. */
 static struct {
     int parsed, count, done;
-    int seg[64], off[64];          /* seg -1: a script frame (off) */
+    int seg[64], off[64];          /* seg -1: a script frame (off); -2: an engine counter (off) */
     char dir[400];
     int replay_seg, replay_off;    /* this frame's EM_INPUT_PLAY pair (-1: none) */
 } gsd = {.replay_seg = -1};
@@ -1520,6 +1522,15 @@ static void gs_dump_parse(void)
     const char *v = getenv("EM_GS_DUMP_AT");
     while (v && *v && gsd.count < 64) {
         char *end = NULL;
+        if (*v == 'c') {
+            const char *b = v + 1;
+            const unsigned long c = strtoul(b, &end, 10);
+            if (end == b) break;
+            gsd.seg[gsd.count] = -2;
+            gsd.off[gsd.count++] = (int)c;
+            v = *end == ',' ? end + 1 : end;
+            continue;
+        }
         const long a = strtol(v, &end, 10);
         if (end == v) break;
         if (*end == ':') {
@@ -1556,8 +1567,10 @@ void em_start_at_gs_dump(void)
     if (!gsd.count || gsd.done >= gsd.count) return;
     char name[64] = "";
     for (int i = 0; i < gsd.count && !name[0]; ++i) {
-        if (gsd.seg[i] < 0 && row >= 0 && gsd.off[i] == row)
+        if (gsd.seg[i] == -1 && row >= 0 && gsd.off[i] == row)
             snprintf(name, sizeof name, "f%d", row);
+        else if (gsd.seg[i] == -2 && (unsigned)gsd.off[i] == (unsigned)em_frame_counter())
+            snprintf(name, sizeof name, "c%u", (unsigned)em_frame_counter());
         else if (gsd.seg[i] >= 0 && rseg >= 0 && gsd.seg[i] == rseg && gsd.off[i] == roff)
             snprintf(name, sizeof name, "s%d_%d", rseg, roff);
     }
