@@ -247,6 +247,36 @@ Open with mode 0x40, its pending number then set to 0xB.
 | GetDir(port, slot, name, 0, max, table) | 0xD | the entries stored | see below |
 | Format(port, slot) | 0x10 | only a fresh card answers it (section 6.2) | the host card is formatted, so the card check never reaches it: a fail-stop there |
 
+**Host failures** (2026-12-07, lane macos-complete-4). The host's own
+errors are not the card's: a folder not writable, a full disk, a file not
+readable. An Open, Mkdir, Write, Read or Close the host refuses for such a
+reason completes with the result -1 (em_memcard HOST_FAILED) instead of a
+fail-stop; the card helpers test only its sign (section 3), so no card
+server error code is claimed by the value. A host write that stops part way
+is retried for the rest and, if it still stops, answered -1 too, never with
+the short count: on a short count the original's file writer 001FE6B0
+returns -1 with the error flag clear, and the save writer 00228A90 then
+issues no command and returns 0 for as long as it is called (200 frames
+tried: a save screen that never ends). A descriptor whose command failed is
+dropped by the game (D_00275840 / D_00275844 = -1, never closed); the host
+reuses it when all three are taken. GetInfo's free count is 8000, or the
+host volume's free KiB when that is lower, so 00228320's free-space test and
+its screen 00226B90 (line 5, then 7) answer a nearly full disk. What the
+original then does, run as its own instructions over the host card
+(`make test-memcard-host`, "host failures"): a Mkdir refused, a Write
+refused at once, a Write that stops after 0x100 bytes: the save writer
+reports 2 (the card screen's failure message 0x13, the battery's 4 half-units
+given back, section 6); the save after the host recovers succeeds on the
+descriptors the failures left; a slot file not readable: the load
+enumeration reports 3 (line 0x28). The first failure left the game's
+directory made but incomplete, and a save into an existing directory writes
+only the header file and its slot, so the original rejects that card (3)
+until the directory is removed; then it saves and loads. This is the
+original's own rule for an incomplete directory (00228C90's name check); a
+real card's free-space test keeps it from starting a save it cannot finish.
+The other refusals below (a missing card folder, names, modes, descriptors)
+are still fail-stops.
+
 GetDir with a plain name stores that one entry if it exists (result 1) and
 nothing if not (0): 00228530 / 002283B0 / 00229A70 ask
 `BASCUS-97112-DS00-00` this way. With a pattern (`D/*`, the load

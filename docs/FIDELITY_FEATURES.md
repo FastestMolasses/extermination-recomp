@@ -2045,7 +2045,10 @@ settings, the button masks and the screen offset are the game's own bytes,
 read where the original reads them (the rumble, the sound mix, the
 controls). The memory cards are two host folders in the original's data
 layout (in the macOS app, in its data folder; a quit waits for a card write
-in progress to finish: host behaviour, `MACOS_APP.md`).
+in progress to finish: host behaviour, `MACOS_APP.md`; a host disk or
+permission failure is answered as a failed card command, so the game's own
+failure message shows, and the card's free count is the disk's when that is
+lower than an empty card's 8000 KiB: host behaviour, `SAVE_GAME.md` section 5).
 
 - How: the screens are translated from the original instructions
   (em_options_original, `OPTIONS.md`) and run over the port's one storage at

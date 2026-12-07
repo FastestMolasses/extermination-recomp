@@ -29,8 +29,9 @@
  * card, the only value on which the card check moves on (a fresh,
  * unformatted card in the fork answers 0, docs/SAVE_GAME.md section 6.2). The
  * free count (only the save mode's card check asks it, on a card without the
- * game's directory) is 8000, an empty formatted card's answer (docs/SAVE_GAME.md
- * section 5). A slot other than 0, a port
+ * game's directory) is 8000, an empty formatted card's answer, or the host
+ * volume's free KiB when that is lower (docs/SAVE_GAME.md section 5). A slot
+ * other than 0, a port
  * other than 0 / 1 or a missing directory faults: no recording shows what the
  * card server returns then. The store of a result goes to the caller (the
  * binder writes the words at the addresses the original passes).
@@ -83,8 +84,16 @@ extern "C" {
  * GetDir with mode != 0 or of a directory that is missing. A descriptor is
  * the lowest free of 0..2 (the server's handle table; the recording that
  * checks it is docs/SAVE_GAME.md section 8's next step: section 6.2's
- * wrote no save). Open does not
+ * wrote no save); when all three are in use, one a host failure left (the
+ * game drops it) is reused. Open does not
  * truncate; Write and Read move the descriptor's offset.
+ *
+ * Host failures are not refusals: an Open, Mkdir, Write, Read or Close the
+ * host cannot do (the folder not writable, the disk full, an I/O error)
+ * completes with the result -1, so the game's own failure path runs; a host
+ * write that stops part way is retried and then answered -1, never with a
+ * short count (on which the original's save writer waits for ever;
+ * docs/SAVE_GAME.md section 5, "Host failures").
  *
  * GetDir: a name without a wildcard stores its one entry when it exists
  * (the result 1) and nothing when it does not (0); `D/pattern` lists "."

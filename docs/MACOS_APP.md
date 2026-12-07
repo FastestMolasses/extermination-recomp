@@ -22,7 +22,16 @@ messages beyond one hint when there is no `assets/` at all. In a USER or EXPLICI
 - `assets/` holds the game data made from the player's disc, with the stamp
   `assets/.em_assets_stamp` (`format <EM_ASSETS_FORMAT>`, when, which builder, the disc
   image's path);
-- `data/memcard/slot1`, `slot2` are the memory cards (the saves), as in a checkout;
+- `data/memcard/slot1`, `slot2` are the memory cards (the saves), as in a checkout. A host
+  failure while the game writes or reads one (the disk full, the folder not writable, a file
+  not readable) is answered to the game as a failed card command, so the game shows its own
+  message (the save's failure message, with the battery charge given back; a load's
+  rejected card) instead of stopping; the log names the host error. With less free disk
+  space than a save needs, the save's own "not enough space" screen comes up (the card's
+  free count is the disk's when that is lower). A save that failed while making the
+  game's folder leaves `BASCUS-97112-DS00-00` incomplete, and the game then rejects that
+  card, as it rejects any incomplete save folder: remove that folder (or save to the other
+  card) and save again (`SAVE_GAME.md` section 5);
 - `.em_lock` keeps it to one running copy: the app holds an exclusive lock on it for its
   whole run (the kernel drops it when the process ends, however it ends; the rebuild's
   relaunch takes it again). A second copy started on the same folder (`open -n`, the
