@@ -412,12 +412,12 @@ int em_status_pages_live_sunk(const EmStatusPagesLive *l)
     return l && l->sunk;
 }
 
-/* EQUIPMENT, EVENT (STATUS_FIELD.md 3f), DATABASE (3g) and SPR4 with its
- * part pages (3h). */
+/* EQUIPMENT, EVENT (STATUS_FIELD.md 3f), DATABASE (3g), SPR4 with its
+ * part pages (3h) and HEALING (3i). */
 static int bound_page(uint32_t page)
 {
     return page == 0x00214570u || page == 0x00215870u || page == 0x00214020u ||
-           page == 0x00211970u;
+           page == 0x00211970u || page == 0x002160B0u;
 }
 
 /* A leaf that has no packet builder yet: on a bound page it faults. */
@@ -557,15 +557,17 @@ static int sul_text_proportional(void *c, int32_t slot, int32_t x, int32_t y, in
     return em_message_live_cc1e0(slot, x, y, w, h, p, avail, style ? &record : NULL) < 0 ? -1 : 0;
 }
 
-/* 00208AD0's own leaves (em_status_draw workers: 1 = accepted). */
+/* 00208AD0's own leaves (em_status_draw workers: 1 = accepted). On a bound
+ * page (HEALING) each reaches the sink first, at its call time, as the
+ * page's own leaves do. */
 static int d_blend(void *c, unsigned mode)
 {
-    return em_page_draw_blend(((EmStatusPagesLive *)c)->draw, 1, (int32_t)mode);
+    return page_blend(c, 1, (int32_t)mode);
 }
 
 static int d_rectangle(void *c, int x0, int y0, int x1, int y1, uint32_t rgba)
 {
-    return em_page_draw_rectangle(((EmStatusPagesLive *)c)->draw, 1, x0, y0, x1, y1, rgba);
+    return page_rectangle(c, 1, x0, y0, x1, y1, rgba);
 }
 
 /* 00208AD0's 001CBA50 calls (always the small font, slot 1): `style` is
@@ -573,23 +575,34 @@ static int d_rectangle(void *c, int x0, int y0, int x1, int y1, uint32_t rgba)
 static int d_text(void *c, int proportional, int x, int y, int w, int h, const char *value,
                   uint64_t style)
 {
+    EmStatusPagesLive *l = c;
     if (proportional || !value)
+        return 0;
+    uint8_t bytes[8];
+    for (unsigned i = 0; i < 8; ++i)
+        bytes[i] = (uint8_t)(style >> (8 * i));
+    if (l->sunk && (!s_sink->text || s_sink->text(s_sink->context, 0, 1, x, y, w, h, value, bytes) != 1))
         return 0;
     const EmMessageTextStyle record = {(int32_t)(uint32_t)style, (uint8_t)(style >> 32),
                                        (uint8_t)(style >> 40),
                                        {(uint8_t)(style >> 48), (uint8_t)(style >> 56)}};
-    return em_page_draw_cba50(((EmStatusPagesLive *)c)->draw, 1, x, y, w, h, (const uint8_t *)value,
+    return em_page_draw_cba50(l->draw, 1, x, y, w, h, (const uint8_t *)value,
                               (uint32_t)strlen(value) + 1u, &record);
 }
 
+/* 002082B0(1, record): on a bound page the arc band's packet (the sink's
+ * em_uip_002082B0), then the GPU renderer's record. */
 static int d_arc(void *c, const float descriptor[24])
 {
-    return em_page_draw_arc(((EmStatusPagesLive *)c)->draw, descriptor);
+    EmStatusPagesLive *l = c;
+    if (l->sunk && (!s_sink->arc || s_sink->arc(s_sink->context, descriptor) != 1))
+        return 0;
+    return em_page_draw_arc(l->draw, descriptor);
 }
 
 static int d_sprite(void *c, int x, int y, int w, int h, uint32_t rgba, uint64_t tex0)
 {
-    return em_page_draw_sprite(((EmStatusPagesLive *)c)->draw, 1, x, y, w, h, rgba, tex0);
+    return page_sprite(c, 1, x, y, w, h, rgba, tex0);
 }
 
 /* 00208AD0(page, x, y): the health gauge over D_00810858 and the shared
@@ -598,7 +611,7 @@ static int sul_health(void *c, uint32_t page, int32_t x, int32_t y)
 {
     EmStatusPagesLive *l = c;
     const EmStatusPagesFrame *f = l->frame;
-    if (page != T_UI || !f->health_data || !f->ui_clock || !unsunk(l, 0x00208AD0u))
+    if (page != T_UI || !f->health_data || !f->ui_clock)
         return -1;
     float health;
     memcpy(&health, l->vitals, 4);

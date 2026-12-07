@@ -212,6 +212,9 @@ typedef struct {
      * SPR4's selector, STATUS_FIELD.md 3h), after its 00207D00(1, 1),
      * which reaches `blend` */
     int (*fan)(void *, const float pos[4], int32_t colour, float angle, const float trig[4]);
+    /* 00208AD0's five 002082B0(1, record) arc bands (HEALING's health
+     * gauge, STATUS_FIELD.md 3i): the record's 24 floats at the call */
+    int (*arc)(void *, const float record[24]);
 } EmStatusPagesSink;
 void em_status_pages_live_set_sink(const EmStatusPagesSink *sink);
 /* 1 when the last tick ran a bound page with the sink set (its frame's

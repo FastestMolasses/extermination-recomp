@@ -6,6 +6,7 @@
  * Nothing here is disc-derived: the captures, the fonts and the ELF data
  * are read at run time from the user's own files. */
 #include "game/em_item_sdk_math.h"
+#include "game/em_sdk_math_original.h"
 #include "game/em_ui_font_raw.h"
 #include "game/em_ui_packet_original.h"
 
@@ -46,7 +47,7 @@ int uipb_call(const uint32_t *address, const uint32_t *size, uint8_t *const *byt
               const int64_t *a, char *fault, uint32_t fault_cap)
 {
     Regions r = {address, size, bytes, count, to_int};
-    EmUipMemory mem = {&r, region_bytes, region_to_int};
+    EmUipMemory mem = {&r, region_bytes, region_to_int, NULL};
     EmUip u;
     if (!em_uip_init(&u, &mem, context, gs_blocks)) return -2;
     u.nibbles = nibbles;
@@ -129,7 +130,7 @@ int uipb_latch(uint8_t *area, uint32_t area_address, uint32_t context, uint8_t *
     uint32_t address[2] = {area_address, context + 0x14u}, size[2] = {0x400u, 4u};
     uint8_t *bytes[2] = {area, cell};
     Regions r = {address, size, bytes, 1, NULL};
-    EmUipMemory mem = {&r, region_bytes, region_to_int};
+    EmUipMemory mem = {&r, region_bytes, region_to_int, NULL};
     EmUip u;
     if (!em_uip_init(&u, &mem, context, 0x814220u)) return -2;
     if (em_uip_00207D00(&u, 1, 0) != -1 || !u.fault) return 0;
@@ -161,7 +162,7 @@ int uipb_fan(const uint32_t *address, const uint32_t *size, uint8_t *const *byte
              const uint32_t *trig, char *fault, uint32_t fault_cap)
 {
     Regions r = {address, size, bytes, count, to_int};
-    EmUipMemory mem = {&r, region_bytes, region_to_int};
+    EmUipMemory mem = {&r, region_bytes, region_to_int, NULL};
     EmUip u;
     if (!em_uip_init(&u, &mem, context, 0x814220u)) return -2;
     const int rc = em_uip_001D66A0(&u, slot, a1, a2, a3, trig);
@@ -184,4 +185,50 @@ int uipb_fan_sdk(const uint32_t *address, const uint32_t *size, uint8_t *const *
     uint32_t trig[4];
     memcpy(trig, v, sizeof trig);
     return uipb_fan(address, size, bytes, count, context, to_int, slot, a1, a2, a3, trig, fault, fault_cap);
+}
+
+/* 002082B0(slot, record): the arc band over the record's 24 words, with the
+ * caller's sin / cos worker `trig` (the test passes the original
+ * instructions' 0011E2A8 / 0011DE90), or with NULL the live game's worker
+ * (em_status_gs_page: em_sdk_math_original_0011E2A8 / 0011DE90 over the
+ * tables uipb_arc_tables loaded from the user's ELF). */
+typedef int (*UipbTrig)(void *ctx, int cosine, uint32_t bits, uint32_t *result);
+static UipbTrig s_trig;
+static EmSdkMathTables s_tables;
+static int s_tables_ok;
+
+int uipb_arc_tables(const uint8_t *elf, uint32_t size)
+{
+    s_tables_ok = em_sdk_math_original_load_tables(elf, size, &s_tables) == 0;
+    return s_tables_ok ? 0 : -1;
+}
+
+static int region_trig(void *ctx, int cosine, uint32_t bits, uint32_t *result)
+{
+    (void)ctx;
+    if (s_trig) return s_trig(NULL, cosine, bits, result);
+    if (!s_tables_ok) return 0;
+    float x, v;
+    uint32_t fault = 0;
+    memcpy(&x, &bits, 4);
+    const int rc = cosine ? em_sdk_math_original_0011DE90(&s_tables, x, &v, &fault)
+                          : em_sdk_math_original_0011E2A8(&s_tables, x, &v, &fault);
+    if (rc != 0 || fault) return 0;
+    memcpy(result, &v, 4);
+    return 1;
+}
+
+int uipb_arc(const uint32_t *address, const uint32_t *size, uint8_t *const *bytes, uint32_t count,
+             uint32_t context, UipbToInt to_int, UipbTrig trig, int32_t slot, const uint32_t *record, char *fault,
+             uint32_t fault_cap)
+{
+    Regions r = {address, size, bytes, count, to_int};
+    EmUipMemory mem = {&r, region_bytes, region_to_int, region_trig};
+    EmUip u;
+    if (!em_uip_init(&u, &mem, context, 0x814220u)) return -2;
+    s_trig = trig;
+    const int rc = em_uip_002082B0(&u, slot, record);
+    s_trig = NULL;
+    if (fault && fault_cap) snprintf(fault, fault_cap, "%s", u.fault ? u.fault : "");
+    return rc;
 }

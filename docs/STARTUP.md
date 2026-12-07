@@ -757,7 +757,14 @@ recording-derived and stay in the ignored `build/`.
   EM_INPUT_PLAY ticks or engine counters (c<n>: any frame, a status page's
   included, which steps no head hook) into EM_GS_DUMP_DIR (with EM_GS_DUMP_MEM=1 the
   model's whole local memory too) and quits after the last one
-  (DRAW_LIST_AUDIT.md section 4).
+  (DRAW_LIST_AUDIT.md section 4). Each field's json also holds the status
+  pages' shared background D_002655A0 (`bg`, 96 bytes in hex, and
+  `bg_steps`) and the status screen's clock UI+0x20 (`ui_clock`) after the
+  frame, the state a constructed original capture is given
+  (capture_gs_original.py --write rROW:ADDR:HEX). A `c<n>` field is the
+  list frame n - 1 built (presented one frame later, as the original's), so
+  the frame that starts from c<n>'s `bg` / `ui_clock` is c<n + 2>'s field
+  (STATUS_FIELD.md 3i).
   `EM_SOUND_DUMP=<file>` with `EM_SOUND_DUMP_AT=<a>-<b>[,...]` (comparison
   only; guided_chain.py / watch_takes.py --snd-dump) writes, at every script
   frame (with EM_START_AT_COUNTER0) or EM_INPUT_PLAY tick whose recorded

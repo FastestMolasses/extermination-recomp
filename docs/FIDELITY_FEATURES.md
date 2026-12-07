@@ -1167,10 +1167,15 @@ long notices stay up.
   analog glow at rest and with the stick moving, LOWER U.R.S., SELECTOR
   SWITCH, its prompt and Yes: twelve of its frames (fork captures given
   the port's D_002655A0) and a part module's load frame are 0 of 114,688
-  pixels off. The hub and the other pages are still drawn by the renderer
-  as described above; among them the infected glow on the hub's menu
-  player (0020EC80 -> 001F4BF0, its logic oracle-proven) and the HEALING
-  page's gauge, whose pixels wait for that binding (FINISH_LINE.md L10).
+  pixels off; and since 2026-12-07 (`STATUS_FIELD.md` 3i) the HEALING
+  page with its health gauge (00208AD0's arcs through the translated
+  002082B0): its prompt frame (a fork capture given the port's D_002655A0
+  and status clock UI+0x20) is 0 of 114,688 pixels off the GS field the
+  original displayed (the presented picture's overlay pass not compared). The hub and the other pages (MAP, DRAW_OTHER, the
+  page transitions) are still drawn by the renderer as described above;
+  among them the infected glow on the hub's menu player (0020EC80 ->
+  001F4BF0, its logic oracle-proven), whose pixels wait for that binding
+  (FINISH_LINE.md L18).
 - Status: **PARTIAL**. Glyph pixels are
   drawn from the port's own atlas (the original's TEX0 / CLUT, TEST and
   ALPHA are not modelled) and are not compared (no fb2 frame shows text).

@@ -511,9 +511,9 @@ transitions into and out of the root (section 5).
 
 The Original profile now draws every frame of the ITEM children EQUIPMENT
 (00214570) and EVENT (00215870) as the original's GS draws it, and
-presents that field. HEALING (002160B0) is not bound yet: its 0020AE40
+presents that field. HEALING (002160B0) was not bound then: its 0020AE40
 call (flags 8) draws 00208AD0's health gauge, whose arcs go through
-002082B0, a builder not translated yet.
+002082B0, a builder translated later (section 3i).
 
 **What the original's list is (measured).** Hidden fork captures from the
 state slot12_status_root (section 4: the stick to the region, Cross, the
@@ -854,6 +854,88 @@ there are the head alone (loop tops 7..30, 146..169, 302..325 and
 and 21 in the capture (the port's module loader runs at host speed by default;
 not examined further here); both are the head alone.
 
+## 3i. Step 3, seventh part: HEALING in the GS field (2026-12-07)
+
+The Original profile now draws every frame of the ITEM child HEALING
+(002160B0) as the original's GS draws it and presents that field, the
+health gauge 00208AD0 included (lane FIN-SWEEP round 2, FINISH_LINE.md
+L18).
+
+**The arc builder.** 00208AD0 draws its ring with five calls of 002082B0
+(byte-matched C in the decomp, `src/func_002082B0.c`): the whole ring
+(180..540), the coloured ring (its colour pair by health > 35), the two
+60-degree sweep bands either side of the angle 180 + 12 x ((UI+0x20 / 2)
+mod 30), and the dark sector from the health's angle. New
+`em_uip_002082B0` (em_ui_packet_original.c) builds its packet: the column
+count |float_to_int((end - start) / 16)| and the last column's fraction,
+the two colour ramps of 001028D0 (VSUB), 00102850 (DIV Q = 1 / (count + 2),
+MULQ) and 001028B8 (VADD) through the measured VU0 model, each vertex pair
+at x + 0.8 (16 r sin) and y + 0.5 (16 r cos) (separate MUL and ADD), the
+colours and positions through 001281C0, and the packet: the CNT tag, the
+cleared quadword with DIRECT, the A+D GIF tag, PRIM 0x14C, then the
+REGLIST tag (n | 0x8000, regs RGBAQ / XYZ2 twice) and n = count + 2 vertex
+pairs. Everything is computed before the first store, so a refused worker
+or a count beyond 0xFE writes nothing. The original's scratchpad ramps
+(0x70003600..3F) are not modelled (nothing reads them after the call).
+EmUipMemory gained its sin / cos worker (`trig`); the live one is the
+collision world's em_sdk_math_original 0011E2A8 / 0011DE90.
+
+**The binding.** HEALING is a bound page (em_status_pages_live's
+`bound_page`); 00208AD0's leaves (its blends, the marker rectangle, the
+three number texts through 001CBA50 and the arcs) reach the sink at their
+call time as the page's own leaves do, then the GPU record as before; the
+gauge no longer faults through `unsunk`. em_status_gs_page's sink gained
+`arc` (em_uip_002082B0 on slot 1).
+
+**Proved.**
+- `make test-ui-packet-reference`: 002082B0 against the original
+  instructions (A part; the EE interpreter runs 002082B0, its VU0 helpers
+  and the original 0011E2A8 / 0011DE90): the gauge's own records over
+  spans from 0 to 254 columns, either direction, with and without a
+  fraction, and random records; every byte of the area, the cursor and
+  the stores (the packet, the cursor word, the scratchpad ramps) equal, and
+  equal again with the live game's translated sin / cos. Quick 14 bands,
+  EM_TEST_FULL=1 52 (2 to 256 vertex pairs).
+- `make test-status-gs-page`, `test-status-pages-reference`,
+  `test-newgame-control` pass; `make all` 0 warnings. Mutations: 4 of 4 killed (the
+  rim's 0.8 as 0.5, the last column's fraction dropped, PRIM 0x144, the
+  second ramp's step from the first).
+- The live packets against constructed original captures. Chain g16 ->
+  g66 (C04's latched cure, the private FINB_POKES build of FINISH_LINE.md
+  section 35) to the HEALING page's prompt (Yes); the original from g66's
+  start state with D_008104E4 latched (as `c04_cure_latched`) and written
+  at the loop top of trace row 2800 (`capture_gs_original.py --write
+  rROW:ADDR:HEX`, the EM_GS_DUMP_AT json's new `bg` and `ui_clock`):
+  1. with the port's D_002655A0 alone (`c04_heal_bg35131_dump`, with
+     --gs-dump and --ram): the port's slot-1 bytes of the frame that starts
+     from it equal the original's row-2800 list at every byte but the DMA
+     tags' unsent words and the gauge's two sweep bands; the captured list
+     through the CPU GS model draws the original's displayed field exactly,
+     and with the port's slot-1 bytes in its place 5 pixels off it (the
+     bands). The bands sat 3 clock steps apart: UI+0x20 is cleared by
+     0020E060 at each status open and the port's status screen opens fewer
+     frames before the page (the page modules load at host speed), a
+     timing difference of the loads, not of the gauge.
+  2. with the port's D_002655A0 and UI+0x20 after port frame c35131
+     (`c04_heal_bg35131_clock`): the port's field c35133 (the frame that
+     starts from that state; FRAME_1 0x38 in both) is **0 of 114,688
+     pixels** off the original's displayed field (row 2800's list, s2).
+**Comparison aids (new).** EM_GS_DUMP_AT's json carries `ui_clock`
+(UI+0x20 after the frame) next to `bg`. A `c<n>` dump's field is the list
+the frame before built (the field is presented one frame after its list,
+as the original's), while its json's `bg` / `ui_clock` are the state after
+frame n: the frame they start is c<n + 2>'s field. `capture_gs_original.py
+--write rROW:ADDR:HEX` writes at the loop top of trace row ROW; row R's list
+is drawn in R + 1 -> R + 2 and is whole in the R + 2 memory (s2), in the
+buffer its own FRAME_1 names, which can be the other buffer from the port
+frame's when the page module loads took a different number of frames:
+compare a port frame with the same FRAME_1 (and so the same field line).
+
+Not compared by pixels yet: HEALING's other states (the list scroll, the
+count-up after Yes, which steps the gauge, and the Circle frame); the
+module-load frames around the page (the head alone in the original, the
+GPU renderer's in the port; section 5).
+
 ## 4. The captures (decomp, ignored)
 
 - `build/status_field_capture/capture.py <beat> <T> ...` (and
@@ -955,10 +1037,10 @@ not commit to the decomp).
    em_status_pages_live's sink and EQUIPMENT / EVENT drawn and presented
    as the GS field, their Circle frame included; (done, section 3g)
    DATABASE (00214020) with the sink's 00207D90; (done, section 3h) SPR4
-   (00211970) with its five part pages and the sink's 0020AC70 fans.
-   Still to bind: HEALING
-   (00208AD0's health gauge: its 002082B0 arcs need a translated builder
-   first), MAP (00208040's flat triangle and 001B0000's models:
+   (00211970) with its five part pages and the sink's 0020AC70 fans;
+   (done, section 3i) HEALING (002160B0) with 00208AD0's gauge and the
+   translated 002082B0 arcs. Still to bind (FINISH_LINE.md L18): MAP
+   (00208040's flat triangle and 001B0000's models:
    VU1, item 4), the hub's 2D layer (em_status_hub_ui; with its models,
    item 4) and DRAW_OTHER, each with its 0020A7A0 at call time and each
    list checked for VU1 code with a capture first; the page transitions
