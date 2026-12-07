@@ -36,6 +36,10 @@ void ab_mesh_placed(ab_ctx *c, ab_mesh *m, ab_view lib, uint32_t id);
 /* export_props.build_office0_door_mesh(d, offset): node-local, bone = the record's slot */
 void ab_mesh_nodes(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset);
 
+/* export_opening_actors.exact_mesh_sections: byte-exact weld keys (position, normal, uv bytes, the
+   bone, the texture id), PSMT4 textures only, every texture kept in first-use order */
+void ab_mesh_exact(ab_ctx *c, ab_mesh *m, ab_view d);
+
 /* build_texture_blob over GS memory: per texture (w, h, offset) and the RGBA8 texels with alpha
    scaled 0..0x80 -> 0..255 (PSMT4 through a 16-entry CLUT; anything else read as PSMT8) */
 typedef struct { uint32_t w, h, off; } ab_mtexel;

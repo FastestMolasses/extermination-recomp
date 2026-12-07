@@ -537,3 +537,74 @@ int ab_channel_keys(ab_ctx *c, ab_view d, size_t table, int bone, int rot, ab_ck
         off += 12;
     }
 }
+
+/* ---- export_opening_actors.exact_mesh_sections: byte-exact attribute keys ---- */
+
+void ab_mesh_exact(ab_ctx *c, ab_mesh *m, ab_view d)
+{
+    mesh_init(c, m);
+    payload *pl;
+    uint32_t nodes;
+    int np = walk_blocks(c, d, 0, &pl, &nodes);
+    for (int k = 0; k < np; k++) {
+        int *run = ab_alloc(c, sizeof(int) * (pl[k].n / REC + 1));
+        int nrun = 0;
+        for (size_t r = 0; r + REC <= pl[k].n; r += REC) {
+            const uint8_t *q = pl[k].p + r;
+            if (record_ends(q))
+                break;
+            uint32_t word = ab_rd_u32(q + 0x3C), bone = (word & 0x3FF) >> 3;
+            if (bone < 2 && nodes != 1)
+                continue;
+            if (bone >= nodes)
+                ab_fail(c, "mesh vertex addresses a missing bone");
+            uint64_t key = ab_rd_u64(q) & AB_CLD_MASK;
+            uint32_t tid = NO_TEX;
+            for (int i = 0; i < m->ntk; i++)
+                if (m->tkeys[i] == key)
+                    tid = m->tvals[i];
+            if (tid == NO_TEX) {
+                ab_tex0f f = ab_tex0_fields(key);
+                if (f.psm != 0x14)
+                    ab_fail(c, "opening texture is not the verified PSMT4 format");
+                if (m->ntex == m->captex) {
+                    m->captex = m->captex ? m->captex * 2 : 16;
+                    m->texes = ab_realloc(c, m->texes, sizeof(ab_mtex) * (size_t)m->captex);
+                }
+                tid = (uint32_t)m->ntex;
+                m->texes[m->ntex++] = (ab_mtex){key, f.tbp, f.tbw, f.psm, f.tw, f.th, f.cbp};
+                if (m->ntk == m->captk) {
+                    m->captk = m->captk ? m->captk * 2 : 32;
+                    m->tkeys = ab_realloc(c, m->tkeys, sizeof(uint64_t) * (size_t)m->captk);
+                    m->tvals = ab_realloc(c, m->tvals, sizeof(uint32_t) * (size_t)m->captk);
+                }
+                m->tkeys[m->ntk] = key;
+                m->tvals[m->ntk++] = tid;
+            }
+            if ((int)bone > m->max_slot)
+                m->max_slot = (int)bone;
+            /* the key: position, normal and uv bytes, the bone, the texture id */
+            char kb[128];
+            int n = 0;
+            static const int spans[3][2] = {{48, 12}, {32, 12}, {16, 8}};
+            for (int s = 0; s < 3; s++)
+                for (int b = 0; b < spans[s][1]; b++)
+                    n += snprintf(kb + n, sizeof kb - (size_t)n, "%02x", q[spans[s][0] + b]);
+            snprintf(kb + n, sizeof kb - (size_t)n, "|%u|%u", bone, tid);
+            double pos[3] = {f32(q + 0x30), f32(q + 0x34), f32(q + 0x38)};
+            double nrm[3] = {f32(q + 0x20), f32(q + 0x24), f32(q + 0x28)};
+            double uv[2] = {f32(q + 0x10), f32(q + 0x14)};
+            int vi = weld(m, kb, pos, nrm, bone, uv, tid);
+            run[nrun++] = vi;
+            if (nrun >= 3 && !(word & 0x8000)) {
+                int a = run[nrun - 3], b = run[nrun - 2], cc = run[nrun - 1];
+                if (a != b && b != cc && a != cc) {
+                    if ((nrun & 1) == 0)
+                        tri(m, a, b, cc);
+                    else
+                        tri(m, b, a, cc);
+                }
+            }
+        }
+    }
+}

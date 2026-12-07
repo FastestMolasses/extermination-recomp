@@ -930,3 +930,22 @@ void step_status_models(ab_ctx *c)
     ab_residency_init(c, &res, &world);
     part_status_models(c, &res);
 }
+
+/* export_object_textures.tex0_set's kept set: the object units' TEX0s with their labels, the
+   left-out forms (equipment only) marked dead (area11_player_variants) */
+void ab_object_tex0_fixed(ab_ctx *c, ab_texset *s)
+{
+    int sl;
+    object_tex0(c, s, &sl);
+    ab_texent **e;
+    int n = ab_texset_sorted(s, &e);
+    for (int i = 0; i < n; i++) {
+        ab_tex0f f = ab_tex0_fields(e[i]->tex0);
+        int tfx_ok = f.tfx == 2 || (f.tfx == 0 && ab_texset_only(s, e[i], sl));
+        if (forms_ok(f, tfx_ok))
+            continue;
+        if (ab_texset_any_not_prefixed(s, e[i], "equipment "))
+            ab_fail(c, "TEX0 %#018llx: not the PSMT8/PSMT4 CSM1 HIGHLIGHT form", (unsigned long long)e[i]->tex0);
+        e[i]->alive = 0;
+    }
+}
