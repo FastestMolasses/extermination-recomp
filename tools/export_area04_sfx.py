@@ -39,6 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_area04_common as A4  # noqa: E402
 import export_area02_sfx as E02  # noqa: E402  (sets AREA02 state on import)
+import sfx_disc_rule as D  # noqa: E402
 
 C = A4.configure(0)                    # AREA04 from here on
 S = E02.S                              # export_area01_sfx
@@ -78,16 +79,19 @@ def sub_binding(sub):
     global rows and the sub's area container, as export_sub writes them (and
     export_sfx_registry merges them into the one registry)."""
     A4.configure(sub)
-    caps = C.captures()
+    caps = D.captures_or_none(C.captures)
+    if not caps:
+        caps = []
+        print(f'no AREA04 sub {sub} captures: the bank binding comes from the disc rule (tools/sfx_disc_rule.py)')
     gdata = (C.DECOMP / X.GLOBAL_CONTAINER).read_bytes()
     gparsed = X.A.parse_container(gdata)
-    label, data, parsed, names, first = E02.area_container(caps[0])
+    label, data, parsed, names, first = E02.area_container(caps[0] if caps else None, sub)
     for cap in caps[1:]:
         if E02.area_container(cap)[1] != data:
             raise SystemExit(f'{cap.name}: a different area container')
     name = container_name(sub)
     containers = {X.GLOBAL_CONTAINER: (gdata, gparsed), name: (data, parsed)}
-    bound, refused, report = S.bindings_from_captures(caps, containers)
+    bound, refused, report = S.bindings(caps, containers, (C.AREA, sub))
     by_name = {X.GLOBAL_CONTAINER: X.containers_by_type(X.GLOBAL_CONTAINER, gdata),
                name: X.containers_by_type(name, data)}
     groups = {}
@@ -99,7 +103,11 @@ def sub_binding(sub):
         lst.append(bank)
     if refused.get((3, 0)) is None:
         raise SystemExit('group 3 slot 0 is not the refused header it is in the earlier areas')
-    why = {k: f'{v} in AREA04 sub {sub}' for k, v in refusal_reasons(caps, refused).items()}
+    if caps:
+        why = {k: f'{v} in AREA04 sub {sub}' for k, v in refusal_reasons(caps, refused).items()}
+        D.check_why((C.AREA, sub), why)
+    else:
+        why = D.refusal_texts((C.AREA, sub))
     binding = {(C.AREA, sub): dict(groups=groups, binding=f'AREA04 sub {sub} captures (D_00281D50/D_0027C6C0)',
                                    refused=why)}
     return binding, caps, data, parsed, bound, refused, why, report, label, names, first

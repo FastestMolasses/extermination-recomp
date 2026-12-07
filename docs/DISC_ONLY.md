@@ -103,3 +103,65 @@ The runtime only requires the field to be non-zero
 the capture path's; `effects.json` identical except `method` ("original
 SNDN2DRV dispatcher and LIBSD, loaded from the disc" instead of "... captured
 resident LIBSD"). Nothing in `src/` reads the JSON.
+
+## disc-sfx
+
+Steps: `area00_sfx`, `area01_sfx`, `area02_sfx`, `area04_sfx`, `area06_sfx`,
+`area13_sfx`, `area19_sfx`, `area22_sfx`, `sfx_registry`, `sfx_registry_final`
+(commands unchanged). The game reads only `assets/sfx/sfx_registry.emsr`; the
+per-area `banks.json` and `*_banks.bin` are checks or inputs of the registry
+(`export_sfx_registry.area19_bindings` reads AREA19's `banks.json`).
+
+**The rule.** Which banks an area registers used to be read from the sound
+driver's tables in recorded RAM. In all 35 recorded scopes (every area and
+sub the registry covers) one rule holds and needs only the disc:
+
+- group 1 = the global container's type-1 rows, in order;
+- groups 2 and 4 = the area container's type-2 and type-4 rows, in order (the
+  streaming loader appends each container entry to the group named by the
+  bank's type);
+- group 3 slot 0 is never registered (its header has no SShd magic), and a few
+  scopes keep stale group-4 handles of the previous area whose headers lie in
+  other data: those slots are refused.
+
+The area container is upload section 0 of the sub's descriptor (the nested
+block when the top descriptor has one, else the flat top descriptor), read
+from the disc image's INDEX.IDX sector and the extracted block files
+(`tools/sfx_disc_rule.py`, one generic reader for all areas; its bytes equal
+every installed `*_banks.bin`).
+
+**Committed facts (`tools/sfx_disc_facts.json`, 13 KB).** Strings and numbers
+only: per scope the refused slots with their handle and the registry's
+reason wording (which carries the header address the driver saw), the
+container's registry name, and the provenance string the registry JSON
+prints. These are run-time facts of the original, not derivable from the
+disc; they were recorded from the capture runs. The provenance strings still
+read "captures (D_00281D50/D_0027C6C0)" because that is how the table was
+established; the disc runs reproduce them so the JSON stays identical.
+
+**Capture checks (unchanged outputs when captures exist).** The capture path
+runs exactly as before and then asserts, for every scope it binds (the ten
+steps and all 26 middle scopes of `sfx_registry`), that the disc rule's
+binding equals what the captures bound and that the facts table equals the
+captures' refused slots, handles and wording (`sfx_disc_rule.check`,
+`check_why`). `area19_bindings` additionally checks the `banks.json` it reads
+against the rule. A scope missing from the table stops with a message. Without
+captures each exporter prints that its binding comes from the disc rule;
+`sfx_registry` takes `mid_bindings_disc` when the decomp tree has no
+`build/*/*/*/eeMemory.bin`; if `area19s1`'s `banks.json` is absent
+(that step needs captures) AREA19 sub 1 is bound from the rule.
+`export_area19_sfx` skips its pinned-capture-name check when there are none.
+`export_sfx_registry.load_decomp_module` points the decomp's
+`gen_sfx_registry.BOOT_ELF` at `config/SCUS_971.12` when `elf/` is absent.
+
+**Proof (sandbox decomp without `build/`, outputs of the ten steps deleted,
+all ten run in order, rc 0).** Every binary output (`*_banks.bin`,
+`sfx_registry.emsr`, ten of them per area and the two final registries) is
+byte-identical to the capture-built files, as are all `sfx_registry.json`
+except `area04` and `area22` (the installed copies there predate the current
+exporter; the current exporter run with captures gives the same bytes as the
+disc run). `banks.json` differs only in `captures` (empty) and `slots`
+(per-capture handle/header/SPU addresses, empty): the bank bindings, refusals,
+container hashes, states and registry hash are identical. Nothing in `src/`
+reads these reports. With captures present, all ten steps reproduce the
+installed files (same two JSON exceptions) with every assertion passing.

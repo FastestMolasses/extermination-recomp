@@ -38,16 +38,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_area01_common as C  # noqa: E402
 import export_sfx_registry as X  # noqa: E402
+import sfx_disc_rule as D  # noqa: E402
 
 D_00281D50, D_0027C6C0 = 0x281D50, 0x27C6C0
 GROUPS, SLOTS = 6, 0x14
 SSHD = 0x64685353
 
 
-def area_container(caps):
+def area_container(caps, scope=None):
     """(relative name, container bytes) from the nested descriptor's
     upload-table entry 0 (the section the loader streams to the sound
-    driver), checked to be an SShd container."""
+    driver), checked to be an SShd container. Without captures the same
+    bytes come from the disc alone (sfx_disc_rule.container)."""
+    if not caps:
+        _chunk, files, _sections, data, parsed = D.container(*(scope or (C.AREA, C.SUB)))
+        return str(files[0][0].relative_to(C.DECOMP)), data, parsed
     lmap, info = C.build_load_map(caps[0])
     first = info['sections'][0]
     if first[0] != 0:
@@ -104,17 +109,32 @@ def bindings_from_captures(caps, containers):
     return bound, refused, report
 
 
-def area_binding(caps):
+def bindings(caps, containers, scope=None):
+    """(bound, refused, report) for the scope: with captures,
+    bindings_from_captures, then the assertion that the disc rule and the
+    facts table (tools/sfx_disc_facts.json) equal what the captures show;
+    without captures, the disc rule alone (tools/sfx_disc_rule.py). Looked up
+    at call time, so the second-half exporters' attachment-aware wrapper of
+    bindings_from_captures applies."""
+    if caps:
+        bound, refused, report = bindings_from_captures(caps, containers)
+        D.check(caps[0].area[:2], containers, bound, refused)
+        return bound, refused, report
+    return D.bindings_from_rule(scope or (C.AREA, C.SUB), containers)
+
+
+def area_binding(caps, scope=None):
     """The (1, 0) binding export_sfx_registry.py's resolver takes, from the
     captures `caps`, with the container, its parse and the capture report:
     (binding, rel, data, parsed, bound, refused, report). Also used by
     export_sfx_registry.py for the level exit's arrival scope (the first
     level's own AREA01 captures)."""
-    rel, data, parsed = area_container(caps)
+    scope = scope or (caps[0].area[:2] if caps else (C.AREA, C.SUB))
+    rel, data, parsed = area_container(caps, scope)
     gdata = (C.DECOMP / X.GLOBAL_CONTAINER).read_bytes()
     gparsed = X.A.parse_container(gdata)
     containers = {X.GLOBAL_CONTAINER: (gdata, gparsed), rel: (data, parsed)}
-    bound, refused, report = bindings_from_captures(caps, containers)
+    bound, refused, report = bindings(caps, containers, scope)
     groups = {}
     by_name = {X.GLOBAL_CONTAINER: X.containers_by_type(X.GLOBAL_CONTAINER, gdata),
                rel: X.containers_by_type(rel, data)}
@@ -127,9 +147,10 @@ def area_binding(caps):
         lst.append(bank)
     if refused.get((3, 0)) is None:
         raise SystemExit('group 3 slot 0 is not the refused header it is in AREA11')
-    binding = {(C.AREA, C.SUB): dict(groups=groups, binding='AREA01 captures (D_00281D50/D_0027C6C0)',
-                                     refused={(3, 0): 'group 3 bank 0 = handle 3, header without SShd '
-                                                      'magic in AREA01'})}
+    why = {(3, 0): 'group 3 bank 0 = handle 3, header without SShd magic in AREA01'}
+    D.check_why(scope, why)
+    binding = {scope: dict(groups=groups, binding='AREA01 captures (D_00281D50/D_0027C6C0)',
+                                     refused=why)}
     return binding, rel, data, parsed, bound, refused, report
 
 
@@ -138,7 +159,10 @@ def main(argv=None):
     ap.add_argument('--out', type=Path, default=C.OUT / 'sfx')
     args = ap.parse_args(argv)
     args.out = args.out.resolve()
-    caps = C.captures()
+    caps = D.captures_or_none(C.captures)
+    if not caps:
+        caps = []
+        print('no AREA01 captures: the bank binding comes from the disc rule (tools/sfx_disc_rule.py)')
     X.Elf()                                   # pins the boot ELF
     binding, rel, data, parsed, bound, refused, report = area_binding(caps)
     ids = [i for i in list(range(0x3E8, 0x5DC)) + list(range(0x7D0, 0x9C4))]

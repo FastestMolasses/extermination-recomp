@@ -1,0 +1,447 @@
+{
+ "what": "Run-time facts of the sound-bank rule (tools/sfx_disc_rule.py) recorded from the original's driver tables in every capture of each scope: the group/slot pairs the driver refused (handle number and reason wording, which carries the header address 00119EA0 saw) and the provenance strings. Numbers and strings only; no disc data. With captures present the exporters assert the rule and this table equal what the captures show.",
+ "scopes": {
+  "0.0": {
+   "binding": "AREA00 captures (D_00281D50/D_0027C6C0)",
+   "container": "extract/chunk04.n0/f00_id43.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header without SShd magic in AREA00"
+    ]
+   }
+  },
+  "0.1": {
+   "binding": "AREA00 captures (D_00281D50/D_0027C6C0)",
+   "container": "extract/chunk04.n0/f00_id43.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header without SShd magic in AREA00"
+    ]
+   }
+  },
+  "0.2": {
+   "binding": "AREA00 sub 2 captures (D_00281D50/D_0027C6C0)",
+   "container": "area00_sub2_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA00 sub 2"
+    ]
+   }
+  },
+  "1.0": {
+   "binding": "the level exit's AREA01 arrival captures (D_00281D50/D_0027C6C0): 15_level_exit, exit_01_movie_arrival",
+   "container": "extract/chunk05.n0/f00_id44.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header without SShd magic in AREA01"
+    ]
+   }
+  },
+  "1.1": {
+   "binding": "AREA01 sub 1 captures (D_00281D50/D_0027C6C0)",
+   "container": "area01_sub1_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA01 sub 1"
+    ]
+   }
+  },
+  "2.0": {
+   "binding": "AREA02 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area02_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header without SShd magic in AREA02 sub 0"
+    ]
+   }
+  },
+  "2.1": {
+   "binding": "AREA02 sub 1 captures (D_00281D50/D_0027C6C0)",
+   "container": "area02_sub1_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header without SShd magic in AREA02 sub 1"
+    ],
+    "4.0": [
+     5,
+     "group 4 bank 0 = handle 5, header without SShd magic in AREA02 sub 1"
+    ],
+    "4.1": [
+     6,
+     "group 4 bank 1 = handle 6, header without SShd magic in AREA02 sub 1"
+    ]
+   }
+  },
+  "2.2": {
+   "binding": "AREA02 sub 2 captures (D_00281D50/D_0027C6C0)",
+   "container": "area02_sub2_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA02 sub 2"
+    ]
+   }
+  },
+  "3.0": {
+   "binding": "AREA03 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area03_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA03 sub 0"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA03 sub 0"
+    ]
+   }
+  },
+  "3.1": {
+   "binding": "AREA03 sub 1 captures (D_00281D50/D_0027C6C0)",
+   "container": "area03_sub1_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA03 sub 1"
+    ]
+   }
+  },
+  "3.2": {
+   "binding": "AREA03 sub 2 captures (D_00281D50/D_0027C6C0)",
+   "container": "area03_sub2_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA03 sub 2"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA03 sub 2"
+    ]
+   }
+  },
+  "4.0": {
+   "binding": "AREA04 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area04_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA04 sub 0"
+    ],
+    "4.1": [
+     6,
+     "group 4 bank 1 = handle 6, a freed handle record (use word 0, header pointer 0) in AREA04 sub 0"
+    ]
+   }
+  },
+  "4.1": {
+   "binding": "AREA04 sub 1 captures (D_00281D50/D_0027C6C0)",
+   "container": "area04_sub1_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA04 sub 1"
+    ]
+   }
+  },
+  "6.0": {
+   "binding": "AREA06 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area06_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA06 sub 0"
+    ]
+   }
+  },
+  "6.1": {
+   "binding": "AREA06 sub 1 captures (D_00281D50/D_0027C6C0)",
+   "container": "area06_sub1_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA06 sub 1"
+    ]
+   }
+  },
+  "7.0": {
+   "binding": "AREA07 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area07_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA07 sub 0"
+    ],
+    "4.1": [
+     6,
+     "group 4 bank 1 = handle 6, a freed handle record (use word 0, header pointer 0) in AREA07 sub 0"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA07 sub 0"
+    ]
+   }
+  },
+  "7.2": {
+   "binding": "AREA07 sub 2 captures (D_00281D50/D_0027C6C0)",
+   "container": "area07_sub2_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA07 sub 2"
+    ],
+    "4.1": [
+     6,
+     "group 4 bank 1 = handle 6, a freed handle record (use word 0, header pointer 0) in AREA07 sub 2"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA07 sub 2"
+    ]
+   }
+  },
+  "7.3": {
+   "binding": "AREA07 sub 3 captures (D_00281D50/D_0027C6C0)",
+   "container": "area07_sub3_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA07 sub 3"
+    ],
+    "4.1": [
+     6,
+     "group 4 bank 1 = handle 6, a freed handle record (use word 0, header pointer 0) in AREA07 sub 3"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA07 sub 3"
+    ]
+   }
+  },
+  "8.0": {
+   "binding": "AREA08 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area08_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA08 sub 0"
+    ]
+   }
+  },
+  "8.2": {
+   "binding": "AREA08 sub 2 captures (D_00281D50/D_0027C6C0)",
+   "container": "area08_sub2_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA08 sub 2"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA08 sub 2"
+    ]
+   }
+  },
+  "8.3": {
+   "binding": "AREA08 sub 3 captures (D_00281D50/D_0027C6C0)",
+   "container": "area08_sub3_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA08 sub 3"
+    ]
+   }
+  },
+  "11.0": {
+   "binding": "AREA11 captures (D_00281D50/D_0027C6C0)",
+   "container": "extract/chunk15/f00_id43.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header without SShd magic in AREA11"
+    ]
+   }
+  },
+  "13.0": {
+   "binding": "AREA13 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area13_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA13 sub 0"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA13 sub 0"
+    ]
+   }
+  },
+  "14.0": {
+   "binding": "AREA14 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area14_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA14 sub 0"
+    ],
+    "4.1": [
+     6,
+     "group 4 bank 1 = handle 6, a freed handle record (use word 0, header pointer 0) in AREA14 sub 0"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA14 sub 0"
+    ]
+   }
+  },
+  "15.0": {
+   "binding": "AREA15 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area15_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA15 sub 0"
+    ],
+    "4.0": [
+     5,
+     "group 4 bank 0 = handle 5, header 0x16290c0 without SShd magic (use word 1) in AREA15 sub 0"
+    ],
+    "4.1": [
+     6,
+     "group 4 bank 1 = handle 6, header 0x1629910 without SShd magic (use word 1) in AREA15 sub 0"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, header 0x1629fb0 without SShd magic (use word 1) in AREA15 sub 0"
+    ]
+   }
+  },
+  "15.1": {
+   "binding": "AREA15 sub 1 captures (D_00281D50/D_0027C6C0)",
+   "container": "area15_sub1_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA15 sub 1"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA15 sub 1"
+    ]
+   }
+  },
+  "16.0": {
+   "binding": "AREA16 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area16_sub0_banks.bin",
+   "refused": {
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA16 sub 0"
+    ],
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA16 sub 0"
+    ]
+   }
+  },
+  "16.1": {
+   "binding": "AREA16 sub 1 captures (D_00281D50/D_0027C6C0)",
+   "container": "area16_sub1_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA16 sub 1"
+    ]
+   }
+  },
+  "17.0": {
+   "binding": "AREA17 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area17_sub0_banks.bin",
+   "refused": {
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA17 sub 0"
+    ],
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA17 sub 0"
+    ]
+   }
+  },
+  "18.0": {
+   "binding": "AREA18 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area18_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA18 sub 0"
+    ]
+   }
+  },
+  "19.0": {
+   "binding": "AREA19 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area19_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA19 sub 0"
+    ]
+   }
+  },
+  "19.1": {
+   "binding": "AREA19 sub 1 captures (D_00281D50/D_0027C6C0)",
+   "container": "area19_sub1_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA19 sub 1"
+    ]
+   }
+  },
+  "20.0": {
+   "binding": "AREA20 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area20_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA20 sub 0"
+    ]
+   }
+  },
+  "21.0": {
+   "binding": "AREA21 sub 0 captures (D_00281D50/D_0027C6C0)",
+   "container": "area21_sub0_banks.bin",
+   "refused": {
+    "4.1": [
+     6,
+     "group 4 bank 1 = handle 6, a freed handle record (use word 0, header pointer 0) in AREA21 sub 0"
+    ],
+    "4.2": [
+     7,
+     "group 4 bank 2 = handle 7, a freed handle record (use word 0, header pointer 0) in AREA21 sub 0"
+    ],
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA21 sub 0"
+    ]
+   }
+  },
+  "22.0": {
+   "binding": "AREA22 captures (D_00281D50/D_0027C6C0)",
+   "container": "area22_sub0_banks.bin",
+   "refused": {
+    "3.0": [
+     3,
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA22"
+    ]
+   }
+  }
+ }
+}

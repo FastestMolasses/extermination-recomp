@@ -52,6 +52,7 @@ import export_area02_common as A2  # noqa: E402
 
 C = A2.configure(0)
 import export_area01_sfx as S  # noqa: E402
+import sfx_disc_rule as D  # noqa: E402
 
 X = S.X
 
@@ -87,14 +88,16 @@ def block_bytes(files, lo, hi):
     return bytes(out)
 
 
-def area_container(cap):
+def area_container(cap, sub=None):
     """(label, container bytes, parsed, [file names], section 0): upload
     section 0 of the capture's nested descriptor, which must start at block
-    offset 0 and hold an SShd container that ends inside it."""
-    _lmap, info = C.build_load_map(cap)
-    sub = cap.ram[0x810701]
+    offset 0 and hold an SShd container that ends inside it. With cap None
+    (no captures) `sub` names the sub and nothing is cross-checked."""
+    if cap is not None:
+        _lmap, info = C.build_load_map(cap)
+        sub = cap.ram[0x810701]
     chunk, files, sections = nested_block(sub)
-    if chunk != info['nested'] or sections != info['sections']:
+    if cap is not None and (chunk != info['nested'] or sections != info['sections']):
         raise SystemExit(f'{cap.name}: nested descriptor differs from the load map\'s')
     first = sections[0]
     if first[0] != 0:
@@ -113,16 +116,19 @@ def sub_binding(sub):
     rows and the sub's area container, as export_sub writes them (and
     export_sfx_registry merges them into the one registry)."""
     A2.configure(sub)
-    caps = C.captures()
+    caps = D.captures_or_none(C.captures)
+    if not caps:
+        caps = []
+        print(f'no AREA02 sub {sub} captures: the bank binding comes from the disc rule (tools/sfx_disc_rule.py)')
     gdata = (C.DECOMP / X.GLOBAL_CONTAINER).read_bytes()
     gparsed = X.A.parse_container(gdata)
-    label, data, parsed, names, first = area_container(caps[0])
+    label, data, parsed, names, first = area_container(caps[0] if caps else None, sub)
     for cap in caps[1:]:
         if area_container(cap)[1] != data:
             raise SystemExit(f'{cap.name}: a different area container')
     name = f'area02_sub{sub}_banks.bin'
     containers = {X.GLOBAL_CONTAINER: (gdata, gparsed), name: (data, parsed)}
-    bound, refused, report = S.bindings_from_captures(caps, containers)
+    bound, refused, report = S.bindings(caps, containers, (C.AREA, sub))
     by_name = {X.GLOBAL_CONTAINER: X.containers_by_type(X.GLOBAL_CONTAINER, gdata),
                name: X.containers_by_type(name, data)}
     groups = {}
@@ -136,6 +142,7 @@ def sub_binding(sub):
         raise SystemExit('group 3 slot 0 is not the refused header it is in AREA11 / AREA01 / AREA00')
     why = {k: f'group {k[0]} bank {k[1]} = handle {h}, header without SShd magic in AREA02 sub {sub}'
            for k, h in refused.items()}
+    D.check_why((C.AREA, sub), why)
     binding = {(C.AREA, sub): dict(groups=groups, binding=f'AREA02 sub {sub} captures (D_00281D50/D_0027C6C0)',
                                    refused=why)}
     return binding, caps, data, parsed, bound, refused, report, label, names, first

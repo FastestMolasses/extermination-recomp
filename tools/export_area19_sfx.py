@@ -34,7 +34,7 @@ def main(argv=None):
     A19.install()
     SX.X.Elf()                                   # pins the boot ELF
     summary = SX.export_target('area19', args.out.resolve())
-    if tuple(summary['captures']) != A19.CAPTURE_NAMES:
+    if summary['captures'] and tuple(summary['captures']) != A19.CAPTURE_NAMES:
         raise SystemExit(f'AREA19 captures {summary["captures"]}, not the pinned {A19.CAPTURE_NAMES}')
     return 0
 

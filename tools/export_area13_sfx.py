@@ -40,10 +40,12 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_area13_common as A13  # noqa: E402  (first: it keeps AREA01's nested load-map builder)
 import export_area04_sfx as E04  # noqa: E402  (refusal_reasons; sets AREA04 state on import)
+import sfx_disc_rule as D  # noqa: E402
 
 E02 = E04.E02                          # export_area02_sfx (block_bytes)
 C = A13.configure('area13')            # this lane's state from here on
@@ -56,8 +58,16 @@ def container_block(cap):
     whose table entry 0 is the IOP stream (its +0x0C = 1): the top one of a
     flat sector, else the capture's nested block (whose +0x0C must be 1
     while the top's is 0)."""
-    sector, _note = A13.descriptor(cap)
-    area, sub = cap.ram[C.D_00810700], cap.ram[C.D_00810700 + 1]
+    if cap is None:                      # no captures: the configured target's own area and sub
+        t = A13.current()
+        area, sub = t.area, t.sub
+        sector = C.iso_descriptor(area + 4)
+        if sector is None:
+            raise SystemExit('the disc image is needed for the area descriptor')
+        cap = SimpleNamespace(name=f'{t.name} (disc)')
+    else:
+        sector, _note = A13.descriptor(cap)
+        area, sub = cap.ram[C.D_00810700], cap.ram[C.D_00810700 + 1]
     top = sector[:C.DESCRIPTOR_SIZE]
     if C.u32(top, 0x18) == 0:
         desc, chunk = top, f'chunk{area + 4:02d}'
@@ -74,7 +84,7 @@ def container_block(cap):
 
 def area_container(cap):
     """(label, container bytes, parsed, [file names], section 0): table
-    entry 0 of container_block, which must start at block offset 0, lie
+    entry 0 of container_block (cap None: from the disc alone), which must start at block offset 0, lie
     before the resident region and hold an SShd container that ends inside
     it."""
     chunk, files, sections, resident = container_block(cap)
@@ -99,16 +109,19 @@ def _target_binding(name):
     A13.configure(name)
     t = A13.current()
     A13.read_overlay(t)
-    caps = C.captures()
+    caps = D.captures_or_none(C.captures)
+    if not caps:
+        caps = []
+        print(f'no {t.label} captures: the bank binding comes from the disc rule (tools/sfx_disc_rule.py)')
     gdata = (C.DECOMP / X.GLOBAL_CONTAINER).read_bytes()
     gparsed = X.A.parse_container(gdata)
-    label, data, parsed, names, first = area_container(caps[0])
+    label, data, parsed, names, first = area_container(caps[0] if caps else None)
     for cap in caps[1:]:
         if area_container(cap)[1] != data:
             raise SystemExit(f'{cap.name}: a different area container')
     cname = f'{t.name}_sub{t.sub}_banks.bin'
     containers = {X.GLOBAL_CONTAINER: (gdata, gparsed), cname: (data, parsed)}
-    bound, refused, report = S.bindings_from_captures(caps, containers)
+    bound, refused, report = S.bindings(caps, containers, (C.AREA, t.sub))
     by_name = {X.GLOBAL_CONTAINER: X.containers_by_type(X.GLOBAL_CONTAINER, gdata),
                cname: X.containers_by_type(cname, data)}
     groups = {}
@@ -118,7 +131,11 @@ def _target_binding(name):
         if len(lst) != i:
             raise SystemExit(f'group {g}: slot {i} bound without slot {len(lst)}')
         lst.append(bank)
-    why = {k: f'{v} in {t.label} sub {t.sub}' for k, v in E04.refusal_reasons(caps, refused).items()}
+    if caps:
+        why = {k: f'{v} in {t.label} sub {t.sub}' for k, v in E04.refusal_reasons(caps, refused).items()}
+        D.check_why((C.AREA, t.sub), why)
+    else:
+        why = D.refusal_texts((C.AREA, t.sub))
     binding = {(C.AREA, t.sub): dict(groups=groups, refused=why,
                                      binding=f'{t.label} sub {t.sub} captures (D_00281D50/D_0027C6C0)')}
     return binding, t, caps, label, data, parsed, names, first, bound, refused, report, why
