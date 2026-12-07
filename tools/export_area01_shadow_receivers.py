@@ -30,7 +30,7 @@ def build():
         boxes.append((ident,at)+S.object_record(library,at,f'box {ident}'))
     assert {i for i in grid if i>0}<={o[0] for o in objects}
     compared=0
-    if not A.have_captures():print('no AREA01 capture: the RAM comparison is skipped (bank from the disc-built load image)')
+    if not A.recorded(caps):print(f'no AREA{A.AREA:02d} sub-{A.SUB} capture: the RAM comparison is skipped (bank from the disc-built load image)')
     for cap in A.recorded(caps):
         delivered=A.u32(cap.ram,0x28A5A0);lib=A.u32(cap.ram,0x28A56C)
         assert delivered==table,(cap.name,'static table identity')
