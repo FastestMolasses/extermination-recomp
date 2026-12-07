@@ -7,8 +7,8 @@
  * Public-algorithm reverb model, matched to the original on the fork for the
  * game's mode 4 (docs/SPU2_OUTPUT.md "Step 3"): from one read of core 0's
  * effect memory with an isolated voice's wet send, the memory equals the
- * original's word for word at 23 later reads and the return (EVOL 0x5998)
- * plus the dry voices equals the audio tap on every sample over 18,420 frames
+ * original's word for word at 207 later reads and the return (EVOL 0x5998)
+ * plus the dry voices equals the audio tap on every sample over 165,768 frames
  * (make test-spu2-effect-output; levels up to ~5,000, no saturation reached).
  * Both resampling filters round each tap's product half up.
  * Source: https://psx-spx.consoledev.net/soundprocessingunitspu/

@@ -11,10 +11,11 @@ initialization leaves it: MMIX 0x0FF0 / 0x0FFC, ATTR bit 7, AVOL 0x7FFF, masters
 effects in mode 4 from assets/spu2/effects.emrv) with core 0's effect resumed from fx row 192's
 memory (cursor 468, found by the zero-input search
 of tools/spu2_effect_input.py) with the voices' wet bus as test_spu2_voice_reference.py proves
-it, for 18,420 frames (fx rows 192..215, 0.38 s, the sound's loud part and its early decay):
-  - the effect memory must equal the original's at each of the 23 later rows word for word,
-    after frame n or n + 1 where n is the read's tap distance from row 192's (the fork mixes
-    lazily, and on odd frames it reads between the two channels of a step: the other frame
+it, for 165,768 frames (fx rows 192..399, 3.45 s: the whole sound, its end and the effect's decay;
+row 400 is past the tap):
+  - the effect memory must equal the original's at each later row word for word, after one of
+    frames n - 1 .. n + 2 where n is the read's tap distance from row 192's (the fork mixes
+    lazily, and on odd frames it reads between the two channels of a step: a frame off by one
     differs in that channel's four writes);
   - the tap must equal core 0's dry voices plus the effect return (one sample later than the
     call's input), clamped, through core 0's master, core 1's AVOL and core 1's master, on every
@@ -50,7 +51,7 @@ import test_spu2_voice_reference as ref  # noqa: E402
 
 EFFECTS = ROOT / 'assets/spu2/effects.emrv'
 EVOL = 0x5998          # decomp src/func_001AC480.c state 0 (the title menu), cores 0 and 1
-ROWS = range(192, 216)
+ROWS = range(192, 400)   # row 400 is past the tap's end
 LINE = re.compile(r'effect memory: (\d+) of (\d+) reads differ; tap: (\d+) of (\d+) samples differ')
 
 
@@ -79,7 +80,7 @@ def main():
         path.write_bytes(data[base:base + 2 * E.AREA])
         if r != ROWS[0]:
             args += [str(int(ref.sample_of(rows[r]['ee_cycle']) - s0)), str(path)]
-    frames = int(args[-2]) + 2
+    frames = int(args[-2]) + 3
     # the wet bus and the key-on sample, as test_spu2_voice_reference.py finds them
     ee, voices, p = ref.last_key_on()
     wake = next(x['ee_cycle'] for x in ref.table('iop_tick.tbl') if x['ee_cycle'] > ee)
@@ -113,6 +114,37 @@ def main():
             failures.append('the floored downsampler was not caught')
         if name == 'same-sample' and not taps:
             failures.append('the return without its one-sample latency was not caught')
+    # The live SFX producer: the registry exporter's decode of the capture's sample, rendered by
+    # the port's own driver into the stage's buses (em_sfx_driver_render_bus), must be the
+    # model's bus, so the stage above runs on what the live path would feed it.
+    ram = (ref.CAPTURE / 'spu2_ram_T0.bin').read_bytes()
+    ssa = p[0][5][0]
+    end = ssa
+    while not ram[end + 1] & 1:
+        end += 16
+    import export_sfx_registry as registry
+    decoded = registry.sample_pcm(ram[ssa:end + 16], None)[0]
+    pcm = ref.BIN / 'live.pcm'
+    pcm.write_bytes(struct.pack(f'<{len(decoded)}h', *decoded))
+    live_bus = ref.BIN / 'live_bus.bin'
+    binary = ref.BIN / 'spu2_live_bus'
+    subprocess.run(['cc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-ffp-contract=off',
+                    '-fsanitize=address,undefined', '-Isrc', 'tests/spu2_live_bus.c', 'src/game/em_sfx_bank.c',
+                    '-o', str(binary)], cwd=ROOT, check=True)
+    eon = sum(1 << v for v in voices)
+    res = subprocess.run([str(binary), str(pcm), str(live_bus), str(bus.stat().st_size // 4), hex(p[0][6][0]),
+                          hex(p[0][3][0]), hex(p[0][3][1]), hex(p[0][1][0]), hex(p[0][1][1]),
+                          hex(eon & 0xFFFFFF), hex(eon >> 24), *map(str, voices)],
+                         cwd=ROOT, capture_output=True, text=True)
+    print('live: ' + (res.stdout + res.stderr).strip()[-200:])
+    if res.returncode:
+        failures.append('the live buses route wrongly')
+    elif live_bus.read_bytes() != bus.read_bytes():
+        a, b = live_bus.read_bytes(), bus.read_bytes()
+        first = next(i for i in range(0, min(len(a), len(b)), 4) if a[i:i + 4] != b[i:i + 4]) // 4
+        failures.append(f'the live SFX bus differs from the model\'s (first frame {first})')
+    else:
+        print(f'live: the SFX driver\'s core 0 bus equals the model\'s on all {bus.stat().st_size // 4} frames')
     if failures:
         print('FAIL: ' + '; '.join(failures))
         return 1

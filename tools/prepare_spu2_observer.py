@@ -147,10 +147,10 @@ def prepare(build, destination=DEFAULT_DEST):
     replace(sfx, "    const uint64_t n = w - r < (uint64_t)frames ? w - r : (uint64_t)frames;",
             "    const uint64_t n = w - r < (uint64_t)frames ? w - r : (uint64_t)frames;\n"
             "    a2_mix_range(0, r, n, (unsigned)frames);")
-    replace(bank, "                out[2 * f] += (float)em_spu2_q15(value, left) / 32768.0f;",
+    replace(bank, "                const int16_t side[2] = {em_spu2_q15(value, left), em_spu2_q15(value, right)};",
             "                if (a2_enabled()) a2_sfx_voice((unsigned)i, f, voice, index, fraction / 4096.0f,\n"
             "                                                interpolated);\n"
-            "                out[2 * f] += (float)em_spu2_q15(value, left) / 32768.0f;")
+            "                const int16_t side[2] = {em_spu2_q15(value, left), em_spu2_q15(value, right)};")
 
     # Comparison alignment is deliberately separate from observing sound.
     # Boot initializes the drive table in main before em_frame_run. Step C's

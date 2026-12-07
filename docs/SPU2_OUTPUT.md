@@ -244,11 +244,11 @@ too (next paragraph).
 
 **Step 3: the output path, and the whole effect loop (lane SOUND-3, 2026-12-07).** With the
 downsampler exact, the model runs from fx row 192's memory (cursor 468) with the voices' wet bus
-and **its effect memory equals the original's word for word at all 23 later reads** (rows
-193..215, 18,418 frames, 0.38 s of the sound's loud part, words up to ~5,000): each read lands
-after frame n or n + 1 of its tap distance n from row 192 (the fork mixes lazily, and on odd
-frames it reads between a step's two channels; the other frame differs in that channel's four
-writes). So the reflections, the four combs and both all-pass stages are exact at real levels,
+and **its effect memory equals the original's word for word at all 207 later reads** (rows
+193..399, 165,768 frames, 3.45 s: the sound's loud part, its end and the effect's decay; words
+up to ~5,000): each read lands after one of frames n - 1 .. n + 2 of its tap distance n from row
+192 (the fork mixes lazily, and on odd frames it reads between a step's two channels; a frame off
+by one differs in that channel's four writes; 206 of the 207 reads land on n or n + 1). So the reflections, the four combs and both all-pass stages are exact at real levels,
 not only on the -1..1 tail of the first proof. The return is then solved from the tap: the tap
 minus the proven dry path, through the inverse of the proven core chain, bounds each sample's
 return (the chain is nearly lossless, so the bounds are mostly a single value). Scored against
@@ -267,9 +267,9 @@ those bounds over 17,940 frames, both sides:
   n + 1 (one sample of latency; 0 or 2 samples fit 4,606 and 4,605), into core 0's dry sum before
   core 0's master, as Step 2's decode says (2.5.3, p. 34; 2.6, p. 35).
 With that, **the tap equals core 0's dry voices plus the return, clamped, through the core chain,
-on all 36,760 samples of 18,420 frames** (`make test-spu2-effect-output`,
+on all 331,454 samples of 165,768 frames** (`make test-spu2-effect-output`,
 `tools/test_spu2_effect_output_reference.py`, `tests/spu2_effect_output.c`, about 2 s; the
-floored upsampler `EM_SPU2_MUTATE_UPSAMPLE` gives 9,018 differences, the floored downsampler
+floored upsampler `EM_SPU2_MUTATE_UPSAMPLE` gives 61,254 differences, the floored downsampler
 breaks every memory read). `em_spu2_reverb.c` `filter_up` implements it. The title residue of
 "The final mix at the same moment" is explained by the same rule: from the tick-2000 memory with
 EVOL 0x5998 the model's return through the chain is the tap's (-2, -1) / (-1, -2) alternation.
@@ -285,7 +285,12 @@ inside) takes clamp(wet). `make test-spu2-effect-output` runs this module itself
 chain), configured as the original's initialization leaves the hardware (MMIX 0x0FF0 / 0x0FFC,
 ATTR bit 7 on both cores, both effects in mode 4, AVOL 0x7FFF, the masters restored to 0x3FFF,
 EVOL 0x5998), and it equals the tap on every sample; the return mixed with its own sample
-(`EM_SPU2_MUTATE_SAME_SAMPLE`) gives 32,113 differences. Not built into the executable yet (the
+(`EM_SPU2_MUTATE_SAME_SAMPLE`) gives 200,898 differences. The live SFX producer feeds it: the
+port's own driver renders the capture's sample (the registry exporter's decode) into the stage's
+buses (`em_sfx_driver_render_bus`: voices 0..23 on core 0, 24..47 on core 1, every voice dry,
+the voices command 0xC's EON names wet; the driver now keeps the applied EON, `driver->eon`), and
+its core 0 bus equals the model's on all 40,000 frames the test renders, wet equal to dry, core 1
+silent (`tests/spu2_live_bus.c`). Not built into the executable yet (the
 Makefile's source list omits it until it is wired).
 
 What wiring it into the live output needs, item by item (each is evidence, not code):
@@ -293,10 +298,13 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    sounds, stream voices, movie sound). The stage needs each producer's voices as four integer
    sums: core 0 / core 1, dry / wet. Known: voices 0..23 are core 0, 24..47 core 1 (1.1.1); the
    SFX driver's EON mask is its command 0xC (`em_sfx_bank.c` `driver->effect`; the title capture's
-   exchanges send 0x7F0 then 0xFF0: voices 4..10 / 4..11 send, the stream voices 0..3 do not). Not
-   known: the VMIX dry / wet words for every voice (the initialization probe writes them,
-   `tools/spu2_stage_state.py` decodes them; not exported to assets yet), how the startup sounds
-   and the movie's sound reach the SPU2 (voices or the sound data input, BVOL 0).
+   exchanges send 0x7F0 then 0xFF0: voices 4..10 / 4..11 send, the stream voices 0..3 do not). The
+   initialization (`probe_spu2_initialization.py --game-effects --full-game`, run again by this
+   lane: PASS, 1,018 stable bytes) writes VMIXL / VMIXR = all 24 voices on both cores and VMIXEL /
+   VMIXER = 0, so every voice is dry and only EON makes a voice wet; the SFX driver's bus render
+   follows that (`em_sfx_driver_render_bus`). Not known: how the startup sounds and the movie's
+   sound reach the SPU2 (voices or the sound data input, BVOL 0), and whether anything after the
+   initialization rewrites VMIX (a working `spu2_regs` on the fork would show it).
 2. **Register timing.** EVOL: every 0x16 the game sends (`func_001AC480` 0x5998 at the title
    menu, 0x3FFF in `anim_frame_top_b`, 0 / table values in `func_001B82D0`, `func_001B6AE0`,
    `func_00118828`), applied at the driver wake that runs it (`em_iop_stream` keeps the words).

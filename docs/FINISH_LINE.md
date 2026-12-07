@@ -1922,7 +1922,7 @@ still required on main" list is the rest of the work.
    mode 4** (section 38): the upsampler rounds each doubled tap's product half up, EVOL is 0x5998
    (the title menu's 0x16, decomp `func_001AC480`; the only value that fits), the return is mixed
    one sample after its input into core 0's dry sum; from one memory read the model equals the
-   original's effect memory at 23 later reads and the tap on all 36,760 samples of 18,420 frames
+   original's effect memory at 207 later reads and the tap on all 331,454 samples of 165,768 frames
    (`make test-spu2-effect-output`). Step 3 is done for the game's mode 4 at the levels measured;
    saturation, other modes and core 1's effect are not exercised by any capture yet.
 4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where
@@ -2144,11 +2144,11 @@ step; loops and other pitches. **L09**: unchanged; item 8 needs the fork's per-v
 **The reverb's output path is matched (S01 step 3; comparison-only, the reverb is not live).** From
 fx row 192's effect memory of the isolated title voice (decomp `build/fork_refs/spu2_voice/
 title_cursor`), the model with the exact input reproduces the original's effect memory word for
-word at all 23 later reads (0.38 s, words up to ~5,000: the reflections, combs and all-pass stages
+word at all 207 later reads (3.45 s, words up to ~5,000: the reflections, combs and all-pass stages
 at real levels) and, with the upsampler rounding each doubled tap's product half up, EVOL 0x5998
 and the return mixed one sample after its input into core 0's dry sum, the fork's tap on all
-36,760 samples of 18,420 frames, both sides (`make test-spu2-effect-output`; the floored
-upsampler: 9,018 differences). EVOL 0x5998 is the title menu's own 0x16 (decomp
+331,454 samples of 165,768 frames, both sides: the whole sound, its end and the effect's decay
+(`make test-spu2-effect-output`; the floored upsampler: 61,254 differences). EVOL 0x5998 is the title menu's own 0x16 (decomp
 `src/func_001AC480.c` state 0) and the only value the tap allows. The title residue of round 8
 (the (-2, -1) / (-1, -2) alternation) is the same rule's output. `SPU2_OUTPUT.md` "Step 3: the
 output path".
@@ -2172,7 +2172,10 @@ made by a capture-mode run), so no sound changes.
 em_spu2_core.{c,h}`: the two cores with MMIX routing, core 0 into core 1 through AVOL, each
 core's effect with its one-sample return latency, the masters. The reference test above runs this
 module, configured as the original's initialization leaves the hardware, and it equals the tap on
-every sample (the return without its latency: 32,113 differences). Wiring it into `em_bgm.c` needs
+every sample (the return without its latency: 200,898 differences); the live SFX driver renders
+the stage's per-core dry / wet buses (`em_sfx_driver_render_bus`, the applied EON kept in
+`driver->eon`), and for the capture's voice its bus equals the model's on all 40,000 frames.
+Wiring it into `em_bgm.c` needs
 the producers split into per-core dry / wet sums and evidence this lane could not get without the
 fork (`SPU2_OUTPUT.md` "Step 4: the core stage" lists it); the Original default is unchanged.
 

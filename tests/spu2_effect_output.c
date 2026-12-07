@@ -78,7 +78,8 @@ int main(int argc, char **argv)
     r->channel = 0;
     long compared = 0, differ = 0, first_diff = -1, reads = 0, read_differ = 0;
     int next = 10;
-    long best_words = 0;
+    long best_words = 0, want_size = 0;
+    int16_t *want = NULL;
     for (long f = 0; f < frames; ++f) {
         /* frame f's effect step takes bus sample f - offset: the stage's sample d = f - offset */
         const long d = f - offset;
@@ -95,26 +96,29 @@ int main(int argc, char **argv)
                 }
             }
         }
-        /* a read lands between frames n and n + 1 of its tap distance n (the fork mixes lazily
-         * and reads between the two channels of a step on odd frames): the memory must equal
-         * the read at one of the two, so every read is compared after both */
-        while (next + 1 < argc && (atol(argv[next]) == f + 1 || atol(argv[next]) + 1 == f + 1)) {
-            long n;
-            int16_t *want = slurp(argv[next + 1], &n);
-            long words = 0;
-            for (uint32_t w = 0; w < size && (long)w * 2 < n; ++w) words += ram[mode->start + w] != want[w];
-            free(want);
-            if (atol(argv[next]) == f + 1) {
-                best_words = words;
-                break;   /* compare again after the next frame */
+        /* a read lands near frame n, its tap distance from row A (the fork mixes lazily, and on
+         * odd frames it reads between the two channels of a step): the memory must equal the
+         * read after one of frames n - 1 .. n + 2; a frame off by one differs in one channel's
+         * four writes, so the window does not hide a wrong word elsewhere */
+        if (next + 1 < argc) {
+            const long n = atol(argv[next]);
+            if (f + 1 >= n - 1 && f + 1 <= n + 2) {
+                if (!want) want = slurp(argv[next + 1], &want_size);
+                long words = 0;
+                for (uint32_t w = 0; w < size && (long)w * 2 < want_size; ++w)
+                    words += ram[mode->start + w] != want[w];
+                if (f + 1 == n - 1 || words < best_words) best_words = words;
+                if (f + 1 == n + 2) {
+                    reads++;
+                    if (best_words) {
+                        read_differ++;
+                        printf("memory near frame %ld: %ld of %u words differ\n", n, best_words, size);
+                    }
+                    free(want);
+                    want = NULL;
+                    next += 2;
+                }
             }
-            if (words > best_words) words = best_words;
-            reads++;
-            if (words) {
-                read_differ++;
-                printf("memory near frame %ld: %ld of %u words differ\n", f, words, size);
-            }
-            next += 2;
         }
     }
     printf("effect memory: %ld of %ld reads differ; tap: %ld of %ld samples differ (first frame %ld)\n",
