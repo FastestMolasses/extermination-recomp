@@ -40,7 +40,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from test_player_slide_reference import (EE, read_elf, bits, number, fp, s32, DECOMP,  # noqa: E402
-                                         ProbeHit, LIBC, record_writes, assert_covered)
+                                         ProbeHit, LIBC, record_writes, assert_covered,
+                                         SdkMath, load_sdk_tables)
 import reference_mode  # noqa: E402
 from test_player_fall_reference import FallEE  # noqa: E402
 from test_player_slide_reference import Scratch  # noqa: E402
@@ -183,8 +184,7 @@ class Oracle:
         h[SEGMENT] = self.segment
         h[COLUMN] = self.column
         h[TABLE] = self.table
-        h[ATAN2] = lambda e: e.ret_float(LIBC.atan2f(e.farg(0), e.farg(1)))
-        h[SQRT] = lambda e: e.ret_float(LIBC.sqrtf(e.farg(0)))
+        # ATAN2 / SQRT are not hooked: the original SDK instructions run.
         h[REQUEST] = lambda e: self.rec('request', e.arg(1) & 0xFFFF, e.arg(2), e.f[12])
         h[ARBITER] = lambda e: self.rec('arbiter', e.arg(1) & 0xFFFF, e.f[12], e.f[13])
         h[FRAMES] = self.frames
@@ -304,11 +304,12 @@ class Native:
         for i in range(4): self.scratch.s38A0[i] = spad[i]
         self.scratch.s3A20 = spad[4]
         self.word31E4 = C.c_uint32(spad[4] ^ 0x5A5A5A5A)   # 0x700031E4's one storage
+        self.sdk = sdk = SdkMath(NATIVE)
         self.workers = Workers(
             None, MOVE_FN(lambda _, pos, t, m, out: self.probe('move', out, fvec(t, 4), m)),
             SWEEP_FN(lambda _, a, b, m, out: self.probe('sweep', out, fvec(a, 4), fvec(b, 4), m)),
             SEGMENT_FN(self.segment), COLUMN_FN(self.column), TABLE_FN(self.table),
-            MATH2_FN(lambda _, y, x: LIBC.atan2f(y, x)), MATH1_FN(lambda _, x: LIBC.sqrtf(x)),
+            sdk.worker('atan2'), sdk.worker('sqrt'),
             REQUEST_FN(lambda _, c, f, b: self.rec('request', c & 0xFFFF, f, bits(b))),
             ARBITER_FN(lambda _, c, b, f: self.rec('arbiter', c & 0xFFFF, bits(b), bits(f))),
             FRAMES_FN(self.frames),
@@ -648,6 +649,7 @@ def run_case(case):
         result = NATIVE.em_player_climb_tick(C.byref(actor), C.byref(scene), C.byref(native.workers))
         assert result == 0, (kind, seed, result)
     assert_covered(written, COMPARED, (kind, seed))
+    assert native.sdk.fault == 0, (kind, seed, 'SDK math fault', hex(native.sdk.fault))
     expected = normal_log(oracle.log)
     assert expected == native.log, (kind, seed, expected, native.log)
     want, have = oracle.fields(), native_fields(actor, native)
@@ -657,14 +659,14 @@ def run_case(case):
         outcome = ('start', actor.state, actor.variant) if result == 1 else ('none',)
     else:
         outcome = actor.walk
-    return kind, outcome
+    return kind, outcome, native.sdk.calls
 
 
 # What em_player_climb.c links against: the helper bodies and the owners of
 # the SDK leaves (em_player_record_helpers.h).
 CLIMB_SOURCES = ['src/game/em_player_record_helpers.c', 'src/game/em_effect_original.c',
                  'src/game/em_owner_services_original.c', 'src/game/em_player_stage_workers.c',
-                 'src/game/em_sdk_math_original.c']
+                 'src/game/em_sdk_math_original.c', 'src/game/em_sdk_soft_float.c']
 
 
 def build_native():
@@ -689,6 +691,7 @@ def main():
     ELF = read_elf()
     BANK = (DECOMP / 'extract/chunk28/f01_id3c.bin').read_bytes()
     NATIVE = build_native()
+    load_sdk_tables(NATIVE, ELF)
     # build_trs_matrix: the native TRS against the original routine.
     rng = random.Random(0x1C94B0)
     trs = reference_mode.pick(3000, 300)
@@ -706,8 +709,9 @@ def main():
         base = zlib.crc32(kind.encode())
         cases += [(kind, base + 7919 * i) for i in range(reference_mode.pick(full, quick))]
     results = reference_mode.parallel_map(run_case, cases)
-    counts, outcomes = {}, {}
-    for kind, outcome in results:
+    counts, outcomes, sdk_calls = {}, {}, 0
+    for kind, outcome, calls in results:
+        sdk_calls += calls
         counts[kind] = counts.get(kind, 0) + 1
         outcomes.setdefault(kind, {}).setdefault(outcome, 0)
         outcomes[kind][outcome] += 1
@@ -726,7 +730,8 @@ def main():
              [('ledge_normal', 0, 0x290, 4), ('ledge_normal', 1, 0x298, 4)])
     counts['live_mirror_fields'] = live_mapping_check(
         NATIVE.em_player_climb_actor_from_live, NATIVE.em_player_climb_actor_to_live, Actor, table, rng)
-    counts['live_record'], counts['live_record_calls'] = live_cases()
+    counts['live_record'], counts['live_record_calls'], live_sdk = live_cases()
+    counts['sdk_math_calls'] = sdk_calls + live_sdk
     reference_mode.banner('trs %d' % trs, *('%s %d' % kv for kv in counts.items()))
     print('climb starts (state, +1F1): %s' % sorted(starts.items()))
     # em_collision_column_table against the original 0019BC40 over the
@@ -1364,8 +1369,8 @@ class LiveNative:
         w.column = self.fn(COLUMN_FN, lambda _, at, height: self.worker(
             'column', ('column', fvec(at, 3), 1, bits(height)), lambda: Script.pop(self.script.columns, 0)))
         w.table = self.fn(TABLE_FN, self.table)
-        w.atan2 = self.fn(MATH2_FN, lambda _, y, x: LIBC.atan2f(y, x))
-        w.sqrt = self.fn(MATH1_FN, lambda _, x: LIBC.sqrtf(x))
+        self.sdk = sdk = SdkMath(NATIVE)
+        w.atan2, w.sqrt = sdk.worker('atan2'), sdk.worker('sqrt')
         w.effect = self.fn(EFFECT_FN, lambda _, i, p, r: self.worker('effect', ('effect', i, fvec(p, 3), fvec(r, 3))))
         live.floor = self.fn(L_FLOOR, self.floor)
         live.probes = self.fn(L_ACTOR, lambda _, a: self.worker('probes', ('probes', self.words(0xB0, 3))))
@@ -1507,6 +1512,7 @@ def live_case(case):
         if native.error: raise native.error
         assert status == 0, (kind, seed, 'live adapter fault', status)
         started = False
+    assert native.sdk.fault == 0, (kind, seed, 'SDK math fault', hex(native.sdk.fault))
     expected = normal_log(oracle.log)
     assert expected == native.log, (kind, seed, 'worker calls', expected, native.log)
     assert len(oracle.snapshots) == len(native.snapshots), (kind, seed)
@@ -1520,7 +1526,7 @@ def live_case(case):
         diff = [hex(i) for i in range(0x320) if final[i] != native.record.bytes[i]]
         raise AssertionError((kind, seed, 'final record differs at', diff[:16]))
     assert modeled_scratch(oracle.ee) == tuple(native.scratch.s38A0) + (native.scratch.s3A20,), (kind, seed)
-    return kind, len(native.snapshots), started
+    return kind, len(native.snapshots), started, native.sdk.calls
 
 
 def live_cases():
@@ -1531,8 +1537,8 @@ def live_cases():
     cases = [(kind, zlib.crc32(('live' + kind).encode()) + 131 * i)
              for kind in ('probe', 'state', 'vault') for i in range(reference_mode.pick(2000, 150))]
     results = reference_mode.parallel_map(live_case, cases)
-    assert any(started for _, _, started in results), 'no live ledge probe started a climb'
-    return len(results), sum(n for _, n, _ in results)
+    assert any(started for _, _, started, _ in results), 'no live ledge probe started a climb'
+    return len(results), sum(n for _, n, _, _ in results), sum(c for _, _, _, c in results)
 
 
 if __name__ == '__main__':

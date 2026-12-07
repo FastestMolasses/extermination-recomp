@@ -7,8 +7,9 @@ supplies every instruction and table; none are embedded here.
 
 The slide oracle runs the originals on the measured float model (FallEE,
 tools/test_player_fall_reference.py: every COP1 and VU0 macro op through
-tools/ee_float_model.py); 00174FD0, 00179880, 001B12B0, 001B1470, 0011DF78
-and the SDK matrix routines run as original code, and each case also
+tools/ee_float_model.py); 00174FD0, 00179880, 001B12B0, 001B1470, 0011DF78,
+the SDK sine / cosine / atan2 (the native side binds em_sdk_math_original,
+tools/sdk_math_host.py) and the SDK matrix routines run as original code, and each case also
 compares the scratch words 0x700038A0..AC and 0x70003A20. EM_TEST_WORLD=1
 replays route beat 06_hill_slide with the native slide bound on the record
 through em_player_slide_live_state.
@@ -575,6 +576,17 @@ DAMAGE, LAND_CHECK, LAND, STEP_SOUND, LAND_SOUND = 0x224B80, 0x224290, 0x17C580,
 SURFACE5D, TELEPORT = 0x21D250, 0x21D2E0
 SINE, COSINE, ATAN2, FABS = 0x11E2A8, 0x11DE90, 0x11E620, 0x11DF78
 
+
+
+# The SDK float math 0011E2A8 / 0011DE90 / 0011E620 on both sides (no host
+# libm): the oracle runs their original instructions on the measured model
+# (no hook), the native side calls em_sdk_math_original's adapters
+# (tools/sdk_math_host.py), as the live game binds them (SDK_MATH_ORIGINAL.md).
+from sdk_math_host import SdkMath, SDK_ADAPTERS, load_sdk_tables  # noqa: E402,F401
+
+
+# Host libm: test inputs only (geometry the cases are built from), never a
+# value either side computes.
 LIBC = C.CDLL(None)
 for _name in ('sinf', 'cosf'):
     getattr(LIBC, _name).argtypes = [C.c_float]; getattr(LIBC, _name).restype = C.c_float
@@ -750,9 +762,7 @@ class SlideOracle:
         h[LAND_SOUND] = lambda e: self.rec('land_sound', e.arg(1))
         h[SURFACE5D] = lambda e: self.rec('surface5d', e.arg(1))
         h[TELEPORT] = lambda e: self.rec('teleport', e.arg(1), e.arg(2))
-        h[SINE] = lambda e: e.ret_float(LIBC.sinf(e.farg(0)))
-        h[COSINE] = lambda e: e.ret_float(LIBC.cosf(e.farg(0)))
-        h[ATAN2] = lambda e: e.ret_float(LIBC.atan2f(e.farg(0), e.farg(1)))
+        # SINE / COSINE / ATAN2 are not hooked: their original instructions run.
 
     def rec(self, *entry):
         assert self.ee.arg(0) == ACTOR or entry[0] in ('stop', 'effect'), entry
@@ -834,6 +844,7 @@ class SlideNative:
         self.scratch = Scratch()
         for i in range(4): self.scratch.s38A0[i] = spad[i]
         self.scratch.s3A20 = spad[4]
+        self.sdk = sdk = SdkMath(NATIVE)
         self.workers = SlideWorkers(
             None, REQUEST_FN(self.request), ARBITER_FN(self.arbiter), FRAMES_FN(self.frames),
             SOUND_FN(self.sound), STOP_FN(self.stop), EFFECT_FN(self.effect), MOVE_FN(self.move),
@@ -844,8 +855,7 @@ class SlideNative:
             TIER_FN(lambda _, t: self.plain('land_sound', t)),
             PLAIN_FN(lambda _: self.plain('surface5d', 0)),
             PLAIN_FN(lambda _: self.plain('teleport', 0x78, 0)),
-            MATH1_FN(lambda _, x: LIBC.sinf(x)), MATH1_FN(lambda _, x: LIBC.cosf(x)),
-            MATH2_FN(lambda _, y, x: LIBC.atan2f(y, x)), C.pointer(self.scratch))
+            sdk.sine(), sdk.cosine(), sdk.atan2(), C.pointer(self.scratch))
 
     def plain(self, *entry):
         self.log.append(entry); return 0
@@ -997,7 +1007,8 @@ ROUTINES = {  # name -> (original entry, native function, extra args)
 SLIDE_SOURCES = ['src/game/em_player_record_helpers.c', 'src/game/em_player_fall.c',
                  'src/game/em_script_host_workers.c', 'src/game/em_script.c',
                  'src/game/em_effect_original.c', 'src/game/em_owner_services_original.c',
-                 'src/game/em_player_stage_workers.c', 'src/game/em_sdk_math_original.c']
+                 'src/game/em_player_stage_workers.c', 'src/game/em_sdk_math_original.c',
+                 'src/game/em_sdk_soft_float.c']
 
 
 def build_native():
@@ -1049,6 +1060,7 @@ def run_case(case):
         result = fn(C.byref(actor), C.byref(scene), hold, C.byref(native.workers))
     else:
         result = fn(C.byref(actor), C.byref(scene), C.byref(native.workers))
+    assert native.sdk.fault == 0, (routine, seed, 'SDK math fault', hex(native.sdk.fault))
     if routine == 'motion':
         assert result == s32(oracle.ee.r[2]), (routine, seed, result, oracle.ee.r[2])
     else:
@@ -1058,7 +1070,7 @@ def run_case(case):
     want, have = oracle.fields(), native_fields(actor, native)
     for key in want:
         assert want[key] == have[key], (routine, seed, key, want[key], have[key])
-    return routine, len(got)
+    return routine, len(got), native.sdk.calls
 
 
 def approach_cases(rng, count):
@@ -1083,6 +1095,7 @@ def main():
     ELF = read_elf()
     BANK = (DECOMP / 'extract/chunk28/f01_id3c.bin').read_bytes()
     NATIVE = build_native()
+    load_sdk_tables(NATIVE, ELF)
     rng = random.Random(0x16C6A0)
     counts = {}
 
@@ -1102,8 +1115,10 @@ def main():
     for routine, (full, quick) in per_routine.items():
         cases += [(routine, 1000003 * i + zlib.crc32(routine.encode()) % 997) for i in range(reference_mode.pick(full, quick))]
     results = reference_mode.parallel_map(run_case, cases)
-    for routine, _ in results:
+    sdk_calls = 0
+    for routine, _, calls in results:
         counts[routine] = counts.get(routine, 0) + 1
+        sdk_calls += calls
     # The live state 0x1C's mirror (em_player_slide_actor_*_live) against the
     # offset table every case above compares the original through.
     from test_player_floor_reference import LiveActor, live_mapping_check
@@ -1113,7 +1128,8 @@ def main():
             [(v, i, base + 4 * i, 4) for v, base in (('position', 0xB0), ('rotation', 0xC0)) for i in range(3)]
     counts['live_mirror_fields'] = live_mapping_check(
         NATIVE.em_player_slide_actor_from_live, NATIVE.em_player_slide_actor_to_live, SlideActor, table, rng)
-    counts['live_record'], counts['live_record_calls'] = live_cases()
+    counts['live_record'], counts['live_record_calls'], live_sdk = live_cases()
+    counts['sdk_trig_calls'] = sdk_calls + live_sdk
     reference_mode.banner(*('%s %d' % (k, v) for k, v in counts.items()))
     print('player slide reference: PASS (original 0016C6A0/0016C570/0016C520/0016CD70/'
           '0017F5F0/00174FD0/001791D0/001B12B0 instructions)')
@@ -1723,9 +1739,8 @@ class LiveSlideNative:
         w.effect = self.fn(EFFECT_FN, lambda _, id, p, r: self.worker('effect', ('effect', id, fvec(p), fvec(r))))
         w.move = self.fn(MOVE_FN, self.move)
         w.sweep = self.fn(SWEEP_FN, self.sweep)
-        w.sine = self.fn(MATH1_FN, lambda _, x: LIBC.sinf(x))
-        w.cosine = self.fn(MATH1_FN, lambda _, x: LIBC.cosf(x))
-        w.atan2 = self.fn(MATH2_FN, lambda _, y, x: LIBC.atan2f(y, x))
+        self.sdk = sdk = SdkMath(NATIVE)
+        w.sine, w.cosine, w.atan2 = sdk.sine(), sdk.cosine(), sdk.atan2()
         live.floor = self.fn(L_FLOOR, self.floor)
         live.fall = self.fn(L_ACTOR, lambda _, a: self.worker('fall', ('fall',)))
         live.scene = self.fn(L_SCENE, lambda _, out: 0)
@@ -1842,6 +1857,7 @@ def live_case(seed):
     native.live.scene = native.fn(L_SCENE, lambda _, out: (C.memmove(out, C.byref(scene), C.sizeof(SlideScene)), 0)[1])
     result = NATIVE.em_player_slide_live_state(C.byref(native.live), C.byref(native.record))
     if native.error: raise native.error
+    assert native.sdk.fault == 0, (seed, 'SDK math fault', hex(native.sdk.fault))
     assert result == 0, (seed, 'live adapter fault', result)
     expected = normal_log(oracle.log)
     assert expected == native.log, (seed, 'worker calls', expected, native.log)
@@ -1856,7 +1872,7 @@ def live_case(seed):
         diff = [hex(i) for i in range(0x320) if final[i] != native.record.bytes[i]]
         raise AssertionError((seed, 'final record differs at', diff[:16]))
     assert modeled_scratch(oracle.ee) == tuple(native.scratch.s38A0) + (native.scratch.s3A20,), (seed, 'scratch')
-    return actor.walk, len(native.snapshots)
+    return actor.walk, len(native.snapshots), native.sdk.calls
 
 
 def live_cases():
@@ -1864,10 +1880,10 @@ def live_cases():
     NATIVE.em_player_slide_live_state.argtypes = [C.POINTER(SlideLive), C.POINTER(LiveActor)]
     seeds = [0x1C0000 + 7 * i for i in range(reference_mode.pick(4000, 300))]
     results = reference_mode.parallel_map(live_case, seeds)
-    walks = {w for w, _ in results}
+    walks = {w for w, _, _ in results}
     for walk in (0, 1, 2, 3, 0xA, 0xB, 0xC, 0x14, 0x15, 0x1E):
         assert walk in walks, ('live adapter case never ran sub-state', walk)
-    return len(results), sum(n for _, n in results)
+    return len(results), sum(n for _, n, _ in results), sum(c for _, _, c in results)
 
 
 if __name__ == '__main__':

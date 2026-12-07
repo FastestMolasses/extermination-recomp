@@ -4,8 +4,8 @@
 test_point_light_reference's Oracle, extended for the extra EE opcodes the
 player callbacks use (the 64-bit shifts, sltu/xor/nor, sltiu/xori, lb/lh,
 abs.s/neg.s), with the player's callees hooked as recorded boundaries: SDK
-cos/atan2 (host models), 001B12B0 turn, 001749A0 / 001749F0 clip requests,
-001C61D0 clip length (read from the original bank header), 001FB9F0 sound,
+cos/atan2 (em_sdk_math_original, tools/sdk_math_host.py), 001B12B0 turn,
+001749A0 / 001749F0 clip requests, 001C61D0 clip length (read from the original bank header), 001FB9F0 sound,
 001EFD90 effect, 00178B90 translation, 0017B660 / 0017B910 / 0017C440, the
 action and Use callees and the common callback tail.
 
@@ -32,9 +32,17 @@ from test_point_light_reference import Oracle, bits, number, signed, fp  # noqa:
 
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ACTOR = 0x680000
-LIBC = C.CDLL(None)
-LIBC.cosf.argtypes = [C.c_float]; LIBC.cosf.restype = C.c_float
-LIBC.atan2f.argtypes = [C.c_float, C.c_float]; LIBC.atan2f.restype = C.c_float
+_SDK = []
+
+
+def sdk_value(name, *args):
+    """One SDK call through this process's context; a fault fails the case."""
+    if not _SDK:
+        from sdk_math_host import SdkMath
+        _SDK.append(SdkMath())
+    value = _SDK[0].value(name, *args)
+    assert not _SDK[0].fault, ('SDK math fault', name, args, hex(_SDK[0].fault))
+    return value
 
 # Original callees.
 HEADING, MOTOR, ANIMATION, WALK = 0x174AC0, 0x17BC40, 0x17C030, 0x1612D0
@@ -68,8 +76,11 @@ class PlayerCallbackOracle(Oracle):
         self.bank = bank
         self.log = []
         self.calls.update({
-            0x11DE90: lambda o: o.ret_float(LIBC.cosf(number(o.f[12]))),
-            0x11E620: lambda o: o.ret_float(LIBC.atan2f(number(o.f[12]), number(o.f[13]))),
+            # SDK cosf / atan2f: em_sdk_math_original (proven against their
+            # instructions by test_sdk_math_original_reference), never host
+            # libm (tools/sdk_math_host.py).
+            0x11DE90: lambda o: o.ret_float(sdk_value('cosine', number(o.f[12]))),
+            0x11E620: lambda o: o.ret_float(sdk_value('atan2', number(o.f[12]), number(o.f[13]))),
             TURN: lambda o: (o.log.append(('turn', o.f[12])), o.ret_float(number(o.f[13]))),
             REQUEST: lambda o: o.record('request', o.r[5] & 0xffff, o.r[6], o.f[12]),
             ARBITER: lambda o: o.record('arbiter', o.r[5] & 0xffff, o.f[12], o.f[13]),

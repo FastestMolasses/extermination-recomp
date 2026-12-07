@@ -15,6 +15,11 @@ render context, the effects, the shadow, Roger, the door and the script
 host. Section 7 stays as the binding recipe for any site still unbound. The
 section 7 gate on the atan2f/sqrtf sites is lifted (option 1, section 7).
 
+Oracle tests of code that calls these routines bind them through
+`tools/sdk_math_host.py` (this translation over the ELF's tables, the
+error-path workers bound as live), never the host libm, whose values differ in
+the last place on real cases (FINISH_LINE.md section 32, 2026-12-07).
+
 Files:
 - `src/game/em_sdk_math_original.{h,c}`: the translation.
 - `tools/test_sdk_math_original_reference.py`: the oracle test (`make test-sdk-math-original-reference`).

@@ -413,21 +413,36 @@ def fp32(value):
     return f2b(value)
 
 
+# The SDK math (0011E2A8 sinf, 0011DE90 cosf, 0011E748 sqrtf, 0011E620
+# atan2f) as both sides bind it: em_sdk_math_original
+# (tools/sdk_math_host.py). These were host-libm models before (FINISH_LINE
+# section 32); the names are kept for the call sites. A fault fails the case.
+_SDK = []
+
+
+def _sdk(name, *args):
+    if not _SDK:
+        from sdk_math_host import SdkMath
+        _SDK.append(SdkMath())
+    value = _SDK[0].value(name, *(b2f(a) for a in args))
+    assert not _SDK[0].fault, ('SDK math fault', name, [hex(a) for a in args], hex(_SDK[0].fault))
+    return fp32(value)
+
+
 def host_sin(bits):
-    return fp32(math.sin(b2f(bits)))
+    return _sdk('sine', bits)
 
 
 def host_cos(bits):
-    return fp32(math.cos(b2f(bits)))
+    return _sdk('cosine', bits)
 
 
 def host_sqrt(bits):
-    x = b2f(bits)
-    return fp32(math.sqrt(x) if x > 0 else 0.0)
+    return _sdk('sqrt', bits)
 
 
 def host_atan2(y, x):
-    return fp32(math.atan2(b2f(y), b2f(x)))
+    return _sdk('atan2', y, x)
 
 
 class Script:

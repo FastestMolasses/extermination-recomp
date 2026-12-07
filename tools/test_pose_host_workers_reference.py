@@ -38,7 +38,9 @@ through every skeleton case. `advance` (anim_clip_init's zero-blend step) is
 em_pose_host_player_advance over em_player_stage_anim_advance with this
 module's stage adapters (clip_resolve, skeleton_frame, 001C8710, 001C87C0,
 anim_sample_bones). 00178910's 0019BC40 (column table) and 0011E620 (atan2)
-are hooked on both sides with the same scripted table and libm atan2f.
+are hooked on both sides with the same scripted table and the SDK atan2f
+translation (em_sdk_math_original, tools/sdk_math_host.py; host libm before,
+FINISH_LINE section 32).
 
 The bound-actor view adapters (em_pose_view_*: the slide / climb request,
 arbiter and clip_frames, the hang / 0E-18 / major2 node readers through
@@ -102,6 +104,17 @@ LIB = None
 LIBC = C.CDLL(None)
 LIBC.atan2f.argtypes = [C.c_float, C.c_float]
 LIBC.atan2f.restype = C.c_float
+_SDK = []
+
+
+def sdk_atan2(y, x):
+    """SDK atan2f 0011E620 (em_sdk_math_original); a fault fails the case."""
+    if not _SDK:
+        from sdk_math_host import SdkMath
+        _SDK.append(SdkMath())
+    value = _SDK[0].value('atan2', y, x)
+    assert not _SDK[0].fault, ('SDK math fault', y, x, hex(_SDK[0].fault))
+    return value
 
 
 def F(value):
@@ -371,7 +384,7 @@ class Native:
             h.callees.ledge_hit = self.hold(HIT_FN(hit))
             fixed = ledge.get('atan2')
             h.callees.atan2 = self.hold(ATAN2_FN(
-                lambda _, y, x: LIBC.atan2f(y, x) if fixed is None else fnum(fixed)))
+                lambda _, y, x: sdk_atan2(y, x) if fixed is None else fnum(fixed)))
         # anim_clip_init's zero-blend step: the stage lane's anim_advance_time
         # bound to this module's clip workers.
         self.scene, self.rates = StageScene(), ClipRates()
@@ -510,7 +523,7 @@ def ledge_hooks(ee, script):
 
     def atan2(e):
         fixed = script.get('atan2')
-        e.f[0] = F(LIBC.atan2f(fnum(e.f[12]), fnum(e.f[13]))) if fixed is None else fixed
+        e.f[0] = F(sdk_atan2(fnum(e.f[12]), fnum(e.f[13]))) if fixed is None else fixed
     ee.hooks[COLUMN] = column
     ee.hooks[ATAN2] = atan2
 
