@@ -66,12 +66,19 @@ BIN = 'build/extermination'
 # the boot: the most words each may hold that differ between two title runs
 # of the same parity, and why the game may start from any value of them.
 DWELL = {
-    '_s_frame': (2, 'em_frame.c: the main-loop counter 0x70003B64 (read only as a same-frame stamp) and the '
-                    'vblank count em_frame_vblanks (the movie sound\'s 800 / 801-frame field phase, the tick '
-                    'rows\' vs)'),
-    '_S': (3, 'em_stream_live.c: the field counter D_00810E90 and a lane\'s field stamp; em_chain_page_live.c: '
-              'the page log\'s main-loop stamp (S.log.frame)'),
+    '_s_frame': (3, 'em_frame.c: the main-loop counter 0x70003B64 (read only as a same-frame stamp), the host '
+                    'step count em_frame_serial (never stored or reset) and the vblank count em_frame_vblanks '
+                    '(the movie sound\'s 800 / 801-frame field phase, the tick rows\' vs)'),
+    '_S': (4, 'em_stream_live.c: the field counter D_00810E90 and a lane\'s field stamp; em_chain_page_live.c: '
+              'the page log\'s main-loop stamp (S.log.frame); em_load_veil_live.c: its log\'s main-loop '
+              'stamp and step serial (S.log.frame / serial, one word)'),
+    '_G': (1, 'em_status_gs_page.c: the step serial whose 2D layer the GS field holds (G.in_field_serial, '
+              'compared only with em_frame_serial)'),
     '_R': (1, 'em_render_context_live.c: step V\'s kick count (R.kicks), one per frame'),
+    '_s': (2, 'em_sfx.c: the IOP driver\'s clock at the next field (s.half_line) and the SPU2 samples '
+              'rendered since the clock started (s.samples): the IOP clock as the sound effects keep it'),
+    '_em_spu2_output_render.next_frame': (1, 'em_spu2_output.c: the render clock (first frame + frames), '
+                                             's.samples\' copy'),
     'loader': (1, 'the module loader\'s drive clock: fields since the boot'),
     'iop': (4, 'the IOP clock (half lines, ticks, samples) and its SPU2 DMA stamp (ch0_tick)'),
     '_s_sound_sample': (1, 'em_stream_live.c: the main-loop-top sound sample\'s copy of D_00810E90'),
