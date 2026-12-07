@@ -42,6 +42,11 @@ int em_app_rebuild_requested(void);
  * (nonzero, the reason on stderr). */
 int em_app_relaunch_for_rebuild(void);
 
+/* Another running copy holds the data folder (EM_DATA_ROOT_BUSY): bring
+ * that copy to the front, or say so when it cannot be found. Nothing in a
+ * headless run. */
+void em_app_report_running(void);
+
 /* The game stopped on its own (a fail-stop, or a file it could not open)
  * with `reason` (may be NULL). Outside a checkout and a headless run this
  * tells the player what happened and where the log is. */

@@ -404,7 +404,10 @@ int main(void)
     /* The data root (em_data_root.h): a checkout stays where it is; the
      * player's app enters its data folder, logs there, and makes the game
      * data from the disc first if it is missing or outdated (em_app.h). */
-    if (em_data_root_enter() != 0)
+    const int entered = em_data_root_enter();
+    if (entered == EM_DATA_ROOT_BUSY)
+        em_app_report_running();   /* the other copy comes to the front */
+    if (entered != 0)
         return 1;
     (void)em_data_root_redirect_log();
     const int ready = em_app_ensure_data();

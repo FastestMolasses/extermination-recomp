@@ -9,6 +9,8 @@
 #include "em_platform.h"   /* em_headless */
 
 #include <errno.h>
+#include <fcntl.h>
+#include <sys/file.h>
 #include <ftw.h>
 #include <limits.h>
 #include <stdio.h>
@@ -89,6 +91,33 @@ static int user_folder(char *out, size_t cap)
 #endif
 }
 
+/* One copy per data root: two would write the same memory cards and build
+ * into the same staging folder. flock: released by the kernel when the
+ * process ends however it ends; O_CLOEXEC: released across the rebuild's
+ * exec, whose new image takes it again. */
+static long s_lock_holder;
+
+static int take_lock(void)
+{
+    const int fd = open(".em_lock", O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+    if (fd < 0) return 0;   /* a read-only folder fails later, with its own message */
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+        char buf[32] = {0};
+        if (pread(fd, buf, sizeof buf - 1, 0) > 0) s_lock_holder = strtol(buf, NULL, 10);
+        close(fd);
+        return errno == EWOULDBLOCK ? EM_DATA_ROOT_BUSY : 0;
+    }
+    char pid[32];
+    const int n = snprintf(pid, sizeof pid, "%ld\n", (long)getpid());
+    if (ftruncate(fd, 0) == 0 && pwrite(fd, pid, (size_t)n, 0) != n) { /* the pid is only a hint */ }
+    return 0;   /* fd stays open: the lock lives as long as the process */
+}
+
+long em_data_root_lock_holder(void)
+{
+    return s_lock_holder;
+}
+
 int em_data_root_enter(void)
 {
     const char *explicit_dir = getenv("EM_DATA_DIR");
@@ -123,6 +152,11 @@ int em_data_root_enter(void)
         return -1;
     }
     if (!getcwd(s_root, sizeof s_root)) snprintf(s_root, sizeof s_root, "%s", want);
+    if (take_lock() == EM_DATA_ROOT_BUSY) {
+        fprintf(stderr, "data: %s is in use by another copy of Extermination (pid %ld); one copy per "
+                        "data folder\n", s_root, s_lock_holder);
+        return EM_DATA_ROOT_BUSY;
+    }
     return 0;
 }
 

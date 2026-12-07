@@ -502,6 +502,25 @@ int em_app_ensure_data(void)
     return em_data_root_check(NULL, 1, &c) == EM_ASSETS_OK ? start_game() : -1;
 }
 
+void em_app_report_running(void)
+{
+    if (em_headless()) return;
+    @autoreleasepool {
+        const pid_t holder = (pid_t)em_data_root_lock_holder();
+        NSRunningApplication *other = holder > 0 ? [NSRunningApplication runningApplicationWithProcessIdentifier:holder]
+                                                 : nil;
+        if (other && [other activateWithOptions:NSApplicationActivateAllWindows]) return;
+        em_mac_shell_install(1);
+        NSAlert *a = [[[NSAlert alloc] init] autorelease];
+        a.messageText = @"Extermination is already open";
+        a.informativeText = [NSString stringWithFormat:@"Another copy is using %@. Only one copy can run at "
+                                                       @"a time, so the saves stay intact.",
+                                                       ns(em_data_root_path())];
+        [NSApp activateIgnoringOtherApps:YES];
+        [a runModal];
+    }
+}
+
 void em_app_report_stop(const char *reason)
 {
     if (em_data_root_kind() == EM_DATA_ROOT_CHECKOUT || em_headless()) return;
