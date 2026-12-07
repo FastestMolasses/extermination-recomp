@@ -62,15 +62,15 @@ fallback.
 - `src/assetbuild/ab_steps.c`: the recipe's 244 step names in order; `ab_step_list.h` binds the
   native ones to their functions in `src/assetbuild/steps/`, and the `check:` self-checks
   (`src/assetbuild/checks/`) that only run when named.
-- The app links the builder: the Makefile's `ASSETBUILD_SRC` defaults to the builder's library
-  sources (`NATIVE_ASSETS_LIB`: `src/assetbuild/` without the stub and the CLI), so the macOS
-  first-launch setup (`src/em_data_install.c`) calls the native `em_assets_build` and logs
-  `em_assets_error()` when it fails. Until every step is native it returns 4 and the setup refuses
-  the data, as the setup contract says; `make test-app` builds with
-  `ASSETBUILD_SRC=src/assetbuild/em_assets_stub.c` (the developer stub that runs
-  `tools/setup_assets.py`). `em_assets_build` honours `EM_DISC_ELF` (a pinned boot ELF for a
-  rebuilt test image), as the stub does. The return codes are `EM_ASSETS_BUILD_*`
-  (`em_data_root.h` owns the `EM_ASSETS_*` data-check names).
+- The app can link the builder: `make app ASSETBUILD=native` sets `ASSETBUILD_SRC` to the
+  builder's library sources (`NATIVE_ASSETS_LIB`: `src/assetbuild/` without the stub and the CLI),
+  so the macOS first-launch setup (`src/em_data_install.c`) calls the native `em_assets_build` and
+  logs `em_assets_error()` when it fails. The default stays `ASSETBUILD=stub` (the developer stub
+  that runs `tools/setup_assets.py`) until the native builder covers the whole recipe and returns
+  0; until then it returns 4 and the setup refuses the data, as the setup contract says.
+  `em_assets_build` honours `EM_DISC_ELF` (a pinned boot ELF for a rebuilt test image), as the
+  stub does. The return codes are `EM_ASSETS_BUILD_*` (`em_data_root.h` owns the `EM_ASSETS_*`
+  data-check names).
 - CLI: `make em-assets` builds `build/em_assets`; `make assets DISC=/path/to/game.iso` runs it into
   `assets/` (`ELF=` for a rebuilt image). `build/em_assets --list` shows which steps are native.
 

@@ -150,16 +150,24 @@ COMMON  := src/main.c src/em_model.c src/em_input.c src/em_settings.c \
 # ---------------------------------------------------------------- macOS
 # (the GPU GS model, EM_GS_GPU=1, an experiment: docs/GS_GPU_DESIGN.md section 18)
 GS_GPU_LIVE_SRC := src/gs/gpu/em_gs_gpu_pack.c src/gs/gpu/em_gs_gpu.m src/gs/gpu/em_gs_gpu_live.m
-# The asset builder behind the first-launch setup (em_data_install.c): the
-# native builder of src/assetbuild/ (docs/NATIVE_ASSETS.md; its library
-# sources, without the stub and the em_assets CLI). Until every recipe step
-# has a native port it returns EM_ASSETS_BUILD_INCOMPLETE (4) and the setup
-# refuses the data; ASSETBUILD_SRC=src/assetbuild/em_assets_stub.c links the
-# developer stub that runs tools/setup_assets.py instead (test-app uses it).
+# The asset builder behind the first-launch setup (em_data_install.c).
+#   ASSETBUILD=stub (default)  the developer stub that runs tools/setup_assets.py
+#   ASSETBUILD=native          the native builder of src/assetbuild/ (docs/NATIVE_ASSETS.md:
+#                              its library sources, without the stub and the em_assets CLI)
+# The default stays the stub until the native builder covers the whole recipe:
+# until then it returns EM_ASSETS_BUILD_INCOMPLETE (4) and the setup refuses the
+# data. ASSETBUILD_SRC may still be set directly.
 NATIVE_ASSETS_LIB := $(filter-out src/assetbuild/em_assets_stub.c src/assetbuild/em_assets_cli.c,\
                      $(wildcard src/assetbuild/*.c src/assetbuild/steps/*.c src/assetbuild/checks/*.c \
                                 src/assetbuild/ee/*.c))
+ASSETBUILD ?= stub
+ifeq ($(ASSETBUILD),native)
 ASSETBUILD_SRC ?= $(NATIVE_ASSETS_LIB)
+else ifeq ($(ASSETBUILD),stub)
+ASSETBUILD_SRC ?= src/assetbuild/em_assets_stub.c
+else
+$(error ASSETBUILD must be stub or native, not $(ASSETBUILD))
+endif
 ifneq ($(findstring em_assets_stub,$(ASSETBUILD_SRC)),)
 ASSETBUILD_DEFS := -DEM_ASSETS_STUB
 endif
@@ -277,7 +285,7 @@ APP_COMMIT    := $(or $(APP_COMMIT),$(shell git rev-parse --short HEAD 2>/dev/nu
 APP_BUNDLE_ID ?= com.exterminationport.game
 APP_SIGN      ?= -
 APP_ARCH_TAG  := $(if $(strip $(APP_ARCHS)),$(subst $(eval) ,-,$(strip $(APP_ARCHS))),native)
-APP_OBJ_DIR   := build/app-obj-$(APP_ARCH_TAG)$(if $(ASSETBUILD_DEFS),-stub)
+APP_OBJ_DIR   := build/app-obj-$(APP_ARCH_TAG)$(if $(ASSETBUILD_DEFS),,-native-builder)
 APP_CFLAGS    := $(CFLAGS) -mmacosx-version-min=$(APP_MIN_MACOS) $(foreach a,$(APP_ARCHS),-arch $(a))
 APP_OBJ       := $(SRC:%=$(APP_OBJ_DIR)/%.o)
 APP_EXE       := $(APP_OBJ_DIR)/$(APP_NAME)
@@ -314,7 +322,7 @@ app: $(APP_EXE) tools/macos/Info.plist.in
 app-zip: app
 ifneq ($(ASSETBUILD_DEFS),)
 ifneq ($(APP_ALLOW_STUB),1)
-	@echo "app-zip: the setup still links the stub builder ($(ASSETBUILD_SRC)); a player cannot make the game data with it. Set ASSETBUILD_SRC to the native builder (or APP_ALLOW_STUB=1 for a test build)." >&2; exit 1
+	@echo "app-zip: the setup still links the stub builder ($(ASSETBUILD_SRC)); a player cannot make the game data with it. Build with ASSETBUILD=native once the native builder covers the recipe (or APP_ALLOW_STUB=1 for a test build)." >&2; exit 1
 endif
 endif
 	@rm -f $(APP_ZIP)
@@ -325,8 +333,7 @@ endif
 # the (scratch) home's Application Support, the setup's checks and the stub's
 # dry run install the data there, and the New Game control test passes from
 # it. Never opens a window. tools/test_macos_app.py.
-test-app:
-	$(MAKE) app ASSETBUILD_SRC=src/assetbuild/em_assets_stub.c
+test-app: app
 	python3 tools/test_macos_app.py --app $(APP)
 endif
 
