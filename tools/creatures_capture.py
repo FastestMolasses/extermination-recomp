@@ -301,6 +301,74 @@ JOBS = {
                               place=(70, 332.6, 239.7, 589.1),
                               route=[('control',), ('idle', 72)] + [('press', 0x4000, 6), ('idle', 6)] * 8
                                     + [('idle', 1800)]),
+    # lane FIN-CAPS round 4, K13: fc_k13_a07_door15 again with the door record [15] (001BC350, the hinged door, id 6:
+    # room move e2 / e1 by its side latch +0x2E) and the area bytes compared: Use there opens it (sub-state 3), its
+    # commit 001BC150 posts the room move (D_008106B8 2, B7 the entry: no area-byte change, only D_00810702), then
+    # Use again from the far side for the way back (entry 2)
+    'fc_k13b_a07_door15': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=1500, records=(15,),
+                               kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0, heal=(60, 30, 100.0),
+                               place=(70, 332.6, 239.7, 589.1),
+                               route=[('control',), ('idle', 72)] + [('press', 0x4000, 6), ('idle', 6)] * 8
+                                     + [('idle', 500)] + [('press', 0x4000, 6), ('idle', 6)] * 8 + [('idle', 1500)]),
+    # lane FIN-CAPS round 4, K13 (played: no memory written): AREA07 sub 0 (card a07_00), door id 6 (the world graph's
+    # [15], pool [36] at (420.5, 220, 655.5): round 2's placement was not at it) into the room behind (entry 1 or 2 by
+    # the side latch), a few seconds there, back through the same door (pool index after the room move: the scan)
+    'fc_k13c_a07_door6': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=1500,
+                              records=(35, 36), kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0,
+                              route=[('control',), ('walk', 380.0, 670.0, 1.5), ('walk', 400.0, 657.0, 1.5),
+                                     ('door', 36, 7.0, 240), ('idle', 400), ('door', 36, 7.0, 240),
+                                     ('idle', 1500)]),
+    # lane FIN-CAPS round 4, K13: AREA18 (card g44, entry 0 at (294.5, 175.9, 199.5)), the slider [18] (001BB860, id 0,
+    # room move e2 / e1; pool [28] at (456.3, 100, 189) in the west hold). Constructed: the player is placed 7 units in
+    # front of it (scouting: g42_slide's walk down the ramp reached the hold, but a box at (421.7, 195) and the hold's
+    # gunner stopped the walk east), then the door, a few seconds behind it (001F6EB0's key 0x1200: entry 1 releases the
+    # room's lights), back through it (entry 2)
+    'fc_k13d_g44_door18': dict(dir='fincaps', card='g44', pad='policy', policy='route', play=1800,
+                               records=(28,), kinds='1bb860', span=(0, 0x40), wait=0, delay=3, shift=0,
+                               place=(40, 456.3, 100.0, 196.0),
+                               route=[('control',), ('idle', 50),
+                                      ('door', 28, 7.0, 240), ('idle', 400), ('door', 28, 7.0, 240), ('idle', 1800)]),
+    # (fc_k13d_g44_door18, kept: the same placed at frame 40, inside the arrival's slide (+5 0x1C): the original moves the
+    # placed player on by the slide's step, the port's write lands after it, so the two part there; fc_k13e places him
+    # at frame 200, standing)
+    'fc_k13e_g44_door18': dict(dir='fincaps', card='g44', pad='policy', policy='route', play=1800,
+                               records=(28,), kinds='1bb860', span=(0, 0x40), wait=0, delay=3, shift=0,
+                               place=(200, 456.3, 100.0, 196.0),
+                               route=[('control',), ('idle', 210),
+                                      ('door', 28, 7.0, 240), ('idle', 400), ('door', 28, 7.0, 240), ('idle', 1800)]),
+    # lane FIN-CAPS round 4, K13 played (no write): fc_k13e's door reached on foot, round the hold's box at (421.7, 195)
+    'fc_k13f_g44_door18': dict(dir='fincaps', card='g44', pad='policy', policy='route', play=1800,
+                               records=(28,), kinds='1bb860', span=(0, 0x40), wait=0, delay=3, shift=0,
+                               route=[('control',), ('walk', 392.0, 203.0, 3.0), ('walk', 410.0, 206.0, 2.0),
+                                      ('walk', 440.0, 206.0, 2.0), ('walk', 456.3, 200.0, 2.0),
+                                      ('door', 28, 7.0, 240), ('idle', 400), ('door', 28, 7.0, 240), ('idle', 1800)]),
+    # lane FIN-CAPS round 4, L15 (the K16 haze's pixels): fc_k16_g47_heal's run (the same card, idle pad and writes) to
+    # +6600 under the software renderer (GUIDED_REPLAY_RENDERER=13), the GS memory at loop tops F + 1..3 of the haze frames
+    # (001E04E0 from +6463, 69 frames: decomp build/gspics/orig/fc_l15_g47_haze/r<F>/, kept)
+    'fc_l15_g47_haze': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=6600, kind=0x00133E30,
+                            records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30', drive=True,
+                            heal=(60, 30, 100.0), route=[('idle', 30000)], gs=(6440, 6470, 6490, 6510, 6528)),
+    # lane FIN-CAPS round 4, K13 played: AREA19 sub 1 (card a19d_00, entry 1 at (956.8, 370, 883.4)): door id 8 (the world
+    # graph's [52], pool [62] at (969.7, 380, 859.3): room move e0 / e1) and back, then door id 3 ([49], pool [59] at (973,
+    # 370, 940): e2 / e3, the seal [48]'s lock bit 3) and back
+    'fc_k13g_a19d00_doors': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=3000,
+                                 records=(59, 62), kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0,
+                                 route=[('control',), ('door', 62, 7.0, 240), ('idle', 300), ('door', 62, 7.0, 240),
+                                        ('idle', 200), ('door', 59, 7.0, 240), ('idle', 300), ('door', 59, 7.0, 240),
+                                        ('idle', 3000)]),
+    # lane FIN-CAPS round 4, K13 (placed): fc_k13g's door id 8 (pool [62] at (969.7, 380, 859.3)) stands on a floor 10
+    # units above the card's walk; the player placed 7 units in front of it at frame 40 (standing), then Use both ways
+    'fc_k13h_a19d00_door8': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=1500,
+                                 records=(62,), kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0,
+                                 place=(40, 969.7, 380.0, 866.3),
+                                 route=[('control',), ('idle', 50), ('door', 62, 7.0, 240), ('idle', 300),
+                                        ('door', 62, 7.0, 240), ('idle', 1500)]),
+    # lane FIN-CAPS round 4, K13 played: AREA07 sub 0 (card a07_00), door id 5 (the world graph's [14], pool [35] at (359,
+    # 220, 649.5): room move e4 / e3; a07b_beat_switch's way to it) and back
+    'fc_k13i_a07_door5': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=1500,
+                              records=(35,), kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0,
+                              route=[('control',), ('walk', 380.0, 670.0, 1.5), ('walk', 370.0, 650.0, 1.5),
+                                     ('door', 35, 7.0, 240), ('idle', 400), ('door', 35, 7.0, 240), ('idle', 1500)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
@@ -323,6 +391,21 @@ JOBS = {
                          route=[('control',), ('walk', 334.0, 338.0, 2.0), ('walk', 334.0, 326.0, 2.0),
                                 ('walk', 350.0, 330.0, 2.0), ('shoot', 21, 900), ('idle', 3000)]),
 }
+
+# lane FIN-CAPS round 4, K4 / K5: the sights. R2 (0x0200) held: the scope / the unit's sight (001999C0's arms: D_00810CA4
+# 0 the DELTA auto sight, 1 the interceptor unit, 2 the missile launcher, else D_00810CA7 8 the zoom scope, 9 the night
+# vision scope); L1 (0x0400) / L2 (0x0100) under it (the zoom word D_00810248); three shots; then R1 with L1 / L2 and two
+# shots. The cards: the AREA16 sight_* start points (constructed over g66's bed, each start.json lists its bytes) and
+# tools/finc_arsenal.py's x_<unit>_g50 (AREA01 sub 1) / x_<unit>_g49 (AREA11 entry 3, K5)
+R2, L1, L2 = 0x0200, 0x0400, 0x0100
+SIGHT_ROUTE = ([('control',), ('idle', 60), ('press', R2, 40), ('press', R2 | L1, 60), ('press', R2, 20),
+                ('press', R2 | L2, 90), ('press', R2, 20)] + [('press', R2 | CIRCLE, 2), ('press', R2, 14)] * 3
+               + [('idle', 30), ('press', R1, 40), ('press', R1 | L1, 60), ('press', R1 | L2, 60)]
+               + [('press', R1 | CIRCLE, 2), ('press', R1, 14)] * 2 + [('idle', 900)])
+for _card in ('sight_zoom', 'sight_night', 'sight_delta', 'sight_interceptor', 'sight_missile', 'x_gl1_g50', 'x_gl2_g50',
+              'x_delta_g50', 'x_icpt_g50', 'x_gl1_g49', 'x_icpt_g49', 'x_missile_g49'):
+    JOBS['fc_k4s_' + _card] = dict(dir='fincaps', card=_card, pad='policy', policy='route', play=900, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, route=SIGHT_ROUTE)
 
 
 # lane FIN-CAPS round 2: constructed captures. A job's `pokes` [(frame from control, field, value)] and `heal`
@@ -804,6 +887,42 @@ class Route:
                 if ph[4] != 1:
                     return (0, 128, 128)
                 return (0,) + stick_toward(s, st[1])
+            if st[0] == 'door':          # lane FIN-CAPS round 4 (K13): ('door', record, dist, n): a door record's (001BC350 /
+                a = POOL + st[1] * REC   # 001BB860) front on the player's side (dist along its heading +0xC4), walk there,
+                dx_, _, dz_ = f3(s, a + 0xB0)   # face the door, then Cross 6 of every 12 ticks until its sub-state +5
+                yw = struct.unpack('<f', s.read(a + 0xC4, 4))[0]   # leaves 0 (the kickoff 001BBE40), at most n ticks
+                if getattr(self, 'dside', None) is None:
+                    self.dside = 1.0 if (px - dx_) * math.sin(yw) + (pz - dz_) * math.cos(yw) >= 0 else -1.0
+                    self.dph = 'go'
+                    print(f'  frame {k}: door [{st[1]}] at ({dx_:.1f}, {dz_:.1f}) yaw {math.degrees(yw):.1f}, '
+                          f'side {self.dside:+.0f}', flush=True)
+                tx, tz = dx_ + self.dside * st[2] * math.sin(yw), dz_ + self.dside * st[2] * math.cos(yw)
+                h = s.read(a, 8)
+                if self.dph == 'press' and (h[5] != 0 or self.n > st[3]):
+                    self.events.append((k, 'door', st[1], h[5], self.n))
+                    print(f'  frame {k}: door [{st[1]}] sub-state {h[5]} after {self.n}', flush=True)
+                    self.i, self.n, self.dside, self.dph = self.i + 1, 0, None, None
+                    return (0, 128, 128)
+                if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0:
+                    return (0, 128, 128)
+                if self.dph == 'go':
+                    d = math.hypot(tx - px, tz - pz)
+                    if d > 0.8:
+                        lx, ly = stick_toward(s, math.degrees(math.atan2(tx - px, tz - pz)))
+                        if d < 4.0:
+                            m = max(0.35, d / 4.0)
+                            lx, ly = round(128 + (lx - 128) * m), round(128 + (ly - 128) * m)
+                        return (0, lx, ly)
+                    self.dph = 'face'
+                if self.dph == 'face':
+                    want = math.degrees(math.atan2(dx_ - px, dz_ - pz))
+                    yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
+                    if abs((want - yaw + 180.0) % 360.0 - 180.0) > 6.0:
+                        lx, ly = stick_toward(s, want)
+                        return (0, round(128 + (lx - 128) * 0.55), round(128 + (ly - 128) * 0.55))
+                    self.dph, self.n = 'press', 0
+                self.n += 1
+                return (0x4000 if self.n % 12 < 6 else 0, 128, 128)
             if st[0] == 'gountil':       # ('gountil', x, z, byte address, value): walk until the byte is value
                 if s.read(st[3] & ~3, 4)[st[3] & 3] == st[4]:
                     self.events.append((k, 'byte', hex(st[3]), st[4]))
@@ -884,7 +1003,11 @@ def run(job):
             # lane FIN-CAPS round 2: the world clock 0x70003B68 and the saved frame counter D_00810750 (the card-start class)
             c.call('table_add', name='fa', path='fa.tbl', trigger='tick',
                    spans=fa2.FA + [dict(name='clock', src='ee', addr='0x70003B68', len=4),
-                                   dict(name='wfc', src='ee', addr='0x00810750', len=4)])
+                                   dict(name='wfc', src='ee', addr='0x00810750', len=4),
+                                   # lane FIN-CAPS round 4 (the sights): the camera block D_008101E0..4F (the action /
+                                   # state bytes E0..E7, the zoom word D_00810248) and the eye / target D_008105D0..EF
+                                   dict(name='cam', src='ee', addr='0x008101E0', len=0x70),
+                                   dict(name='eye', src='ee', addr='0x008105D0', len=0x20)])
             c.call('table_add', name='cr', path='cr.tbl', trigger='tick',
                    spans=fc.cr_spans(spec['records'], spec.get('span')))
             r = fa2.Run(s, out)
@@ -896,6 +1019,9 @@ def run(job):
                 for pc in filter(None, os.environ.get('CREATURES_PROBES', '').split(',')):   # scouting: a call log per PC
                     c.call('probe_add', pc=int(pc, 16), action='log', path=f'probe_{int(pc, 16):08x}.bin')
                 r.note('closed-loop pad from control')
+                control_n = r.n
+                gs_frames = spec.get('gs', ())
+                gs_dir = DECOMP / 'build/gspics/orig' / job        # lane FIN-CAPS round 4: the job's GS stops (kept)
                 shift = fa2.LATENCY - 1 - spec.get('delay', 0)
                 for k in range(spec['play'] + shift):
                     f = k + shift
@@ -913,6 +1039,21 @@ def run(job):
                     s.step(1, buttons=b, lx=0x7F if lx == 128 else lx, ly=0x7F if ly == 128 else ly)
                     r.n += 1
                     r.look()
+                    for F in gs_frames:   # the GS memory at loop tops (fa row) control + F + 1..3 (gsstrip_capture's layout)
+                        kk = r.n - (control_n + F)
+                        if kk in (1, 2, 3):
+                            d = gs_dir / f'r{F}'
+                            d.mkdir(parents=True, exist_ok=True)
+                            rel = f'gsp_{F}_{kk}.vram'
+                            c.call('gs_vram', path=rel, timeout=180)
+                            field = c.call('gs_field', path=f'gsp_{F}_{kk}.png', timeout=180)
+                            os.replace(s.root / rel, d / f's{kk}.vram')
+                            os.replace(s.root / f'gsp_{F}_{kk}.png', d / f's{kk}.png')
+                            info = dict(row=F + kk, stop=kk, step=r.n, counter=s.u32(0x70003B64),
+                                        e80=s.u32(0x00810E80), e88=s.u32(0x00810E88), rand=s.read(0x002426C8, 4).hex(),
+                                        pos=struct.unpack('<3f', s.read(0x810350, 12)), area=list(s.read(0x810700, 4)[:3]),
+                                        regs=field.get('regs'), renderer=field.get('renderer'), psm=field.get('psm'))
+                            (d / f's{kk}.json').write_text(json.dumps(info, indent=1) + '\n')
                 r.note('end')
             except BaseException as e:
                 meta['error'] = f'{type(e).__name__}: {e}'

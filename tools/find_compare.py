@@ -45,6 +45,9 @@ if SHIFT is None:   # lane FLYER's a19c_02 card: the port's control row pairs wi
 if '--cap' in sys.argv:   # a scouting run's folder (FLYER_SCOUT) in place of the kept capture
     cap = Path(sys.argv[sys.argv.index('--cap') + 1]) / job
 work = PORT / 'build/find_compare' / job
+# lane FIN-CAPS round 4: --bin <path> runs another build (the private FINB_POKES build of a second worktree,
+# tools/finb_poke.patch) from this checkout's folder (its assets)
+BIN = sys.argv[sys.argv.index('--bin') + 1] if '--bin' in sys.argv else str(PORT / 'build/extermination')
 
 
 def run_port(pokes=None):
@@ -81,7 +84,15 @@ def run_port(pokes=None):
         env['EM_PS2_DISC_DRIVE_TIMING'] = '1'
     if spec.get('span'):     # the records' bytes [+off, +off + len) (the capture's r<i>x span)
         env['EM_START_AT_TRACE_SPAN'] = f"{spec['span'][0]:x}:{spec['span'][1]:x}"
-    if spec.get('gs') and '--gs' in sys.argv:   # the GS fields of the job's rows (tools/compare_gs_frame.py, run finh_<job>)
+    if spec.get('gs') and '--gs' in sys.argv and pokes is not None and BASE:
+        # lane FIN-CAPS round 4 (creatures_capture's `gs` frames F: the original's GS memory at its fa rows control + F +
+        # 1..3): the port's field at the frame end whose engine counter is its control's + SHIFT + F (the row find_compare
+        # pairs with the original's control + F); compare_gs_frame.py finh_<job> --all
+        gsd = PORT / 'build/gspics' / f'finh_{job}' / 'port'
+        gsd.mkdir(parents=True, exist_ok=True)
+        env.update(EM_GS_DUMP_AT=','.join(f'c{BASE[0] + SHIFT + F}' for F in spec['gs']), EM_GS_DUMP_DIR=str(gsd))
+        (gsd / 'points.json').write_text(json.dumps({f'{job}:{F}': f'c{BASE[0] + SHIFT + F}' for F in spec['gs']}) + '\n')
+    elif spec.get('gs') and '--gs' in sys.argv and not (spec.get('heal') or spec.get('place') or spec.get('pokes')):  # the job's rows (compare_gs_frame.py, run finh_<job>)
         gsd = PORT / 'build/gspics' / f'finh_{job}' / 'port'
         gsd.mkdir(parents=True, exist_ok=True)
         env.update(EM_GS_DUMP_AT=','.join(str(R) for R in spec['gs']), EM_GS_DUMP_DIR=str(gsd))
@@ -90,7 +101,7 @@ def run_port(pokes=None):
     log = work / 'run.log'
     t0 = time.time()
     with open(log, 'w') as lf:
-        p = subprocess.Popen([str(PORT / 'build/extermination')], cwd=PORT, env=env, stdout=lf, stderr=subprocess.STDOUT)
+        p = subprocess.Popen([BIN], cwd=PORT, env=env, stdout=lf, stderr=subprocess.STDOUT)
         try:
             while p.poll() is None:
                 time.sleep(0.5)
@@ -122,6 +133,8 @@ def orig_rows():
                            pos=struct.unpack('<3f', q[f'r{i}p'].tobytes()), alloc=h[0],
                            x=q[f'r{i}x'].tobytes().hex() if spec.get('span') else None)
         out.append(dict(c=struct.unpack('<I', b('counter'))[0], t8=task[0], tb=task[3], pl=(head[0], head[4], head[5]),
+                        area=tuple(b('area')[:3]),
+                        cam=b('cam') if 'cam' in r.dtype.names else None, eye=b('eye') if 'eye' in r.dtype.names else None,
                         pos=struct.unpack('<3f', b('pos')), hp=struct.unpack_from('<f', b('hp'), 0)[0],
                         rand=struct.unpack('<I', b('rand'))[0], s8d=b('spad')[1],
                         pad=struct.unpack_from('<H', b('pad'), 0)[0], p0d=q['p0d'].tobytes()[0], recs=recs))
@@ -145,6 +158,8 @@ def port_rows():
             continue
         task = bytes.fromhex(j['task'])
         out.append(dict(c=j['e'], t8=task[0], tb=task[3], pl=tuple(j.get('pl', (0, 0, 0))), pos=tuple(j['pos']),
+                        area=tuple(j.get('area', (0, 0, 0))),
+                        cam=bytes.fromhex(j['cam']) if 'cam' in j else None, eye=bytes.fromhex(j['eye']) if 'eye' in j else None,
                         hp=j['hp'], rand=j['rand'], s8d=j['s8d'], pad=j['pad'], recs=recs.get(j['e'] + RSHIFT)))
     return out
 
@@ -157,6 +172,7 @@ def control(rows):
 
 
 POKE_SHIFT = int(sys.argv[sys.argv.index('--poke-shift') + 1]) if '--poke-shift' in sys.argv else 0
+BASE = []   # the port's control counter (port_pokes' first run)
 
 
 def port_pokes():
@@ -170,6 +186,7 @@ def port_pokes():
     run_port()
     rows = port_rows()
     base = rows[control(rows)]['c']
+    BASE.append(base)
     return ','.join(f'c{base + f + POKE_SHIFT}:{cc.POKE_FIELDS[field][2]}:{value}' for f, field, value in pokes
                     if cc.POKE_FIELDS[field][2])
 
@@ -184,7 +201,11 @@ def main():
     span = min(len(orig) - co, len(port) - cp)
     if ticks:
         span = min(span, ticks)
-    fields = ['hp', 'pl', 'pos', 'rand', 'pad'] + [f'r{i}' for i in spec['records']]
+    fields = ['hp', 'pl', 'pos', 'rand', 'pad', 'area'] + [f'r{i}' for i in spec['records']]
+    if orig[co]['cam'] is not None and port[cp]['cam'] is not None:
+        # lane FIN-CAPS round 4 (the sights): the camera block's action / state bytes D_008101E0..E7 and the zoom word
+        # D_00810248 exactly, the whole block D_008101E0..4F bytewise, the eye / target D_008105D0..EF within 0.01
+        fields += ['cam8', 'zoom', 'camblk', 'eye']
     isrec = lambda f: f[0] == 'r' and f[1:].isdigit()  # noqa: E731
     counts, firsts, missing = {f: 0 for f in fields}, {}, 0
     for k in range(span):
@@ -194,6 +215,18 @@ def main():
                 d = abs(o['hp'] - p['hp']) > 1e-3
             elif f == 'pos':
                 d = any(abs(a - b) > 0.01 for a, b in zip(o['pos'], p['pos']))
+            elif f in ('cam8', 'zoom', 'camblk', 'eye'):
+                oc, pc_ = o['cam' if f != 'eye' else 'eye'], p['cam' if f != 'eye' else 'eye']
+                if oc is None or pc_ is None:
+                    d = oc is not pc_
+                elif f == 'cam8':
+                    d = oc[:8] != pc_[:8]
+                elif f == 'zoom':
+                    d = oc[0x68:0x6C] != pc_[0x68:0x6C]
+                elif f == 'camblk':
+                    d = oc != pc_
+                else:
+                    d = any(abs(a - b) > 0.01 for a, b in zip(struct.unpack('<8f', oc), struct.unpack('<8f', pc_)))
             elif isrec(f):
                 i = int(f[1:])
                 orec = o['recs'][i]
@@ -211,8 +244,16 @@ def main():
             if d:
                 counts[f] += 1
                 if f not in firsts:
-                    firsts[f] = (k, {x: o[x] for x in ('hp', 'pl', 'pos', 'rand', 'pad')} if not isrec(f) else o['recs'][int(f[1:])],
-                                 {x: p[x] for x in ('hp', 'pl', 'pos', 'rand', 'pad')} if not isrec(f) else (p['recs'] or {}).get(int(f[1:])))
+                    def view(r, f):
+                        if isrec(f):
+                            return (r['recs'] or {}).get(int(f[1:]))
+                        v = {x: r[x] for x in ('hp', 'pl', 'pos', 'rand', 'pad', 'area')}
+                        if f in ('cam8', 'zoom', 'camblk'):
+                            v['cam'] = r['cam'].hex() if r['cam'] is not None else None
+                        if f == 'eye':
+                            v['eye'] = [round(x, 4) for x in struct.unpack('<8f', r['eye'])] if r['eye'] is not None else None
+                        return v
+                    firsts[f] = (k, view(o, f), view(p, f))
     print(f'  {span} ticks from control: ' + (', '.join(f'{f} {c}' for f, c in counts.items() if c) or 'all equal'))
     if missing:
         print(f'  {missing} creature samples without a port row (the record not listed at that frame)')
@@ -231,6 +272,15 @@ def main():
     print('  player +4/+5 changes (tick, state): original', eo[:16])
     print('                                      port    ', ep[:16])
     print('  grab kind +0xD (original) at the end:', orig[co + span - 1]['p0d'])
+    def areas(rows, start):   # lane FIN-CAPS round 4: the area / sub / entry changes (K13's room moves)
+        ev, last = [], None
+        for k in range(start, start + span):
+            if rows[k]['area'] != last:
+                ev.append((k - start, rows[k]['area']))
+                last = rows[k]['area']
+        return ev
+    print('  area / sub / entry changes: original', areas(orig, co)[:12])
+    print('                              port    ', areas(port, cp)[:12])
 
 
 if __name__ == '__main__':

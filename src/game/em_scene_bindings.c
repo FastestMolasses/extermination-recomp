@@ -3605,8 +3605,8 @@ static void bind_trace(uint32_t caller, uint32_t callee, uint32_t a0, uint32_t a
  *   001B0460          the live camera's translation (em_camera_live_001B0460,
  *                     census L13), after the placed pose is committed to g
  *   +0x224/+0x22C     g.pd_pend_hp/g.pd_pend_inf (arg0 1 drops them)
- *   +0x00             arg0 1 with pending damage writes 1: no port storage
- *                     (1 in every capture)
+ *   +0x00             arg0 1 with pending damage writes 1 to the live record
+ *                     (spawn_commit; stored since lane FIN-CAPS round 4)
  *   +0x04/+0x05/+0x06 arg0 1 with the record's +0x14 byte 1 writes 5/1/0
  *                     (AREA11 entry 1): committed to the live record, whose
  *                     stage then runs 0015B610 / 00183250, the arrival
@@ -3649,6 +3649,12 @@ static void spawn_commit(const EmSpawnIo *io)
         em_live_set_u8(rec, 0x0E, io->player.b00E);
         em_live_set_u32(rec, 0x304, io->player.w304);
         em_live_set_u32(rec, 0x230, io->player.w230);
+        /* arg0 1 with pending damage or infection (+0x224 / +0x22C) drops them and writes the event byte
+         * +0 = 1 (the image starts zeroed, so 0 means "not written"). Lane FIN-CAPS round 4: the port
+         * never stored it, so a player hurt in a door's transit (+0 = 3) kept 3 after the room move and the
+         * hazard gates that need +0 == 1 stayed shut (AREA07 entry 4, capture fc_k13i_a07_door5). */
+        if (io->player.b000 != 0)
+            em_live_set_u8(rec, 0x00, io->player.b000);
     }
     if (rec && io->player.b004 != 0) {
         /* The walk-out branch is 001B07C0's only +4/+5/+6 store (the image
