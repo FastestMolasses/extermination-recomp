@@ -112,7 +112,7 @@ Two kinds of proof appear below:
   checkout (its `assets/` is an APFS copy-on-write clone of main's, `cp -cR`) and compares with
   that fresh output; every file is byte-identical to it.
 
-Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [restab gsworld firstframe iop model level anim]`
+Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [restab gsworld firstframe iop model level anim tables]`
 runs the native `check:` self-checks and compares them with the Python models over many cases:
 
 | model | native | Python | cases | result |
@@ -126,6 +126,7 @@ runs the native `check:` self-checks and compares them with the Python models ov
 | area load images | `ab_level.c`, `ab_restab.c` | each profile's `disc_capture.DiscCapture` + its installed `build_load_map` (one Python process per profile) | every profile/sub of `level_asset_profiles.SUBS` (36) | 36/36 identical (pinned cursor, SHA-256 of the 32 MB RAM, every load-map row: address, extract file, offset, size, label) |
 | clip bakes | `ab_anim.c` | `export_native.bake_id74_clips`, `export_opening_actors.OpeningClip` at rate 1, and the EMPC playback as `export_door_player_clips.py` compiles and runs it | every clip of the player bank through both bakes (459 + 459), and every clip an EMPC bank can hold that plays once (314, in banks of 64; 107 refuse on both sides: root motion or a cursor past its last key) | 1232/1232 identical (SHA-256 of the float32 palettes) |
 | IOP image + interpreter | `ab_iop.c` | `iop_disc_image.sound_image` + `test_iop_stream_reference.Cpu` (`export_spu2_effects.execute`) | 400 effect command sequences of 1-6 commands on both cores, at the capture's module bases and moved (365 distinct results) | 400/400 identical (SHA-256 of the SPU2 register page and its written mask) |
+| table scratch trees | `steps/tables_areas.c` (`ab_tables_tree`) | `export_area03x` / `13x` / `15` / `19x` / `19s1` `_tables.py` on the disc path (`excluded_captures` read as []) | every file of the five trees (75) | 75/75 identical (SHA-256) |
 
 ### JSON reports: what may differ, per file class
 
@@ -150,6 +151,7 @@ fields (nothing in `src/` reads them):
 | `area*/loaded_sub_proof.json` (main's tree only) | every row | per capture, the differing rows of each sub's load map against its RAM; no capture, no rows: `{}` |
 | `area*/level/level.json`, `area*/**/level.json`, `area*/**/cells.json` | `collision/log` (the `wrote` and `manifest:` lines); main's tree only: the capture fields (`load_map_bytes_equal`, `descriptor_buffer`, `kicks`, `distinct_level_refs`, `static_bank/grid`, `cells/moved_uids`, `cells/captures`, `textures/texture_comparisons_with_captures`, `background`, `ctx_room_block`, the collision log's `verified against` lines, `ram_source`) | export_collision.py prints the absolute path of the file it wrote and of the scene.txt it updated, so the line names the output folder of the run; main's tree was made with the recorded AREA captures present (load-map, kick, cell-hull, collision-RAM and context checks), the disc-only path, Python or native, runs none |
 | `area*/tables.json`, `area*/**/world_models.json` (the table steps) | main's tree only: every `captures` / `captures_equal` / `verified` list, `ambiguous_sources`, `run_time_words`, `captured_behaviours`, `record_params_of_those_behaviours`, the per-capture spawn rows | main's tree was made with the recorded captures present; the disc path, Python (`EM_DISC_ONLY=1`) or native, lists none |
+| `area13/tables.json`, `area13/area19/tables.json`, `area19/tables.json`, `area22/tables.json` (and the scratch trees' reports) | `excluded_captures` | the Python lists the developer capture folders that end in another area, even on the disc path; a player's machine has none, so the native report lists none |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -220,6 +222,9 @@ same as the disc-only Python path.
 | 97 | area00_level | `steps/area_level.c` | fresh (`EM_DISC_ONLY=1`): 12/12 (`cells.json`: the collision log's paths, above); against main's tree the binaries identical, the three reports' capture fields |
 | 105, 90 | area02_level, area04_level | `steps/area_level.c` (`sub_export`; the grid section bake `ab_area_collision_section`) | fresh (`EM_DISC_ONLY=1`): 51/51 (`cells.json`: the collision log's paths); against main's tree the binaries identical, the reports' capture fields and `loaded_sub_proof.json` (below) |
 | 84 | area01_tables | `steps/tables_areas.c`, `steps/message_data.c` (`ab_message_emmd`, split out of `message_data`) | fresh (`EM_DISC_ONLY=1`): 9/9; against main's tree 7/9, the two reports' capture fields (below); `message_data` unchanged (ref 2/2) |
+| 99, 107, 113, 124, 151 | area00_tables, area02_tables, area04_tables, area06_tables, area22_tables | `steps/tables_areas.c` | fresh (`EM_DISC_ONLY=1`): 48/48; against main's tree every binary identical, the reports' capture fields (below) |
+| 129, 140 | area13_tables, area19_tables | `steps/tables_areas.c` (`export_target`) | fresh (`EM_DISC_ONLY=1`): 24/27, the three `tables.json` differ only in `excluded_captures` (below); against main's tree every binary identical |
+| 115, 131, 135, 142, 146 | area03x_tables, area13x_tables, area15_tables, area19x_tables, area19s1_tables | `steps/tables_areas.c` (`ab_tables_tree`, `ab_tables.h`) | scratch trees only (nothing under `assets/`): the steps compute their tree and keep nothing; `check:tables` 75/75 files identical to the Python's trees (`check_foundations.py tables`) |
 
 ## What remains, by class
 
@@ -255,6 +260,13 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
   `build/<name>/assets/tree/...` as the Python does, through the output path `../build/...` (the
   port's `build/` beside `assets/`; `ab_write` accepts that one prefix). `compare_native.py`
   compares them with the Python's `build/` files and removes its own scratch copy.
+- **The table steps' scratch trees are computed in memory.** `area03x` / `area13x` / `area15` /
+  `area19x` / `area19s1` `_tables` write only `build/<name>/assets/tree/...` in Python; natively the
+  step runs the whole export (every check of the disc path) and keeps nothing, and
+  `ab_tables_tree(c, step, &files)` (`ab_tables.h`) hands the same files, under the tree's own
+  paths, to a native `_split` step. The chains each overlay's committed C starts are pinned in
+  `steps/tables_areas.c` as the Python pins them (it re-reads the decomp's C to check the pins;
+  the decomp is not on a player's machine).
 - **The texture census is embedded.** `tools/texture_census.json` (numbers and capture names:
   each recorded capture's library / resource / face bindings, page keys and texture packet, and
   each output's key digest) is compiled in by `gen_data.py`, as the disc-only Python reads it; the

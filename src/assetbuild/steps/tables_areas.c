@@ -1541,14 +1541,20 @@ void step_tables_tree(ab_ctx *c)
     ab_tables_tree(c, ab_step_name(c), &f);
 }
 
-/* check:tables - every scratch tree written under checks/tables/<step>/<tree path> for
-   tools/assetbuild/check_foundations.py (compared file by file with the Python's trees) */
+/* check:tables - checks/tables.json: {"<step>/<tree path>": SHA-256} of every scratch tree, compared
+   by tools/assetbuild/check_foundations.py with the Python exporters' trees */
 void check_tables(ab_ctx *c)
 {
+    ab_json *j = ab_j_obj(c);
     for (int i = 0; i < N(TREES); i++) {
         ab_tfile *f;
         int n = ab_tables_tree(c, TREES[i].step, &f);
         for (int k = 0; k < n; k++)
-            ab_write(c, ab_fmt(c, "checks/tables/%s/%s", TREES[i].step, f[k].rel), f[k].data.p, f[k].data.n);
+            ab_j_set(j, ab_fmt(c, "%s/%s", TREES[i].step, f[k].rel), ab_j_str(c, sha(c, f[k].data.p, f[k].data.n)));
     }
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_json_dump(&b, j, 1, 1);
+    ab_puts(&b, "\n");
+    ab_write_buf(c, "checks/tables.json", &b);
 }
