@@ -89,6 +89,31 @@ const EmStatusBatteryData *em_status_hub_ui_battery_data(const EmStatusHubUI *ui
  * HEALING page's 0020AE40 flag 8. NULL until loaded. */
 const EmStatusHealthData *em_status_hub_ui_health_data(const EmStatusHubUI *ui);
 
+/* The prepared stream as the original's leaf calls, in its order (the GS
+ * field's packets, docs/STATUS_FIELD.md section 3j): BLEND 00207D00(1,
+ * mode), SPRITE 00207E40(1, ...), RECTANGLE 00207F80(1, ...), ARC
+ * 002082B0(1, record), MARKER 00208750(16, ...) with the vertex words the
+ * export holds (the original's own results), TRAIL 0020AC70's 00207D00(1,
+ * 1) and its sixteen 00208AB0 fans (as em_item_trail_step_fans hands them
+ * during the preparation), TEXT 001CBA50 / 001CC1E0 (style NULL: the
+ * original's null style pointer). Every callback returns 1 to go on. */
+typedef struct {
+    void *context;
+    int (*blend)(void *, int32_t slot, int32_t mode);
+    int (*sprite)(void *, int32_t slot, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t rgba, uint64_t tex0);
+    int (*rectangle)(void *, int32_t slot, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t rgba);
+    int (*arc)(void *, const float record[24]);
+    int (*marker)(void *, int32_t n, const uint32_t *vertices);
+    int (*fan)(void *, const float pos[4], int32_t colour, float angle, const float trig[4]);
+    int (*text)(void *, int proportional, int32_t x, int32_t y, int32_t w, int32_t h, const char *text,
+                const uint64_t *style);
+} EmStatusHubUISink;
+/* The last prepared stream through `sink`. 1, or 0 (not prepared, a
+ * callback refused). */
+int em_status_hub_ui_emit(const EmStatusHubUI *ui, const EmStatusHubUISink *sink);
+/* Help line `help_line`'s 001FCB90 text calls (001FCA10 mode 4). 1, or 0. */
+int em_status_hub_ui_emit_help(const EmStatusHubUI *ui, int help_line, const EmStatusHubUISink *sink);
+
 /* Read-only view of the prepared stream and the original help-line calls. */
 unsigned em_status_hub_ui_command_count(const EmStatusHubUI *ui);
 int em_status_hub_ui_command(const EmStatusHubUI *ui, unsigned index, EmStatusHubUICommand *out);

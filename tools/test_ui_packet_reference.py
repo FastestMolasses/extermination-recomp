@@ -69,13 +69,13 @@ SOURCES = ['tests/ui_packet_reference_bridge.c', 'src/game/em_ui_packet_original
            'src/game/em_message_glyph_original.c', 'src/game/em_ui_font_raw.c', 'src/game/em_item_sdk_math.c',
            'src/game/em_interaction_scan.c', 'src/game/em_sdk_math_original.c']
 
-B_7D00, B_7D90, B_7E40, B_7F80, B_8040, B_CC8A0, B_CBC20, B_CC3B0, B_CBA50, B_1D66A0, B_82B0 = range(11)
+B_7D00, B_7D90, B_7E40, B_7F80, B_8040, B_CC8A0, B_CBC20, B_CC3B0, B_CBA50, B_1D66A0, B_82B0, B_8750 = range(12)
 ENTRY = {B_7D00: 0x207D00, B_7D90: 0x207D90, B_7E40: 0x207E40, B_7F80: 0x207F80, B_8040: 0x208040,
          B_CC8A0: 0x1CC8A0, B_CBC20: 0x1CBC20, B_CC3B0: 0x1CC3B0, B_CBA50: 0x1CBA50, B_1D66A0: 0x1D66A0,
-         B_82B0: 0x2082B0}
+         B_82B0: 0x2082B0, B_8750: 0x208750}
 NAME = {B_7D00: '00207D00', B_7D90: '00207D90', B_7E40: '00207E40', B_7F80: '00207F80', B_8040: '00208040',
         B_CC8A0: '001CC8A0', B_CBC20: '001CBC20', B_CC3B0: '001CC3B0', B_CBA50: '001CBA50',
-        B_1D66A0: '001D66A0'}
+        B_1D66A0: '001D66A0', B_82B0: '002082B0', B_8750: '00208750'}
 # 0020AC70's fans at rest (every ring slot zero magnitude): pos {x + 1792,
 # y + 1824, 28, 28} for the base (x, y) its caller passes, the colour 16
 # (float_to_int(16 (1 + 0))). The bases: the ITEM root's 0020F2A0 (248, 208)
@@ -90,7 +90,8 @@ FAN_REST_A2, FAN_A3 = (16, 16, 16, 0), (0, 0, 0, 0)   # A3: D_00273580, sixteen 
 EXECUTED = ((0x207D00, 0x84), (0x207D90, 0xAC), (0x207E40, 0x134), (0x207F80, 0xB8), (0x208040, 0x160),
             (0x1CC8A0, 0x254), (0x1CCE80, 0xEC), (0x1CBC20, 0x1F0), (0x1CC3B0, 0x4E8), (0x1281C0, 0x8C),
             (0x1CBA50, 0x1C4), (0x1232E0, 0x138), (0x1CCB00, 0x8), (0x2082B0, 0x4A0), (0x1028B8, 0x18),
-            (0x1028D0, 0x18), (0x102850, 0x20), (0x102948, 0x38), (0x11DE90, 0xE8), (0x11E2A8, 0xF0))
+            (0x1028D0, 0x18), (0x102850, 0x20), (0x102948, 0x38), (0x11DE90, 0xE8), (0x11E2A8, 0xF0),
+            (0x208750, 0x35C), (0x265160, 0x48))
 FLOAT_TO_INT = 0x1281C0
 ARC, SIN, COS = 0x2082B0, 0x11E2A8, 0x11DE90
 ARC_SCRATCH = (0x70003600, 0x70003640)   # 002082B0's colour ramps (EmUip does not model them)
@@ -177,6 +178,9 @@ def build() -> C.CDLL:
     n.uipb_arc.argtypes = [P(C.c_uint32), P(C.c_uint32), P(C.c_void_p), C.c_uint32, C.c_uint32, TO_INT, C.c_void_p,
                            C.c_int32, P(C.c_uint32), C.c_char_p, C.c_uint32]
     n.uipb_arc.restype = C.c_int
+    n.uipb_marker.argtypes = [P(C.c_uint32), P(C.c_uint32), P(C.c_void_p), C.c_uint32, C.c_uint32, C.c_int32,
+                              P(C.c_uint32), C.c_char_p, C.c_uint32]
+    n.uipb_marker.restype = C.c_int
     n.uipb_arc_tables.argtypes = [C.c_char_p, C.c_uint32]
     n.uipb_arc_tables.restype = C.c_int
     return n
@@ -529,6 +533,75 @@ def run_arc(o: 'Original', n: 'Native', case, trig) -> str | None:
     return None
 
 
+MARKER_AREA = 0x2800   # nine strips of (2 * 33 + 3) quadwords
+MARKER_ROWS = 0x1F48600  # 00208750's float rows (a1) and int rows (a2) in the oracle's image
+
+
+def marker_cases(r: random.Random) -> list[tuple]:
+    """(n, cursor offset, float rows, int rows, edge) for 00208750: the hub's
+    n = 16 with its marker's shape (colour rows 0..255, points in the
+    page's 1/16 pixels), then other counts and random rows."""
+    def rows(pts, cols):
+        return tuple(f32(v) for v in pts), tuple(c & 0xFFFFFFFF for c in cols)
+    cases = []
+    for n, off in ((16, 0), (16, 0x10), (2, 0), (5, 0x20), (33, 0)):
+        pts = (0x7C00 + 100.0, 0x7900 + 40.5, 0.0, 0.0, 0x7C80 + 7.25, 0x7A00 + 3.0, 0.0, 0.0,
+               0x7D00 + 0.5, 0x7900 + 90.0, 0.0, 0.0)
+        cols = (255, 128, 64, 128, 0, 255, 32, 96, 200, 10, 250, 0)
+        cases.append((n, off, *rows(pts, cols), True))
+    for _ in range(24):
+        pts = tuple(r.uniform(0x7000, 0x9000) if i % 4 < 2 else r.uniform(-1e3, 1e3) for i in range(12))
+        cols = tuple(r.randrange(0, 256) if r.random() < 0.8 else rnd32(r) for _ in range(12))
+        cases.append((r.choice((16, 16, 3, 9)), r.randrange(0, 0x40, 16), *rows(pts, cols), False))
+    return cases
+
+
+def run_marker(o: 'Original', n: 'Native', case) -> str | None:
+    """00208750 over rows at MARKER_ROWS: the vertex words of the original's
+    packet handed to the native builder; the whole area (the bytes the
+    original leaves alone included), the cursor and the stores compared."""
+    count, off, fl, ints = case[:4]
+    ee = o.ee
+    cell = (o.context + 0x14) & 0xFFFFFFFF
+    saved_cell = ee.load(cell)
+    fill = bytes([0xA5]) * MARKER_AREA
+    ee.write(PACKET, fill)
+    ee.write(MARKER_ROWS, struct.pack('<12I', *fl) + struct.pack('<12I', *ints))
+    ee.save(cell, PACKET + off)
+    o.stores.clear()
+    o.run(B_8750, [count, MARKER_ROWS, MARKER_ROWS + 0x30])
+    want_area = ee.read(PACKET, MARKER_AREA)
+    want_cell = ee.load(cell)
+    stray = sorted(a for a in o.stores if not (PACKET <= a < PACKET + MARKER_AREA or cell <= a < cell + 4))
+    ee.save(cell, saved_cell)
+    if stray:
+        return f'the original stores outside the packet: {[hex(a) for a in stray[:4]]}'
+    strip = (2 * count + 3) * 16
+    words = []
+    for j in range(9):
+        for i in range(count):
+            at = off + j * strip + 0x30 + 0x20 * i
+            words.extend(struct.unpack('<6I', want_area[at:at + 24]))
+    area, cbuf = bytearray(fill), bytearray(struct.pack('<I', PACKET + off))
+    regions = [(cell, cbuf), (PACKET, area)]
+    keep = [(C.c_char * len(b)).from_buffer(b) for _, b in regions]
+    addr = (C.c_uint32 * 2)(*[a for a, _ in regions])
+    size = (C.c_uint32 * 2)(*[len(b) for _, b in regions])
+    ptrs = (C.c_void_p * 2)(*[C.addressof(k) for k in keep])
+    vert = (C.c_uint32 * len(words))(*words)
+    rc = n.lib.uipb_marker(addr, size, ptrs, 2, n.context, count, vert, n.fault, 128)
+    del keep, ptrs
+    if rc != 0:
+        return f'native refused: {n.fault.value.decode()}'
+    if bytes(area) != want_area:
+        i = next(i for i in range(MARKER_AREA) if area[i] != want_area[i])
+        return f'byte +{i - off:#x} of the packet: native {area[i]:#04x}, original {want_area[i]:#04x}'
+    cur = struct.unpack('<I', cbuf)[0]
+    if cur != want_cell:
+        return f'cursor {cur:#x}, original {want_cell:#x}'
+    return None
+
+
 def part_a(elf: bytes, ram: bytes, lib) -> dict:
     o = Original(elf, ram)
     n = Native(lib, ram, o.context, o.blocks)
@@ -568,6 +641,15 @@ def part_a(elf: bytes, ram: bytes, lib) -> dict:
     print(f'  A: {len(arcs)} 002082B0 arc bands equal to the original (columns + 2: {sorted(set(columns))}), every '
           f'byte, the cursor and the stores; with the live game\'s translated sin / cos too')
     counts['002082B0'] = len(arcs)
+    markers = marker_cases(random.Random(0x208750))
+    markers = select(markers, 8, 0x208750, axes=(lambda c: c[0],), keep=lambda i, c: c[4])
+    for case in markers:
+        bad = run_marker(o, n, case)
+        if bad:
+            fail(f'A 00208750 n {case[0]} offset {case[1]:#x}: {bad}')
+    print(f'  A: {len(markers)} 00208750 marker packets (n {sorted(set(c[0] for c in markers))}) equal to the '
+          f'original, every byte, the cursor and the stores (vertex words the original\'s own)')
+    counts['00208750'] = len(markers)
     return {'cases': counts, 'fail_stop': fail_stop(n, o.context)}
 
 
@@ -789,6 +871,27 @@ def decode(ram: bytes, start: int, end: int, blocks: int, font_tall: bytes, font
                 raise RuntimeError(f'upload at {at:#x}: its texels are no glyph of the font')
             out.append((at, B_CC8A0, (1 if tall else 0, x, y, hits[0])))
             at += 0x280 if tall else 0x100
+        elif (tid == 1 and q(ram, at + 0x20) & 0xFFFFFFFFFFFF8000 == 0x2025400000008000
+              and q(ram, at + 0x28) == 0x41 and qwc == 2 * (q(ram, at + 0x20) & 0x7FFF) + 2
+              and lo32(q(ram, at + 0x18) >> 32) == (qwc - 1) | 0x50000000 and ram[at + 0x10:at + 0x1C] == bytes(12)):
+            # one of 00208750's nine strips (the hub's marker; part A proves
+            # the builder): its vertex words, Z 0xFFFFFF
+            count = q(ram, at + 0x20) & 0x7FFF
+            words = []
+            for i in range(count):
+                v = struct.unpack_from('<8I', ram, at + 0x30 + 0x20 * i)
+                if v[6:] != (0xFFFFFF, 0):
+                    raise RuntimeError(f'marker strip at {at:#x}: vertex {i} is not 00208750\'s')
+                words.extend(v[:6])
+            out.append((at, B_8750, (count, *words)))
+            at += 16 + 16 * qwc
+        elif (tid == 1 and q(ram, at + 0x20) == 0x1000000000008001 and q(ram, at + 0x28) == 0xE
+              and q(ram, at + 0x30) == 0x14C and q(ram, at + 0x40) & 0xFFFFFFFFFFFF8000 == 0x4400000000008000
+              and q(ram, at + 0x48) == 0x4141 and 16 + 16 * qwc == 0x50 + 0x20 * (q(ram, at + 0x40) & 0x7FFF)):
+            # 002082B0's arc band (00208AD0's gauge; part A proves the
+            # builder): by its shape (its record is not recoverable)
+            out.append((at, B_82B0, None))
+            at += 16 + 16 * qwc
         elif tid == 3 and ((qwc == 9 and addr in (0x28A7B0, 0x28A840)) or
                            (qwc == 6 and addr in (0x28A8E0, 0x28A940))):
             # the screen effects' REFs, the letterbox 001AEBE0 and the fade

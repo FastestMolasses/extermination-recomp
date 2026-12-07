@@ -54,6 +54,8 @@
 extern "C" {
 #endif
 
+/* 001CB4F0's units kept per frame (the status hub's models). */
+#define EM_OWNER_DRAW_LIVE_STATUS_UNITS 32u
 /* Units kept per frame, and 001CAA00 calls logged per frame: host
  * bookkeeping for the flush and the tick log, not an original limit (the
  * original bounds a frame's draws only by the channel-0 packet arena, which
@@ -212,6 +214,24 @@ int em_owner_draw_live_001CB360(EmOwnerServicesOwner *owner, const uint32_t rgb[
 int em_owner_draw_live_001CAF60(const EmWorldModels *bank, EmOwnerServicesOwner *owner,
                                 const uint32_t rgb[4], uint32_t record, uint32_t current, uint32_t sp,
                                 const EmOwnerDrawLiveRegion *regions, unsigned region_count);
+
+/* 001CB580's 001CB4F0(owner, model) (the status hub's models, decomp
+ * src/func_001CB4F0.c; docs/STATUS_FIELD.md section 3j): saved =
+ * 001D2910(0), 001D2830(0, 0), 001D8C20(1), 001C7420(owner, 0x3F5, 0) (its
+ * 001D89D0 in lighting mode 1, over the same bindings as 001CAA00's),
+ * 001D1F80(0, 1, 0), 001D38F0(model) = 001D38A0(0, model) (no culling, no
+ * clip pass), 001D8C20(0), 001D2830(0, saved), on the channel-0 cursor.
+ * `model` is the original address of the model the owner's +0x44 names,
+ * `model_bytes` its `model_size` bytes (header, blocks and skeleton
+ * records), kept as a view until the frame's units are drawn. The unit is
+ * parsed at once and kept for this frame by its start address: the status
+ * list's walk draws it where its tags stand (em_status_gs_page). 0, or -1
+ * (reported). */
+int em_owner_draw_live_001CB4F0(EmOwnerServicesOwner *owner, const uint32_t rgb[4], uint32_t record,
+                                uint32_t model, const uint8_t *model_bytes, uint32_t model_size);
+/* This frame's 001CB4F0 unit starting at `address`, or NULL; their count. */
+const EmObjectUnitPieces *em_owner_draw_live_status_unit(uint32_t address);
+uint32_t em_owner_draw_live_status_count(void);
 
 /* The light of a draw method other than 001CAA00 (001CB480, the status MAP
  * page's models, docs/STATUS_PAGES.md section 7, and 001CB4F0, the status

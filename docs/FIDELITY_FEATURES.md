@@ -806,8 +806,9 @@ not follow a recording frame for frame.
 - Status: **PARTIAL**. The routine is proven, and the live fold is compared
   over the port's own sway. The glow, the 0x0F00 key and the +0xB0 light
   point are exercised on synthetic states only; lighting mode 1 runs live
-  (the status hub's models, the muzzle node); the hub's drawn pixels are not
-  compared.
+  (the status hub's models, the muzzle node); the hub's drawn pixels are
+  compared for the health count-up's hub only (`STATUS_FIELD.md` 3j: 4 of
+  114,688 pixels off a fork capture, GS-model residue).
 
 **Effects drawn from the game's own packets**
 
@@ -1171,11 +1172,20 @@ long notices stay up.
   page with its health gauge (00208AD0's arcs through the translated
   002082B0): its prompt frame (a fork capture given the port's D_002655A0
   and status clock UI+0x20) is 0 of 114,688 pixels off the GS field the
-  original displayed (the presented picture's overlay pass not compared). The hub and the other pages (MAP, DRAW_OTHER, the
-  page transitions) are still drawn by the renderer as described above;
-  among them the infected glow on the hub's menu player (0020EC80 ->
-  001F4BF0, its logic oracle-proven), whose pixels wait for that binding
-  (FINISH_LINE.md L18).
+  original displayed (the presented picture's overlay pass not compared);
+  and since 2026-12-07 (`STATUS_FIELD.md` 3j) the hub during the health
+  count-up after HEALING, its 2D layer (00208750's strips through the
+  translated builder) and its models (the object kernel's GS output): two
+  frames (a fork capture given the port's D_002655A0) are 4 of 114,688
+  pixels off, each one level, and the original's own GS stream through
+  the port's GS model is 0 pixels off the port's field (the 4 are the GS
+  model's interpolation residue). Still drawn by the renderer as
+  described above: MAP, the page transitions and the hub with a costume
+  or the infected menu player (0020EC80 -> 001F4BF0, its logic
+  oracle-proven; those model variants have no raw export yet), whose
+  pixels wait for that binding (FINISH_LINE.md L18). The MAIN hub away
+  from the count-up takes the same field path but has not been compared
+  by pixels.
 - Status: **PARTIAL**. Glyph pixels are
   drawn from the port's own atlas (the original's TEX0 / CLUT, TEST and
   ALPHA are not modelled) and are not compared (no fb2 frame shows text).

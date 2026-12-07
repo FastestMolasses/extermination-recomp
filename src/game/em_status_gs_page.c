@@ -13,6 +13,8 @@
 #include "game/em_frame.h"
 #include "game/em_message_glyph_original.h"
 #include "game/em_message_live.h"
+#include "game/em_object_unit.h"
+#include "game/em_owner_draw_live.h"
 #include "game/em_player_stage_workers.h"
 #include "game/em_render_context_live.h"
 #include "game/em_sdk_math_original.h"
@@ -44,10 +46,12 @@ static struct {
     int reported;
     unsigned long packets;
     uint32_t frame_start;
+    int frame_hub;         /* the hub's leaves built packets (the dump's flag 16) */
     int frame_page, frame_any, frame_item, frame_pages; /* a page's packets, any packets, the ITEM
                                                           * root's, a bound status page's */
     FILE *dump;
     unsigned dumped;
+    unsigned long dump_from; /* EM_STATUS_GS_DUMP_FROM */
     /* the GS field of the bound pages (Original profile) */
     int field_on;          /* the GS frame draws the bound pages */
     int field;             /* this frame is drawn by the GS model */
@@ -73,6 +77,7 @@ static struct {
     unsigned effect_refs;  /* this frame's letterbox and fade REFs */
     FILE *s1log;           /* EM_SLOT1_LOG (a diagnostic) */
     int s1log_tried;
+    unsigned units_drawn;  /* the status object units the list walk drew */
 } G;
 
 /* EM_SLOT1_LOG=<file> (a diagnostic; it changes nothing drawn): one line per
@@ -569,6 +574,82 @@ static int p_arc(void *ctx, const float record[24])
 static const EmStatusPagesSink k_pages_sink = {NULL,        p_background, p_blend, p_sprite,
                                                p_rectangle, p_scissor,    p_text,  p_fan, p_arc};
 
+/* ---- the hub's leaves (em_status_runtime's hub sink) ----------------------
+ * 0020CDC0's hub frame (STATUS_FIELD.md 3j): its 0020A7A0 at call time, then
+ * 00209DF0's leaf calls (em_status_hub_ui_emit: 00207D00, 00207E40,
+ * 00207F80, 002082B0, 00208750, 0020AC70's fans, the text runs 001CBA50 /
+ * 001CC1E0) and the presenter line's 001CC1E0 runs. */
+static int h_background(void *ctx, uint64_t tex0, uint32_t *token)
+{
+    G.frame_hub = 1;
+    return s_background(ctx, tex0, token);
+}
+
+static int h_blend(void *ctx, int32_t slot, int32_t mode)
+{
+    G.frame_hub = 1;
+    return s_blend(ctx, slot, mode);
+}
+
+static int h_sprite(void *ctx, int32_t slot, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t rgba,
+                    uint64_t tex0)
+{
+    G.frame_hub = 1;
+    return s_sprite(ctx, slot, x, y, w, h, rgba, tex0);
+}
+
+static int h_rectangle(void *ctx, int32_t slot, int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t rgba)
+{
+    G.frame_hub = 1;
+    return s_rectangle(ctx, slot, x0, y0, x1, y1, rgba);
+}
+
+static int h_arc(void *ctx, const float record[24])
+{
+    G.frame_hub = 1;
+    return p_arc(ctx, record);
+}
+
+static int h_fan(void *ctx, const float pos[4], int32_t colour, float angle, const float trig[4])
+{
+    G.frame_hub = 1;
+    return s_fan(ctx, pos, colour, angle, trig);
+}
+
+/* 00208750(16, ...): the marker's nine strips (em_uip_00208750, the vertex
+ * words the export holds). */
+static int h_marker(void *ctx, int32_t n, const uint32_t *vertices)
+{
+    (void)ctx;
+    G.frame_hub = 1;
+    if (G.fault) return 0;
+    if (!active()) return 1;
+    EmUip u;
+    if (!uip(&u)) return 0;
+    G.frame_page = 1;
+    return done(&u, em_uip_00208750(&u, n, vertices), "00208750");
+}
+
+/* 001CBA50(1, ...) or 001CC1E0(1, ...) (style NULL: the original's null
+ * style pointer, 001CC1E0's only). */
+static int h_text(void *ctx, int proportional, int32_t x, int32_t y, int32_t w, int32_t h, const char *text,
+                  const uint64_t *style)
+{
+    G.frame_hub = 1;
+    if (style) return s_text(ctx, proportional, x, y, w, h, text, *style);
+    if (G.fault) return 0;
+    if (!active()) return 1;
+    if (!text || !proportional) return fault("a hub text run without a style that is not 001CC1E0's", NULL);
+    G.frame_page = 1;
+    if (em_message_glyph_cc1e0(&G.glyph, 1, x, y, w, h, (const uint8_t *)text, (uint32_t)strlen(text) + 1u,
+                               NULL) < 0)
+        return G.fault ? 0 : fault("001CC1E0", G.glyph.fault);
+    return 1;
+}
+
+static const EmStatusHubSink k_hub_sink = {
+    NULL, h_background, {NULL, h_blend, h_sprite, h_rectangle, h_arc, h_marker, h_fan, h_text}};
+
 /* ---- 001CCB10: the glyph strip page and its CLUT ----------------------------
  * The boot's 001CCB10 (decomp src/func_001CCB10.c, func_001CCBD0.c,
  * func_001CCE80.c): 001CCBD0(0x1B00, 0x1B80, 0) sends one 8 x 8 PSMCT32
@@ -609,6 +690,17 @@ int em_sgp_field_claim_page(void)
     return 1;
 }
 
+int em_sgp_field_claim_hub(void)
+{
+    if (!G.field_on || G.fault) return 0;
+    if (!G.frame_hub) {
+        fault("a hub frame whose leaves built no slot-1 packets", NULL);
+        return -1;
+    }
+    G.field = 1;
+    return 1;
+}
+
 int em_sgp_field_frame(void)
 {
     return G.field;
@@ -642,20 +734,101 @@ static const uint8_t *sent(uint32_t address, uint32_t size)
     return p ? p : G.fpk_ready ? em_fpk_bytes(G.fpk, address, size) : NULL;
 }
 
-/* The VIF stream the kicked list sends from tag `chain` (VIF1 source chain,
+/* The pending VIF stream's GIF data appended at *gn (VIF NOP / FLUSHE /
+ * FLUSH / FLUSHA pass, DIRECT / DIRECTHL kept; any other VIF code is not a
+ * status page's list outside an object unit). 0, or -1 (reported). */
+static int vif_flush(size_t *vn, size_t *gn)
+{
+    if (!*vn) return 0;
+    if (!grow(&G.gif, &G.gif_cap, *gn + *vn) || em_gs_vif_direct(G.vif, *vn, 0, G.gif, G.gif_cap, gn) < 0)
+        return refuse("the kicked list sends VIF codes other than NOP / FLUSH / DIRECT outside an object unit", NULL);
+    *vn = 0;
+    return 0;
+}
+
+static uint8_t *gif_room(size_t *gn, size_t bytes)
+{
+    if (!grow(&G.gif, &G.gif_cap, *gn + bytes)) return NULL;
+    uint8_t *p = G.gif + *gn;
+    *gn += bytes;
+    return p;
+}
+
+static void put64(uint8_t *p, uint64_t v)
+{
+    for (unsigned i = 0; i < 8; ++i) p[i] = (uint8_t)(v >> (8 * i));
+}
+
+/* An object unit of the hub's models (001CB4F0's, em_owner_draw_live) where
+ * its tags stand in the list: what the GS receives from it, as GIF data:
+ * the GS state its REF 9 sends (D_00815360, set 1 class 0: VIF DIRECT),
+ * then every triangle the VU1 programs kick (em_object_unit_run, in kick
+ * order) as A+D writes of TEX0_1, PRIM (the template's; the clip pass's
+ * prim - 1) and each vertex's RGBAQ, ST and XYZF2: the register values the
+ * kernel's GIF packets carry (the world frame's GS recorder takes the same,
+ * gsw_object). 0, or -1 (reported). */
+static EmObjectUnitResult G_unit;
+static int unit_gif(const EmObjectUnitPieces *pc, size_t *gn)
+{
+    const uint8_t *state = sent(EM_OBJECT_UNIT_GS_STATE, 9u * 16u);
+    if (!state) return refuse("the object units' GS state block D_00815360 is not in the render context", NULL);
+    if (!grow(&G.gif, &G.gif_cap, *gn + 9u * 16u) || em_gs_vif_direct(state, 9u * 16u, 0, G.gif, G.gif_cap, gn) < 0)
+        return refuse("the object units' GS state block is not VIF DIRECT data", NULL);
+    if (pc->unit.gs_class != 0u) return refuse("a status object unit of a GS class other than 0", NULL);
+    if (em_object_unit_run(&pc->unit, &G_unit) < 0)
+        return refuse("the VU1 programs refused a status object unit", G_unit.why);
+    uint32_t done_tri = 0;
+    while (done_tri < G_unit.count) {
+        uint32_t n = G_unit.count - done_tri;
+        if (n > 0x7FFFu / 11u) n = 0x7FFFu / 11u;
+        uint8_t *p = gif_room(gn, 16u + 16u * 11u * n);
+        if (!p) return refuse("a status object unit's GIF data is too long", NULL);
+        put64(p, (uint64_t)(11u * n) | 0x8000u | (uint64_t)1u << 60);   /* NLOOP, EOP, PACKED, NREG 1 */
+        put64(p + 8, 0xEu);                                               /* A+D */
+        p += 16;
+        for (uint32_t i = 0; i < n; ++i) {
+            const EmObjectUnitTriangle *t = &G_unit.tri[done_tri + i];
+            put64(p, t->tex0), put64(p + 8, 0x06u), p += 16;
+            put64(p, t->pass ? G_unit.prim - 1u : G_unit.prim), put64(p + 8, 0x00u), p += 16;
+            for (unsigned c = 0; c < 3u; ++c) {
+                const EmObjectUnitVertex *v = &t->v[c];
+                put64(p, (uint64_t)v->rgba[0] | (uint64_t)v->rgba[1] << 8 | (uint64_t)v->rgba[2] << 16 |
+                             (uint64_t)v->rgba[3] << 24 | (uint64_t)v->q << 32);
+                put64(p + 8, 0x01u), p += 16;
+                put64(p, (uint64_t)v->s | (uint64_t)v->t << 32), put64(p + 8, 0x02u), p += 16;
+                put64(p, (uint64_t)v->x | (uint64_t)v->y << 16 | (uint64_t)(v->z & 0xFFFFFFu) << 32 |
+                             (uint64_t)v->f << 56);
+                put64(p + 8, 0x04u), p += 16;
+            }
+        }
+        done_tri += n;
+    }
+    G.units_drawn++;
+    return 0;
+}
+
+/* The GIF data the kicked list sends from tag `chain` (VIF1 source chain,
  * TTE off: CNT, NEXT, REF, REFS, CALL, RET, END; the data at original
- * addresses in the render context's storage), then its GIF data (VIF NOP /
- * FLUSHE / FLUSH / FLUSHA pass, DIRECT / DIRECTHL kept; any other VIF code
- * is not a status page's list). 0, or -1 (reported). */
+ * addresses in the render context's storage): its VIF DIRECT data, and at
+ * the start of each of this frame's 001CB4F0 units (the hub's models on
+ * channel 0) the unit's GS output (unit_gif), the walk going on after the
+ * unit's bytes. 0, or -1 (reported). */
 static int list_gif(uint32_t chain, size_t *gif_bytes)
 {
     char at[64];
     uint32_t t = chain, stack[2];
     unsigned depth = 0;
-    size_t vn = 0;
+    size_t vn = 0, gn = 0;
+    G.units_drawn = 0;
     for (unsigned tags = 0;; ++tags) {
         snprintf(at, sizeof at, "tag %08X", (unsigned)t);
         if (tags >= 0x10000u) return refuse("the kicked list does not end", at);
+        const EmObjectUnitPieces *pc = depth == 0 ? em_owner_draw_live_status_unit(t) : NULL;
+        if (pc) {
+            if (vif_flush(&vn, &gn) < 0 || unit_gif(pc, &gn) < 0) return -1;
+            t += pc->bytes;
+            continue;
+        }
         const uint8_t *tag = em_rcl_bytes(t, 16);
         if (!tag) return refuse("a DMA tag of the kicked list is not in the render context's storage", at);
         const uint64_t lo = (uint64_t)rd32(tag) | (uint64_t)rd32(tag + 4) << 32;
@@ -691,11 +864,37 @@ static int list_gif(uint32_t chain, size_t *gif_bytes)
         if (end) break;
         t = next;
     }
-    size_t used = 0;
-    if (!grow(&G.gif, &G.gif_cap, vn ? vn : 16u) || em_gs_vif_direct(G.vif, vn, 0, G.gif, G.gif_cap, &used) < 0)
-        return refuse("the kicked list sends VIF codes other than NOP / FLUSH / DIRECT (VU1 code)", NULL);
-    *gif_bytes = used;
+    if (vif_flush(&vn, &gn) < 0) return -1;
+    if (!grow(&G.gif, &G.gif_cap, 16u)) return refuse("the kicked list is too long", NULL);
+    if (G.units_drawn != em_owner_draw_live_status_count())
+        return refuse("the kicked list does not hold every 001CB4F0 unit of the frame", NULL);
+    *gif_bytes = gn;
     return 0;
+}
+
+/* EM_STATUS_GS_KICK_DIR=<dir> (developer / comparison): the GIF data a
+ * claimed status frame sends the GS model, as <dir>/k<counter>.gif, from
+ * the frame EM_STATUS_GS_DUMP_FROM names on (at most 64 files): its
+ * primitives line up with a fork GS dump's (tools/gs_dump_prims.py). */
+static void kick_dump(size_t bytes)
+{
+    static int parsed, count;
+    static const char *dir;
+    static unsigned long from;
+    if (!parsed) {
+        parsed = 1;
+        dir = getenv("EM_STATUS_GS_KICK_DIR");
+        const char *f = getenv("EM_STATUS_GS_DUMP_FROM");
+        from = f && *f ? strtoul(f, NULL, 10) : 0;
+    }
+    if (!dir || !*dir || count >= 64 || em_frame_counter() < from) return;
+    char path[512];
+    snprintf(path, sizeof path, "%s/k%u.gif", dir, (unsigned)em_frame_counter());
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    fwrite(G.gif, 1, bytes, f);
+    fclose(f);
+    count++;
 }
 
 int em_sgp_kick(EmGfx *gfx)
@@ -713,6 +912,7 @@ int em_sgp_kick(EmGfx *gfx)
         return refuse("no draw environment for the kicked buffer", NULL);
     size_t bytes = 0;
     if (list_gif(chain, &bytes) < 0) return -1;
+    kick_dump(bytes);
     if (em_gfx_gs_gif_frame(gfx, G.gif, bytes, frame, scissor) < 0)
         return refuse("the GS frame refused the status page's list", em_gfx_gs_world_fault(gfx));
     G.in_field_serial = em_frame_serial();   /* its slot 1, the 2D layer, drawn with it */
@@ -957,6 +1157,8 @@ int em_sgp_install(const char *font_path)
             fprintf(stderr, "status GS page: cannot write %s\n", dump);
             return -1;
         }
+        const char *from = getenv("EM_STATUS_GS_DUMP_FROM");
+        G.dump_from = from && *from ? strtoul(from, NULL, 10) : 0;
     }
     /* The Original profile's GS frame draws the bound pages; the boot's
      * 001CCB10 then reaches its local memory too. */
@@ -982,6 +1184,7 @@ int em_sgp_install(const char *font_path)
     em_battery_ui_set_sink(&k_battery_sink);
     em_status_runtime_set_item_sink(&k_item_sink);
     em_status_pages_live_set_sink(&k_pages_sink);
+    em_status_runtime_set_hub_sink(&k_hub_sink);
     em_message_live_set_glyph_sink(&k_glyph_sink, em_sgp_2d_in_field);
     return 0;
 }
@@ -994,7 +1197,7 @@ static int slot1_cursor(uint32_t *cursor)
 
 void em_sgp_frame_begin(void)
 {
-    G.frame_page = G.frame_any = G.frame_item = G.frame_pages = G.bg_seen = 0;
+    G.frame_page = G.frame_any = G.frame_item = G.frame_pages = G.frame_hub = G.bg_seen = 0;
     G.field = 0;
     G.run_2d_count = 0;
     G.runs_2d_over = 0;
@@ -1012,7 +1215,7 @@ static void put32(FILE *f, uint32_t v)
 void em_sgp_frame_end(void)
 {
     uint32_t end;
-    if (!G.dump || G.dumped >= EM_SGP_DUMP_FRAMES || !(G.frame_page || G.frame_any || G.frame_pages) ||
+    if (!G.dump || G.dumped >= EM_SGP_DUMP_FRAMES || em_frame_counter() < G.dump_from || !(G.frame_page || G.frame_any || G.frame_pages || G.frame_hub) ||
         !G.frame_start ||
         !slot1_cursor(&end) || end < G.frame_start)
         return;
@@ -1022,7 +1225,8 @@ void em_sgp_frame_end(void)
     put32(G.dump, em_frame_counter());
     put32(G.dump, G.frame_start);
     put32(G.dump, end);
-    put32(G.dump, (G.frame_item ? 2u : G.frame_pages ? 8u : G.frame_page ? 1u : 0u) | (G.bg_seen ? 4u : 0u));
+    put32(G.dump, (G.frame_item ? 2u : G.frame_pages ? 8u : G.frame_page ? 1u : 0u) | (G.bg_seen ? 4u : 0u) |
+                      (G.frame_hub ? 16u : 0u));
     if (p) fwrite(p, 1, end - G.frame_start, G.dump);
     if (G.bg_seen) fwrite(&G.bg_before, 1, sizeof G.bg_before, G.dump);
     fflush(G.dump);

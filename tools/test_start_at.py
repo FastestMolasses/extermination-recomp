@@ -95,6 +95,7 @@ COMPATIBLE = {
     'EM_RAND_TRACE', 'EM_READBACK_TRACE', 'EM_STARTUP_CAPTURE_DIR', 'EM_STATUS_PAGES_TRACE', 'EM_STEP_TRACE',  # observe only
     'EM_GLOW_TRACE', 'EM_SLOT1_LOG',                                      # observe only
     'EM_STATUS_GS_DUMP', 'EM_LAMP_PAGE_DUMP', 'EM_SIGHT_DUMP',                             # a dump file: observe only
+    'EM_STATUS_GS_DUMP_FROM', 'EM_STATUS_GS_KICK_DIR',                    # the status dump's first frame; kicked GIF files: observe only
     'EM_LEVEL_SMOKE_FB_CAPTURE', 'EM_LEVEL_SMOKE_HUB_CAPTURE', 'EM_LEVEL_SMOKE_MESSAGE_CAPTURE',
     'EM_LEVEL_SMOKE_PAGES_CAPTURE', 'EM_LEVEL_SMOKE_PAGES_DEBUG', 'EM_LEVEL_SMOKE_PAGE_CAPTURE',
     'EM_LEVEL_SMOKE_PHASE_CAPTURE', 'EM_REPLAY_AUDIO', 'EM_REPLAY_CAPTURE', 'EM_REPLAY_CAPTURE_EVERY', 'EM_REPLAY_CAPTURE_ALL',

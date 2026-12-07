@@ -48,11 +48,12 @@
  * caller built packets appends one record at step V, before the close:
  * "SGPF", u32 frame counter, u32 the slot-1 cursor at the frame head, u32
  * the cursor now, u32 flags (1: the BATTERY page drew; 2: the ITEM root
- * drew; 8: a bound status page (EQUIPMENT, EVENT, DATABASE, SPR4) drew; 4: a 0020A7A0
- * ran), then the bytes
+ * drew; 8: a bound status page (EQUIPMENT, EVENT, DATABASE, SPR4) drew; 16:
+ * the hub's leaves drew; 4: a 0020A7A0 ran), then the bytes
  * between the two cursors, then (flag 4) the 96 bytes of D_002655A0 before
  * the frame's first 0020A7A0 (tools/test_status_gs_page.py). At most
- * EM_SGP_DUMP_FRAMES records. EM_PRESENT_LOG (em_gfx_metal.m) names the
+ * EM_SGP_DUMP_FRAMES records; EM_STATUS_GS_DUMP_FROM=<n> starts them at the
+ * frame whose engine counter is n (a late page of a long chain). EM_PRESENT_LOG (em_gfx_metal.m) names the
  * frames presented as fields, with each field's hash. */
 #ifndef EM_STATUS_GS_PAGE_H
 #define EM_STATUS_GS_PAGE_H
@@ -96,6 +97,11 @@ int em_sgp_field_claim(void);
  * the list without them. Marks the frame a bound page's (the dump's flag
  * 8) in both profiles. 1 or 0, as em_sgp_field_claim. */
 int em_sgp_field_claim_page(void);
+/* em_status_runtime_render's draw of the hub (STATUS_FIELD.md 3j), when its
+ * models are 001CB4F0 units: as em_sgp_field_claim, the hub's leaves must
+ * have built packets this frame (the dump's flag 16). The kick draws the
+ * frame's units where the list's tags stand (channel 0, after slot 1). */
+int em_sgp_field_claim_hub(void);
 /* 1 in a frame em_sgp_field_claim claimed, until its kick. */
 int em_sgp_field_frame(void);
 /* Whether this frame's 2D layer (its slot 1: the letterbox bars, the

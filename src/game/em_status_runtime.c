@@ -47,6 +47,10 @@ struct EmStatusRuntime {
     TrailTriangle triangles[512];
     unsigned triangle_count, draw_kind, draw_hover, slot_kind;
     int draw_help, pending_module;
+    /* the hub's 0020A7A0 stepped at its call time through the hub sink:
+     * the render draws that step (hub_bg_token) instead of stepping */
+    int hub_bg_stepped;
+    uint32_t hub_bg_token;
     int message_view; /* the page tick runs over the live block's words */
     /* heal_tick's D_00810858 / D_0081085C while they count toward the
      * targets: the original's progress-block copies, which the hub draws;
@@ -449,6 +453,15 @@ static int item_worker(void *context, EmItemRoot *item, EmItemRootEvent event, u
     return 0;
 }
 
+/* ---- the hub's leaf calls through the live packet sink ----------------- */
+
+static const EmStatusHubSink *s_hub_sink;
+
+void em_status_runtime_set_hub_sink(const EmStatusHubSink *sink)
+{
+    s_hub_sink = sink;
+}
+
 /* em_status_hub's workers, in 0020CDC0 phase 1's order. */
 static int hub_worker(void *context, EmStatusPage *page, EmStatusHubEvent event,
                       unsigned argument)
@@ -470,13 +483,26 @@ static int hub_worker(void *context, EmStatusPage *page, EmStatusHubEvent event,
         return runtime->hooks.hub_models &&
                runtime->hooks.hub_models(runtime->hooks.context, event, argument) == 1;
     case EM_STATUS_HUB_BACKGROUND:
-        /* 0020A7A0(0x20045EE59D421E40): stepped and drawn once, with this
-         * frame's page (em_status_runtime_render). */
+        /* 0020A7A0(0x20045EE59D421E40): with the hub sink, stepped here at
+         * its call time (its packets into the list) and drawn from that
+         * step; without it stepped and drawn once at the render
+         * (em_status_runtime_render). */
+        runtime->hub_bg_stepped = 0;
+        if (s_hub_sink) {
+            if (!s_hub_sink->background ||
+                s_hub_sink->background(s_hub_sink->context, HUB_BACKGROUND_TEX0, &runtime->hub_bg_token) != 1)
+                return 0;
+            runtime->hub_bg_stepped = 1;
+        }
         return 1;
     case EM_STATUS_HUB_DRAW: /* 00209DF0, after 0020D930 set UI+0x11 */
         runtime->hub_display.hover = page->item.hover;
         if (!em_status_hub_ui_prepare(runtime->hub, &runtime->hub_display, &runtime->hub_stick,
                                       &runtime->ui_clock, &runtime->trail))
+            return 0;
+        /* with the hub sink, 00209DF0's leaf calls reach it now (their
+         * call time: the stream is prepared in their order) */
+        if (s_hub_sink && !em_status_hub_ui_emit(runtime->hub, &s_hub_sink->ui))
             return 0;
         runtime->draw_kind = DRAW_HUB;
         return 1;
@@ -643,6 +669,10 @@ static int hub_tick(EmStatusRuntime *runtime)
                                  page->item.message_group == 0
                              ? (int)page->item.message_line
                              : -1;
+    /* the presenter line's 001FCB90 text runs through the hub sink */
+    if (s_hub_sink && runtime->draw_help >= 0 &&
+        !em_status_hub_ui_emit_help(runtime->hub, runtime->draw_help, &s_hub_sink->ui))
+        return 0;
     return 1;
 }
 
@@ -944,6 +974,20 @@ uint32_t em_status_runtime_ui_clock(const EmStatusRuntime *runtime)
     return runtime ? runtime->ui_clock : 0;
 }
 
+int em_status_runtime_hub_vitals(const EmStatusRuntime *runtime, float *health, float *infection)
+{
+    if (!runtime || !health || !infection)
+        return 0;
+    *health = runtime->hub_display.health;
+    *infection = runtime->hub_display.infection;
+    return 1;
+}
+
+const EmItemTrail *em_status_runtime_trail(const EmStatusRuntime *runtime)
+{
+    return runtime ? &runtime->trail : NULL;
+}
+
 const uint8_t *em_status_runtime_ui_block(const EmStatusRuntime *runtime)
 {
     static uint8_t view[sizeof runtime->ui];
@@ -1144,17 +1188,33 @@ int em_status_runtime_render(EmStatusRuntime *runtime, EmGfx *gfx)
         claim_slot(runtime, runtime->draw_kind);
     switch (runtime->draw_kind) {
     case DRAW_HUB: {
-        /* 0020CDC0 phase 1 step 1 draws 0020A7A0 with the hub tile first,
-         * then 001B0000's model packets, then 00209DF0: the background
-         * layer is flushed before the models so they composite over it,
-         * and the 2D layer follows them in end_frame's overlay pass. */
+        /* The Original profile's GS frame draws the hub from its list at
+         * step V when every packet of it is the original's: the hub sink
+         * (0020A7A0 and 00209DF0's leaves in slot 1) and every model a
+         * 001CB4F0 unit on channel 0 (STATUS_FIELD.md 3j). */
+        const int field = s_hub_sink && runtime->hooks.hub_models_field &&
+                                  runtime->hooks.hub_models_field(runtime->hooks.context) == 1
+                              ? em_sgp_field_claim_hub()
+                              : 0;
+        if (field) {
+            result = field > 0;
+            break;
+        }
+        /* The GPU renderer: 0020CDC0 phase 1 step 1 draws 0020A7A0 with
+         * the hub tile first, then 001B0000's model packets, then 00209DF0:
+         * the background layer is flushed before the models so they
+         * composite over it, and the 2D layer follows them in end_frame's
+         * overlay pass. */
         float tile[4];
         result = em_status_hub_ui_bind(runtime->hub, gfx) &&
                  em_status_hub_ui_tile(runtime->hub, HUB_BACKGROUND_TEX0, tile);
         if (result) {
             em_gfx_overlay_canvas(gfx, EM_GFX_STATUS_W, EM_GFX_STATUS_H);
             em_status_background_frame(gfx);
-            result = em_status_background_render(gfx, tile[0], tile[1], tile[2], tile[3]);
+            result = runtime->hub_bg_stepped
+                         ? em_status_background_render_step(gfx, runtime->hub_bg_token, tile[0], tile[1],
+                                                            tile[2], tile[3])
+                         : em_status_background_render(gfx, tile[0], tile[1], tile[2], tile[3]);
             em_gfx_overlay_canvas(gfx, EM_GFX_OVERLAY_W, EM_GFX_OVERLAY_H);
             em_gfx_overlay_backdrop_flush(gfx);
         }

@@ -52,6 +52,7 @@ typedef struct {
     uint32_t bones;
     float palette[PALETTE * 16];
     EmGfxCharRig rig;
+    int unit; /* built as 001CB4F0's unit (counted as drawn when built) */
 } Draw;
 
 struct EmStatusModels {
@@ -95,6 +96,12 @@ struct EmStatusModels {
     void *node_ctx;
     EmStatusModelsLightFn light;
     void *light_ctx;
+    /* 001CB4F0's unit (em_status_models_set_unit): the hub's draws built
+     * on channel 0 at walk time; units_missing counts this walk's draws
+     * whose model the unit hook could not place */
+    EmStatusModelsUnitFn unit;
+    void *unit_ctx;
+    unsigned units_built, units_missing;
 };
 
 static int fault(EmStatusModels *m, uint32_t address, const char *what)
@@ -744,18 +751,44 @@ static int draw(EmStatusModels *m, EmStatusSceneActor *a)
     if (a->b0C + 1u != model->model.bone_count || m->draw_count >= EM_STATUS_SCENE_POOL_RECORDS)
         return fault(m, DRAW_001CB580, "the node count differs from the exported model");
     float la[16], lb[16];
-    if (light_of(m, a, 1, DRAW_001CB580, la, lb) < 0)
-        return -1;
-    /* 001CB4F0's 001D8C20(0) after the draw. */
-    if (m->light(m->light_ctx, 0, NULL, NULL, NULL, NULL) < 0)
-        return fault(m, 0x001D8C20u, "the light binding's 001D8C20 faulted");
+    int built = 0;
+    if (m->unit) {
+        /* 001CB4F0 itself: the unit on channel 0 (its 001C7420's 001D89D0
+         * leaves A and B in the scratch, which the GPU rig reads) */
+        EmOwnerServicesOwner o;
+        if (owner_view(m, a, &o) < 0)
+            return -1;
+        o.cls = a->b02;
+        o.kind = a->b03;
+        o.pose_bone = a->b98;
+        o.collapsed_bone = a->h94;
+        uint32_t rgb[4];
+        memcpy(rgb, a->f80, sizeof rgb);
+        built = m->unit(m->unit_ctx, &o, rgb, EM_STATUS_SCENE_D_0028B020 + 0x2F0u * (uint32_t)r, a->w44, la, lb);
+        if (built < 0)
+            return fault(m, DRAW_001CB580, "001CB4F0's unit faulted");
+        if (built)
+            m->units_built++;
+        else
+            m->units_missing++;
+    }
+    if (!built) {
+        if (light_of(m, a, 1, DRAW_001CB580, la, lb) < 0)
+            return -1;
+        /* 001CB4F0's 001D8C20(0) after the draw. */
+        if (m->light(m->light_ctx, 0, NULL, NULL, NULL, NULL) < 0)
+            return fault(m, 0x001D8C20u, "the light binding's 001D8C20 faulted");
+    }
     Draw *d = &m->draw[m->draw_count];
     d->model = m->record_model[r];
     d->bones = model->model.bone_count;
+    d->unit = built;
     if (palette_of(m, a, d, DRAW_001CB580) < 0)
         return -1;
     rig_of(d, la, lb);
     m->draw_count++;
+    if (built)
+        m->drawn++;
     return 0;
 }
 
@@ -786,6 +819,7 @@ static int draw_001CB480(EmStatusModels *m, EmStatusSceneActor *a)
     Draw *d = &m->draw[m->draw_count];
     d->model = m->record_model[r];
     d->bones = model->model.bone_count;
+    d->unit = 0;
     if (palette_of(m, a, d, DRAW_001CB480) < 0)
         return -1;
     rig_of(d, la, lb);
@@ -1009,6 +1043,7 @@ int em_status_models_event(EmStatusModels *m, EmStatusHubEvent event, unsigned a
             return fault(m, 0x001B0000u, "the walk ran before 0020DFA0 set D_00810610");
         m->draw_count = 0;
         m->current = NULL;
+        m->units_built = m->units_missing = 0;
         if (em_status_scene_walk_001B0000(&m->pool, &m->workers, &m->fault) < 0)
             return (m->failed = 1, -1);
         return 1;
@@ -1046,7 +1081,8 @@ int em_status_models_render(EmStatusModels *m, EmGfx *gfx, float zoom)
         }
         em_gfx_char_rig(gfx, &d->rig);
         em_gfx_draw_skinned(gfx, model->mesh, vp, d->palette, d->bones);
-        m->drawn++;
+        if (!d->unit)
+            m->drawn++;
     }
     em_gfx_char_rig(gfx, NULL);
     m->draw_count = 0;
@@ -1149,6 +1185,19 @@ void em_status_models_set_sprite(EmStatusModels *m, EmStatusModelsSpriteFn sprit
 
 unsigned em_status_models_glows(const EmStatusModels *m) { return m ? m->glows : 0u; }
 
+void em_status_models_set_unit(EmStatusModels *m, EmStatusModelsUnitFn unit, void *ctx)
+{
+    if (!m)
+        return;
+    m->unit = unit;
+    m->unit_ctx = ctx;
+}
+
+int em_status_models_units_complete(const EmStatusModels *m)
+{
+    return m && !m->failed && m->unit && !m->units_missing;
+}
+
 void em_status_models_set_light(EmStatusModels *m, EmStatusModelsLightFn light, void *ctx)
 {
     if (!m)
@@ -1207,6 +1256,7 @@ int em_status_models_call(EmStatusModels *m, uint32_t target, const uint64_t *a,
             return fault(m, 0x001B0000u, "the walk ran before 0020DFA0 set D_00810610");
         m->draw_count = 0;
         m->current = NULL;
+        m->units_built = m->units_missing = 0;
         if (em_status_scene_walk_001B0000(&m->pool, &m->workers, &m->fault) < 0)
             return (m->failed = 1, -1);
         return 0;
