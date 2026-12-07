@@ -556,6 +556,12 @@ static void target(ab_ctx *c, const char *name, int area, int sub, const char *d
     export_one(c, &sp, ab_sfx_extract_cont(c, AB_SFX_GLOBAL_CONTAINER), ab_fmt(c, "%s_banks.bin", name));
 }
 
+/* export_area13_sfx.export_target for the area "assets" steps (src/assetbuild/ab_assets_tables.c) */
+void ab_sfx_a13_target(ab_ctx *c, const char *name, int area, int sub, const char *dir)
+{
+    target(c, name, area, sub, dir);
+}
+
 void step_area13_sfx(ab_ctx *c)
 {
     target(c, "area13", 13, 0, "area13/sub0/sfx");
