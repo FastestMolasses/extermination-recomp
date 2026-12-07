@@ -129,6 +129,7 @@ runs the native `check:` self-checks and compares them with the Python models ov
 | IOP image + interpreter | `ab_iop.c` | `iop_disc_image.sound_image` + `test_iop_stream_reference.Cpu` (`export_spu2_effects.execute`) | 400 effect command sequences of 1-6 commands on both cores, at the capture's module bases and moved (365 distinct results) | 400/400 identical (SHA-256 of the SPU2 register page and its written mask) |
 | table scratch trees | `steps/tables_areas.c` (`ab_tables_tree`) | `export_area03x` / `13x` / `15` / `19x` / `19s1` `_tables.py` on the disc path (`excluded_captures` read as []) | every file of the five trees (75) | 75/75 identical (SHA-256) |
 | area scratch trees | `ab_level_tree`, `ab_sfx_tree` (`steps/levels_area.c`, `steps/sfx.c`) | `export_area03x_level` / `13x` / `15` / `19x` / `19s1` and their `_sfx` exporters (`EM_DISC_ONLY=1`) | the five trees the `_split` steps read (105 files) | 105/105 identical (SHA-256; the reports' run paths: the collision log's `wrote` / manifest lines, `excluded_captures`) |
+| light-rig directions | `ab_scene.c` (`check:lightrig`) | `export_level.lightrig_angles_to_dir` (the SDK polynomial, binary32 rounding then truncation) | every light of the 45 rig records, signed zeros and turns with their binary32 neighbours, a 1/64-radian grid, 16,000 pseudo-random pairs in [-8, 8] (19,295) | 19,295/19,295 identical (the three components' binary32 bits; a planted mutation of the truncation fails 18,377) |
 
 ### JSON reports: what may differ, per file class
 
@@ -255,6 +256,18 @@ same as the disc-only Python path.
 | 41 | shadow_receivers | `steps/misc_steps.c` (`ab_shadow_emsr_bank`, split out of `ab_shadow_emsr` in `steps/level_shadows.c`) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
 | 44 | actor_collision_export | `steps/misc_steps.c` (`ab_cell_directory`) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
 | 119, 133, 137, 144, 148 | area03x_split, area13x_split, area15_split, area19x_split, area19s1_split | `steps/splits_areas.c` (each builds its scratch tree in the memory folder: `ab_level_tree`, `ab_tables_tree`, `ab_sfx_tree` and, for area03x, the three level texture tools per sub; then places it: `levels/03/sub1`, `03/sub2`, `04/sub1`; `area13/reload/` + `reload.json`; `area15/` + `area15.json`; `area19/reload/` + `reload.json`; `area19s1/` + `sub1.json`); `ab_out_list` / `ab_path_sort` (`ab_core.c`: an earlier step's folder listed over the output and reference trees, in `sorted(Path.rglob())` order) | fresh (`EM_DISC_ONLY=1`, after the recipe's `_level`, `_tables`, `_sfx`, `_textures` Python steps rebuilt `build/<tree>/assets/tree/`): 148/168, every binary identical; `cells.json` the collision log's paths, `level.json` / `tables.json` `excluded_captures` and the background log's scratch path, the records only the hashes and sizes of those reports (below); the same 168 files as the Python places. Against main's tree every binary identical, the reports' capture fields. Native 2.0 + 0.3 + 0.4 + 0.3 + 0.2 s with their trees, vs the Python chains' 80, 6, 10, 6 and 6 s |
+| 17 | scene_manifest | `steps/scene_manifest.c` (`steps/scene_area11.h`: the overlay + ELF reader, deferred records, placement table, canopy, pickup-light owners), `ab_scene.c` (the light rig and its directions, `check:lightrig`) | fresh: 1/1 (`scene.txt` written whole) |
+| 19 | area11_props | `steps/scene_props.c`, `ab_model.c` (`ab_mesh_nodes_exact`: exact weld keys) | fresh as the chain `scene_manifest`, `opening_scenery`, `area11_props`: 9/9; ref: the eight binaries identical |
+| 20 | pickup_lights | `steps/scene_props.c` | fresh as the chain through `pickup_lights`: 3/3; ref: the two EMDLs identical |
+| 22 | door_original | `steps/scene_props.c` (the clips through `ab_oclip_tracks`) | ref and fresh: 3/3 (the report under `build/` is not written) |
+
+`scene_snow/scene.txt` (made by `scene_manifest` and edited in place by `opening_scenery`, `area11_props`,
+`pickup_lights`, `area11_effect` and `snow`): the native chain in recipe order (`collision` through `snow`,
+nine steps) is byte-identical to a fresh Python run of the same chain (`EM_DISC_ONLY=1 compare_native.py
+--python`: 24/24). Against main's tree its 47 non-comment lines are identical
+(`export_scene_manifest.py --check` passes on both) and only comment lines differ: main's file predates
+`export_scene_manifest.py` (it keeps the earlier exporters' comments), so it changes when main's assets are
+re-exported.
 
 ## What remains, by class
 

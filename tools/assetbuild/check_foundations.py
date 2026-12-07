@@ -24,6 +24,9 @@ writes checks/<name>.json, and compares it with the same model computed by the P
            a fresh disc-only run of the Python _level and _sfx steps (build/<tree>/assets/tree/):
            every file byte-identical, a JSON report up to the fields that name the run's own
            output folder (docs/NATIVE_ASSETS.md) and the machine's recorded captures.
+  lightrig the light-rig direction model (export_level.lightrig_angles_to_dir: 001D8340's rotations
+           through the SDK sine/cosine polynomial, binary32 rounding then truncation) over the rig
+           records' angles, special values, a grid and 16,000 pseudo-random pairs.
   gsworld  GS local memory from the disc uploads (export_disc_textures_gs.FirstLevel): the New Game
            world of nine area/sub/mode/costume cases, three status pages open and closed.
 """
@@ -472,9 +475,26 @@ def python_levels_split(native: dict) -> dict:
     return out
 
 
+def python_lightrig(native: dict) -> dict:
+    """export_level.lightrig_angles_to_dir over the native check's angle pairs (the keys: the
+    pair's binary32 bits), the coefficients read from the boot ELF as lightrig_read reads them."""
+    import struct
+    sys.path.insert(0, str(DECOMP / 'tools'))
+    import export_level as el
+    elf = el.BootElf(ELF)
+    coefficients = struct.unpack('<4f', elf.read(0x241100, 16))
+    f32 = lambda h: struct.unpack('<f', struct.pack('<I', int(h, 16)))[0]  # noqa: E731
+    b32 = lambda x: format(struct.unpack('<I', struct.pack('<f', x))[0], '08x')  # noqa: E731
+    out = {}
+    for key in native:
+        ax, ay = (f32(h) for h in key.split(','))
+        out[key] = ' '.join(b32(v) for v in el.lightrig_angles_to_dir(ax, ay, coefficients))
+    return out
+
+
 CHECKS = {'levels_split': python_levels_split, 'restab': python_restab, 'sfx': python_sfx, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
           'model': python_model, 'level': python_level,
-          'anim': python_anim, 'tables': python_tables}
+          'anim': python_anim, 'tables': python_tables, 'lightrig': python_lightrig}
 
 
 def main(argv: list[str]) -> int:

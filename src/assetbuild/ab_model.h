@@ -35,6 +35,10 @@ void ab_mesh_skinned(ab_ctx *c, ab_mesh *m, ab_view d);
 void ab_mesh_placed(ab_ctx *c, ab_mesh *m, ab_view lib, uint32_t id);
 /* export_props.build_office0_door_mesh(d, offset): node-local, bone = the record's slot */
 void ab_mesh_nodes(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset);
+/* as ab_mesh_nodes with exact weld keys (position, attr, uv, the slot, the texture id): the
+   per-record meshes of export_area11_props.exact_static_mesh, export_pickup_lights.owner_rest_mesh
+   and export_door_original.mesh_sections (the callers check the slots they accept) */
+void ab_mesh_nodes_exact(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset);
 
 /* export_opening_actors.exact_mesh_sections: byte-exact weld keys (position, normal, uv bytes, the
    bone, the texture id), PSMT4 textures only, every texture kept in first-use order */
