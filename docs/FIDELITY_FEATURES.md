@@ -1705,7 +1705,15 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   and A2). Not in the Original output: SPU2 reverb, Gaussian interpolation of
   the stream voices, core master volumes (`SPU2_OUTPUT.md`: its DSP stages
   exist but are not wired into the stream / core path). Transfer completion
-  tick and driver tick phase are stated models.
+  tick and driver tick phase are stated models. Progress on the core stage
+  (2026-12-07, FINISH_LINE.md section 33), none of it in the Original output
+  yet: its rules agree with Sony's SPU2 Overview manual (`SPU2_OUTPUT.md`
+  "Step 2"); the reverb model equals the original's effect memory on the fork
+  word for word over two title intervals, on a quiet tail (words -1..1:
+  addresses, alternation and rounding proven, not the coefficients'
+  magnitudes; `make test-spu2-reverb-memory`); the mixed output at the same
+  moment shows a one-LSB residue the model does not give (output path not
+  matched).
 
 **The disc drive: host speed by default, the recorded PS2 drive as a switch**
 
