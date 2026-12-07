@@ -3,7 +3,9 @@
  * The keyboard map in em_input.c remains the always-available source. This is
  * an OVERLAY: when a pad is attached its state replaces the keyboard's for
  * that frame, and when it is unplugged the keyboard takes over again with no
- * state carried across.
+ * state carried across. To the game an unplugged controller is a DualShock 2
+ * pulled out (em_frame.c's libpad answers) until a controller attaches again
+ * or a mapped key is pressed, which plugs a fresh one in.
  *
  * Why it matters beyond convenience — these engine behaviours need a pad
  * (the middle one is an old claim that nothing establishes):

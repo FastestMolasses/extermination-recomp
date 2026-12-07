@@ -112,6 +112,11 @@ int em_options_live_00225AC0(EmOptionsLive *live, const EmOptionsFrame *frame, u
  * result (1 once its fade-out is done), or -1 on a fault. */
 int em_options_live_00200A40(EmOptionsLive *live, const EmOptionsFrame *frame, uint32_t *result);
 int em_options_live_001AF1C0(EmOptionsLive *live, const EmOptionsFrame *frame);
+/* One call of 0022A460(a0), the boot's card check (em_card_0022A460,
+ * docs/SAVE_GAME.md section 6.9): 0 and its result (1 once the check is
+ * done), or -1 on a fault (its no-card and cards-full screens 00229C90 /
+ * 0022A020 are not bound: a fault). No draw stream. */
+int em_options_live_0022A460(EmOptionsLive *live, const EmOptionsFrame *frame, uint32_t a0, uint32_t *result);
 int em_options_live_001AF150(EmOptionsLive *live, const EmOptionsFrame *frame);
 /* The last call's draw stream. 1 drawn. */
 int em_options_live_render(EmOptionsLive *live, EmGfx *gfx);

@@ -101,6 +101,14 @@ void em_input_set_gamepad(const EmPadState *gp)
     else    { s_gp_present = 0; }
 }
 
+int em_input_gamepad_attached(void) { return s_gp_present; }
+
+int em_input_keyboard_active(void)
+{
+    return s_in.buttons || s_in.lsl || s_in.lsr || s_in.lsu || s_in.lsd || s_in.rsl || s_in.rsr || s_in.rsu ||
+           s_in.rsd;
+}
+
 static uint16_t s_test_buttons;
 
 void em_input_set_test_buttons(uint16_t buttons) { s_test_buttons = buttons; }

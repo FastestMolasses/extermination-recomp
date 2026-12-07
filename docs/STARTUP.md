@@ -340,7 +340,10 @@ run headless). `src/game/em_new_game_switch.{h,c}`, `em_frontend_install_new_gam
   ends when that first game-task movie closes, so any later 001AD360 step 1
   movie in the same run plays and skips by the player's pad alone. The
   shared audio device opens at the boot, as the frontend's boot resources
-  open it.
+  open it. The boot's card check 0022A460 (translated, SAVE_GAME.md 6.9)
+  runs too, its calls back to back on the host cards before the handoff,
+  so the record D_00810040 and the GetDir table hold what the title route's
+  boot left there.
 - **What the frontend leaves that the game reads:** nothing that differs.
   The boot loads and banks: the port's frontend loads only its own screens
   and title sounds (the screen modules 0x28 / 0x29 / 1 and the resident
