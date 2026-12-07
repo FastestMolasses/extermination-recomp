@@ -9,7 +9,9 @@ recharger's and the battery machine's pages, the HEALING page) spawns this model
 The fork recordings hold the slot: its RAM must equal the file. Texels: the GS
 memory of a fork snapshot taken with the coat on (a13c_01's end, outdoors, the player's
 costume-1 packet resident, 00200890), the same decode tools/export_status_models.py
-runs. The clips are the bank's (D_0028A580 is shared), so no new clip file.
+runs. Without that capture the texels come from the GS memory the disc builds for
+AREA13 with the costume-1 packet (export_disc_textures_gs.FirstLevel.world(13, 0, 0, 1));
+the two give the same file (docs/DISC_ONLY.md "disc-scene"). The clips are the bank's (D_0028A580 is shared), so no new clip file.
 
 Writes (ignored, disc-derived):
   assets/status_models/menu_player_coat.emdl  mesh + texels, 21 nodes
@@ -34,18 +36,34 @@ SLOT_WORD = 0x28A588
 OUT = ROOT / 'assets/status_models'
 
 
+def disc_texels(tex_table):
+    """The GS memory the disc builds for AREA13 with the costume-1 player
+    packet (export_disc_textures_gs.FirstLevel.world(13, 0, 0, 1): 00200890's
+    upload of D_0028A490's slot for mode 0 / costume 1); every texture must
+    read only blocks the disc uploads write."""
+    import export_disc_textures_gs as G
+    world = G.FirstLevel(G.Disc(None, None), DECOMP / 'extract').world(13, 0, 0, 1)
+    G.require_resident(world, tex_table, 'menu player in the coat')
+    return G.first_level_freeze(ROOT / 'build/disc_textures/status_coat_gs.bin', world)
+
+
 def main():
     import export_native as en
     capture = refs.capture(CAPTURE)
-    ram = (capture / 'eeMemory.bin').read_bytes()
-    assert ram[0x810C60] == 1, 'the capture is not in the coat'
     model = FILE.read_bytes()
-    at = struct.unpack_from('<I', ram, SLOT_WORD)[0]
-    assert ram[at:at + len(model)] == model, 'D_0028A588 is not f03_id3e'
     sections, max_slot, tex_table = en.load_mesh_sections(FILE)
     count, nodes = esm.skeleton(model)
     assert count == 21 and max_slot < count, count
-    tex_entries, tex_blob = en.build_texture_blob(None, tex_table, capture / 'gs.bin')
+    if (capture / 'eeMemory.bin').exists():
+        ram = (capture / 'eeMemory.bin').read_bytes()
+        assert ram[0x810C60] == 1, 'the capture is not in the coat'
+        at = struct.unpack_from('<I', ram, SLOT_WORD)[0]
+        assert ram[at:at + len(model)] == model, 'D_0028A588 is not f03_id3e'
+        texels = capture / 'gs.bin'
+    else:
+        print(f'status coat: no capture {CAPTURE}: the slot check is skipped; texels from the disc')
+        texels = disc_texels(tex_table)
+    tex_entries, tex_blob = en.build_texture_blob(None, tex_table, texels)
     parents = [p for p, _ in nodes]
     emdl, emsk = OUT / 'menu_player_coat.emdl', OUT / 'menu_player_coat.emsk'
     for f in (emdl, emsk):

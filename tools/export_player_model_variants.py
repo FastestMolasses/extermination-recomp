@@ -19,7 +19,7 @@ and every block's VIF codes).
 Checks (every run):
   * each model's address equals D_0028A490[kind] of the resource table
     rebuilt from the user's disc (export_disc_textures_gs.ResourceTable);
-  * reference check against the fork recordings: in every snapshot of the
+  * reference check against the fork recordings, when present: in every snapshot of the
     middle route's recordings (route_a22, route_a01u, route_a06, route_a06b,
     route_a01v, route_a22b) D_0028A490[kind] is that address and RAM holds
     the exported bytes there (module 3 keeps them resident).
@@ -70,7 +70,8 @@ def main(argv=None) -> int:
     table = G.ResourceTable(G.Disc(args.iso, None))
     snapshots = [p for r in ROUTES for p in sorted(refs.capture(r).glob('*/eeMemory.bin'))]
     if not snapshots:
-        raise SystemExit('no fork recordings of the middle route (reference check)')
+        print('no fork recordings of the middle route: the reference check is skipped '
+              '(the models are the disc files at the rebuilt table\'s addresses)')
     rows = {}
     for kind in KINDS:
         model = build(args.extract, kind)
@@ -90,7 +91,7 @@ def main(argv=None) -> int:
         rows[f'{kind:#x}'] = dict(address=hex(address), bytes=len(model),
                                   sha256=hashlib.sha256(model).hexdigest())
         print(f'wrote {out.relative_to(ROOT)}: model {kind:#x} at {address:#x}, {len(model)} bytes; '
-              f'equal to RAM in {len(snapshots)} snapshots')
+              + (f'equal to RAM in {len(snapshots)} snapshots' if snapshots else 'no snapshot checked'))
     (args.out / 'player_model_variants.json').write_text(json.dumps(dict(
         models=rows, snapshots=[str(p.relative_to(DECOMP)) for p in snapshots]), indent=1) + '\n')
     return 0
