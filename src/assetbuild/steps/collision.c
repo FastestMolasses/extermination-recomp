@@ -109,6 +109,34 @@ static long find_grid_header(const uint8_t *d, size_t L)
     return -1;
 }
 
+/* export_area13_level's collision runner: when find_grid_header finds nothing, a header at offset 0
+   whose rank tables (+0x18) sit at a halfword-aligned offset, every other signature test kept */
+static long find_grid_header_relaxed(ab_ctx *c, const uint8_t *d, size_t L, ab_lines *log)
+{
+    if (L < 0x28)
+        return -1;
+    uint32_t v[9];
+    for (int k = 0; k < 9; k++)
+        v[k] = ab_rd_u32(d + 4 * k);
+    int16_t n = (int16_t)ab_rd_u16(d + 0x24);
+    uint32_t offs[5] = {v[0], v[2], v[4], v[6], v[8]};
+    if (v[7] != 0xC || !(n > 0))
+        return -1;
+    for (int k = 0; k < 5; k++)
+        if (!offs[k] || offs[k] >= L)
+            return -1;
+    if ((v[0] | v[2] | v[4] | v[8]) & 3 || v[6] & 1)
+        return -1;
+    for (int k = 0; k + 1 < 5; k++)
+        if (offs[k] > offs[k + 1])
+            return -1;
+    if (v[1] != (v[2] - v[0]) / 12 || v[5] != (v[6] - v[4]) / 2 || v[8] + 64 * (uint64_t)n > L)
+        return -1;
+    if (log)
+        ab_lines_push(log, ab_fmt(c, "grid header at 0 with the rank tables at the halfword-aligned offset %#x", v[6]));
+    return 0;
+}
+
 static long prim_size(unsigned hdr, unsigned cnt)
 {
     unsigned t = hdr & 0xF000, wide = hdr & 0x800;
@@ -202,7 +230,19 @@ const char *ab_collision_bake(ab_ctx *c, const char *const *files, int nfiles, a
     return ab_collision_bake_bytes(c, all.p, all.n, out, log);
 }
 
+static const char *bake_bytes(ab_ctx *c, const uint8_t *d, size_t L, ab_buf *out, ab_lines *log, int relaxed);
+
 const char *ab_collision_bake_bytes(ab_ctx *c, const uint8_t *d, size_t L, ab_buf *out, ab_lines *log)
+{
+    return bake_bytes(c, d, L, out, log, 0);
+}
+
+const char *ab_collision_bake_bytes_a13(ab_ctx *c, const uint8_t *d, size_t L, ab_buf *out, ab_lines *log)
+{
+    return bake_bytes(c, d, L, out, log, 1);
+}
+
+static const char *bake_bytes(ab_ctx *c, const uint8_t *d, size_t L, ab_buf *out, ab_lines *log, int relaxed)
 {
     pool_t pool = {c, NULL, 0, 0, NULL, 0};
     cpoly *polys = NULL;
@@ -217,6 +257,8 @@ const char *ab_collision_bake_bytes(ab_ctx *c, const uint8_t *d, size_t L, ab_bu
     } while (0)
     uint32_t flags = 0;
     long gb = find_grid_header(d, L);
+    if (gb < 0 && relaxed)
+        gb = find_grid_header_relaxed(c, d, L, log);
     size_t gbase = (size_t)gb, rank_count = 0, vcnt = 0, tab_off = 0, node_off = 0, vert_off = 0;
     if (gb >= 0) {
         uint32_t h[9];

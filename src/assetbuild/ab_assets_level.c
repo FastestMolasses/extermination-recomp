@@ -341,7 +341,7 @@ const ab_level *ab_a13_level(ab_ctx *c, const ab_a13_level_spec *S)
     ab_j_set(cj, "flag_calls", ab_j_obj(c));
     ab_j_set(cj, "drums", ab_j_arr(c));
     ab_j_set(cj, "captures", ab_j_arr(c));
-    ab_json *coll = ab_area_collision_section(c, lv, ab_fmt(c, "%s/%s.emcl", S->out, S->name));
+    ab_json *coll = ab_area_collision_section_a13(c, lv, ab_fmt(c, "%s/%s.emcl", S->out, S->name));
     if (!S->dynamic && !ab_j_is_null(bg)) {
         /* the scene manifest's background line (em_scene.c reads it): every other line kept */
         const char *rel_scene = ab_fmt(c, "%s/scene.txt", S->out);

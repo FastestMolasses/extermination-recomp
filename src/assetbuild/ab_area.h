@@ -80,6 +80,8 @@ ab_json *ab_area_collision(ab_ctx *c, const ab_level *lv, const char *rel_emcl);
 /* export_area02_level.run_collision: the grid section alone ([grid, grid_extent) read from the
    image, the map rows holding it contiguous); files = their labels, grid_header in hex */
 ab_json *ab_area_collision_section(ab_ctx *c, const ab_level *lv, const char *rel_emcl);
+/* the same through export_area13_level's collision runner (the relaxed header scan as the fallback) */
+ab_json *ab_area_collision_section_a13(ab_ctx *c, const ab_level *lv, const char *rel_emcl);
 
 /* export_level.update_manifest(dir, key, value): `dir` relative to the output folder; the printed
    line goes to log when set */

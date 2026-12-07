@@ -107,3 +107,16 @@ void step_area06s1_assets(ab_ctx *c)
                               E, 4, D, 2, 0x24E028, 0};
     single(c, &O);
 }
+
+/* export_area03_assets: AREA03 sub 0 (MWo3 id 4, chunk07, nested) into levels/03: the sub's files
+   in sub0/, the side files and tables.json beside it (no place step, no record) */
+void step_area03_assets(ab_ctx *c)
+{
+    static const uint32_t E[] = {0x827170, 0x827630, 0x8282D0, 0x828BD0, 0x828CD0};
+    static const uint32_t D[] = {BOOT_DOORS, 0x1BD9F0, 0x1BD560};
+    static const one_sub O = {{"area03", 3, 0, 0x5C00, 4,
+                               "ea5cba26e5ea53bd0809177fb04d0ea549fa02c2bb01d86108a1ab1ce02ca361", 1},  /* overlay sha256 */
+                              "03", "a19e_06_panel24", "build/levels/area03-assets",
+                              E, 5, D, 4, 0x24DFD0, 0};
+    ab_a13_write_json(c, "levels/03/tables.json", export_sub(c, &O, "levels/03/sub0", "levels/03"));
+}

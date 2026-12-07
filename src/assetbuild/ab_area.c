@@ -480,7 +480,19 @@ static ab_json *collision_report(ab_ctx *c, const char *rel_emcl, const ab_buf *
     return o;
 }
 
+static ab_json *collision_section(ab_ctx *c, const ab_level *lv, const char *rel_emcl, int a13);
+
 ab_json *ab_area_collision_section(ab_ctx *c, const ab_level *lv, const char *rel_emcl)
+{
+    return collision_section(c, lv, rel_emcl, 0);
+}
+
+ab_json *ab_area_collision_section_a13(ab_ctx *c, const ab_level *lv, const char *rel_emcl)
+{
+    return collision_section(c, lv, rel_emcl, 1);
+}
+
+static ab_json *collision_section(ab_ctx *c, const ab_level *lv, const char *rel_emcl, int a13)
 {
     uint32_t grid = ab_level_u32(lv, D_0028A598);
     int64_t end = grid_end(c, lv, grid);
@@ -503,7 +515,8 @@ ab_json *ab_area_collision_section(ab_ctx *c, const ab_level *lv, const char *re
     ab_lines log;
     ab_lines_init(&log, c);
     ab_buf emcl;
-    const char *tail = ab_collision_bake_bytes(c, sec.p, sec.n, &emcl, &log);
+    const char *tail = a13 ? ab_collision_bake_bytes_a13(c, sec.p, sec.n, &emcl, &log)
+                           : ab_collision_bake_bytes(c, sec.p, sec.n, &emcl, &log);
     return collision_report(c, rel_emcl, &emcl, &log, tail, labels, ab_j_str(c, ab_fmt(c, "0x%x", grid)));
 }
 
