@@ -28,6 +28,9 @@ int em_mac_shell_take_quit(void)
 }
 void em_mac_shell_set_quit_handler(void (*handler)(void)) { s_quit_handler = handler; }
 
+static void (*s_open_handler)(const char *);
+void em_mac_shell_set_open_handler(void (*handler)(const char *path)) { s_open_handler = handler; }
+
 int em_mac_shell_confirm_quit(const char *detail)
 {
     @autoreleasepool {
@@ -70,6 +73,11 @@ static int s_game_window;
     if (!s_game_window) return NSTerminateNow;
     em_mac_shell_request_quit();
     return NSTerminateLater;
+}
+- (void)application:(NSApplication *)app openURLs:(NSArray<NSURL *> *)urls
+{
+    (void)app;
+    if (s_open_handler && urls.count && urls[0].isFileURL) s_open_handler(urls[0].fileSystemRepresentation);
 }
 @end
 

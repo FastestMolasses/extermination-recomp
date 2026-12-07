@@ -6,6 +6,7 @@
 #define _DARWIN_C_SOURCE    /* _NSGetExecutablePath's headers, PATH_MAX */
 #endif
 #include "em_data_root.h"
+#include "em_platform.h"   /* em_headless */
 
 #include <errno.h>
 #include <ftw.h>
@@ -111,7 +112,7 @@ int em_data_root_enter(void)
         s_kind = EM_DATA_ROOT_CHECKOUT;
         if (!getcwd(s_root, sizeof s_root)) s_root[0] = '\0';
         struct stat st;
-        if (stat("assets", &st) != 0 || !S_ISDIR(st.st_mode))
+        if (!em_headless() && (stat("assets", &st) != 0 || !S_ISDIR(st.st_mode)))
             fprintf(stderr, "data: no assets/ in %s: run from the checkout that holds them "
                             "(python3 tools/setup_assets.py --disc <your disc image>), or set "
                             "EM_DATA_DIR\n", s_root);

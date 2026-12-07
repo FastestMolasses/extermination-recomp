@@ -366,8 +366,8 @@ its statuses are the ones that count.
   presentation and input handling: nothing the game computes changes, so
   they are not options. Their developer switches: `EM_DATA_DIR=<dir>` (the
   data folder), `EM_SETUP_DISC=<image>` (the setup without a window),
-  `EM_SETUP_SNAPSHOT=<png>` (+ `_DISC`, `_DARK`: the setup window drawn
-  offscreen), `EM_DISC_ELF=<file>` (a rebuilt image's boot ELF), and the stub
+  `EM_SETUP_SNAPSHOT=<png>` (+ `_DISC`, `_DARK`, `_STATE`: the setup window
+  drawn offscreen), `EM_DISC_ELF=<file>` (a rebuilt image's boot ELF), and the stub
   builder's `EM_ASSETS_STUB_CHECKOUT`, `EM_ASSETS_STUB_PYTHON`,
   `EM_ASSETS_STUB_DRY=1`.
 

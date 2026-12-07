@@ -46,6 +46,11 @@ static void reveal(const char *path)
 /* ---- the setup window ------------------------------------------------- */
 enum { SETUP_QUIT = 0, SETUP_DONE = 1 };
 
+/* The content view takes a disc image dropped on the window. */
+@interface EmDropView : NSView
+@property(nonatomic, assign) id owner;   /* EmSetup, which outlives the view's use */
+@end
+
 @interface EmSetup : NSObject <NSWindowDelegate>
 @property(nonatomic, retain) NSWindow *window;
 @property(nonatomic, retain) NSTextField *intro, *discField, *status, *stepLabel;
@@ -56,6 +61,28 @@ enum { SETUP_QUIT = 0, SETUP_DONE = 1 };
 @end
 
 static EmSetup *s_setup;
+
+@implementation EmDropView
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
+{
+    NSArray *urls = [info.draggingPasteboard readObjectsForClasses:@[ [NSURL class] ]
+                                                           options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
+    return urls.count == 1 && !s_setup.building ? NSDragOperationCopy : NSDragOperationNone;
+}
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info
+{
+    NSArray *urls = [info.draggingPasteboard readObjectsForClasses:@[ [NSURL class] ]
+                                                           options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
+    if (urls.count != 1 || s_setup.building) return NO;
+    [self.owner performSelector:@selector(useDisc:) withObject:((NSURL *)urls[0]).path];
+    return YES;
+}
+@end
+
+static void setup_open_handler(const char *path)
+{
+    if (s_setup && !s_setup.building && path) [s_setup performSelector:@selector(useDisc:) withObject:ns(path)];
+}
 
 static void setup_quit_handler(void)
 {
@@ -97,6 +124,10 @@ static NSButton *button(NSRect r, NSString *title, id target, SEL action)
     w.delegate = self;
     w.releasedWhenClosed = NO;
     self.window = w;
+    EmDropView *drop = [[[EmDropView alloc] initWithFrame:NSMakeRect(0, 0, W, H)] autorelease];
+    drop.owner = self;
+    [drop registerForDraggedTypes:@[ NSPasteboardTypeFileURL ]];
+    w.contentView = drop;
     NSView *v = w.contentView;
 
     [v addSubview:label(NSMakeRect(24, H - 52, W - 48, 26), @"Make the game data from your disc", 17, YES)];
@@ -106,8 +137,8 @@ static NSButton *button(NSRect r, NSString *title, id target, SEL action)
     NSString *why = check->status == EM_ASSETS_MISSING ? @"" : [ns(what) stringByAppendingString:@"\n\n"];
     NSString *intro = [NSString stringWithFormat:
         @"%@This app contains no game data. It makes it once from your own copy of Extermination "
-        @"(PlayStation 2, USA release SCUS-97112): choose a disc image (.iso) of your disc. The image "
-        @"is only read, never changed, and is not needed after setup. The game data (about 1.2 GB) "
+        @"(PlayStation 2, USA release SCUS-97112): choose a disc image (.iso) of your disc, or drop it on "
+        @"this window. The image is only read, never changed, and is not needed after setup. The game data (about 1.2 GB) "
         @"and your saves are kept in %@.",
         why, ns(em_data_root_path())];
     self.intro = label(NSMakeRect(24, H - 170, W - 48, 110), intro, 13, NO);
@@ -199,7 +230,7 @@ static NSButton *button(NSRect r, NSString *title, id target, SEL action)
     (void)sender;
     NSOpenPanel *p = [NSOpenPanel openPanel];
     p.title = @"Choose your Extermination disc image";
-    p.message = @"Choose the .iso disc image of your Extermination (USA) disc.";
+    p.message = @"Choose the .iso disc image of your Extermination (USA) disc (or drop it on the setup window).";
     p.canChooseDirectories = NO;
     p.allowsMultipleSelection = NO;
     if ([p runModal] == NSModalResponseOK && p.URL) [self useDisc:p.URL.path];
@@ -291,6 +322,17 @@ static int snapshot(EmSetup *s, const char *png)
 {
     const char *disc = getenv("EM_SETUP_SNAPSHOT_DISC");
     if (disc && disc[0]) [s useDisc:ns(disc)];
+    /* EM_SETUP_SNAPSHOT_STATE=progress: the window as a build shows it. */
+    const char *state = getenv("EM_SETUP_SNAPSHOT_STATE");
+    if (state && !strcmp(state, "progress")) {
+        s.bar.hidden = NO;
+        s.bar.maxValue = 244;
+        s.bar.doubleValue = 97;
+        s.stepLabel.stringValue = @"Step 98 of 244: export_area13_world";
+        [s setStatusText:@"Making the game data. This takes a while; you can leave it running." error:NO];
+        s.buildButton.enabled = NO;
+        s.chooseButton.enabled = NO;
+    }
     const char *dark = getenv("EM_SETUP_SNAPSHOT_DARK");
     s.window.appearance = [NSAppearance appearanceNamed:dark && dark[0] == '1' ? NSAppearanceNameDarkAqua
                                                                                : NSAppearanceNameAqua];
@@ -317,10 +359,12 @@ static int run_setup_window(const EmAssetsCheck *check)
             code = snapshot(s_setup, png) == 0 ? SETUP_QUIT : -1;
         } else {
             em_mac_shell_set_quit_handler(setup_quit_handler);
+            em_mac_shell_set_open_handler(setup_open_handler);
             [NSApp activateIgnoringOtherApps:YES];
             [s_setup.window makeKeyAndOrderFront:nil];
             code = (int)[NSApp runModalForWindow:s_setup.window];
             em_mac_shell_set_quit_handler(NULL);
+            em_mac_shell_set_open_handler(NULL);
             [s_setup.window orderOut:nil];
         }
         EmSetup *s = s_setup;

@@ -22,6 +22,10 @@ void em_mac_shell_set_quit_handler(void (*handler)(void));
 void em_mac_shell_request_quit(void);
 int  em_mac_shell_take_quit(void);
 
+/* A disc image handed to the app by Finder (dropped on its icon, or Open
+ * With): the handler gets its path. NULL ignores them (the game running). */
+void em_mac_shell_set_open_handler(void (*handler)(const char *path));
+
 /* "Quit Extermination? ..." — 1 when the player chose Quit. */
 int em_mac_shell_confirm_quit(const char *detail);
 

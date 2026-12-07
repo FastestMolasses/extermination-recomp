@@ -34,7 +34,9 @@ the setup.
 ## First launch: the setup window
 
 `src/platform/mac/em_app_mac.m`. Before the game window exists, a window explains that the
-app contains no game data and asks for a disc image (.iso). Choosing one checks it at once
+app contains no game data and asks for a disc image (.iso): chosen with "Choose Disc
+Image…", dropped on the window, or dropped on the app's icon / Open With (the bundle declares
+`public.iso-image` as an alternate handler). Choosing one checks it at once
 (`src/em_disc_check.c`, the same rule as `tools/setup_assets.py`): an ISO 9660 image whose
 SYSTEM.CNF boots SCUS_971.12 with the pinned SHA-1. Each wrong case gets its own answer: not
 a disc image; a raw 2352-byte `.bin` (convert to .iso); not a PlayStation 2 disc; another PS2
@@ -72,7 +74,8 @@ up `assetbuild/em_assets.h` by itself (`__has_include`).
 Developer switches of the setup (none is a player option): `EM_DATA_DIR=<dir>`;
 `EM_SETUP_DISC=<image>` runs the setup without a window and then starts the game (scripted
 installs, the tests); `EM_SETUP_SNAPSHOT=<file.png>` (with `EM_SETUP_SNAPSHOT_DISC=<image>`,
-`EM_SETUP_SNAPSHOT_DARK=1`) draws the setup window into a PNG without showing it and quits;
+`EM_SETUP_SNAPSHOT_DARK=1`, `EM_SETUP_SNAPSHOT_STATE=progress`) draws the setup window into a
+PNG without showing it and quits;
 `EM_DISC_ELF=<file>` takes the boot ELF from that file (a rebuilt image, as `setup_assets.py
 --elf`); the stub's `EM_ASSETS_STUB_CHECKOUT`, `EM_ASSETS_STUB_PYTHON` and `EM_ASSETS_STUB_DRY=1`
 (list the recipe as progress and clone the existing `assets/`, writing nothing in the checkout).
@@ -133,6 +136,10 @@ is macOS 11) into its own objects (`build/app-obj-<archs>/`). Info.plist comes f
 CI: `.github/workflows/macos-app.yml` (macOS runner, never a disc): zero-warning build,
 `test-input` and `test-disc-check`, the universal app, a test zip as a workflow artifact; on
 a `v*` tag a draft release, refused while the stub builder is linked.
+
+Removing the app: delete `Extermination.app` and the data folder
+(`~/Library/Application Support/Extermination`; it holds the saves too) and the app's
+preferences (`defaults delete com.exterminationport.game`: the window's place and full screen).
 
 ## Signing and notarization (needs the user's Apple Developer ID)
 
