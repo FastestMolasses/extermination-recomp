@@ -1789,8 +1789,18 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   driven from the fork's event log, equal the original's core 1 voice sums on
   all 199,402 samples of an AREA11 window and every one of 24,528 ENVX reads
   (`make test-spu2-sfx-voices`, `SPU2_OUTPUT.md` "The envelope steps first");
-  before, a fast attack's decay ran one LSB high (1,060 samples). Not yet
-  covered there: loops, releases, the sustain's steps. Since lane SOUND-6 the
+  before, a fast attack's decay ran one LSB high (1,060 samples).
+  **The sustain's steps and releases (in the Original output since
+  2026-12-07, lane SOUND-6):** two longer windows (AREA11 rows 0..1500 on both
+  cores, AREA17 rows 230..600) put the SFX voices equal to the original's
+  per-core sums on every compared sample (1,569,629 and 408,578) and all
+  325,019 ENVX reads, with releases, 28 pitch values and three looping
+  samples (`make test-spu2-sfx-voices`, `SPU2_OUTPUT.md` "Loops, releases and
+  the sustain"). The fix: the envelope's rate counter carries across the
+  decay-to-sustain change, so a held sound's first slow sustain step (-5)
+  comes 30,720 samples into the sustain, not 32,768 (it came 0.04 s late).
+  Not covered: a sound effect playing past its loop end, exponential and slow
+  releases. Since lane SOUND-6 the
   music stream's voices step their envelope first too, and the stream
   backend's voices equal the original's core 0 voice sum on all 103,306
   samples of an AREA18 window (`make test-spu2-stream-voices`, `SPU2_OUTPUT.md`

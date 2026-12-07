@@ -384,7 +384,10 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    first-seconds comparison must start from a read of the area.
 4. **Envelope, loops, pitches.** The live voices' envelopes and loops are not proven against an
    isolated original voice (the measured voice's attack is inside its silent first block; the
-   rate-0x7F sustain steps -5 about every 32,768 samples, from ENVX snapshots only).
+   rate-0x7F sustain steps -5 about every 32,768 samples, from ENVX snapshots only). **Since
+   lane SOUND-6:** releases, the rate-0x7F steps (the first 30,720 samples into the sustain) and
+   28 pitch values are proven on two windows ("Loops, releases and the sustain"); a SFX loop
+   wrap is still not captured.
 5. **Comparison.** The stage against the fork's tap over isolated sounds (done, the title
    voice), then real gameplay windows: AREA18 done on the fork's own per-core sums ("Step 4 on
    gameplay"); next the port's own producers' sums against the same columns, then windows with
@@ -508,6 +511,44 @@ movie unscaled). The rows are per-window proofs of each producer's buses through
 not a whole-game run: the live command timing (the IOP tick phase, SOUND_SECOND_HALF.md 5) is
 not part of them. The sound comparison chain (`tools/test_sound_second_half_reference.py`, the
 command level) is unchanged by the stage.
+
+**Loops, releases and the sustain (lane SOUND-6, 2026-12-07; in the Original output).** Two
+longer windows with the event log's register reads (`capture_sound_original.py <take> R0 R1
+--spu --iop-ticks --events --event-reads --stages`, decomp `build/sndpics/orig/`, kept):
+g02_area11 rows 0..1500 (`g02_area11/spu_reads_r0_1500`, 25 s of AREA11 from the take's start,
+of which the earlier `spu_reads_r0_250` is the first 250 rows) and g46_area17_ramp rows 230..600
+(`g46_area17_ramp/spu_reads_r230_600`). AREA17's first 230 rows DMA its banks into SPU2 memory
+(core 0's transfer address: words 0xD0000, 0x99000, 0xB6C40, 0x91000), so a window from row 0
+decodes stale samples; from row 230 its first SPU2 memory read holds what the window plays (the
+row-0 capture `spu_reads_r0_600` is kept as the record of that). The test now drives both cores:
+every SFX voice's register writes and keys, the EON changes (VMIXEL writes, command 0xC), and
+each core's sum is compared wherever the voices the model cannot know are silent (core 0's
+stream voices 0..3, and voices sounding from before the window: from a zero ENVX read to their
+next key-on). Both windows: **0 of 1,569,629 and 0 of 408,578 core samples differ, 0 of 258,258
+and 0 of 66,761 ENVX reads** (`make test-spu2-sfx-voices`, about 3 s), over 17 + 11 samples at 15
++ 13 pitch values, 74 + 25 key-ons and 4 + 20 key-offs (linear releases from the sustain and
+from the attack: AREA17 keys four voices off one sample after their key-on, and the release runs
+from the first attack step, 14,336 - 8 a sample), and three looping samples.
+
+The rule it settled: **the envelope's rate counter is emptied only by a key-on or a step, not by
+a phase change, and the decay phase counts its sample before it compares the level with the
+sustain level.** Every voice here uses ADSR1 0x80FF (exponential attack at rate 0, decay rate
+0xF, sustain level 0xF = 0x8000): the attack ends at 0x7FFF, one decay sample adds the decay
+rate's 0x800 of the 0x8000 a step needs (one step every 16 samples at rate 60) and hands over to
+the sustain, whose rate 0x7F (linear decrease, ADSR2 0x5FD0 / 0x5FCB: one step of -5 every
+0x8000 samples) then takes its first step 30,720 samples later, not 32,768: the ENVX reads put
+it 30,717..30,745 samples after the key-on on every voice of both windows (14 voices; then every
+32,768). The port emptied the counter at the change (`EM_SFX_MUTATE_SUSTAIN_FRESH` restores it
+and must fail: 4,885 + 783 samples one LSB off, 496 + 121 reads 5 high). The change is in
+`em_sfx_envelope_step`, which the stream backend shares. A key-off still empties the counter,
+unmeasured: every release in these windows steps every sample (AREA11's game writes ADSR 0 / 0
+before its key-offs, a release at rate 0; AREA17's ADSR2 0x5FCB releases at rate 0x2C, -8 a
+sample), so a carried counter would not show (a build that keeps it passes both windows).
+
+Not covered: no voice in either window plays past its loop end (the three looping samples are
+keyed off at most 30,322 of 43,428 source samples in), so the SFX side's loop wrap is unproven
+on the fork; the stream voices' loop is proven (`test-spu2-stream-voices`). Exponential
+releases and other ADSR1 values (the windows use 0x80FF and 0x80C0) are not in these windows.
 
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the

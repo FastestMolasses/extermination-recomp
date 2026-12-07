@@ -1977,6 +1977,15 @@ still required on main" list is the rest of the work.
    boot), the stage on 0 (`SPU2_OUTPUT.md` "The stage in the Original output"). Left: the movie
    wrapper's 0x28 master commands, the movies' silent first 6,144 frames, a whole-run output
    comparison (it needs the IOP tick phase, SOUND_SECOND_HALF.md 5).
+   **Envelope, releases, sustain, pitches (lane SOUND-6):** two longer windows with the event
+   log's reads (AREA11 g02 rows 0..1500, both cores; AREA17 g46 rows 230..600, after its bank
+   DMAs) put the SFX voices equal to the original's per-core sums on 0 of 1,569,629 and 0 of
+   408,578 core samples and all 325,019 ENVX reads (`make test-spu2-sfx-voices`), with 99
+   key-ons, 24 key-offs, 28 pitch values and three looping samples. One live fix: the
+   envelope's rate counter is not emptied at the decay-to-sustain change, so the first rate-0x7F
+   sustain step comes 30,720 samples into the sustain, not 32,768 (`SPU2_OUTPUT.md` "Loops,
+   releases and the sustain"). Left: a SFX voice playing past its loop end (none in the windows),
+   exponential releases, slow releases (the key-off's counter).
 5. ~~Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
    Original output") and `LAUNCHER_OPTIONS.md` with the evidence.~~ Done 2026-12-07 (lane
    SOUND-6).

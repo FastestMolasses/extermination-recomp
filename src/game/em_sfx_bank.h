@@ -124,9 +124,11 @@ int32_t em_sfx_ladder(const EmSfxRegistry *registry, int center, int note,
  * direction, release (linear/exponential) to zero; rate r = shift*4+step,
  * a step every 1 << max(0, shift-11) samples of max(0, 11-shift)-scaled
  * size, x4 wait above 0x6000 on an exponential rise, level-scaled steps on
- * an exponential fall. The wait saturates at 0x8000 samples (the 15-bit
- * counter the captured sustain feedback shows). NOT compared with SPU2
- * output: no capture exists. */
+ * an exponential fall. The wait saturates at 0x8000 samples. The rate
+ * counter is emptied by a key-on, a key-off or a step, not by a phase
+ * change. Compared with the fork's per-core voice sums and ENVX reads
+ * sample for sample (docs/SPU2_OUTPUT.md "The envelope steps first",
+ * "Loops, releases and the sustain"; make test-spu2-sfx-voices). */
 enum { EM_SFX_ENV_OFF = 0, EM_SFX_ENV_ATTACK, EM_SFX_ENV_DECAY,
        EM_SFX_ENV_SUSTAIN, EM_SFX_ENV_RELEASE };
 typedef struct {
