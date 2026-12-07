@@ -348,6 +348,27 @@ JOBS = {
     'fc_l15_g47_haze': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=6600, kind=0x00133E30,
                             records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30', drive=True,
                             heal=(60, 30, 100.0), route=[('idle', 30000)], gs=(6440, 6470, 6490, 6510, 6528)),
+    # lane FIN-CAPS round 4, K13 played: AREA19 sub 1 (card a19d_00, entry 1 at (956.8, 370, 883.4)): door id 8 (the world
+    # graph's [52], pool [62] at (969.7, 380, 859.3): room move e0 / e1) and back, then door id 3 ([49], pool [59] at (973,
+    # 370, 940): e2 / e3, the seal [48]'s lock bit 3) and back
+    'fc_k13g_a19d00_doors': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=3000,
+                                 records=(59, 62), kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0,
+                                 route=[('control',), ('door', 62, 7.0, 240), ('idle', 300), ('door', 62, 7.0, 240),
+                                        ('idle', 200), ('door', 59, 7.0, 240), ('idle', 300), ('door', 59, 7.0, 240),
+                                        ('idle', 3000)]),
+    # lane FIN-CAPS round 4, K13 (placed): fc_k13g's door id 8 (pool [62] at (969.7, 380, 859.3)) stands on a floor 10
+    # units above the card's walk; the player placed 7 units in front of it at frame 40 (standing), then Use both ways
+    'fc_k13h_a19d00_door8': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=1500,
+                                 records=(62,), kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0,
+                                 place=(40, 969.7, 380.0, 866.3),
+                                 route=[('control',), ('idle', 50), ('door', 62, 7.0, 240), ('idle', 300),
+                                        ('door', 62, 7.0, 240), ('idle', 1500)]),
+    # lane FIN-CAPS round 4, K13 played: AREA07 sub 0 (card a07_00), door id 5 (the world graph's [14], pool [35] at (359,
+    # 220, 649.5): room move e4 / e3; a07b_beat_switch's way to it) and back
+    'fc_k13i_a07_door5': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=1500,
+                              records=(35,), kinds='1bc350', span=(0, 0x40), wait=0, delay=3, shift=0,
+                              route=[('control',), ('walk', 380.0, 670.0, 1.5), ('walk', 370.0, 650.0, 1.5),
+                                     ('door', 35, 7.0, 240), ('idle', 400), ('door', 35, 7.0, 240), ('idle', 1500)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
