@@ -3,6 +3,9 @@
 
 Uses the existing EMSR serializer, disc load maps and full byte comparisons
 with every snapshot in the selected profile. No geometry comes from RAM.
+Without captures (or with EM_DISC_ONLY=1) the profile's captures() is the
+disc-built load image at its pinned cursor (docs/DISC_ONLY.md "disc-receivers"):
+the same bank, no comparison.
 """
 import argparse
 import hashlib
@@ -18,7 +21,10 @@ def build(profile, sub):
     data, report = E.build()
     report.update(profile=profile, area=common.AREA, sub=sub,
                   sha256=hashlib.sha256(data).hexdigest(),
-                  capture_paths=[str(c.path.relative_to(common.DECOMP)) for c in common.captures()],
+                  # recorded frames only: without captures (or EM_DISC_ONLY=1) the
+                  # bank comes from the disc-built load image and nothing is compared
+                  capture_paths=[str(c.path.relative_to(common.DECOMP)) for c in common.captures()
+                                 if not getattr(c, 'disc', False)],
                   scope='exact disc/capture data; native drawing remains unbound')
     return data, report
 

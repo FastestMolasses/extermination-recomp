@@ -761,3 +761,35 @@ and `player_texture_variants@00/02/04` ran rc 0 with all 55 outputs byte-identic
 above shows the census path then gives the capture path's keys for every profile. Expected JSON
 differences in disc mode: `player_texture_variants.json` `cross_checked` of profiles 06, 07, 14 and 21
 (the fork recordings compared; empty without them). Nothing in `src/` reads these reports.
+
+## disc-receivers
+
+Steps: `area00_shadow_receivers`, `area02_shadow_receivers`, `area04_shadow_receivers` and the 25
+`level_shadow_receivers@<profile>` steps (profiles 00 01 02 03 07 08 04 06 13 13x 15 19 19x 19s1 22
+00s2 06s1 01s1 02s2 14 17 16 20 21 18). Commands unchanged; no table committed.
+
+**Why they were already disc data.** All 28 run `export_area01_shadow_receivers.build()` over the
+area's configured `export_area01_common`, as `area01_shadow_receivers` does ("disc-shadows"): the
+bank is read from the load image at D_0028A5A0, the cursor plus a descriptor offset, and the box
+models from the chunk 27 library file. The profiles' `captures()` already fall back to the
+`DiscCapture` at the pinned cursor (disc-areas-a for 00/02/04/06/22, disc-areas-b for the AREA13
+family, 13 and 19 at 0x133A640, 06 and 22 at 0x1337500, the second half and the sub
+installs), so the bank lies at the same address and the `.emsr` is the same. No profile reads GS
+memory. The only failure was the report: `export_level_shadow_receivers.py` listed
+`capture_paths` from each capture's `.path`, which a `DiscCapture` does not have. It now lists
+recorded frames only (`[]` without captures). The "comparison skipped" line in
+`export_area01_shadow_receivers.py` now names the configured area and keys on
+`recorded(caps)` instead of AREA01's capture folders (stdout only).
+
+**Proof (2026-12-07, sandbox decomp without `build/`, main's assets cloned, the 76 outputs of the
+28 steps deleted, run in tools/asset_exporters.json order).** Every step rc 0 (0.2 to 0.3 s each).
+All 38 `.emsr` byte-identical to main's installed files. The 38 reports differ only in
+`captures` (0), `compared_bytes` (0) and, for the 33 level reports, `capture_paths` (`[]`);
+`table`, `sha256` and the counts are equal. Nothing in `src/` reads these reports. Beside the real
+decomp all 28 steps (and `area01_shadow_receivers`) give byte-identical `.emsr` and identical
+JSON, every RAM comparison running; `EM_DISC_ONLY=1` forces the disc path there with the same
+`.emsr`. `tools/test_level_shadow_receivers_reference.py` passes beside the decomp (quick mode) and,
+in the sandbox, for all 33 subs of the 25 profiles (`--profile` each); its `EM_TEST_FULL=1` loop
+also takes `03x` / `04x`, whose installed receivers are written by `export_area03x_textures.py`
+into `build/area03x/` (that step still reads a capture's GS memory: the `level_world_textures@*`
+work), so in a tree without that build it stops there.
