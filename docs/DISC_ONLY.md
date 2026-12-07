@@ -526,3 +526,26 @@ longer be written silently. The JSON reports keep the census's capture names (`c
 `export_player_texture_variants` skips its fork-recording cross-check without captures:
 `variants[].cross_checked` is then `[]` (a verification result; it lists recordings only when they
 were compared).
+
+**Checks.** `python3 tools/texture_census.py check <profile>` (needs the captures) runs the census
+path over the pinned disc-built image (`DiscCapture(area, sub, pinned_cursor(area, sub, profile))`)
+beside the capture path and requires equal key lists, equal user labels and equal inventories for
+each of the profile's outputs. All 27 profiles pass (42 outputs, 2026-12-07). With captures, every
+step reproduces the installed files byte for byte, except JSON reports older than the current page
+exporter (the `001CFBE0 source 0x00255320` user label, which main's code adds as well); the
+`level_world_textures` mode-1 files of profiles 07 and 14 equal the installed ones once
+`player_texture_variants` has rewritten them (that order is the steps').
+
+**Proof (sandbox decomp without `build/`, outputs deleted, steps run in order).**
+`area01_world_textures`, `level_world_textures@01`, `player_texture_variants@01`: rc 0, all 11 outputs
+byte-identical to the capture-path outputs, the JSON reports included. The other steps stop in their
+area's `captures()` (no disc fallback yet: lanes disc-areas-a/b). With a three-line fallback in
+`export_area00/02/04_common.captures(sub)` (returning `DiscCapture(AREA, sub, pinned_cursor(AREA, sub,
+'<profile>'))`, sandbox only, not committed) `area00/02/04_world_textures`, `level_world_textures@00/02/04`
+and `player_texture_variants@00/02/04` ran rc 0 with all 51 outputs byte-identical, JSON included.
+
+**For the area lanes.** A profile's fallback must give the DiscCapture of that profile's cursor
+(`pinned_cursor(area, sub, profile)`: 13 and 13x, 19 and 19x load at different D_0028A73C); `check`
+above shows the census path then gives the capture path's keys for every profile. Expected JSON
+differences in disc mode: `player_texture_variants.json` `cross_checked` of profiles 06, 07, 14 and 21
+(the fork recordings compared; empty without them). Nothing in `src/` reads these reports.

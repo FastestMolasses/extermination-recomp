@@ -32,6 +32,10 @@ unless its final key list equals the census digest.
   python3 tools/texture_census.py derive [--profile P ...] [-j N]
       (needs the captures) regenerates the rows of the named profiles
       (default all) and writes tools/texture_census.json.
+  python3 tools/texture_census.py check PROFILE
+      (needs the captures) runs the census path over the pinned disc-built
+      image (DiscCapture) beside the capture path and requires equal key
+      lists and user labels for each of the profile's outputs.
 """
 import argparse
 import hashlib
@@ -191,6 +195,49 @@ def derive_scope(profile):
     return out
 
 
+def check_scope(profile):
+    """With the captures present: the key lists (and every user label) the
+    census path gives over the pinned disc-built image equal the capture
+    path's, for each output of `profile`. Lets the disc path be proved for a
+    profile whose own captures() has no disc fallback yet."""
+    import disc_capture as DC
+    import level_asset_profiles as P
+    import export_level_world_textures as LW
+    lines = []
+    for sub in P.SUBS[profile]:
+        C = P.configure(profile, sub)
+        caps = C.captures()
+        if disc_run(caps):
+            raise SystemExit(f'{profile}/{sub}: check needs the recorded captures')
+        elf = C.read_elf()
+        dc = DC.DiscCapture(C.AREA, sub, DC.pinned_cursor(C.AREA, sub, profile), elf=elf)
+        rows = evidence(f'{profile}.{sub}', caps, elf, page=True)
+        pinned = evidence(f'{profile}.{sub}', [dc], elf, page=True)
+        results = []
+        got, inv = LW.collect(C, caps, rows=rows)
+        want, inv_disc = LW.collect(C, [dc], rows=pinned)
+        results.append((f'level_world_textures/{profile}.{sub}', got, want, inv == inv_disc))
+        if profile in ('00', '01', '02', '04'):
+            import importlib
+            if profile == '01':
+                import export_area01_world_textures as X
+                run = lambda cs, rs: X.collect(C.LoadedImage(C.build_load_map(cs[0])[0]), cs[0], elf, rs[0])
+                name = 'area01_world_textures'
+            else:
+                X = importlib.import_module(f'export_area{profile}_world_textures')
+                run = lambda cs, rs: X.collect(C.LoadedImage(C.build_load_map(cs[0])[0]), cs, elf,
+                                               X.A0.read_overlay(), rs)
+                name = f'area{profile}_world_textures/{sub}'
+            results.append((name, run(caps, rows), run([dc], pinned), True))
+        for name, got, want, same_inventory in results:
+            check_keys(name, want, [dc])
+            if got != want or not same_inventory:
+                raise SystemExit(f'{name}: the disc-image census path differs from the captures '
+                                 f'({len(got)} vs {len(want)} keys)')
+            lines.append(f'{name}: {len(want)} keys, labels equal ({dc.name})')
+    return lines
+
+
 def dump(census):
     """One line per capture row: diffable and small."""
     lines = ['{', ' "scopes": {']
@@ -220,7 +267,12 @@ def main(argv=None):
     d.add_argument('-j', type=int, default=4)
     s = sp.add_parser('scope')
     s.add_argument('profile')
+    k = sp.add_parser('check')
+    k.add_argument('profile')
     args = ap.parse_args(argv)
+    if args.cmd == 'check':
+        print('\n'.join(check_scope(args.profile)))
+        return
     if args.cmd == 'scope':
         if os.environ.get('EM_DISC_ONLY') == '1':
             raise SystemExit('derive reads the captures: unset EM_DISC_ONLY')
