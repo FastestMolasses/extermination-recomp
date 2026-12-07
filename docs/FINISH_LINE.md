@@ -251,20 +251,25 @@ translation a passing test compares while the original's instructions run.
 | weapon_equip | 26 | 26 (test-sight-reference, -camera-aim-, -aim-fire-reticle-, -render-context(-live)-, -area00-hud-, -area17-creature-, -effect-001E3630-reference; 001DEDF0 inside 001DEDE0's translation) | | 0 |
 | entity_logic | 26 | 25 | 0015AAF0: an empty function (byte-matched C); its word is compared by test-area01-exitb-reference; contact route added (below) | 0 |
 | entity_update | 8 | 8 | | 0 |
-| area_logic | 20 | 19 (test-player-reaction-reference among others) | | 0021D6C0 |
+| area_logic | 20 | 20 (test-player-reaction-reference among others; 0021D6C0 inside 0021C440's translation, test-player-stage-workers-reference, whose coverage assertion runs every reachable instruction of it) | | 0 |
 | AREA06, 07, 08, 13, 19, 21 | 16 | 15 (AREA07's 00823B40 by test-area08-route-reference's AREA07 pass; AREA19's two new, below) | AREA13 00828F30: an empty function, its contact matched on the original (lane FIN-H, card a13c_03) | 0 |
-| actor_anim | 19 | 16 | | 00183240, 001834E0, 00188180 |
+| actor_anim | 19 | 18 (001834E0: test-player-floor-reference's major5 cases; 00188180: the crawl node 00188340's kind-0 step, test-level9-port-reference's `crawl 188340 0 ...` cases) | 00183240: an empty function (byte-matched C); the original's dispatch to it is compared by test-player-floor-reference | 0 |
 | frame_main | 13 | 5 | 001ACA20, 001ACE70 (the attract demos) | 001AB430, 001AB650, 001AB9D0, 001ABC60, 001ABE10, 001AC3B0 |
-| frame_update | 3 | 1 | | 0015C9D0, 0015D460 |
-| lowmem | 11 | 2 | 00122BA8 (attract demos); 00114630 (the host card boundary em_memcard, test-memcard-host) | 00101630, 00101898, 00110E58, 00110F60, 001110B0, 00111C28, 0011DE60 |
+| frame_update | 3 | 3 (0015C9D0: test-player-stage-workers-reference's 119 direct cases; 0015D460: test-player-floor-reference's stage cases) | | 0 |
+| lowmem | 11 | 5 (00101630 and 00101898 in test-gs-blocks-reference's 001D0F20 run and pieces; 0011DE60 in test-sdk-math-original-reference) | 00122BA8 (attract demos); 00114630 (the host card boundary em_memcard, test-memcard-host) | 00110E58, 00110F60, 001110B0, 00111C28 |
 | init_io, input_io, ui_screens, ui_menu_lib, draw2d, sdk_gs, stream_cd, stream_archive, hud_objects, fx_render, unknown_01, unknown_04 | 28 | 28 | | 0 |
-| math_vector, entity_sys | 6 | 4 | | 001B1CE0, 001AF150 |
-| stream_music, obj_registry, render_vif, anim_runtime, unknown_02 | 6 | 0 | | 001FA6A0, 001FA6E0, 001D0F20, 001D3DA0, 001CAF70, 001B73A0 |
-| **All** | **189** | **156** | **6** | **27** |
+| math_vector, entity_sys | 6 | 6 (001AF150: test-options-reference with EM_TEST_FULL=1; 001B1CE0: test-actor-collision-reference's list sweep, new, past the 0x40 cap) | | 0 |
+| stream_music, obj_registry, render_vif, anim_runtime, unknown_02 | 6 | 5 (001FA6A0, 001FA6E0: test-iop-stream's EE oracle; 001D0F20: test-gs-blocks-reference A; 001D3DA0: test-owner-draw-reference F; 001B73A0: test-area-script-reference's op19 scenarios) | | 001CAF70 |
+| **All** | **189** | **171** | **7** | **11** |
 
-Quick mode throughout; `make test-memcard-host` also with EM_TEST_FULL=1. One test
+Quick mode throughout, except `make test-memcard-host` and
+test-options-reference, test-player-stage-workers-, -player-floor-,
+-main-loop-and-gap-, -owner-services-, -startup-load-gaps- and
+-scene-frame-reference, which were also run with EM_TEST_FULL=1, and passed. One test
 fails under the tracer (test_area01_render_reference's fault cases inspect the fetch
-path); it passes untraced.
+path); it passes untraced. test-startup-load-gaps-reference's full mode failed on its
+own assumption: it expected AREA11's overlay-init words in every route capture, but
+15_level_exit holds AREA01's. The check now applies while AREA11 is resident.
 
 **Fixed by this lane** (each a fault a player could hit):
 
@@ -300,24 +305,31 @@ path); it passes untraced.
 
 **The `*` rows.** A `*` row is translated with no address constant: the
 translation is called directly by its caller's translation. Of the 34 `*` rows,
-the open ones are 00101630, 00101898, 00110E58, 00110F60, 001110B0, 0011DE60,
-0015C9D0, 0015D460, 00188180, 001AB430, 001FA6A0 and 0021D6C0; every other is
-proven above.
+the open ones are 00110E58, 00110F60, 001110B0 and 001AB430; every other is proven
+above.
 
-**Open (27).** In the tests that name them these rows are hooks or workers (a
-scripted stand-in on both sides: 00110E58 / 00110F60 / 001110B0 in
-test-startup-load-gaps-reference, 001AB430 / 001AB650 in
-test-main-loop-and-gap-reference, 001AC3B0, 00111C28 in test-iop-stream-reference,
-001B1CE0 in test-owner-services-reference), or run in an interpreter shape the
-tracer does not see (00101630 in test-gs-blocks-reference, 001FA6A0 / 001FA6E0 in
-test-iop-stream-reference, 001B73A0 in test-area-script-reference, 001D0F20 in
-test-chain-page-reference), or are executed only by the full sweep or not at all
-(0015C9D0 and 0021D6C0 in test-player-stage-workers-reference, 00183240 / 001834E0
-/ 0015D460 in test-player-floor-reference, 001AF150 in test-options-reference).
-001AB9D0, 001ABC60, 001ABE10, 001AC3B0 and 001AB650 are WHOLE_GAME_LEDGER
-"unverified" rows; 001CAF70 is bound by its word alone. Next: read each of the
-second group's tests to settle them, and give the first group oracle cases of
-their own.
+**Open (11).** In the tests that name them these rows are hooks or workers, a
+scripted stand-in on both sides:
+- 00110E58, 00110F60, 001110B0 and 001AC3B0 in test-startup-load-gaps-reference;
+- 001AB430 and 001AB650 in test-main-loop-and-gap-reference;
+- 001ABC60 and 001ABE10 in test-disc-textures-reference (001AB7E0's boot steps 3 and 4);
+- 00111C28 in test-iop-stream-reference.
+
+001AB9D0 is named by no test. 001AB9D0, 001ABC60, 001ABE10, 001AC3B0 and 001AB650 are
+WHOLE_GAME_LEDGER "unverified" rows (the boot's frame chain).
+
+001CAF70 is model kind 6's draw method (001CAA00, then 001CABA0 with the owner's
++0x90). em_owner_services lists its address, but em_area01_model_draw has no arm for
+it, so an owner of kind 6 would fail-stop. No capture holds one.
+
+The tracer does not see every interpreter: test-gs-blocks-, test-iop-stream-,
+test-area-script-, test-owner-draw-, test-sdk-math-original-,
+test-player-stage-workers-, test-player-floor- and test-level9-port-reference's are
+not seen. Those rows were settled by reading the tests: their lane entries, direct
+cases and coverage assertions.
+
+Next: oracle cases of their own for the hooked rows, and a kind-6 arm with an oracle
+if any disc model has kind 6.
 
 ## 9. Re-running this list
 
