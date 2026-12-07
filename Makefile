@@ -2805,6 +2805,12 @@ test-spu2-output:
 test-spu2-reverb-memory:
 	$(QUIET) python3 tools/test_spu2_reverb_memory_reference.py
 
+# The SPU2 voice path against the original's mixed output over an isolated voice
+# (docs/SPU2_OUTPUT.md "Voice path"; needs decomp build/fork_refs/spu2_voice/title_cursor).
+.PHONY: test-spu2-voice
+test-spu2-voice:
+	$(QUIET) python3 tools/test_spu2_voice_reference.py
+
 test-spu2-output-compare:
 	@test -n "$(SPU2_COMPARE_MANIFEST)" || { echo "set SPU2_COMPARE_MANIFEST to a private capture manifest"; exit 2; }
 	python3 tools/test_spu2_output_compare.py --manifest "$(SPU2_COMPARE_MANIFEST)" --report build/spu2-output/compare-report.json
