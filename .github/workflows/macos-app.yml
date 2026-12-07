@@ -6,9 +6,8 @@
 #
 # Pushes and pull requests: build with zero warnings, run the data-free tests, build
 # the universal app and keep it as a workflow artifact (a test build).
-# Tags v*: the release job packages the app for a GitHub release. It refuses to run
-# while the first-launch setup links the stub asset builder (make app-zip checks), and
-# it signs and notarizes only when the Developer ID secrets exist (the user's Apple
+# Tags v*: the release job packages the app for a GitHub release (the first-launch
+# setup links the native asset builder, the Makefile's default), and it signs and notarizes only when the Developer ID secrets exist (the user's Apple
 # account; tools/macos/sign_and_notarize.sh documents them). Without them the zip is
 # ad-hoc signed and Gatekeeper will warn players.
 name: macOS app
@@ -54,8 +53,8 @@ jobs:
           lipo -info build/Extermination.app/Contents/MacOS/Extermination
         shell: bash -o pipefail {0}
 
-      - name: Test zip (stub builder allowed)
-        run: make app-zip APP_ARCHS="arm64 x86_64" APP_ALLOW_STUB=1
+      - name: Test zip
+        run: make app-zip APP_ARCHS="arm64 x86_64"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -93,7 +92,7 @@ jobs:
           security list-keychains -d user -s "$KC"
           rm -f "$RUNNER_TEMP/cert.p12"
 
-      - name: Package (refused while the stub builder is linked)
+      - name: Package
         run: make -j"$(sysctl -n hw.ncpu)" app-zip APP_ARCHS="arm64 x86_64" APP_VERSION="${APP_VERSION#v}"
 
       - name: Sign and notarize (when the secrets exist)

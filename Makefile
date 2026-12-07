@@ -321,7 +321,7 @@ app: $(APP_EXE) tools/macos/Info.plist.in
 app-zip: app
 ifneq ($(ASSETBUILD_DEFS),)
 ifneq ($(APP_ALLOW_STUB),1)
-	@echo "app-zip: the setup still links the stub builder ($(ASSETBUILD_SRC)); a player cannot make the game data with it. Build with ASSETBUILD=native once the native builder covers the recipe (or APP_ALLOW_STUB=1 for a test build)." >&2; exit 1
+	@echo "app-zip: the setup still links the stub builder ($(ASSETBUILD_SRC)); a player cannot make the game data with it. Build with ASSETBUILD=native, the default (or APP_ALLOW_STUB=1 for a test build)." >&2; exit 1
 endif
 endif
 	@rm -f $(APP_ZIP)
@@ -329,9 +329,10 @@ endif
 	@echo "app-zip: $(APP_ZIP)"
 
 # Headless checks of the bundle: it detects itself, its data folder goes to
-# the (scratch) home's Application Support, the setup's checks and the stub's
-# dry run install the data there, and the New Game control test passes from
-# it. Never opens a window. tools/test_macos_app.py.
+# the (scratch) home's Application Support, the setup's checks and a whole native
+# setup (the stub's dry run in an ASSETBUILD=stub build) install the data there,
+# and the New Game control test passes from it. Never opens a window.
+# tools/test_macos_app.py.
 test-app: app
 	python3 tools/test_macos_app.py --app $(APP)
 endif
