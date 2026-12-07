@@ -1724,6 +1724,7 @@ launcher (option UI), other platforms, the game rows of sections 3 to 5 (their o
 | M13 | Full screen remembered with the window's size and place; pointer hidden while playing | by construction; by hand (M-left 3) |
 | M14 | A fail-stop or an unreadable file in the app ends the run with an alert (what happened, the log's last lines, Show Log) instead of a stopped picture; the log is `extermination.log` in the data folder | by construction; a checkout keeps the stopped task |
 | M15 | "Rebuild Game Data…" in the application menu (the player's app only): confirm, the game quits through its normal path (a save in progress finishes), the app starts itself again and the setup runs over the existing data, in its rebuild form (Cancel goes back to the game; the old data stays in use until the new data is complete) | `make test-app` 4 (`EM_APP_REBUILD_ON_EXIT=1` stands for the item: the relaunch, the setup over good data, the game again, the window's rebuild form offscreen); the menu click and the relaunch on a shown window are part of M-left 3 |
+| M16 | Audio device changes: the output unit is `kAudioUnitSubType_DefaultOutput` (`src/audio/mac/em_audio_mac.c`), which follows the system's default device and resamples to it, so unplugging headphones or switching output in Control Center moves the sound without a restart | by construction (Apple's default-output unit); not exercised by hand (M-left 3) |
 
 **Left.**
 
@@ -1736,4 +1737,5 @@ launcher (option UI), other platforms, the game rows of sections 3 to 5 (their o
 | M-left 5 | Older macOS: built for 11.0+, run only on this Mac's macOS; Intel Macs: the universal build compiles and its x86_64 slice passes newgame-control under Rosetta, never run on Intel hardware or through the level smoke | a test machine or VM |
 | M-left 6 | Rumble on a real controller (R09): the game side is proven, `em_gamepad_rumble` records the request but drives no motor (CoreHaptics mapping wants a pad in hand) | a lane with a pad |
 | M-left 7 | Release versioning (`APP_VERSION`, 0.1.0 now), the GitHub release text, and the README's player instructions (README.md is the user's file) | **user** |
+| M-left 9 | Two copies at once: Finder opens one, but `open -n` or the executable started twice would share one data folder (two writers on the memory cards, two setups into `assets.building`). A lock on the data folder held for the run, the second copy told it is already open | this lane, next round |
 | M-left 8 | Nice to have: key rebinding (a launcher option candidate, `LAUNCHER_OPTIONS.md`). (Dropping an .iso on the setup window or the app icon is built, M03, and "Rebuild Game Data…", M15; the icon drop and Open With are untested: they need Finder) | later |
