@@ -2049,6 +2049,14 @@ in progress to finish: host behaviour, `MACOS_APP.md`; a host disk or
 permission failure is answered as a failed card command, so the game's own
 failure message shows, and the card's free count is the disk's when that is
 lower than an empty card's 8000 KiB: host behaviour, `SAVE_GAME.md` section 5).
+A card folder removed while the game runs is a card taken out: GetInfo and
+GetDir answer as the original's card server answered an empty slot on the
+emulator (-11 with zero words, -12; the card put back answers -1 once), so the
+game's own card error shows (2026-12-07, `SAVE_GAME.md` section 5, "A card
+taken out": the fork captures in the decomp's `build/fork_refs/card_missing/`
+and `make test-memcard-host`, which runs the original save writer and load
+enumeration over it; an Open, Mkdir, Write or Read with no card answers -1,
+whose value the captures did not reach).
 
 - How: the screens are translated from the original instructions
   (em_options_original, `OPTIONS.md`) and run over the port's one storage at

@@ -296,9 +296,13 @@ own assumption: it expected AREA11's overlay-init words in every route capture, 
   or an incomplete directory make the original reject the card (line 0x28; no
   fault). Unformatted and missing: not reachable on the host card (its format word
   is 1; the boot makes both folders); the fresh-card mode replays the fork's
-  unformatted cards (SAVE_GAME.md 6.2); a card folder removed during play still
-  fail-stops (no recording shows the server's answer for a missing card; the fork
-  sessions' disabled slot 2 answered GetInfo -11, a lead). Overwrite: a save into
+  unformatted cards (SAVE_GAME.md 6.2); a card folder removed during play is a
+  card taken out (2026-12-07): the fork measured the no-card answers with its card
+  re-seat (GetInfo -11 and zero words, GetDir -12, the card back -1 once; decomp
+  build/fork_refs/card_missing), em_memcard answers them instead of a fail-stop and
+  test-memcard-host runs the original save writer and load enumeration over a
+  removed folder (both take their error path) and the card put back (SAVE_GAME.md
+  5, "A card taken out"). Overwrite: a save into
   an existing directory and over a saved slot, test-save-reference, the
   test-memcard-host round trips and lane FIN-A3's K2 captures (byte-identical
   cards).
