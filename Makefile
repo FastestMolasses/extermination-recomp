@@ -151,16 +151,15 @@ COMMON  := src/main.c src/em_model.c src/em_input.c src/em_settings.c \
 # (the GPU GS model, EM_GS_GPU=1, an experiment: docs/GS_GPU_DESIGN.md section 18)
 GS_GPU_LIVE_SRC := src/gs/gpu/em_gs_gpu_pack.c src/gs/gpu/em_gs_gpu.m src/gs/gpu/em_gs_gpu_live.m
 # The asset builder behind the first-launch setup (em_data_install.c).
-#   ASSETBUILD=stub (default)  the developer stub that runs tools/setup_assets.py
-#   ASSETBUILD=native          the native builder of src/assetbuild/ (docs/NATIVE_ASSETS.md:
-#                              its library sources, without the stub and the em_assets CLI)
-# The default stays the stub until the native builder covers the whole recipe:
-# until then it returns EM_ASSETS_BUILD_INCOMPLETE (4) and the setup refuses the
-# data. ASSETBUILD_SRC may still be set directly.
+#   ASSETBUILD=native (default) the native builder of src/assetbuild/ (docs/NATIVE_ASSETS.md:
+#                               its library sources, without the stub and the em_assets CLI);
+#                               it covers all 244 recipe steps (2026-12-07)
+#   ASSETBUILD=stub             the developer stub that runs tools/setup_assets.py
+# ASSETBUILD_SRC may still be set directly.
 NATIVE_ASSETS_LIB := $(filter-out src/assetbuild/em_assets_stub.c src/assetbuild/em_assets_cli.c,\
                      $(wildcard src/assetbuild/*.c src/assetbuild/steps/*.c src/assetbuild/checks/*.c \
                                 src/assetbuild/ee/*.c))
-ASSETBUILD ?= stub
+ASSETBUILD ?= native
 ifeq ($(ASSETBUILD),native)
 ASSETBUILD_SRC ?= $(NATIVE_ASSETS_LIB)
 else ifeq ($(ASSETBUILD),stub)

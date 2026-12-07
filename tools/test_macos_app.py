@@ -8,10 +8,12 @@ app's data folder is <scratch>/Library/Application Support/Extermination.
   1. no game data: the app finds itself in a bundle (USER data root), makes the data
      folder, logs to extermination.log there, says the data is missing and exits 1
      (a headless run cannot show the setup window);
-  2. the setup without a window (EM_SETUP_DISC) through the stub builder's dry run
-     (EM_ASSETS_STUB_DRY=1: lists the recipe, copies this checkout's existing assets/ as
-     an APFS clone) installs the data and stamps it, and the New Game control test
-     then passes from the data folder in the same launch (30 input ticks, 9.599849);
+  2. the setup without a window (EM_SETUP_DISC) installs the data and stamps it: the
+     native builder (the default) makes the whole tree from the disc image (about 40 s,
+     3.2 GB); an app built with ASSETBUILD=stub takes the stub builder's dry run instead
+     (EM_ASSETS_STUB_DRY=1: lists the recipe, copies this checkout's assets/ as an APFS
+     clone); the New Game control test then passes from the data folder in the same launch
+     (30 input ticks, 9.599849);
   3. a second launch finds the data (no setup) and stops at once (EM_SETUP_SNAPSHOT
      draws the setup window into a PNG and quits; nothing is shown);
   4. "Rebuild Game Data…" (EM_APP_REBUILD_ON_EXIT=1 stands for the menu item): the
@@ -23,7 +25,7 @@ app's data folder is <scratch>/Library/Application Support/Extermination.
      refused (exit 1, the holder's pid named, the log untouched); the step-4 relaunch
      shows the lock is released across exec.
 Needs the decomp's disc image and pinned ELF (../extermination-decomp); skips 2-5
-without them. About 25 s.
+without them. About 100 s with the native builder (two whole setups), 25 s with the stub.
 """
 from __future__ import annotations
 
@@ -92,7 +94,7 @@ def main() -> int:
     text = log.read_text(errors='replace')
     stamp = data / 'assets' / '.em_assets_stamp'
     check(r.returncode == 0 and 'setup: done' in text and stamp.is_file(),
-          '2. headless setup (stub dry run) installed and stamped the data', text[-3000:] + r.stderr)
+          '2. headless setup installed and stamped the data', text[-3000:] + r.stderr)
     check('newgame control test: PASS' in text and 'displacement=9.599849' in text,
           '2. New Game control test from the data folder', text[-3000:])
     check(not (data / 'assets.building').exists() and not (data / 'assets.old').exists(),

@@ -2,8 +2,8 @@
 
 The port's game files made from the player's own disc image by C code alone: no Python, no
 emulator, no decomp checkout. It replaces `tools/setup_assets.py` (docs/DISC_ONLY.md "The one
-command") step by step; until every step is native, the Python recipe stays the reference and the
-fallback.
+command"): every one of its 244 steps is native (2026-12-07) and the macOS app links it by
+default. The Python recipe stays the reference the native output is proven against.
 
 ## Shape
 
@@ -87,9 +87,10 @@ fallback.
 - The app can link the builder: `make app ASSETBUILD=native` sets `ASSETBUILD_SRC` to the
   builder's library sources (`NATIVE_ASSETS_LIB`: `src/assetbuild/` without the stub and the CLI),
   so the macOS first-launch setup (`src/em_data_install.c`) calls the native `em_assets_build` and
-  logs `em_assets_error()` when it fails. The default stays `ASSETBUILD=stub` (the developer stub
-  that runs `tools/setup_assets.py`) until the native builder covers the whole recipe and returns
-  0; until then it returns 4 and the setup refuses the data, as the setup contract says.
+  logs `em_assets_error()` when it fails. Native is the default since it covers the whole recipe
+  (2026-12-07); `make app ASSETBUILD=stub` links the developer stub that runs
+  `tools/setup_assets.py`. A build with a step not native returns 4 and the setup refuses the
+  data, as the setup contract says.
   `em_assets_build` honours `EM_DISC_ELF` (a pinned boot ELF for a rebuilt test image), as the
   stub does. The return codes are `EM_ASSETS_BUILD_*` (`em_data_root.h` owns the `EM_ASSETS_*`
   data-check names).
@@ -131,6 +132,28 @@ runs the native `check:` self-checks and compares them with the Python models ov
 | area scratch trees | `ab_level_tree`, `ab_sfx_tree` (`steps/levels_area.c`, `steps/sfx.c`) | `export_area03x_level` / `13x` / `15` / `19x` / `19s1` and their `_sfx` exporters (`EM_DISC_ONLY=1`) | the five trees the `_split` steps read (105 files) | 105/105 identical (SHA-256; the reports' run paths: the collision log's `wrote` / manifest lines, `excluded_captures`) |
 | light-rig directions | `ab_scene.c` (`check:lightrig`) | `export_level.lightrig_angles_to_dir` (the SDK polynomial, binary32 rounding then truncation) | every light of the 45 rig records, signed zeros and turns with their binary32 neighbours, a 1/64-radian grid, 16,000 pseudo-random pairs in [-8, 8] (19,295) | 19,295/19,295 identical (the three components' binary32 bits; a planted mutation of the truncation fails 18,377) |
 
+### The whole-build proof (2026-12-07, all 244 steps)
+
+One native build from the disc image into an empty folder (`build/em_assets --disc
+Extermination-rebuilt.iso --elf config/SCUS_971.12 --out <new folder>`, no `--ref`: nothing is read
+but the disc and the pinned ELF) returned 0 in 36.2 s (33.5 s CPU, peak 3.7 GB resident) and wrote
+1394 files, 3.2 GB. Every one of the 413 files of `tools/asset_required.txt` is there.
+
+- **Against a fresh full Python run** (every recipe step's Python in order into an empty `assets/`
+  with `EM_DISC_ONLY=1 EM_REFERENCE=v263`, 1319 s): the same 1394 files, none missing and none
+  extra; 1300 byte-identical, every binary and text file included; 94 JSON reports differ only in
+  the fields of the table below (72 the collision log's output paths, 19 `excluded_captures`,
+  8 the background log's scratch path, 10 `reference`, 5 `source`, the records' hashes of those
+  reports, `world_models.json` / `player_model.json` capture lists, `spu2/effects.json` `method`,
+  `status_pages_source.json` `output`).
+- **Against main's tree** (`../extermination-recomp/assets`): 1107 identical, 284 JSON reports in
+  the same fields plus main's capture fields, `scene_snow/scene.txt` (main's predates
+  `export_scene_manifest.py`: only comment lines differ, and the fresh Python one is identical) and
+  `spu2/effects.*` (main has none; identical to the fresh run but `method`). Main also holds 172
+  files no recipe step writes (older exporters' outputs and `.bak` files); none is required.
+- `make test-app ASSETBUILD=native` runs the app's real setup through `em_assets_build` twice
+  (first launch, then "Rebuild Game Data"): see the Timing section.
+
 ### JSON reports: what may differ, per file class
 
 The binaries are always byte-identical. A JSON report is byte-identical too, except for these
@@ -164,6 +187,8 @@ fields (nothing in `src/` reads them):
 | the split records `area13/reload/reload.json`, `area19/reload/reload.json`, `area15/area15.json`, `area19s1/sub1.json` | the `sha256` / `bytes` entries of the placed reports that differ in the fields above (`cells.json`, `level.json`, `tables.json`) | each record hashes every file it places or compares, so it differs exactly where those reports do; key order, the identical / differing / added sets and every binary's word diffs are identical |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 | `scene_snow/panel/source.json` | `texels`, `capture_sha256`, `terminal_message` (main's tree only) | main's file was made by an older exporter from the BATTERY page capture (no `texels` key, the capture's digest, a `terminal_message` block the exporter no longer writes: tools/export_message_data.py owns that line now); the disc path, Python (`EM_DISC_ONLY=1`) or native, writes `texels` = `disc (FirstLevel.world() + page 0x21)`, `capture_sha256` = `null` and no `terminal_message` |
+| `area0*_sub*_world_textures.json`, `area0*_sub*_shadow_receivers.json` | `reference` | the Python writes the `EM_REFERENCE` it ran with (`fork` by default, `v263` when a developer forces the disc-only recording path); the native report always says `fork`, the default a player's machine has |
+| `scene_snow/player_model.json` | `verified` | the Python lists the developers' recorded EE RAM captures it checked the model against whenever they exist on the machine, even with `EM_DISC_ONLY=1`; a player's machine has none, and the native report lists none |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
 `build/area11_scripts/export.json`, `build/player_tables/export.json`, `build/elevator_reference/export.json`)
@@ -173,7 +198,7 @@ same as the disc-only Python path.
 
 ## Progress
 
-153 of the 244 steps are native and proven; the other 91 still run in Python.
+All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build proof is below.
 
 | # | step | native in | proof |
 |---|------|-----------|-------|
@@ -269,23 +294,17 @@ nine steps) is byte-identical to a fresh Python run of the same chain (`EM_DISC_
 `export_scene_manifest.py` (it keeps the earlier exporters' comments), so it changes when main's assets are
 re-exported.
 
-## What remains, by class
+## What remains
 
-The remaining 91 steps fall into a few classes. Each needs one shared model ported once; the
-steps on top are then small. `tools/assetbuild/trace_step.py <step>` measures the Python lines a
-step actually executes (its static import closure is far larger).
-
-| class | steps | the shared model it needs | route and estimate |
-|-------|-------|---------------------------|--------------------|
-| **disc first frame** | done: the EE interpreter and float model, the first frame, step 4, step 40, the IOP path of `spu2_effects` | - | - |
-| **textures** | done: all 73 per-profile steps (`level_world_textures@*`, `level_shadow_receivers@*`, `player_texture_variants@*`) | - | - |
-| **model export** | done: the player chain (6-14), `world_models`, `roger_banks`, the 11 shadow proxies; `check:model`, `check:anim` | - | - |
-| **first-level and screen leftovers** | `collision`, `scene_manifest`, `area11_props`, `pickup_lights`, `door_original`, `area11_effect`, `snow`, `interaction_scan`, `panel`, `status_models`, `roger_resources`, `shadow_receivers`, `actor_collision_export`, `object_textures`, `page_textures`, `player_model`, `status_pages`, `status_map`, `static_world`, the four `area01_*` first-level steps, `item_root`, `player_model_variants`, `status_coat`, `status_hub`, `roger_cinematic`, `area11_player_variants`, `area21_ending_background` | mostly `export_level.py`'s model / texture writers (`ab_model.c` holds the mesh and texel parts already) | small steps; executed Python lines measured with `trace_step.py`: `snow` 624, `status_coat` 875, `area11_effect` 931, `scene_manifest` 1396, `status_map` 1781, `door_original` 1893, `item_root` 1965, `pickup_lights` 2035, `area21_ending_background` 2620 |
-| **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
-
-Total estimate for the rest: 3-4 sessions of this size. Done from (4) so far: the library cascade (49-56), `area00_runtime_tables` and the three module-loader packs; next the small leftovers above, then `export_area` and the level writer.
-The texture steps read `build/disc_textures/first_level_gs.bin`, a scratch file the Python writes;
-the native steps rebuild the same memory with `ab_fl_world()` instead of reading it.
+No step. Cleanups that change no output:
+- `ab_assets_level.c` / `ab_assets_tables.c` (the area "assets" and second-half steps) still hold
+  their own copies of the AREA13 level and table writers that `steps/levels_area.c` and
+  `steps/tables_areas.c` also have (two lanes ported them in parallel; each copy is proven on its
+  own steps): fold them into one writer per family.
+- The bank-size reader exists twice (`object_tex0` in `steps/disc_textures.c`, `sw_bank_extent`
+  in `steps/pages_static_world.c`); `ab_assets_tables.c`'s private `walk` could use `ab_out_list`.
+- The Python `_split` steps delete stale files from their folders; the native builder removes
+  nothing, because it always writes into a fresh `out_dir` (the setup contract).
 
 ## Decisions
 
@@ -351,7 +370,7 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
 
 ## Timing
 
-All 153 native steps run in 24 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
+Round 4 (153 native steps): 24 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
 a second; `streams` reads the music and voice archives in about 3 s), writing 620 MB. Step 4
 takes 0.4 s natively, its 23 status models included (the Python's other parts about 30 s, its
 `status_models` part 3.7 s); `spu2_effects` 0.1 s; every foundation self-check together 14 s
@@ -360,3 +379,10 @@ about 2 minutes of CPU in Python (23 s on 8 cores); the 25 shadow-receiver steps
 `player_texture_variants` steps 12 s (seven GS worlds per sub). The model export steps take
 0.4 s together (the player chain 0.2 s; the Python takes about 20 s for the same steps); the library cascade 0.1 s; the three module-loader packs 2.6 s (460 MB). The full
 Python recipe takes 18 minutes; the native steps replace the Python steps for the same files.
+
+**The whole recipe (all 244 steps, 2026-12-07, M-series Mac):** natively 36.2 s wall (33.5 s CPU,
+2.1 s system, peak 3.7 GB resident) from the disc image into an empty folder, 1394 files, 3.2 GB;
+the fresh full Python recipe took 1319 s (22 minutes) for the same files, so the native build is
+about 36 times faster. `make test-app` with the native builder takes 96 s, two whole setups
+included (first launch and "Rebuild Game Data"). Not yet tuned: where the peak memory goes is not
+measured yet (the performance pass comes later).

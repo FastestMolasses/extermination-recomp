@@ -453,6 +453,10 @@ def python_levels_split(native: dict) -> dict:
     env = dict(os.environ, EM_DISC_ONLY='1')
     py = DECOMP / '.venv' / 'bin' / 'python'
     trees = ('area03x', 'area13x', 'area15', 'area19x', 'area19s1')
+    # the recipe's _tables / textures steps also fill these trees: only the files this run's level and
+    # sfx exporters (re)wrote are theirs
+    import time
+    started = time.time() - 1
     for t in trees:
         for part in ('level', 'sfx'):
             r = subprocess.run([str(py), f'tools/export_{t}_{part}.py'], cwd=ROOT, env=env, capture_output=True,
@@ -463,7 +467,7 @@ def python_levels_split(native: dict) -> dict:
     for t in trees:
         tree = ROOT / 'build' / t / 'assets' / 'tree'
         for p in sorted(tree.rglob('*')):
-            if not p.is_file():
+            if not p.is_file() or p.stat().st_mtime < started:
                 continue
             key = f'{t}/{p.relative_to(tree).as_posix()}'
             data = p.read_bytes()
