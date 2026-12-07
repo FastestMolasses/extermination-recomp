@@ -622,7 +622,10 @@ static void apply(EmSfxDriver *driver, int command, int index, uint32_t a,
             if (voice->envelope.phase == EM_SFX_ENV_OFF) voice->on = 0;
         }
         break;
-    default:           /* 0xC effect send, 0xD noise: dry native output */
+    case 0xC:          /* EON: the voices' effect send (VMIXEL / VMIXER) */
+        driver->eon = mask;
+        break;
+    default:           /* 0xD noise: dry native output */
         break;
     }
 }
@@ -1063,8 +1066,24 @@ static int16_t source_at(const EmSfxSample *sample, uint64_t position)
     return sample->pcm[sample->frames + (position - sample->frames) % body];
 }
 
+enum { EM_SFX_END_LEAD = 16 };   /* source samples before a non-looping sample's end */
+
+static int render_voices(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
+                         unsigned frames, unsigned device_rate);
+
 int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
                          unsigned device_rate)
+{
+    return render_voices(driver, out, NULL, frames, device_rate);
+}
+
+int em_sfx_driver_render_bus(EmSfxDriver *driver, int32_t (*bus)[2][2][2], unsigned frames)
+{
+    return render_voices(driver, NULL, bus, frames, 48000);
+}
+
+static int render_voices(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
+                         unsigned frames, unsigned device_rate)
 {
     if (!driver || !device_rate || device_rate > 384000) return 0;
     const uint64_t denominator = 4096u * (uint64_t)device_rate;
@@ -1091,7 +1110,13 @@ int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
                 break;
             }
             const uint64_t index = voice->phase / denominator;
-            if (!loops && index >= sample->frames) {
+            /* The non-loop end (ENDX, ENVX 0): on the first output sample whose source index,
+             * counted from the KON, reaches the sample's length minus 16. Measured on the fork's
+             * per-voice end events (docs/SPU2_OUTPUT.md "The non-loop end"; SOUND_SECOND_HALF.md
+             * 5 item 8): AREA18's 0x7E6 at pitches 0x540 and 0x3EE, three repetitions each, and a
+             * looping sample's ENDX at the same place. Until 2026-12-07 the index passing the
+             * last sample (16 source samples later: one driver tick late in AREA18). */
+            if (!loops && index + EM_SFX_END_LEAD >= sample->frames) {
                 voice->on = 0;             /* non-loop end: ENVX 0 */
                 voice->envelope.level = 0;
                 voice->envelope.phase = EM_SFX_ENV_OFF;
@@ -1101,12 +1126,11 @@ int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
              * pitch counter's 12-bit fraction, then ENVX and the voice volume
              * as floored Q15 products (em_spu2_gauss.h). Measured over an
              * isolated original voice (docs/SPU2_OUTPUT.md "Voice path"): the
-             * window one sample earlier is refused by the capture. A
-             * non-looping voice is silent once index + 3 passes its last
-             * sample (the measured voice's end), while its record keeps the
-             * end rule above until SOUND_SECOND_HALF.md 5 item 8 is settled.
+             * window one sample earlier is refused by the capture. The end
+             * rule above takes a non-looping voice off before its window
+             * reaches the last sample (the index + 3 guard stays for safety).
              * Linear in float until 2026-12-07. */
-            if (out && (loops || index + 3 < sample->frames)) {
+            if ((out || bus) && (loops || index + 3 < sample->frames)) {
                 int16_t window[4];
                 for (unsigned k = 0; k < 4; ++k)
                     window[k] = source_at(sample, index + k);
@@ -1114,8 +1138,18 @@ int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
                     (uint32_t)((voice->phase % denominator) / device_rate);
                 const int16_t interpolated = em_spu2_interp4(window, fraction);
                 const int16_t value = em_spu2_q15(interpolated, (int16_t)voice->envelope.level);
-                out[2 * f] += (float)em_spu2_q15(value, left) / 32768.0f;
-                out[2 * f + 1] += (float)em_spu2_q15(value, right) / 32768.0f;
+                const int16_t side[2] = {em_spu2_q15(value, left), em_spu2_q15(value, right)};
+                if (out) {
+                    out[2 * f] += (float)side[0] / 32768.0f;
+                    out[2 * f + 1] += (float)side[1] / 32768.0f;
+                }
+                if (bus) {
+                    const unsigned core = i < 24 ? 0 : 1;
+                    for (unsigned k = 0; k < 2; ++k) {
+                        bus[f][core][0][k] += side[k];
+                        if (driver->eon >> i & 1) bus[f][core][1][k] += side[k];
+                    }
+                }
             }
             produced++;
             voice->phase += 48000u * (uint64_t)pitch;

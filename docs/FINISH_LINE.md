@@ -101,7 +101,7 @@ history.
 | L06 | World-texture catalogs for subs and costumes no recording loaded | `em_world_textures_live.c` `supported()`: no catalog for AREA07 sub 1, AREA08 sub 1; the player's packet only for mode <= 2 and costume <= 2 (00200890 takes mode x costume in {0, 1, 2, 3, 0xFF}) | a load into AREA07 / AREA08 with D_00810730[7] / [8] = 1, or a costume value 3 / 0xFF | **Closed** (FIN-E 2026-11-20, section 18): not reachable / folded. No writer selects AREA07 sub 1 or AREA08 sub 1 (D_00810730[7] / [8] take only the subs a load commits; every request into those areas names sub 0, 2 or 3); 00200890 (byte-matched) tests D_00810C60 against 2 and 1 only, and `em_world_textures_live_player_packet` folds any other costume the same way | - | done | FIN-E (done) |
 | L07 | Rooms, doors and routes no recording took | every door destination (area, sub, entry) of WORLD_GRAPH section 6; known: AREA11 fan [2]'s second exit to AREA01 sub 1 entry 4, AREA01's third conversation branch (script 0x82A660), AREA19 sub 1 and the parts behind entries 0, 1 / 2, 10, AREA15 sub 1's event (flag 0x23, the forced return), AREA22's room behind door [10] at rest, AREA04 overlay owners that ran on no route (AREA04_PORT.md: 0x823920 .. 0x825310) | exploring, backtracking, another order | **Closed for fail-stops; 78 rooms not compared** (audit 2026-12-07). The door sweep (`tools/fine_door_sweep.py`) entered all 176 destinations from two cards each; its one fault (AREA07 door [15] / AREA18 door [18]: 001F6E80 / 001F6E40) is translated, oracle-proven and bound (FIN-E, section 18). The fan's second exit (g49) and AREA01's third conversation (route_a01 a01_s7) are recorded. Every function those rooms can run is executed by a compared recording or oracle-proven (section 8.1: 188 of 189 never-executed rows proven, the open one 001AC3B0 is the title's). Their played comparison is capture K13 (FIN-CAPS) | - | K13 (FIN-CAPS) | FIN-E (done) |
 | L08 | The AREA21 cannon and other AREA21 owners in other states | see C11 | AREA21 outside the guided line | **Closed** (audit 2026-12-07). The Gatling's overheat 0x829F10 / 0x829F40 played and equal (h_g77_overheat, 7650 rows; HEAVY, section 30); the cannon [61] 0x828410 / 0x828E80 and its shell 0x828F30 oracle-proven (`tools/test_area21_overlay_reference.py`; section 8.1); the seat is not reached from a card. Optional: K23 (FIN-CAPS) | - | done (K23 optional) | FIN-D (done) |
-| L09 | New sound items | SOUND_SECOND_HALF.md 5.x: AREA18 0x7E6 reset late and two key-on voices refused (5.8; lane SOUND 2026-12-07: the original's ENVX reads 0 at the 159th wake after the key-on in both repetitions, but the fork's ENVX snapshots are lazily mixed, so the end rule is not settled: SPU2_OUTPUT.md "The non-loop end"), AREA17 0x411 on track 0, the music refill read phase (5.2), the stale D_00281F30 slot 1 (5.3), bank handle 0 vs 0xFFFF (5.4); the AREA16 / AREA21 / credits windows are unmeasured | everywhere sound plays | measured differences, open | M | `capture_sound_original.py` windows (decomp build/sndpics) | SOUND (after the runs) |
+| L09 | New sound items | SOUND_SECOND_HALF.md 5.x: ~~AREA18 0x7E6 reset late~~ (fixed by lane SOUND-3 2026-12-07: the non-loop end is the source index reaching the length minus 16, from the fork's per-voice end events; section 39) and two key-on voices refused at 420286 (5.8; still open, not the end rule), AREA17 0x411 on track 0, the music refill read phase (5.2), the stale D_00281F30 slot 1 (5.3), bank handle 0 vs 0xFFFF (5.4); the AREA16 / AREA21 / credits windows are unmeasured | everywhere sound plays | measured differences, open | M | `capture_sound_original.py` windows (decomp build/sndpics) | SOUND (after the runs) |
 | PB4 | `EM_SOUND_DUMP` runs fault with a GIF packet fault at 006673BC near g60 row ~1584 | the dump path only (without it g16 is on the row) | a comparison tool, not play; it blocked the AREA16 / AREA21 / credits sound windows | **closed (lane PORT-BUGS bf3c14a8, 2026-11-20):** not the dump: any DUMP variable refuses EM_NO_RENDER, so the run drew the picture, and AREA16's first world frame met 001DB480's water chain (001CAAC0 at a depth slot) whose A+D FRAME_1 the page walk refused; the chain is a slot-0xFFF-shaped pass and is now kept with the frame's passes (`em_rcl_page_pass`). A real fault for any player with the picture on | - | chain g16 with drawing on: g59..g68 on the row, no fault; g16 --until g61 --snd-dump g60:1334-1761: no fault (bf3c14a8; SOUND_SECOND_HALF.md 5.7). Not proven against a capture of the water itself (AREA16 picture: section 7) | macOS lane |
 | L10 | GS picture residuals | 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); pixels never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00) | everywhere | **Open** (audit 2026-12-07): measured differences, unchanged since 2026-11-20: 17 px at g73:3500, a patch at g42:1500 (max 55), a shadow edge at g73:2700 (18 px), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, AREA16's water packets 001DB480, the held face (a04c_00); the status screens not yet drawn as the GS field moved to row L18 (2026-12-07) | M | `capture_gs_original.py` + `compare_gs_frame.py` (decomp build/gspics) | FIN-SWEEP |
 | L11 | Area-load frame counts against the original | the load chain 001FF080 / 001FFCD0 / the bank transfers | every area load | the recorded drive replay is a comparison aid; the per-load frame count against the original is open (watch_takes writes no trace; use guided_chain's) | S | guided_chain traces over the kept takes | FIN-E **FIN-E 2026-11-20 (section 18): closed for the area loads.** `tools/fine_load_frames.py` over the chains g16 / g18 / g20 (with the recorded drive timing): 32 of 32 area loads take the original's frame count exactly; at host speed (the default without the drive replay) loads are shorter, as the 2026-09-27 decision allows. The ending's handoff is not equal: row L13 **FIN-CAPS 2026-12-07 (section 36): whole run.** `tools/fine_load_frames.py --takes` over watch_takes' stitched.rec / played.rec (g01..g80, one chain): with the recorded drive timing 271 of 271 load segments take the original's frame count (107 of 107 that change the place), so every code-driven load frame matches; at host speed (no drive or bank replay, drive timing off) the 53 loads reached are all shorter (4849 original frames against 1635; e.g. AREA0B -> AREA01 302 -> 94), the difference being disc time, the drive switch's business |
@@ -1919,9 +1919,21 @@ still required on main" list is the rest of the work.
    matched**: each tap's product rounded half up, then summed, is inside the original's bounds on
    all 5,572 steps of seven intervals (`make test-spu2-effect-input`). Left for step 3: the output
    path (upsampler, EVOL) from the tap minus the proven dry path.
+   **Lane SOUND-3 (2026-12-07): the output path is matched, and with it the whole effect loop for
+   mode 4** (section 39): the upsampler rounds each doubled tap's product half up, EVOL is 0x5998
+   (the title menu's 0x16, decomp `func_001AC480`; the only value that fits), the return is mixed
+   one sample after its input into core 0's dry sum; from one memory read the model equals the
+   original's effect memory at 207 later reads and the tap on all 331,454 samples of 165,768 frames
+   (`make test-spu2-effect-output`). Step 3 is done for the game's mode 4 at the levels measured;
+   saturation, other modes and core 1's effect are not exercised by any capture yet.
 4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where
    the tap allows, whole mix otherwise), then wire the core stage into the Original output and
    drop the dry mix. Re-measure the two result rows that were withdrawn with the code.
+   **Begun (lane SOUND-3, 2026-12-07):** the stage itself exists and is proven on the isolated
+   title voice (`src/game/em_spu2_core.*`, run by `make test-spu2-effect-output`; not wired).
+   What wiring needs (producers as per-core dry / wet sums, VMIX words, EVOL / MVOL write
+   timing, the startup and movie sound's routing, envelope / loop proofs) is listed in
+   `SPU2_OUTPUT.md` "Step 4: the core stage".
 5. Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
    Original output") and `LAUNCHER_OPTIONS.md` with the evidence.
 
@@ -2157,3 +2169,67 @@ transitions; per page: capture its list, bind its leaves, then compare a constru
 above. **L10** is unchanged this round: its residuals still need the DRAW_LIST_AUDIT section 4
 trace, and its never-compared items still need captures. No Python exporter changed, so the native
 asset steps need no change.
+
+## 39. Lane SOUND-3 results (2026-12-07): the effect's output path (S01), the stale sweep fact
+
+**The reverb's output path is matched (S01 step 3; comparison-only, the reverb is not live).** From
+fx row 192's effect memory of the isolated title voice (decomp `build/fork_refs/spu2_voice/
+title_cursor`), the model with the exact input reproduces the original's effect memory word for
+word at all 207 later reads (3.45 s, words up to ~5,000: the reflections, combs and all-pass stages
+at real levels) and, with the upsampler rounding each doubled tap's product half up, EVOL 0x5998
+and the return mixed one sample after its input into core 0's dry sum, the fork's tap on all
+331,454 samples of 165,768 frames, both sides: the whole sound, its end and the effect's decay
+(`make test-spu2-effect-output`; the floored upsampler: 61,254 differences). EVOL 0x5998 is the title menu's own 0x16 (decomp
+`src/func_001AC480.c` state 0) and the only value the tap allows. The title residue of round 8
+(the (-2, -1) / (-1, -2) alternation) is the same rule's output. `SPU2_OUTPUT.md` "Step 3: the
+output path".
+
+**The area11_sfx sweep's stale fact (fixed).** `tools/test_area11_sfx_reference.py` failed on main
+because the second-half exporters' attachment-aware wrapper (`export_second_half_common.
+_attachment_aware`) kept the slots it had found attached in one scope (`_ATTACHED`, keyed by slot
+only) for every later scope: AREA04 sub 0, bound after the AREA17 take's scope in the registry
+export, was told its group 3 bank 0 is "the fitted attachment's bank" although its captures show
+handle 3's header 0x1800030 without SShd magic. The wrapper now clears the list at each scope's
+binding. Every scope's capture-built refusal text then equals `tools/sfx_disc_facts.json` except
+AREA02 sub 2, whose recorded text had itself been made by the leak (its captures, the s87 route
+sets a04e / a02c, show the same header 0x1800030 without magic and no attachment): its facts row
+is corrected (and the native builder's embedded copy, `src/assetbuild/ab_data.c`, regenerated by
+`tools/assetbuild/gen_data.py`). The text reaches the registry's report (`sfx_registry.json`):
+native = Python re-proven for sfx_registry and sfx_registry_final (`compare_native.py --python`,
+4 of 4 files identical); main's installed report already carries the corrected wording (it was
+made by a capture-mode run), so no sound changes.
+
+**The core stage module (S01 step 4, begun; not in the Original output).** `src/game/
+em_spu2_core.{c,h}`: the two cores with MMIX routing, core 0 into core 1 through AVOL, each
+core's effect with its one-sample return latency, the masters. The reference test above runs this
+module, configured as the original's initialization leaves the hardware, and it equals the tap on
+every sample (the return without its latency: 200,898 differences); the live SFX driver renders
+the stage's per-core dry / wet buses (`em_sfx_driver_render_bus`, the applied EON kept in
+`driver->eon`), and for the capture's voice its bus equals the model's on all 40,000 frames.
+Wiring it into `em_bgm.c` needs
+the producers split into per-core dry / wet sums and evidence this lane could not get without the
+fork (`SPU2_OUTPUT.md` "Step 4: the core stage" lists it); the Original default is unchanged.
+
+**What this lane needs from the fork (lane FORK-SPU2):** register-access sample times (MVOL /
+EVOL writes against the tap), per-core stage taps over gameplay (core 0 apart from core 1),
+per-voice end events (L09 item 8) and a working `spu2_regs` (the VMIX words live, not from the
+initialization oracle).
+
+**L09 item 8: the non-loop end rule (fixed in the Original output).** The fork's event log
+(pcsx2-agent 0.12, branch spu2-taps; `capture_sound_original.py ... --spu --events --stages`, decomp
+`build/sndpics/orig/g42_area18_area14/spu_events_r0_130`, kept) puts every KON write and every
+voice's end on the tap's sample axis: 0x7E6 ends on the first output sample whose source index,
+counted from the KON, reaches 10,192 - 16, at pitches 0x540 and 0x3EE, every repetition; a looping
+sample's ENDX in the window sits at the same place. `em_sfx_bank.c` ends a non-looping voice there
+(before: the index passing the last sample, 46 output samples later for 0x7E6). On chain g18's
+g42 0..600 (same card start, both builds, `compare_sound_ticks.py`) the late reset at 419783 is
+gone (vo 59 -> 47, envx 57 -> 45 differing ticks); the key-on at 420286 is still two voices
+short, which is not the end rule. `test_area11_sfx_runtime.py`'s independent model takes the same
+rule. The voices' sound changes only at their quiet ends.
+
+**Gameplay register values from the stage tap (same capture).** In AREA18 both masters are 0x3FFF
+(the stage's 32,766) and EVOL is 0x1999 on both cores (the title's 0x5998 is the menu's), AVOL
+0x7FFF, BVOL 0: so EVOL changes with the game's state, and the core stage must take every 0x16 at
+its sample. A first attempt to prove the stage on this window's per-core voice sums found core 0's
+and core 1's effect returns too quiet in the first 400 samples to fix the cursor; a longer search
+window is the next step.

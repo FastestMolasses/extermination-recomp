@@ -2898,3 +2898,9 @@ test-spu2-stream-voice:
 .PHONY: test-spu2-effect-input
 test-spu2-effect-input:
 	$(QUIET) python3 tools/spu2_effect_input.py
+
+# The effect's whole loop against the original (docs/SPU2_OUTPUT.md "Step 3: the output path"):
+# its memory at 23 reads and the mixed output (dry + return) over 18,420 samples, both sides.
+.PHONY: test-spu2-effect-output
+test-spu2-effect-output:
+	$(QUIET) python3 tools/test_spu2_effect_output_reference.py

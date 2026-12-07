@@ -4,12 +4,13 @@
 #include <stdint.h>
 
 /*
- * Public-algorithm reverb model. Its feedback path equals the original's
- * effect memory on the fork word for word with a zero input on a tail whose
- * words are all -1..1 (make test-spu2-reverb-memory): addresses, half-rate
- * alternation and rounding, not the coefficients' magnitudes. The input and
- * output filters and EVOL are not checked against a capture
- * (docs/SPU2_OUTPUT.md "Step 3").
+ * Public-algorithm reverb model, matched to the original on the fork for the
+ * game's mode 4 (docs/SPU2_OUTPUT.md "Step 3"): from one read of core 0's
+ * effect memory with an isolated voice's wet send, the memory equals the
+ * original's word for word at 207 later reads and the return (EVOL 0x5998)
+ * plus the dry voices equals the audio tap on every sample over 165,768 frames
+ * (make test-spu2-effect-output; levels up to ~5,000, no saturation reached).
+ * Both resampling filters round each tap's product half up.
  * Source: https://psx-spx.consoledev.net/soundprocessingunitspu/
  * ("SPU Reverb Formula", "Reverb Buffer Resampling").
  *
@@ -68,7 +69,8 @@ void em_spu2_reverb_step(EmSpu2Reverb *r, const int16_t input[2],
 /* One 48 kHz stereo frame: 39-tap downsample/upsample, alternating channel
  * calculation, signed effect-return volumes. Input is the saturated wet bus;
  * output is the wet return only (caller adds dry and applies core volumes).
- * The inherited PS1 filter and phase are explicit unverified SPU2 assumptions. */
+ * In the original the return of the call fed wet sample n is mixed with dry
+ * sample n + 1 (one sample later; make test-spu2-effect-output). */
 void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
                             int16_t output[2]);
 

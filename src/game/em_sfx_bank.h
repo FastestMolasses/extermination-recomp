@@ -206,6 +206,7 @@ typedef struct {
     uint32_t cursor;      /* D_0027F740+0x30 allocation cursor             */
     uint32_t serial;      /* D_0027F740+0x34 key-on serial                 */
     uint64_t effect, effect_sent, noise, noise_sent, key_on, key_off;
+    uint64_t eon;         /* the SPU2's effect send (VMIXEL / VMIXER) as command 0xC applied it */
     unsigned no_voice;    /* key-ons 00117428 refused (-1)                 */
     unsigned slide_unknown; /* slide steps on a voice whose key-on carried no
                            * product (a slide a hard stop froze, resumed
@@ -268,6 +269,12 @@ void em_sfx_driver_tick(EmSfxDriver *driver, EmSfxCommandSink sink,
  * Returns the voice frames produced (summed over voices). */
 int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
                          unsigned device_rate);
+/* The same voices at 48 kHz as integer sums for the SPU2 core stage (em_spu2_core.h):
+ * bus[f][core][0 dry, 1 wet][side] += each voice's output (after ENVX and its volume), voices
+ * 0..23 on core 0 and 24..47 on core 1 (SPU2 Overview 1.1.1), every voice dry (the original's
+ * initialization sets VMIXL / VMIXR to all 24 voices on both cores) and the EON voices wet.
+ * Advances the voices exactly as em_sfx_driver_render at 48000 does. */
+int em_sfx_driver_render_bus(EmSfxDriver *driver, int32_t (*bus)[2][2][2], unsigned frames);
 /* ENVX the reaper sees (the D_002817C0 feedback model). */
 int32_t em_sfx_driver_envx(const EmSfxDriver *driver, int voice);
 /* 1 while any track is allocated or any SPU voice still sounds. */

@@ -3592,7 +3592,7 @@ static const unsigned char d2[] = {
     56,101,53,34,125,10,32,125,10,125,10,
 };
 #define n2 sizeof d2
-/* tools/sfx_disc_facts.json (13393 bytes) */
+/* tools/sfx_disc_facts.json (13312 bytes) */
 static const char d3[] =
     "{\n"
     " \"what\": \"Run-time facts of the sound-bank rule (tools/sfx_disc_rule.py) recorded from the original's driver tables in every capture of each scope: the group/slot pairs the driver refused (handle number and reason wording, which carries the header address 00119EA0 saw) and the provenance strings. Numbers and strings only; no disc data. With captures present the exporters assert the rule and this table equal what the captures show.\",\n"
@@ -3681,7 +3681,7 @@ static const char d3[] =
     "   \"refused\": {\n"
     "    \"3.0\": [\n"
     "     3,\n"
-    "     \"group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA02 sub 2\"\n"
+    "     \"group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA02 sub 2\"\n"
     "    ]\n"
     "   }\n"
     "  },\n"
