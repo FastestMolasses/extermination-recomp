@@ -134,7 +134,7 @@ fields (nothing in `src/` reads them):
 
 | file class | fields | why |
 |------------|--------|-----|
-| `startup/game_over.json`, `startup/ending_*.json` | `source` | the Python writes the absolute path of its own extract folder (the reference holds an old machine's path); the native report names the same file decomp-relative, `../extermination-decomp/extract/chunkNN/...`, like `opening_camera.json` |
+| `startup/game_over.json`, `startup/ending_*.json`, `scene_snow/cable_scene/camera.json` | `source` | the Python writes the absolute path of its own extract folder (the reference holds an old machine's path); the native report names the same file decomp-relative, `../extermination-decomp/extract/chunkNN/...`, like `opening_camera.json` |
 | `startup/game_over.json` | `capture_check` | the reference was made with a capture folder; the disc-only recipe passes none, so a fresh Python run has no such field either |
 | `scene_snow/opening_camera.json` | `source` | the reference names the decomp's old folder name (`../Extermination/extract/...`); a fresh Python run and the native one say `../extermination-decomp/extract/...` |
 | `spu2/effects.json` | `method` | the native builder states the disc path (`... LIBSD, loaded from the disc`), as the Python does when no capture exists; with the developers' capture present the Python says `captured resident LIBSD` (the binary is identical either way: its header carries the capture's digest constant) |
@@ -144,7 +144,6 @@ fields (nothing in `src/` reads them):
 | `levels/*/shadow_receivers.json` | `captures`, `compared_bytes`, `capture_paths` (main's tree only) | main's tree was made with the recorded captures present (each compared with the bank); the disc-only path, Python or native, has none: 0, 0, [] |
 | `levels/*/player_texture_variants.json` | `variants[].cross_checked` (main's tree only) | the same: the fork-recording cross-check runs only where recordings exist |
 | `scene_snow/world_models.json` | `models[].placed_behaviours`, `models[].captured_behaviours`, `verified` (main's tree only) | with the developers' AREA11 captures present the Python verifies the bank against each and lists the behaviours it saw bound; the disc path (no captures; `--no-verify` in a fresh run) lists none and takes the placed behaviours from the seven REQUIRED owners, as the native step does |
-| `scene_snow/roger/resources.emrs` | (binary, main's tree only) | the library cascade (`coat_face`, `cable_scene`, `area00_library` .. `later_library`) rewrites it later in the recipe; proved "fresh" against the step's own Python output |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -155,7 +154,7 @@ same as the disc-only Python path.
 
 ## Progress
 
-141 of the 244 steps are native and proven; the other 103 still run in Python.
+149 of the 244 steps are native and proven; the other 95 still run in Python.
 
 | # | step | native in | proof |
 |---|------|-----------|-------|
@@ -192,12 +191,13 @@ same as the disc-only Python path.
 | 9-14 | player_stop_clips, elevator_clip, interaction_idle, panel_clip, door_player_clips, pickup_player_clips | `steps/player_model.c`, `ab_anim.c` | fresh, each step alone on the tree the step before it left (the two appending steps refuse a tree that already holds their clips, as the Python does: proved native-first); the chain's final `player.emdl` is also identical to main's tree |
 | 45 | world_models | `steps/model_banks.c` | fresh (disc path, `--no-verify`): 2/2; against main's tree the `.emwm` is identical, the JSON differs in its capture fields (above) |
 | 48 | roger_banks | `steps/model_banks.c` | fresh: 1/1 |
+| 49-56 | coat_face, cable_scene, area00_library, area02_library, area04_library, mid_library, boss_library, later_library | `steps/library_cascade.c` | fresh, each prefix of the chain (`roger_banks` through each step) against the Python's own output, which ran its capture checks here: `resources.emrs` identical at every step, `cable_scene/camera.emcc` / `events.emfx` identical (`camera.json`: `source`, above); the chain's final `resources.emrs` is also identical to main's tree |
 | 42, 43, 236-244 | player_shadow, roger_shadow, npc2a_shadow .. npc34_shadow | `steps/model_banks.c`, `ab_anim.c` | ref and fresh: 11/11 |
 | 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
 
 ## What remains, by class
 
-The remaining 103 steps fall into a few classes. Each needs one shared model ported once; the
+The remaining 95 steps fall into a few classes. Each needs one shared model ported once; the
 steps on top are then small. `tools/assetbuild/trace_step.py <step>` measures the Python lines a
 step actually executes (its static import closure is far larger).
 
@@ -206,9 +206,9 @@ step actually executes (its static import closure is far larger).
 | **disc first frame** | done: the EE interpreter and float model, the first frame, step 4, step 40, the IOP path of `spu2_effects` | - | - |
 | **textures** | done: all 73 per-profile steps (`level_world_textures@*`, `level_shadow_receivers@*`, `player_texture_variants@*`) | - | - |
 | **model export** | done: the player chain (6-14), `world_models`, `roger_banks`, the 11 shadow proxies; `check:model`, `check:anim` | - | - |
-| **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, the libraries (51-56), `module_loader`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
+| **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, `module_loader`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
 
-Total estimate for the rest: 3-4 sessions of this size; the per-area steps next (the library cascade on `resources.emrs`, 49-56, first).
+Total estimate for the rest: 3-4 sessions of this size; the per-area steps next (the library cascade, 49-56, is done).
 The texture steps read `build/disc_textures/first_level_gs.bin`, a scratch file the Python writes;
 the native steps rebuild the same memory with `ab_fl_world()` instead of reading it.
 
@@ -227,6 +227,11 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
   each recorded capture's library / resource / face bindings, page keys and texture packet, and
   each output's key digest) is compiled in by `gen_data.py`, as the disc-only Python reads it; the
   native step stops when its final key list differs from the census digest, as the Python does.
+- **The library steps walk the rosters.** Each `area*_library` / `mid_library` step walks its
+  areas' static rosters over the pinned ELF and the pinned area overlay (as 001B6990 / 001B6910
+  walk them) and stops when the pickup-model census differs from the exporter's own expected set,
+  then checks that every model the area binds is delivered with the file's bytes. The output does
+  not depend on the walk; it is the exporter's guard, kept.
 - **Self-checks** (`check:` names, `src/assetbuild/checks/`) never run in a normal build; they
   exist so a shared model can be proved over many more cases than the recipe uses.
 - **The original instructions are the oracle.** Steps the Python computes by executing original
@@ -254,12 +259,12 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
 
 ## Timing
 
-All 141 native steps run in 21 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
+All 149 native steps run in 21 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
 a second; `streams` reads the music and voice archives in about 3 s), writing 620 MB. Step 4
 takes 0.4 s natively, its 23 status models included (the Python's other parts about 30 s, its
 `status_models` part 3.7 s); `spu2_effects` 0.1 s; every foundation self-check together 14 s
 (`check:model` 0.3 s native). The 25 `level_world_textures` steps take 2.4 s natively against
 about 2 minutes of CPU in Python (23 s on 8 cores); the 25 shadow-receiver steps 0.6 s; the 23
 `player_texture_variants` steps 12 s (seven GS worlds per sub). The model export steps take
-0.4 s together (the player chain 0.2 s; the Python takes about 20 s for the same steps). The full
+0.4 s together (the player chain 0.2 s; the Python takes about 20 s for the same steps); the library cascade 0.1 s. The full
 Python recipe takes 18 minutes; the native steps replace the Python steps for the same files.
