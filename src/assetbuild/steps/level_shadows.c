@@ -52,6 +52,11 @@ static void put_record(ab_buf *b, const orec *o)
 void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32_t *table_out, uint32_t *nobj_out,
                     uint32_t *blocks_out, size_t *words_out);
 
+/* the EMSR of a static bank (its slot table at bank.p; area names it in failures):
+   export_shadow_receivers.build + serialize */
+void ab_shadow_emsr_bank(ab_ctx *c, ab_view bank, int area, ab_buf *out, uint32_t *nobj_out, uint32_t *blocks_out,
+                         size_t *words_out);
+
 void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32_t *table_out, uint32_t *nobj_out,
                     uint32_t *blocks_out, size_t *words_out)
 {
@@ -63,6 +68,13 @@ void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32
     if (span_end <= table)
         ab_fail(c, "static bank %#x beyond the load map", table);
     ab_view bank = ab_level_read(c, &lv, table, span_end - table);
+    ab_shadow_emsr_bank(c, bank, lv.area, out, nobj_out, blocks_out, words_out);
+    *table_out = table;
+}
+
+void ab_shadow_emsr_bank(ab_ctx *c, ab_view bank, int area, ab_buf *out, uint32_t *nobj_out, uint32_t *blocks_out,
+                         size_t *words_out)
+{
     ab_view library = ab_extract(c, "chunk27/f01_id37.bin");
     uint32_t slots = ab_u32(c, bank, 0);
     size_t grid_at = entry(c, bank, 0, 0);
@@ -72,7 +84,7 @@ void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32
     orec *objects = ab_alloc(c, sizeof(orec) * ((size_t)slots + 1));
     uint32_t nobj = 0, blocks = 0;
     for (uint32_t id = 1; id < slots; id++) {
-        objects[nobj] = object_record(c, bank, entry(c, bank, 0, id), id, ab_fmt(c, "AREA%02d object %u", lv.area, id));
+        objects[nobj] = object_record(c, bank, entry(c, bank, 0, id), id, ab_fmt(c, "AREA%02d object %u", area, id));
         blocks += objects[nobj++].count;
     }
     static const uint32_t BOX_MODELS[2] = {0x14, 0x15};
@@ -102,7 +114,6 @@ void ab_shadow_emsr(ab_ctx *c, const char *profile, int sub, ab_buf *out, uint32
     for (int k = 0; k < 2; k++)
         put_record(&b, &boxes[k]);
     *out = b;
-    *table_out = table;
     *nobj_out = nobj;
     *blocks_out = blocks;
     *words_out = words;

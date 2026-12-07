@@ -938,6 +938,15 @@ void step_disc_textures_bg(ab_ctx *c)
     part_background(c, &s);
 }
 
+/* interaction_scan (tools/export_interaction_scan.py, the disc path): the interaction part alone,
+   over the same first frame (its report under the port's build/ is not written) */
+void step_interaction_scan(ab_ctx *c)
+{
+    ab_discstate s;
+    ab_first_frame(c, &s);
+    part_interaction(c, &s, ab_extract(c, "OVERLAY/AREA11.BIN"));
+}
+
 /* status_models (tools/export_status_models.py): the status-models part of step 4 alone, over the
    same first-level world */
 void step_status_models(ab_ctx *c)
