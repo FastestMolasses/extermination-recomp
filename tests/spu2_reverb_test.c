@@ -156,10 +156,12 @@ static void half_rate_and_return(void)
         em_spu2_reverb_process(&r, zero, out);
     /* Each doubled tap's product rounds half up (docs/SPU2_OUTPUT.md "Step 3: the output
      * path"; this case used 8000 and the floored sum until 2026-12-07): the even polyphase
-     * sum of 20000 is 19998, the odd centre tap 20000. Preserve that ripple. */
-    assert(out[0] == 10000 && out[1] == -19998);
+     * sum of 20000 is 19998, the odd centre tap 19999: the doubled centre tap is 16-bit,
+     * 2 x 16384 saturating to 32767 (docs/SPU2_OUTPUT.md "Step 4"; 20000 until 2026-12-07).
+     * Preserve that ripple. */
+    assert(out[0] == 9999 && out[1] == -19998);
     em_spu2_reverb_process(&r, zero, out);
-    assert(out[0] == 9999 && out[1] == -20000);
+    assert(out[0] == 9999 && out[1] == -19999);
     r.return_volume[0] = r.return_volume[1] = 0;
     em_spu2_reverb_process(&r, zero, out);
     assert(out[0] == 0 && out[1] == 0);

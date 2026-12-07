@@ -9,7 +9,10 @@
  * effect memory with an isolated voice's wet send, the memory equals the
  * original's word for word at 207 later reads and the return (EVOL 0x5998)
  * plus the dry voices equals the audio tap on every sample over 165,768 frames
- * (make test-spu2-effect-output; levels up to ~5,000, no saturation reached).
+ * (make test-spu2-effect-output; levels up to ~5,000, no saturation reached);
+ * over AREA18 gameplay core 1's memory and output equal the fork's as well
+ * (make test-spu2-core-gameplay, "Step 4"), which settled the all-pass
+ * pass-through and the upsampler's 16-bit doubled centre tap.
  * Both resampling filters round each tap's product half up.
  * Source: https://psx-spx.consoledev.net/soundprocessingunitspu/
  * ("SPU Reverb Formula", "Reverb Buffer Resampling").
@@ -73,5 +76,12 @@ void em_spu2_reverb_step(EmSpu2Reverb *r, const int16_t input[2],
  * sample n + 1 (one sample later; make test-spu2-effect-output). */
 void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
                             int16_t output[2]);
+/* The same frame split at EVOL: the upsampled return before the return volume, and the
+ * return volume applied (a floored Q15 product, saturated). The core stage applies EVOL when it
+ * mixes the return, one sample after the frame that made it, so an EVOL write takes effect from
+ * the sample it lands in (docs/SPU2_OUTPUT.md "Register writes at their sample"). */
+void em_spu2_reverb_process_unscaled(EmSpu2Reverb *r, const int16_t input[2],
+                                     int16_t upsampled[2]);
+int16_t em_spu2_reverb_return(const EmSpu2Reverb *r, unsigned side, int16_t upsampled);
 
 #endif

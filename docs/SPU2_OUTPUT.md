@@ -273,8 +273,9 @@ floored upsampler `EM_SPU2_MUTATE_UPSAMPLE` gives 61,254 differences, the floore
 breaks every memory read). `em_spu2_reverb.c` `filter_up` implements it. The title residue of
 "The final mix at the same moment" is explained by the same rule: from the tick-2000 memory with
 EVOL 0x5998 the model's return through the chain is the tap's (-2, -1) / (-1, -2) alternation.
-Not proven: saturation inside the effect (never reached), modes other than 4, core 1's effect
-(its area stays zero in every capture so far), EVOL changes at their sample boundary.
+Not proven here: saturation inside the effect (never reached), modes other than 4, core 1's
+effect (its area stays zero in this capture; proven on gameplay in "Step 4 on gameplay" below),
+EVOL changes at their sample boundary.
 
 **Step 4: the core stage (lane SOUND-3, 2026-12-07; comparison-only, not in the Original output).**
 `src/game/em_spu2_core.{c,h}` is the two-core stage the live output will run, composed only of
@@ -293,6 +294,65 @@ its core 0 bus equals the model's on all 40,000 frames the test renders, wet equ
 silent (`tests/spu2_live_bus.c`). Not built into the executable yet (the
 Makefile's source list omits it until it is wired).
 
+**Step 4 on gameplay: the stage equals the fork over AREA18 (lane SOUND-4, 2026-12-07).** The
+capture `capture_sound_original.py g42_area18_area14 0 130 --spu --iop-ticks --events --stages
+--fx` (decomp `build/sndpics/orig/g42_area18_area14/spu_fx_r0_130`, kept) holds 2.15 s of AREA18
+play with core 1's voices sending to its effect: both cores' effect areas at every loop top, the
+fork's per-core stage taps (pcsx2-agent 0.12) and its event log. In it no effect, volume or mode
+register is written; MVOL (0x3FFF), EVOL (0x1999 on both cores), AVOL and the mode hold on every
+sample, and the effect input is exactly the voices' wet sum (`fx_in` = `voices_wet` on every
+sample). `em_spu2_core` run from tap sample 1 on the stage taps' per-core dry and wet sums, both
+effects resumed from fx row 1 (cursor 739, right channel next), reset to the original's memory at
+each read: **both cores' effect memory equals the original's at all 127 reads (rows 3..129) and
+core 1's output equals the fork's `out` on all 201,800 samples of both sides** (`make
+test-spu2-core-gameplay`, `tools/test_spu2_core_gameplay_reference.py`, `tests/spu2_core_gameplay.c`,
+about 2 s). Row 2 is excluded: the input filter has no history before the tap, so the first
+interval's early writes differ (42 words; from row 3 on, with the history filled, every interval
+is exact). Core 1's effect at gameplay levels (half-rate outputs to ~23,800) settled three rules
+the title voice never reached, each with a mutation the test must catch:
+- **The all-pass passes on the unsaturated difference.** The stage writes clamp(x - prior x
+  vAPF) to memory but passes (x - prior x vAPF) x vAPF + prior on, from the unclamped difference;
+  passing the saturated word (`EM_SPU2_MUTATE_APF_SATURATE`) breaks 5 reads and 82 samples. Found
+  where the comb sum (~15,000) plus the all-pass feedback passed 32,767.
+- **The upsampler's doubled taps are 16-bit.** The centre tap 16384 doubled is 32768, which
+  saturates to 32767; every product with a half-rate output past 16,384 then rounds one lower.
+  The exact 32768 (`EM_SPU2_MUTATE_UP_CENTER`) leaves 89 samples one LSB high, left side only
+  (the louder side), all where such outputs are inside the filter's span.
+- **Core 1 applies its DIFF source pair to the opposite channels from core 0.** With the words
+  the exporter's LIBSD run writes (the same on both cores), core 1's DIFF reflection writes drift
+  from the original once the previous lap carries sound (123 of 127 reads differ); with the pair
+  exchanged every read is exact (`em_spu2_core_effect_mode`; `EM_SPU2_MUTATE_CORE1_DIFF` the
+  undo). A cold boot under the 0.12 fork with the event log (every write from reset) shows the
+  IOP writing 0x17A8 / 0x0C74 to both 0x324/0x326..0x32A (core 0) and 0x724/0x726..0x72A (core 1);
+  states saved before 0.12 seed the register record from IOP reads, and those return core 1's
+  pair exchanged (every guided take and the title state), as the fork's mixing uses it. So the
+  exchange is the emulator's decode of core 1's two registers, not something the game writes.
+  Whether the console decodes them the same way is not known; the port follows the fork (the
+  oracle of every capture). The title test runs core 0 only, so it cannot see this. Sony's SPU2
+  Overview v6.0 does not settle it (lane SOUND-5): of the effect registers its register list
+  (chapter 3, pp. 39-67) documents only ESAH/L (p. 59), EEAH (p. 60) and EVOLL/R (p. 64), and
+  section 2.5 (p. 33) leaves the effect's procedures to the sound library document. The choice
+  is the user's (LAUNCHER_OPTIONS.md "Core 1's reverb DIFF source pair").
+The title tests (`make test-spu2-effect-output`, `test-spu2-reverb-memory`) still pass with all
+three rules (their levels never reach them). Still not proven: saturation of the reflections'
+and combs' words (never reached), modes other than 4, register writes at their event-log sample
+(this window has none), the startup sounds' and movie's routing.
+
+**Register writes at their sample; the stage over AREA11 (lane SOUND-5, 2026-12-07).** A second
+window, `capture_sound_original.py g02_area11 0 250 --spu --iop-ticks --events --stages --fx`
+(decomp `build/sndpics/orig/g02_area11/spu_fx_r0_250`, kept; 4.15 s from the take's start), has
+core 0's effect sending and one 0x16 inside it: the event log writes EVOL 0x1999 then 0x3FFF on
+both cores at tap samples 198,614 and 198,615, and the stage tap's `evol` column changes at
+198,615; the fork's return is floor(fx_out x EVOL of the same sample) on every sample of both
+cores. So a write takes effect from its event-log sample, and EVOL scales the return as it is
+mixed, not as it is made (the return mixed into sample n was made at n - 1). The stage now does
+that: `em_spu2_reverb_process_unscaled` keeps the return before EVOL and `em_spu2_core_step`
+applies `em_spu2_reverb_return` when it mixes it, so the caller sets a register before stepping
+the sample the log names. With it **both effects' memory equals the original's at all 247 reads
+and the output on all 395,598 samples of the window** (cursor 14097, right channel next at tap
+sample 1; `make test-spu2-core-gameplay`, which now runs both windows); EVOL set one sample later
+gives 2 differences. MVOL is not written in either window.
+
 What wiring it into the live output needs, item by item (each is evidence, not code):
 1. **Producers in buses.** The live producers each add a float mix (`em_bgm.c`: SFX ring, startup
    sounds, stream voices, movie sound). The stage needs each producer's voices as four integer
@@ -310,6 +370,8 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    `func_00118828`), applied at the driver wake that runs it (`em_iop_stream` keeps the words).
    The fork's stage tap over AREA18 (g42 rows 0..130) holds EVOL 0x1999 on both cores and both
    masters at 0x3FFF throughout; the event log has every register write's sample (lane SOUND-3).
+   An EVOL write takes effect from its event-log sample, on the return mixed there (AREA11,
+   "Register writes at their sample", lane SOUND-5).
    MVOL: zero after the initialization; the movie wrapper mutes and restores it
    (`probe_spu2_master_restore.py`); the sample at which each write lands needs the fork's
    register-access sample times (lane FORK-SPU2).
@@ -319,9 +381,35 @@ What wiring it into the live output needs, item by item (each is evidence, not c
 4. **Envelope, loops, pitches.** The live voices' envelopes and loops are not proven against an
    isolated original voice (the measured voice's attack is inside its silent first block; the
    rate-0x7F sustain steps -5 about every 32,768 samples, from ENVX snapshots only).
-5. **Comparison.** The stage against the fork's tap over isolated sounds, then real gameplay
-   windows (the per-core stage taps of lane FORK-SPU2 separate core 0 from core 1); only then
-   the Original default.
+5. **Comparison.** The stage against the fork's tap over isolated sounds (done, the title
+   voice), then real gameplay windows: AREA18 done on the fork's own per-core sums ("Step 4 on
+   gameplay"); next the port's own producers' sums against the same columns, then windows with
+   register writes; only then the Original default.
+
+**The envelope steps first (lane SOUND-5, 2026-12-07; in the Original output).** The port's
+SFX voices now equal the original's per-core voice sums sample for sample. Capture:
+`capture_sound_original.py g02_area11 0 250 --spu --iop-ticks --events --event-reads --stages`
+(decomp `build/sndpics/orig/g02_area11/spu_reads_r0_250`, kept; `--event-reads` is new: the
+event log then holds every register read, among them the driver's ENVX polls). Core 1 is silent
+until the window's key-ons (one voice at tap sample 122,667, two at 143,365), so every voice it
+sums is keyed inside the window. The port's SFX driver, driven with the commands the event log
+rebuilds (its VOL / ADSR / SSA / PITCH writes and its keys, each from the sample it takes effect
+in) over the samples the registry exporter decodes from the capture's SPU2 memory, renders core
+1's dry and wet buses equal to the fork's `voices_dry` / `voices_wet` on all 199,402 samples, and
+every one of the 24,528 ENVX reads of core 1's voices equals the model's envelope (`make
+test-spu2-sfx-voices`, `tools/test_spu2_sfx_voices_reference.py`, `tests/spu2_sfx_voices.c`,
+about 1 s). The rule it settled: **the envelope steps before the sample it scales** (output
+frame n since the key-on uses ENVX after n + 1 steps). The port stepped it after (ENVX after n
+steps): exact on the title voice, whose attack lies inside its silent first block, but on voice
+24's fast exponential attack (ADSR1 0x80C0, rate 0) the decay ran one sample late, 44 ENVX reads
+up to 8 high and 1,060 samples one LSB high (`EM_SFX_MUTATE_ENV_LATE` restores it and must fail).
+The ENVX reads also bound the curves themselves: the exponential attack (two steps of 14,336,
+then four samples per step above 0x6000) and the exponential decay (-8 x level >> 15, floored,
+every two samples at rate 48, from 32,767 down to 3,231) match the model on every read, and all
+three sounds end by the non-loop end rule (ENVX 0 at the read after it). Not covered: the
+sustain phase's steps (voice 25 holds 32,767 at rate 0x7F for 18,500 samples, under one step's
+32,768), core 0 (its stream voices sound from before the window), loops, releases, the command
+timing (the IOP tick phase).
 
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the

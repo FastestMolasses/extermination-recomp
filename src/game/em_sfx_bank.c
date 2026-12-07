@@ -1098,8 +1098,16 @@ static int render_voices(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2
         const int16_t right = volume_q15(voice->volume[1]);
         for (unsigned f = 0; f < frames && voice->on; ++f) {
             /* The level used for output frame n is ENVX after
-             * floor(n * 48000 / rate) SPU samples since key-on. */
+             * floor((n + 1) * 48000 / rate) SPU samples since key-on: the envelope steps before
+             * the sample it scales (AREA11's two-voice key-on on core 1: every output sample and
+             * every ENVX read the driver makes equal the fork's; docs/SPU2_OUTPUT.md "The
+             * envelope steps first"). Until 2026-12-07 after n steps (one sample late: exact on
+             * the title voice, whose attack and level hide it; one LSB off on a fast attack). */
+#ifndef EM_SFX_MUTATE_ENV_LATE
+            const uint64_t due = (voice->frames + 1) * 48000u / device_rate;
+#else
             const uint64_t due = voice->frames * 48000u / device_rate;
+#endif
             while (voice->steps < due && voice->envelope.phase != EM_SFX_ENV_OFF) {
                 em_sfx_envelope_step(&voice->envelope);
                 voice->steps++;
