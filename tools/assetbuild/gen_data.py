@@ -17,7 +17,17 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'src/assetbuild/ab_data.c'
 FILES = [
     'tools/boot_constants_runs.json',
+    'tools/disc_cursors.json',
 ]
+
+
+def c_string_lines(data: bytes) -> list[str]:
+    """The file as C string literals, one per source line (readable in review; every byte kept)."""
+    out = []
+    for line in data.decode('ascii').splitlines(keepends=True):
+        esc = line.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\t', '\\t')
+        out.append(f'    "{esc}"')
+    return out
 
 
 def render() -> str:
@@ -26,12 +36,19 @@ def render() -> str:
     for i, rel in enumerate(FILES):
         data = (ROOT / rel).read_bytes()
         out.append(f'/* {rel} ({len(data)} bytes) */')
-        out.append(f'static const unsigned char d{i}[] = {{')
-        for k in range(0, len(data), 24):
-            out.append('    ' + ','.join(str(b) for b in data[k:k + 24]) + ',')
-        out.append('};')
-    out += ['', 'static const struct { const char *path; const unsigned char *p; size_t n; } files[] = {']
-    out += [f'    {{ "{rel}", d{i}, sizeof d{i} }},' for i, rel in enumerate(FILES)]
+        if len(data) < 60000:     # under MSVC's string-literal limit: text, one literal per line
+            out.append(f'static const char d{i}[] =')
+            out += c_string_lines(data)
+            out.append('    ;')
+            out.append(f'#define n{i} (sizeof d{i} - 1)')
+        else:
+            out.append(f'static const unsigned char d{i}[] = {{')
+            for k in range(0, len(data), 24):
+                out.append('    ' + ','.join(str(b) for b in data[k:k + 24]) + ',')
+            out.append('};')
+            out.append(f'#define n{i} sizeof d{i}')
+    out += ['', 'static const struct { const char *path; const void *p; size_t n; } files[] = {']
+    out += [f'    {{ "{rel}", d{i}, n{i} }},' for i, rel in enumerate(FILES)]
     out += ['};', '',
             'ab_json *ab_data_json(ab_ctx *c, const char *repo_path)', '{',
             '    for (size_t i = 0; i < sizeof files / sizeof files[0]; i++)',

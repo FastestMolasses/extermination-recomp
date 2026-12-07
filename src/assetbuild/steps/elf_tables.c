@@ -3,6 +3,7 @@
  * credits, spawn_table, camera_tables. */
 #include "../ab.h"
 #include "../ab_audio.h"
+#include "../ab_restab.h"
 
 /* an EMRG file: "EMRG", version 1, base, size, then the bytes [base, end) */
 static void emrg(ab_ctx *c, const char *out, uint32_t base, uint32_t end)
@@ -381,4 +382,72 @@ void step_area_title(ab_ctx *c)
     block_t bl[4] = { { COUNTS, 2 * (uint32_t)N_AREAS }, { TITLES, BANDS + 4 * (uint32_t)BAND_COUNT - TITLES },
                       { lo, hi - lo }, { STYLE, 8 } };
     block_file(c, "EMAT", bl, 4, "area_title.emat");
+}
+
+/* player_tables (tools/export_player_tables.py): the player clip table 0x248C90 (459 rows of 12
+ * bytes, a zero row after it): its +8 rate column from row -1 (the skip landing reads the row
+ * before the table) as EMCR v2, its +0 column as EMCH, and the locomotion span
+ * 0x248740..0x248ACC as EMRG. The build/ report is not an asset. */
+void step_player_tables(ab_ctx *c)
+{
+    const uint32_t table = 0x248C90, stride = 12, rows = 459;
+    const int first = -1;
+    ab_view bank = ab_extract(c, "chunk28/f01_id3c.bin");
+    if (ab_u32(c, bank, 0) != rows)
+        ab_fail(c, "the player clip bank holds %u clips, not %u", ab_u32(c, bank, 0), rows);
+    const uint8_t *term = ab_elf_va(c, table + stride * rows, stride);
+    for (uint32_t i = 0; i < stride; i++)
+        if (term[i])
+            ab_fail(c, "the row after the table is not the zero row");
+    ab_buf r;
+    ab_buf_init(&r, c);
+    ab_put(&r, "EMCR", 4);
+    ab_put_u32(&r, 2);
+    ab_put_i32(&r, first);
+    ab_put_u32(&r, (uint32_t)((int)rows - first));
+    for (int row = first; row < (int)rows; row++)
+        ab_put(&r, ab_elf_va(c, (uint32_t)((int)table + (int)stride * row + 8), 4), 4);
+    ab_write_buf(c, "player_clip_rates.emcr", &r);
+    ab_buf h;
+    ab_buf_init(&h, c);
+    ab_put(&h, "EMCH", 4);
+    ab_put_u32(&h, 1);
+    ab_put_u32(&h, rows);
+    for (uint32_t row = 0; row < rows; row++)
+        ab_put(&h, ab_elf_va(c, table + stride * row, 2), 2);
+    ab_write_buf(c, "player_clip_row0.emch", &h);
+    const uint32_t base = 0x248740, end = 0x248ACC, ptrs = 0x248AB0;
+    for (uint32_t i = 0; i < 7; i++) {
+        uint32_t p = ab_elf_u32(c, ptrs + 4 * i);
+        if (!(base <= p && p < ptrs))
+            ab_fail(c, "D_00248AB0 row pointer 0x%x lies outside the span", p);
+    }
+    emrg(c, "player_loco_tables.emrg", base, end);
+}
+
+/* player_hull (tools/export_player_hull.py): the player hull chain chunk27/f03_id3a.bin (0x800
+ * bytes) at the address the disc resource table gives slot 0x3A (asserted 0xD1B9C0). The AREA00
+ * RAM checks run only where those captures exist. */
+void step_player_hull(ab_ctx *c)
+{
+    const uint32_t address = 0x00D1B9C0, size = 0x800;
+    ab_view d = ab_extract(c, "chunk27/f03_id3a.bin");
+    if (d.n != size)
+        ab_fail(c, "chunk27/f03_id3a.bin: %zu bytes, expected %u", d.n, size);
+    uint32_t count = ab_rd_u32(d.p);
+    if (!(count > 0 && count < 64))
+        ab_fail(c, "implausible chain count %u", count);
+    ab_restab t;
+    ab_restab_build(c, &t, 11, 0, -1);
+    if (t.words[0x3A] != address)
+        ab_fail(c, "the disc resource table says 0x%x, not 0x%x", t.words[0x3A], address);
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_put(&b, "EMOM", 4);
+    ab_put_u32(&b, 1);
+    ab_put_u32(&b, address);
+    ab_put_u32(&b, size);
+    ab_put_zero(&b, 16);
+    ab_put(&b, d.p, d.n);
+    ab_write_buf(c, "player_hull.emom", &b);
 }

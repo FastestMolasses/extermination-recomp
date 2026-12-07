@@ -456,6 +456,8 @@ int ab_archive_open(ab_archive *a, const ab_disc *d, char *err, size_t errn)
     const uint8_t *idx = d->p + (size_t)iext * SECTOR;
     a->data = d->p + (size_t)dext * SECTOR;
     a->data_n = dlen;
+    a->idx = idx;
+    a->idx_n = ilen;
     size_t nchunks = ilen / SECTOR, nreg = 0, cap = 0;
     ab_region *regs = NULL;
     for (size_t s = 0; s < nchunks; s++) {

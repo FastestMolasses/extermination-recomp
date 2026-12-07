@@ -208,3 +208,83 @@ void step_startup_screens(ab_ctx *c)
     ab_put_u8(&b, '\n');
     ab_write_buf(c, "startup/manifest.json", &b);
 }
+
+/* game_over and ending_screens (tools/export_game_over.py, --module 0x27 / 0x37): the game-over
+ * screen (001AD4E0's 001ABF90 arguments) and the two ending pictures (001AD740's sets). */
+static const struct { int module; const char *name; uint64_t tex0[4]; } FINAL_SCREENS[3] = {
+    { 0x27, "game_over", { 0x2005C00621322A00ull, 0x2005C08621322A40ull, 0x2005C20621322C00ull, 0x2005C28621322C40ull } },
+    { 0x37, "ending_0", { 0x2006440621322E00ull, 0x2006448621322E40ull, 0x2006460621323000ull, 0x2006468621323040ull } },
+    { 0x37, "ending_1", { 0x2006400621322A00ull, 0x2006408621322A40ull, 0x2006420621322C00ull, 0x2006428621322C40ull } },
+};
+
+/* export_game_over.upload_all: every PSMCT32 host-to-local transfer in the module, in order */
+static module_t upload_all(ab_ctx *c, ab_view d, const char *name)
+{
+    module_t m = { ab_alloc(c, LOCAL), ab_alloc(c, LOCAL / 256) };
+    int transfers = 0;
+    for (size_t at = 0; at + 16 < d.n; at += 16) {
+        if (ab_rd_u64(d.p + at + 8) != 0x50)
+            continue;
+        uint64_t bb = ab_rd_u64(d.p + at);
+        if ((bb >> 56) & 63)
+            ab_fail(c, "%s: a transfer at 0x%zx is not PSMCT32", name, at);
+        int w, h;
+        if (!ab_gs_first_trxreg(d.p, d.n, at, &w, &h))
+            ab_fail(c, "%s: the transfer at 0x%zx has no TRXREG", name, at);
+        uint32_t base = (uint32_t)((bb >> 32) & 16383) * 256;
+        int ppr = (int)((bb >> 48) & 63);
+        long start = ab_gs_find_image_block(d.p, d.n, (size_t)w * h * 4, at);
+        if (start < 0 || !ppr)
+            ab_fail(c, "%s: the transfer at 0x%zx has no IMAGE payload", name, at);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                uint32_t dst = base + ab_gs_psmct32_word(x, y, ppr) * 4;
+                if (dst + 4 > LOCAL)
+                    ab_fail(c, "%s: transfer exceeds local memory", name);
+                memcpy(m.local + dst, d.p + start + ((size_t)y * w + x) * 4, 4);
+                m.covered[dst / 256] = 1;
+            }
+        transfers++;
+    }
+    if (!transfers)
+        ab_fail(c, "%s: no image transfer", name);
+    return m;
+}
+
+void step_final_screens(ab_ctx *c)
+{
+    int module = strcmp(ab_step_name(c), "ending_screens") ? 0x27 : 0x37;
+    const char **names;
+    char region[16];
+    snprintf(region, sizeof region, "chunk%02d", module);
+    int n = ab_extract_region_files(c, region, &names);
+    if (n != 1)
+        ab_fail(c, "expected one section in %s; got %d", region, n);
+    ab_view d = ab_extract(c, names[0]);
+    module_t m = module == 0x27 ? upload_module(c, d, names[0]) : upload_all(c, d, names[0]);
+    for (int i = 0; i < 3; i++) {
+        if (FINAL_SCREENS[i].module != module)
+            continue;
+        const uint8_t *pixels = compose(c, &m, FINAL_SCREENS[i].tex0, -1);
+        ab_json *r = ab_j_obj(c);
+        ab_j_set(r, "module", ab_j_int(c, module));
+        /* the Python writes its own extract path; the decomp-relative form names the same file */
+        ab_j_set(r, "source", ab_j_str(c, ab_fmt(c, "../extermination-decomp/extract/%s", names[0])));
+        ab_j_set(r, "source_sha256", ab_j_str(c, ab_sha256_hex(c, d.p, d.n)));
+        ab_json *t = ab_j_arr(c);
+        for (int k = 0; k < 4; k++)
+            ab_j_push(t, ab_j_str(c, ab_fmt(c, "0x%llx", (unsigned long long)FINAL_SCREENS[i].tex0[k])));
+        ab_j_set(r, "tex0", t);
+        ab_json *cv = ab_j_arr(c);
+        ab_j_push(cv, ab_j_int(c, W));
+        ab_j_push(cv, ab_j_int(c, H));
+        ab_j_set(r, "canvas", cv);
+        ab_j_set(r, "pixels_sha256", ab_j_str(c, ab_sha256_hex(c, pixels, (size_t)W * H * 4)));
+        write_emui(c, FINAL_SCREENS[i].name, pixels);
+        ab_buf b;
+        ab_buf_init(&b, c);
+        ab_json_dump(&b, r, 2, 0);
+        ab_put_u8(&b, '\n');
+        ab_write_buf(c, ab_fmt(c, "startup/%s.json", FINAL_SCREENS[i].name), &b);
+    }
+}

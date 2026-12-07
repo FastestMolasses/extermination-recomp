@@ -8,7 +8,7 @@
 
 typedef struct { const uint8_t *p; size_t n; uint32_t root_extent, root_len; } ab_disc;
 typedef struct { char name[40]; size_t off, n; } ab_xfile;
-typedef struct { const uint8_t *data; size_t data_n; ab_xfile *files; size_t nfiles; } ab_archive;
+typedef struct { const uint8_t *data; size_t data_n; const uint8_t *idx; size_t idx_n; ab_xfile *files; size_t nfiles; } ab_archive;
 
 struct ab_hdr;
 struct ab_ctx {

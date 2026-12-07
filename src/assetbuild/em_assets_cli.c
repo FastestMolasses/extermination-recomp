@@ -73,7 +73,7 @@ int main(int argc, char **argv)
         only[nonly] = NULL;
         o.only = only;
         for (int k = 0; k < nonly; k++) {
-            int found = 0;
+            int found = !strncmp(only[k], "check:", 6);   /* self-checks: tools/assetbuild/check_foundations.py */
             for (int i = 0; i < em_assets_step_count(); i++)
                 found |= !strcmp(only[k], em_assets_step_name(i));
             if (!found) {

@@ -168,3 +168,72 @@ void step_opening_media(ab_ctx *c)
     ab_put_u8(&j, '\n');
     ab_write_buf(c, "scene_snow/opening_media.json", &j);
 }
+
+/* pickup_programs (tools/export_pickup_programs.py): the two pickup program pairs in the boot ELF,
+ * 0x280 bytes each, keyed by their callbacks. The build/ receipt is not an asset. */
+void step_pickup_programs(ab_ctx *c)
+{
+    static const uint32_t pairs[2][2] = { { 0x15AFA0, 0x2482C0 }, { 0x219550, 0x266620 } };
+    for (int i = 0; i < 2; i++) {
+        uint32_t base = pairs[i][1];
+        const uint8_t *payload = ab_elf_va(c, base, 0x280);
+        ab_buf b;
+        ab_buf_init(&b, c);
+        ab_put(&b, "EMSC", 4);
+        ab_put_u32(&b, 1);
+        ab_put_u32(&b, base);
+        ab_put_u32(&b, base);
+        ab_put_u32(&b, 0x280);
+        ab_put(&b, payload, 0x280);
+        ab_write_buf(c, ab_fmt(c, "scene_snow/pickup_%08x.emsc", pairs[i][0]), &b);
+    }
+}
+
+/* area11_scripts (tools/export_area11_scripts.py): the overlay's script records 0x8292C0..0x82A3C0
+ * (five chains that must tile the range) and the four director quads 0x82ABE0..0x82ACE0. The
+ * captured-RAM check runs only where the capture exists; the build/ receipt is not an asset. */
+static int script_chain(ab_ctx *c, ab_view s, uint32_t base, uint32_t entry)
+{
+    uint32_t pc = entry;
+    for (int k = 0; k < 64; k++) {
+        if (!(base <= pc && pc < base + s.n && (pc - base) % 64 == 0))
+            ab_fail(c, "chain leaves range 0x%x", pc);
+        uint32_t flags = ab_rd_u32(s.p + (pc - base));
+        if (flags & 0x80000000u)
+            return k + 1;
+        pc = (flags & 0x40000000u) ? ab_rd_u32(s.p + (pc - base) + 4) : pc + 64;
+    }
+    ab_fail(c, "no stop record within 64 records 0x%x", entry);
+}
+
+static void emsc_raw(ab_ctx *c, const char *rel, uint32_t base, ab_view v)
+{
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_put(&b, "EMSC", 4);
+    ab_put_u32(&b, 1);
+    ab_put_u32(&b, base);
+    ab_put_u32(&b, base);
+    ab_put_u32(&b, (uint32_t)v.n);
+    ab_put(&b, v.p, v.n);
+    ab_write_buf(c, rel, &b);
+}
+
+void step_area11_scripts(ab_ctx *c)
+{
+    ab_view ov = ab_extract(c, "OVERLAY/AREA11.BIN");
+    if (ov.n != 0x7800 || memcmp(ov.p, "MWo3", 4))
+        ab_fail(c, "expected the original SCUS-97112 AREA11 overlay");
+    if (ab_rd_u32(ov.p + 8) != ARENA)
+        ab_fail(c, "unexpected overlay load base");
+    ab_view scripts = ab_sub(c, ov, 0x8292C0 - ARENA, 0x82A3C0 - 0x8292C0);
+    ab_view quads = ab_sub(c, ov, 0x82ABE0 - ARENA, 0x82ACE0 - 0x82ABE0);
+    static const uint32_t entries[5] = { 0x8292C0, 0x8294C0, 0x829A40, 0x829CC0, 0x829E80 };
+    int covered = 0;
+    for (int i = 0; i < 5; i++)
+        covered += script_chain(c, scripts, 0x8292C0, entries[i]);
+    if ((size_t)covered * 64 != scripts.n)
+        ab_fail(c, "the script chains do not tile 0x8292C0..0x82A3C0");
+    emsc_raw(c, "scene_snow/area11_scripts/scripts.emsc", 0x8292C0, scripts);
+    emsc_raw(c, "scene_snow/area11_scripts/director_quads.emsc", 0x82ABE0, quads);
+}

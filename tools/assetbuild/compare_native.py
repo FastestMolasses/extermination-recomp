@@ -48,7 +48,7 @@ def table_names() -> list[str]:
 
 def native_names() -> list[str]:
     src = (ROOT / 'src/assetbuild/ab_step_list.h').read_text()
-    return re.findall(r'BIND\("([^"]+)"', src)
+    return [n for n in re.findall(r'BIND\("([^"]+)"', src) if not n.startswith('check:')]
 
 
 def check_table() -> int:
@@ -62,7 +62,7 @@ def check_table() -> int:
                 break
         print(f'  {len(names)} vs {len(recipe)} steps')
         return 1
-    unknown = [n for n in native_names() if n not in recipe]
+    unknown = [n for n in native_names() if n not in recipe and not n.startswith('check:')]
     if unknown:
         print('ab_step_list.h binds unknown steps:', unknown)
         return 1

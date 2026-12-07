@@ -125,26 +125,36 @@ int em_assets_build_ex(const em_assets_opts *o)
     for (int i = 0; i < ab_nsteps; i++)
         if (wanted(o, ab_step_names[i]))
             total++;
-    for (int i = 0; i < ab_nsteps; i++) {
-        struct { const char *name; ab_step_fn fn; } s0 = { ab_step_names[i], ab_step_lookup(ab_step_names[i]) }, *s = &s0;
-        if (!wanted(o, s->name))
+    /* the recipe's steps in order, then any "check:" self-checks named in o->only (tools/assetbuild/) */
+    int nonly = 0;
+    if (o->only)
+        while (o->only[nonly])
+            nonly++;
+    for (int i = 0; i < ab_nsteps + nonly; i++) {
+        const char *name = i < ab_nsteps ? ab_step_names[i] : o->only[i - ab_nsteps];
+        if (i < ab_nsteps ? !wanted(o, name) : strncmp(name, "check:", 6) != 0)
             continue;
-        if (o->progress)
-            o->progress(done_n, total, s->name, o->ud);
-        if (!s->fn) {
+        ab_step_fn fn = ab_step_lookup(name);
+        if (i >= ab_nsteps && !fn) {
+            rc = set_err(EM_ASSETS_ERR_STEP, "no self-check %s%s", name, "");
+            goto done;
+        }
+        if (o->progress && i < ab_nsteps)
+            o->progress(done_n, total, name, o->ud);
+        if (!fn) {
             if (!missing++)
-                first_missing = s->name;
+                first_missing = name;
             done_n++;
             continue;
         }
         jmp_buf jb;
         c->jb = &jb;
-        c->step = s->name;
+        c->step = name;
         if (setjmp(jb) == 0) {
-            s->fn(c);
+            fn(c);
         } else {
             if (!failed++)
-                snprintf(g_err, sizeof g_err, "step %s failed: %s", s->name, c->err);
+                snprintf(g_err, sizeof g_err, "step %s failed: %s", name, c->err);
             rc = EM_ASSETS_ERR_STEP;
             if (!o->keep_going) {
                 c->jb = NULL;
@@ -154,7 +164,8 @@ int em_assets_build_ex(const em_assets_opts *o)
         }
         c->jb = NULL;
         ab_arena_free(c);
-        done_n++;
+        if (i < ab_nsteps)
+            done_n++;
         if (c->log)
             fflush(c->log);
     }
