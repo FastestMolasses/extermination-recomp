@@ -15,8 +15,13 @@
 #include "em_platform.h"
 #include "platform/mac/em_mac_shell.h"
 
+#include <errno.h>
+#include <limits.h>
+#include <mach-o/dyld.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static NSString *ns(const char *s) { return [NSString stringWithUTF8String:s ? s : ""]; }
 
@@ -44,7 +49,9 @@ static void reveal(const char *path)
 }
 
 /* ---- the setup window ------------------------------------------------- */
-enum { SETUP_QUIT = 0, SETUP_DONE = 1 };
+/* SETUP_CANCEL: a rebuild's Cancel (or its close button): play with the data
+ * already there. */
+enum { SETUP_QUIT = 0, SETUP_DONE = 1, SETUP_CANCEL = 2 };
 
 /* The content view takes a disc image dropped on the window. */
 @interface EmDropView : NSView
@@ -57,7 +64,7 @@ enum { SETUP_QUIT = 0, SETUP_DONE = 1 };
 @property(nonatomic, retain) NSProgressIndicator *bar;
 @property(nonatomic, retain) NSButton *chooseButton, *buildButton, *quitButton, *logButton, *folderButton;
 @property(nonatomic, copy) NSString *disc;
-@property(nonatomic) BOOL building, discOK;
+@property(nonatomic) BOOL building, discOK, rebuild;
 @end
 
 static EmSetup *s_setup;
@@ -95,6 +102,16 @@ static void setup_quit_handler(void)
     [NSApp stopModalWithCode:SETUP_QUIT];
 }
 
+/* The Quit / Cancel button and the close button: a rebuild goes back to the
+ * game (the data there is fine); a first setup quits. */
+static void setup_cancel(void)
+{
+    EmSetup *s = s_setup;
+    if (!s) return;
+    if (s.rebuild && !s.building) [NSApp stopModalWithCode:SETUP_CANCEL];
+    else setup_quit_handler();
+}
+
 static NSTextField *label(NSRect r, NSString *text, CGFloat size, BOOL bold)
 {
     NSTextField *t = [NSTextField wrappingLabelWithString:text];
@@ -112,9 +129,10 @@ static NSButton *button(NSRect r, NSString *title, id target, SEL action)
 }
 
 @implementation EmSetup
-- (instancetype)initWithCheck:(const EmAssetsCheck *)check
+- (instancetype)initWithCheck:(const EmAssetsCheck *)check rebuild:(BOOL)rebuild
 {
     if (!(self = [super init])) return nil;
+    self.rebuild = rebuild;
     const CGFloat W = 620, H = 380;
     NSWindow *w = [[[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
@@ -130,12 +148,23 @@ static NSButton *button(NSRect r, NSString *title, id target, SEL action)
     w.contentView = drop;
     NSView *v = w.contentView;
 
-    [v addSubview:label(NSMakeRect(24, H - 52, W - 48, 26), @"Make the game data from your disc", 17, YES)];
+    [v addSubview:label(NSMakeRect(24, H - 52, W - 48, 26),
+                        rebuild ? @"Rebuild the game data from your disc" : @"Make the game data from your disc", 17,
+                        YES)];
 
     char what[512];
     em_data_root_status_text(check, what, sizeof what);
-    NSString *why = check->status == EM_ASSETS_MISSING ? @"" : [ns(what) stringByAppendingString:@"\n\n"];
-    NSString *intro = [NSString stringWithFormat:
+    NSString *why = check->status == EM_ASSETS_MISSING || check->status == EM_ASSETS_OK
+                        ? @""
+                        : [ns(what) stringByAppendingString:@"\n\n"];
+    NSString *intro = rebuild && check->status == EM_ASSETS_OK
+        ? [NSString stringWithFormat:
+              @"The game data is made again from your disc image, replacing the data in %@. The data there "
+              @"stays in use until the new data is complete, and your saves are kept. Choose the disc image "
+              @"(.iso) of your Extermination (USA) disc, or drop it on this window. Cancel goes back to the "
+              @"game with the data you have.",
+              ns(em_data_root_path())]
+        : [NSString stringWithFormat:
         @"%@This app contains no game data. It makes it once from your own copy of Extermination "
         @"(PlayStation 2, USA release SCUS-97112): choose a disc image (.iso) of your disc, or drop it on "
         @"this window. The image is only read, never changed, and is not needed after setup. The game data (about 1.2 GB) "
@@ -175,10 +204,12 @@ static NSButton *button(NSRect r, NSString *title, id target, SEL action)
     self.logButton = button(NSMakeRect(194, 16, 110, 32), @"Show Log", self, @selector(showLog:));
     self.logButton.hidden = YES;
     [v addSubview:self.logButton];
-    self.quitButton = button(NSMakeRect(W - 290, 16, 100, 32), @"Quit", self, @selector(quit:));
+    self.quitButton = button(NSMakeRect(W - 290, 16, 100, 32), rebuild ? @"Cancel" : @"Quit", self,
+                             @selector(quit:));
     self.quitButton.keyEquivalent = @"\033";
     [v addSubview:self.quitButton];
-    self.buildButton = button(NSMakeRect(W - 186, 16, 166, 32), @"Make Game Data", self, @selector(build:));
+    self.buildButton = button(NSMakeRect(W - 186, 16, 166, 32), rebuild ? @"Rebuild Game Data" : @"Make Game Data",
+                              self, @selector(build:));
     self.buildButton.keyEquivalent = @"\r";
     self.buildButton.enabled = NO;
     [v addSubview:self.buildButton];
@@ -251,13 +282,13 @@ static NSButton *button(NSRect r, NSString *title, id target, SEL action)
 - (void)quit:(id)sender
 {
     (void)sender;
-    setup_quit_handler();
+    setup_cancel();
 }
 
 - (BOOL)windowShouldClose:(NSWindow *)sender
 {
     (void)sender;
-    setup_quit_handler();
+    setup_cancel();
     return NO;
 }
 
@@ -347,13 +378,13 @@ static int snapshot(EmSetup *s, const char *png)
     return ok ? 0 : 1;
 }
 
-static int run_setup_window(const EmAssetsCheck *check)
+static int run_setup_window(const EmAssetsCheck *check, int rebuild)
 {
     @autoreleasepool {
         const char *png = getenv("EM_SETUP_SNAPSHOT");
         const int snap = png && png[0];
         em_mac_shell_install(!snap);
-        s_setup = [[EmSetup alloc] initWithCheck:check];
+        s_setup = [[EmSetup alloc] initWithCheck:check rebuild:rebuild ? YES : NO];
         int code;
         if (snap) {
             code = snapshot(s_setup, png) == 0 ? SETUP_QUIT : -1;
@@ -392,25 +423,83 @@ int em_app_setup_headless(const char *disc)
     return 0;
 }
 
+/* "Rebuild Game Data…": confirm, then quit the game; main relaunches. */
+static int s_rebuild;
+
+static void rebuild_menu(void)
+{
+    @autoreleasepool {
+        NSAlert *a = [[[NSAlert alloc] init] autorelease];
+        a.messageText = @"Rebuild the game data?";
+        a.informativeText = @"The game quits (progress since your last save is lost) and the setup makes the game "
+                            @"data again from your disc image. Your saves are kept. Use this if the game data was "
+                            @"damaged or a file is missing.";
+        [a addButtonWithTitle:@"Quit and Rebuild"];
+        [a addButtonWithTitle:@"Cancel"];
+        if ([a runModal] != NSAlertFirstButtonReturn) return;
+        s_rebuild = 1;
+        em_mac_shell_request_quit();
+    }
+}
+
+int em_app_rebuild_requested(void)
+{
+    const char *e = getenv("EM_APP_REBUILD_ON_EXIT");
+    return s_rebuild || (e && !strcmp(e, "1"));
+}
+
+int em_app_relaunch_for_rebuild(void)
+{
+    char raw[PATH_MAX], path[PATH_MAX];
+    uint32_t n = sizeof raw;
+    if (_NSGetExecutablePath(raw, &n) != 0 || !realpath(raw, path)) {
+        fprintf(stderr, "setup: cannot find this app to start it again; open it again to rebuild\n");
+        return 1;
+    }
+    unsetenv("EM_APP_REBUILD_ON_EXIT");
+    setenv("EM_SETUP_REBUILD", "1", 1);
+    printf("setup: starting again to rebuild the game data\n");
+    fflush(stdout);
+    fflush(stderr);
+    char *const argv[] = {path, NULL};
+    execv(path, argv);
+    fprintf(stderr, "setup: cannot start %s again: %s\n", path, strerror(errno));
+    return 1;
+}
+
+/* The game is about to start from this data root: the menu's rebuild works. */
+static int start_game(void)
+{
+    if (em_data_root_kind() != EM_DATA_ROOT_CHECKOUT) em_mac_shell_set_rebuild_handler(rebuild_menu);
+    return 0;
+}
+
 int em_app_ensure_data(void)
 {
     if (em_data_root_kind() == EM_DATA_ROOT_CHECKOUT) return 0;
+    /* Read once: the game and anything it starts never see it. */
+    const char *r = getenv("EM_SETUP_REBUILD");
+    const int rebuild = r && !strcmp(r, "1");
+    unsetenv("EM_SETUP_REBUILD");
     EmAssetsCheck c;
     char what[512];
     const char *disc = getenv("EM_SETUP_DISC");
     const char *png = getenv("EM_SETUP_SNAPSHOT");
-    if (em_data_root_check(NULL, 1, &c) == EM_ASSETS_OK && !(png && png[0])) return 0;
+    if (em_data_root_check(NULL, 1, &c) == EM_ASSETS_OK && !rebuild && !(png && png[0])) return start_game();
     if (c.status != EM_ASSETS_OK)
         fprintf(stderr, "data: %s: %s\n", em_data_root_path(), em_data_root_status_text(&c, what, sizeof what));
-    if (disc && disc[0]) return em_app_setup_headless(disc) == 0 ? 0 : -1;
-    if (png && png[0]) return run_setup_window(&c) == SETUP_QUIT ? 1 : -1;
+    else if (rebuild)
+        printf("data: %s: rebuild requested\n", em_data_root_path());
+    if (disc && disc[0]) return em_app_setup_headless(disc) == 0 ? start_game() : -1;
+    if (png && png[0]) return run_setup_window(&c, rebuild) == SETUP_QUIT ? 1 : -1;
     if (em_headless()) {
         fprintf(stderr, "data: a headless run cannot show the setup; set EM_SETUP_DISC=<disc image>\n");
         return -1;
     }
-    const int code = run_setup_window(&c);
-    if (code != SETUP_DONE) return 1;
-    return em_data_root_check(NULL, 1, &c) == EM_ASSETS_OK ? 0 : -1;
+    const int code = run_setup_window(&c, rebuild);
+    if (code == SETUP_QUIT) return 1;
+    if (code == SETUP_CANCEL) printf("setup: rebuild cancelled; playing with the data there\n");
+    return em_data_root_check(NULL, 1, &c) == EM_ASSETS_OK ? start_game() : -1;
 }
 
 void em_app_report_stop(const char *reason)
