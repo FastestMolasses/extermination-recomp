@@ -285,8 +285,13 @@ buffer-path proof), the AREA01 registry re-derivation decoded with the same rule
 test's "independent SPU2 model" was written with linear interpolation, and the registry export
 cross-checked itself against the decomp's truncating `decode_adpcm`. The rule was a stated model
 ("no rounding", IOP_STREAM.md) until an isolated original voice measured it.
-**Not proven:** the stream path has no isolated stream voice on the fork (it shares the code and
-the arithmetic, not a capture); loops, pitches other than 0xEB3, envelope curves, the attack's
+`make test-spu2-stream-voice` (`tests/spu2_stream_voice_test.c`) runs the stream backend's own
+voice (`spu_key_on`, `spu_sample`) and `em_spu2_voice` over the same ADPCM in SPU2 memory (every
+filter and shift, a loop start, a repeating end, a non-repeating end) at pitches 0x1000, 0xEB3 and
+0x2000 with a held envelope: 0 of 12,400 samples differ, and the model's window one sample
+earlier is caught in every case (3,985 / 3,958 / 3,990 / 332 differences).
+**Not proven:** the stream path has no isolated stream voice on the fork (it equals the proven
+model, but not on a stream capture of its own); the envelope's curves on the live paths; pitches other than 0xEB3, envelope curves, the attack's
 first samples (the measured voice's first block is silent) and the core stage.
 
 **State of the output today.** The live render has no core stage, so the Original

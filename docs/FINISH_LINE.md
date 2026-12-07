@@ -2109,8 +2109,11 @@ the model); the old truncating decode is caught (374 differences). `SPU2_OUTPUT.
 voice path" has the detail, why the earlier proofs passed with a truncating decoder (they compared
 against decodes written with the same formula), and the tests updated.
 
-**Still open in S01**: no isolated stream voice on the fork (the stream path shares code, not a
-capture); the core stage (step 4: reverb with its input downsampler and output path, EVOL, the
+`make test-spu2-stream-voice`: the stream backend's voice walk equals the proven voice model over
+the same memory (loops, a non-repeating end, three pitches; 0 of 12,400 samples differ).
+
+**Still open in S01**: no isolated stream voice on the fork (the stream path equals the proven
+model, not a stream capture); the core stage (step 4: reverb with its input downsampler and output path, EVOL, the
 master volumes and core routing) is not in the live output; envelope curves and the rate-0x7F
 step; loops and other pitches. **L09**: unchanged; item 8 needs the fork's per-voice end events
 (lane FORK-SPU2).

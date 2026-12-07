@@ -1732,8 +1732,10 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   the port's own driver and `em_sfx_driver_render`) plus the proven core
   chain equals the fork's tap over the same 1,900 samples, both sides, and the
   old truncating decode is caught on it (`make test-spu2-voice` "live";
-  `SPU2_OUTPUT.md` "The live voice path"). Stream voices share the code at
-  pitch 0x1000 but have no isolated capture of their own. Still not in the
+  `SPU2_OUTPUT.md` "The live voice path"). Stream voices: the backend's voice
+  walk equals that proven model over the same memory (`make
+  test-spu2-stream-voice`: loops, a non-repeating end, three pitches), but no
+  stream voice has an isolated capture of its own. Still not in the
   Original output: the core stage (reverb, effect return, master volumes).
 
 **The disc drive: host speed by default, the recorded PS2 drive as a switch**

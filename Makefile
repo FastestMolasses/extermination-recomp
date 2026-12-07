@@ -2882,3 +2882,13 @@ gs-gpu-replay: build/gs_gpu_replay $(GS_GPU_DIR)/em_gs_gpu.metallib
 test-gs-gpu: gs-gpu-replay
 	@python3 tools/test_gs_gpu.py
 
+
+# The stream voices' Gaussian walk against the fork-proven voice model (docs/SPU2_OUTPUT.md
+# "The live voice path"); the model's window one sample earlier must be caught.
+.PHONY: test-spu2-stream-voice
+test-spu2-stream-voice:
+	@mkdir -p build
+	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -ffp-contract=off -Isrc tests/spu2_stream_voice_test.c src/game/em_stream_lanes_original.c src/game/em_sfx_bank.c src/game/em_spu2_voice.c src/game/em_spu2_dsp.c -o build/spu2_stream_voice_test
+	./build/spu2_stream_voice_test
+	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -ffp-contract=off -Isrc -DEM_SPU2_MUTATE_WINDOW tests/spu2_stream_voice_test.c src/game/em_stream_lanes_original.c src/game/em_sfx_bank.c src/game/em_spu2_voice.c src/game/em_spu2_dsp.c -o build/spu2_stream_voice_mutant
+	./build/spu2_stream_voice_mutant
