@@ -145,8 +145,10 @@ effect masks, non-loop/loop history and volume signs.
 
 `python3 tools/export_spu2_effects.py` executes the original driver dispatcher
 and resident LIBSD for both cores and every supported effect mode. The
-exporter writes only ignored `assets/spu2/` files. Its inputs include the
-verified local driver and the fork's panel IOP capture.
+exporter writes only ignored `assets/spu2/` files. It builds the IOP image
+from the disc's LIBSD and SNDN2DRV modules; when the fork's panel IOP capture
+is present it also checks that image against the capture (docs/DISC_ONLY.md
+"disc-spu2").
 
 The original `func_001FB210` definition sets mode 4 on both cores, effect
 endpoints `0x1FFFFF` and `0x19FFFF`, and initial effect returns zero. The exporter
