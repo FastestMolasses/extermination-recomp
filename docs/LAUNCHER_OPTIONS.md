@@ -362,16 +362,19 @@ its statuses are the ones that count.
   the close button, Escape), a quit waiting for a memory-card save in
   progress, full screen and the remembered window, held keys released when
   the window loses focus, the keyboard map by key position, no display sleep
-  while in front, the alert when the game stops on a fail-stop. Host
+  while in front, the alert when the game stops on a fail-stop, "Rebuild Game
+  Data…" in the menu. Host
   presentation and input handling: nothing the game computes changes, so
   they are not options. Their developer switches: `EM_DATA_DIR=<dir>` (the
   data folder), `EM_SETUP_DISC=<image>` (the setup without a window),
   `EM_SETUP_SNAPSHOT=<png>` (+ `_DISC`, `_DARK`, `_STATE`: the setup window
-  drawn offscreen), `EM_DISC_ELF=<file>` (a rebuilt image's boot ELF), and the stub
+  drawn offscreen), `EM_SETUP_REBUILD=1` (the setup over good data, as
+  "Rebuild Game Data…" starts it), `EM_APP_REBUILD_ON_EXIT=1` (as if that
+  item was chosen), `EM_DISC_ELF=<file>` (a rebuilt image's boot ELF), and the stub
   builder's `EM_ASSETS_STUB_CHECKOUT`, `EM_ASSETS_STUB_PYTHON`,
   `EM_ASSETS_STUB_DRY=1`.
 
-Last updated: 2026-12-07 (lane macos-complete: two Controls candidates (keyboard key bindings, pause in the background); the macOS app's shell and its developer switches recorded under "Not launcher options"; the memory-card folders' place in the app). Before, 2026-12-05 (editorial: the drive-timing notes moved out of their table cell and this line made a date; no option found or decided). The last change to an option's record was 2026-11-20; earlier entries are in "Change history" below.
+Last updated: 2026-12-07 (lane macos-complete-2: "Rebuild Game Data…" and its two developer switches under "Not launcher options"; no option decided). Before, 2026-12-07 (lane macos-complete: two Controls candidates (keyboard key bindings, pause in the background); the macOS app's shell and its developer switches recorded under "Not launcher options"; the memory-card folders' place in the app). Before, 2026-12-05 (editorial: the drive-timing notes moved out of their table cell and this line made a date; no option found or decided). The last change to an option's record was 2026-11-20; earlier entries are in "Change history" below.
 
 ## Change history
 

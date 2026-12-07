@@ -105,9 +105,19 @@ def s(value):
     return value - 0x100000000 if value & 0x80000000 else value
 
 
+_SDK = []
+
+
 def host_atan2(ybits, xbits):
-    """The host model both sides bind for SDK 0011E620."""
-    return fbits(LIBC.atan2f(ffloat(ybits), ffloat(xbits)))
+    """SDK 0011E620 as both sides bind it: em_sdk_math_original
+    (tools/sdk_math_host.py; it was the host libm before, FINISH_LINE
+    section 32). A fault fails the case."""
+    if not _SDK:
+        from sdk_math_host import SdkMath
+        _SDK.append(SdkMath())
+    value = _SDK[0].value('atan2', ffloat(ybits), ffloat(xbits))
+    assert not _SDK[0].fault, ('SDK math fault', hex(ybits), hex(xbits), hex(_SDK[0].fault))
+    return fbits(value)
 
 
 # ---------------------------------------------------------------- the EE ---

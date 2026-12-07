@@ -26,6 +26,10 @@ int  em_mac_shell_take_quit(void);
  * With): the handler gets its path. NULL ignores them (the game running). */
 void em_mac_shell_set_open_handler(void (*handler)(const char *path));
 
+/* "Rebuild Game Data…" in the application menu (present outside a checkout):
+ * enabled while a handler is set (the game running), which decides. */
+void em_mac_shell_set_rebuild_handler(void (*handler)(void));
+
 /* "Quit Extermination? ..." — 1 when the player chose Quit. */
 int em_mac_shell_confirm_quit(const char *detail);
 

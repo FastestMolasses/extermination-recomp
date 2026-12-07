@@ -1652,8 +1652,8 @@ Found by reading, not by a run; none is fixed here. Each is one line; the owning
 
 - **The player-facing drive model was never re-measured on the debugging fork.** `EM_PS2_DISC_DRIVE_TIMING=1` (off in the Original profile) takes its seek classes and the 17-field rule from PCSX2 v2.6.3 captures; the fork's drive completes reads on other frames at loads, and the decomp's `docs/PCSX2_FORK.md` asks for a re-measurement that no doc records (IOP_STREAM.md "Drive model").
 - **The EE float model's vectors were recorded on PCSX2 v2.6.3 and never re-recorded on the fork** (EE_FLOAT_MODEL.md section 1; the decomp's `docs/PCSX2_FORK.md` lists them under "Fork runs not made yet").
-- **`tools/reference_mode.parallel_map` defaults to min(8, cores - 2) workers whatever the load.** The decomp's `docs/PIPELINE_PERF.md` section 4 proposed a cap by `os.getloadavg()`; it was not implemented (`EM_TEST_JOBS` is the only control; the sweep sets it to 2).
-- **The slide oracle answers sine, cosine and atan2 with the host libm on both sides** (`tools/test_player_slide_reference.py`: the original's SDK routines are hooked to `sinf` / `cosf` / `atan2f`, and the native side is handed the same functions), the pattern ITEM_SDK_MATH.md and SDK_MATH_ORIGINAL.md replaced elsewhere: that test does not prove the trigonometric values, only the code around them.
+- ~~**`tools/reference_mode.parallel_map` defaults to min(8, cores - 2) workers whatever the load.**~~ Settled 2026-12-07 (lane macos-complete-2): `reference_mode.default_jobs()` lowers that default to the cores the last minute's load leaves idle (`os.getloadavg`), never below 2; `EM_TEST_JOBS` still overrides; results do not depend on the count (case order). The decomp's `docs/PIPELINE_PERF.md` section 4 proposal is done.
+- ~~**The slide oracle answers sine, cosine and atan2 with the host libm on both sides.**~~ Settled 2026-12-07 (lane macos-complete-2), and the same pattern removed from nine more oracles. The slide and climb oracles now run the SDK routines' original instructions on the measured model (no hook) and bind the native workers to `em_sdk_math_original` with the error-path workers bound as `em_collision_world` binds them live (`tools/sdk_math_host.py`); the bounded oracles that cannot run the SDK's instructions (floor, probe, stage workers, hull shove, reaction, recovery, pose host workers, and the shared `player_callback_oracle`) answer their hooks with `em_sdk_math_original`, which `test_sdk_math_original_reference` proves against the instructions, on both sides. Evidence: all 49 `-k player -k pose_host` sweep tests pass; slide 2,739, climb 3,052, floor 12,371, probe 310 SDK calls per quick run; flipping the last bit of the native sine, cosine or atan2 fails the slide test, and putting host libm back on the native side fails slide (`pad_x`), climb (`rotation1`) and floor (`slope`) by one unit in the last place, a difference the old tests could not see. Left as it is: `test_player_reentry_reference`'s translation-order check (its docstring says call order only, no native comparison of the values), and host trig used only to build test inputs (coll_move, radar, background, recovery's ledge geometry, climb's probe geometry).
 
 ## 33. Sound: the SPU2 core stage is back on the roadmap (user, 2026-12-05)
 
@@ -1678,10 +1678,13 @@ removal). `SPU2_OUTPUT.md` "Sources and clean-room boundary" has the detail; its
 still required on main" list is the rest of the work.
 
 **Steps.**
-1. Restore the archived core-stage code and tools onto main (re-apply the removed parts of
+1. ~~Restore the archived core-stage code and tools onto main (re-apply the removed parts of
    `d7335c3a` against today's tree; the lane's other six commits are already on main as the
-   squash `6c045348`). Keep it behind the comparison-only switch until step 4.
-2. Check every decode and the mixer order against Sony's SPU2 manual, citing the sections
+   squash `6c045348`). Keep it behind the comparison-only switch until step 4.~~ Done
+   2026-12-07 (lane macos-complete-2): restored, comparison-only, `make test-spu2-output` and
+   `make test-spu2-a2-tools` pass (`SPU2_OUTPUT.md` "Restored").
+2. (Needs the manual: it is not in the project; the user decides where it comes from.)
+   Check every decode and the mixer order against Sony's SPU2 manual, citing the sections
    (MMIX / ATTR bits, AVOL / BVOL, effect area, master volumes, core 0 into core 1 routing).
 3. Reverb: the effect settings the game sets (`tools/export_spu2_effects.py`), the reverb work
    area and its history, the effect-return volume commands at their sample boundary.
@@ -1720,6 +1723,8 @@ launcher (option UI), other platforms, the game rows of sections 3 to 5 (their o
 | M12 | No display sleep while the game is in front (controller play) | by construction (`NSProcessInfo` activity) |
 | M13 | Full screen remembered with the window's size and place; pointer hidden while playing | by construction; by hand (M-left 3) |
 | M14 | A fail-stop or an unreadable file in the app ends the run with an alert (what happened, the log's last lines, Show Log) instead of a stopped picture; the log is `extermination.log` in the data folder | by construction; a checkout keeps the stopped task |
+| M15 | "Rebuild Game Data…" in the application menu (the player's app only): confirm, the game quits through its normal path (a save in progress finishes), the app starts itself again and the setup runs over the existing data, in its rebuild form (Cancel goes back to the game; the old data stays in use until the new data is complete) | `make test-app` 4 (`EM_APP_REBUILD_ON_EXIT=1` stands for the item: the relaunch, the setup over good data, the game again, the window's rebuild form offscreen); the menu click and the relaunch on a shown window are part of M-left 3 |
+| M16 | Audio device changes: the output unit is `kAudioUnitSubType_DefaultOutput` (`src/audio/mac/em_audio_mac.c`), which follows the system's default device and resamples to it, so unplugging headphones or switching output in Control Center moves the sound without a restart | by construction (Apple's default-output unit); not exercised by hand (M-left 3) |
 
 **Left.**
 
@@ -1732,4 +1737,5 @@ launcher (option UI), other platforms, the game rows of sections 3 to 5 (their o
 | M-left 5 | Older macOS: built for 11.0+, run only on this Mac's macOS; Intel Macs: the universal build compiles and its x86_64 slice passes newgame-control under Rosetta, never run on Intel hardware or through the level smoke | a test machine or VM |
 | M-left 6 | Rumble on a real controller (R09): the game side is proven, `em_gamepad_rumble` records the request but drives no motor (CoreHaptics mapping wants a pad in hand) | a lane with a pad |
 | M-left 7 | Release versioning (`APP_VERSION`, 0.1.0 now), the GitHub release text, and the README's player instructions (README.md is the user's file) | **user** |
-| M-left 8 | Nice to have: a "Rebuild Game Data" menu item; key rebinding (a launcher option candidate, `LAUNCHER_OPTIONS.md`). (Dropping an .iso on the setup window or the app icon is built, M03; the icon drop and Open With are untested: they need Finder) | later |
+| M-left 9 | Two copies at once: Finder opens one, but `open -n` or the executable started twice would share one data folder (two writers on the memory cards, two setups into `assets.building`). A lock on the data folder held for the run, the second copy told it is already open | this lane, next round |
+| M-left 8 | Nice to have: key rebinding (a launcher option candidate, `LAUNCHER_OPTIONS.md`). (Dropping an .iso on the setup window or the app icon is built, M03, and "Rebuild Game Data…", M15; the icon drop and Open With are untested: they need Finder) | later |

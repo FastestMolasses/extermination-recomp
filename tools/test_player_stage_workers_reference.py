@@ -105,6 +105,17 @@ EXECUTED = {
 LIBC = C.CDLL(None)
 LIBC.atan2f.argtypes = [C.c_float, C.c_float]
 LIBC.atan2f.restype = C.c_float
+_SDK = []
+
+
+def sdk_value(y, x):
+    """SDK atan2f 0011E620 (em_sdk_math_original); a fault fails the case."""
+    if not _SDK:
+        from sdk_math_host import SdkMath
+        _SDK.append(SdkMath())
+    value = _SDK[0].value('atan2', y, x)
+    assert not _SDK[0].fault, ('SDK math fault', y, x, hex(_SDK[0].fault))
+    return value
 
 
 def fbits(value):
@@ -511,8 +522,10 @@ class Case:
             ret(sc['record'])
         c[F00A0] = f00a0
         c[F0060] = lambda o: (log.append(('f0060', o.r[4] & 0xFFFFFFFF, s32(o.r[5]))), ret())
+        # SDK atan2f: em_sdk_math_original on both sides (tools/sdk_math_host.py),
+        # never host libm (FINISH_LINE section 32).
         c[ATAN2] = lambda o: (log.append(('atan2', o.f[12], o.f[13])),
-                              o.f.__setitem__(0, fbits(LIBC.atan2f(fnum(o.f[12]), fnum(o.f[13])))))
+                              o.f.__setitem__(0, fbits(sdk_value(fnum(o.f[12]), fnum(o.f[13])))))
 
         def lookup(o):
             actor_arg(4)
@@ -590,7 +603,7 @@ class Case:
 
         def atan2(_, y, x):
             log.append(('atan2', fbits(y), fbits(x)))
-            return LIBC.atan2f(y, x)
+            return sdk_value(y, x)
 
         def link20(_, word, c0, c8):
             if ram is None:

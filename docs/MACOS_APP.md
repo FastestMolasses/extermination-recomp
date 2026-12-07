@@ -75,7 +75,9 @@ Developer switches of the setup (none is a player option): `EM_DATA_DIR=<dir>`;
 `EM_SETUP_DISC=<image>` runs the setup without a window and then starts the game (scripted
 installs, the tests); `EM_SETUP_SNAPSHOT=<file.png>` (with `EM_SETUP_SNAPSHOT_DISC=<image>`,
 `EM_SETUP_SNAPSHOT_DARK=1`, `EM_SETUP_SNAPSHOT_STATE=progress`) draws the setup window into a
-PNG without showing it and quits;
+PNG without showing it and quits; `EM_SETUP_REBUILD=1` runs the setup even when the data checks
+out (read once and cleared, so the game never sees it); `EM_APP_REBUILD_ON_EXIT=1` acts as if
+"Rebuild Game Data…" was chosen (the relaunch after the run);
 `EM_DISC_ELF=<file>` takes the boot ELF from that file (a rebuilt image, as `setup_assets.py
 --elf`); the stub's `EM_ASSETS_STUB_CHECKOUT`, `EM_ASSETS_STUB_PYTHON` and `EM_ASSETS_STUB_DRY=1`
 (list the recipe as progress and clone the existing `assets/`, writing nothing in the checkout).
@@ -84,10 +86,17 @@ PNG without showing it and quits;
 
 `src/platform/mac/em_platform_mac.m`, shared with every windowed run unless noted:
 
-- **Menu bar**: Extermination (About, Hide, Hide Others, Show All, Quit Cmd-Q) and Window
+- **Menu bar**: Extermination (About, Rebuild Game Data…, Hide, Hide Others, Show All, Quit
+  Cmd-Q) and Window
   (Minimize, Zoom, Enter Full Screen Ctrl-Cmd-F). Hide and Minimize have no Command shortcut:
   Command is a game key (the keyboard's walk hold), so Command + H (a right-stick key) must
   not hide the game.
+- **Rebuild Game Data…** (the player's app only; enabled while the game runs): for a damaged
+  install or a new builder. It asks first, then the game quits through the quit path below,
+  `main` starts the app again (`em_app_relaunch_for_rebuild`: the same executable, with
+  `EM_SETUP_REBUILD=1`) and the setup window opens in its rebuild form over the good data. The
+  build replaces the data only when the new data is complete; Cancel (or the close button)
+  goes back to the game with the data there; the saves are never touched.
 - **Quitting**: in the app (USER / EXPLICIT) Cmd-Q, the close button and Escape ask "Quit
   Extermination? Progress since your last save will be lost." In a checkout they quit at once
   as before. Escape in full screen leaves full screen first. The Dock's Quit, logout and
@@ -126,7 +135,8 @@ None of this changes what the game computes; it is host presentation and input h
 `make test-app` never shows a window and never touches the real `~/Library`: it runs the
 bundle with `HOME` in `build/test_app/`, checks the missing-data report, installs the data
 through the stub's dry run, passes the New Game control test from the data folder (30 input
-ticks travel 9.599849), then the second launch, an outdated stamp and a missing file.
+ticks travel 9.599849), then the second launch, the rebuild (the relaunch and the setup over
+good data, around the title's OPTIONS test), an outdated stamp and a missing file.
 
 The app is built with `-mmacosx-version-min=11.0` (GameController's `GCController.current`
 is macOS 11) into its own objects (`build/app-obj-<archs>/`). Info.plist comes from

@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
+from sdk_math_host import SdkMath  # noqa: E402
 from test_player_floor_reference import (Floor, ProbeHit, LIBC, ACTOR, NODE, ENTITY, LINK,  # noqa: E402
                                          DECOMP, REFERENCE)
 from player_callback_oracle import ELF_SHA256  # noqa: E402
@@ -94,8 +95,10 @@ class Probe(Floor):
             # the first hit's delta, which the native passes as `delta`).
             HULL_SHOVE: lambda o: o.record_call('hull_shove', o.vector(o.r[6]), o.vector(0x281B50)),
             POSE: lambda o: o.record_call('pose', o.f[12]),
-            SQRT: lambda o: o.ret_float(LIBC.sqrtf(number(o.f[12]))),
-            ATAN: lambda o: o.ret_float(LIBC.atanf(number(o.f[12]))),
+            # SDK sqrtf / atanf: em_sdk_math_original (tools/sdk_math_host.py),
+            # on the native side too; never host libm (FINISH_LINE section 32).
+            SQRT: lambda o: o.ret_float(sdk_value('sqrt', number(o.f[12]))),
+            ATAN: lambda o: o.ret_float(sdk_value('atan', number(o.f[12]))),
             FABS: lambda o: o.ret_float(abs(number(o.f[12]))),
         }
 
@@ -133,6 +136,15 @@ def build_native():
     return out, native
 
 
+ORACLE_SDK, NATIVE_SDK = SdkMath(), SdkMath()
+
+
+def sdk_value(name, *args):
+    value = ORACLE_SDK.value(name, *args)
+    assert not ORACLE_SDK.fault, ('SDK math fault (oracle side)', name, args, hex(ORACLE_SDK.fault))
+    return value
+
+
 class NativeProbes:
     def __init__(self, hits):
         self.queue = list(hits)
@@ -141,8 +153,7 @@ class NativeProbes:
         self.workers = ProbeWorkers(None, MOVE_FN(self.move), SWEEP_FN(self.sweep),
                                     COLUMN_FN(self.column), SHOVE_FN(self.hull_shove),
                                     GATE_FN(self.target_shove), POSE_FN(self.pose),
-                                    MATH1_FN(lambda _, x: LIBC.sqrtf(x)),
-                                    MATH1_FN(lambda _, x: LIBC.atanf(x)))
+                                    NATIVE_SDK.worker('sqrt'), NATIVE_SDK.worker('atan'))
 
     @staticmethod
     def vec(v): return tuple(bits(v[i]) for i in range(3))
@@ -378,6 +389,8 @@ def main():
         assert actor.obstruction == lanes, (frame, actor.obstruction, lanes)
         captured += 1
     result['captured_frames'] = captured
+    assert not NATIVE_SDK.fault, ('SDK math fault (native side)', hex(NATIVE_SDK.fault))
+    result['sdk_math_calls'] = {'oracle': ORACLE_SDK.calls, 'native': NATIVE_SDK.calls}
 
     (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
     print('player probe original-instruction PASS', json.dumps(result))

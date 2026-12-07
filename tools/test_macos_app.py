@@ -14,9 +14,13 @@ app's data folder is <scratch>/Library/Application Support/Extermination.
      then passes from the data folder in the same launch (30 input ticks, 9.599849);
   3. a second launch finds the data (no setup) and stops at once (EM_SETUP_SNAPSHOT
      draws the setup window into a PNG and quits; nothing is shown);
-  4. an outdated stamp and a missing required file are each reported, exit 1.
-Needs the decomp's disc image and pinned ELF (../extermination-decomp); skips 2-4
-without them. About 20 s.
+  4. "Rebuild Game Data…" (EM_APP_REBUILD_ON_EXIT=1 stands for the menu item): the
+     game runs (the title's OPTIONS test) and quits, the app starts itself again with
+     EM_SETUP_REBUILD=1, the setup runs over the good data and the game runs again;
+     the rebuild form of the setup window is drawn offscreen;
+  5. an outdated stamp and a missing required file are each reported, exit 1.
+Needs the decomp's disc image and pinned ELF (../extermination-decomp); skips 2-5
+without them. About 25 s.
 """
 from __future__ import annotations
 
@@ -76,7 +80,7 @@ def main() -> int:
           '1. the log in the data folder says the data is missing', text + r.stderr)
 
     if not (ISO.is_file() and ELF.is_file()):
-        print('SKIP 2-4: no disc image / pinned ELF in ../extermination-decomp')
+        print('SKIP 2-5: no disc image / pinned ELF in ../extermination-decomp')
         return 0
 
     r = run(exe, home, {'EM_SETUP_DISC': str(ISO), 'EM_DISC_ELF': str(ELF), 'EM_ASSETS_STUB_DRY': '1',
@@ -96,11 +100,32 @@ def main() -> int:
     check(r.returncode == 0 and png.is_file() and 'No game data' not in text and 'setup: disc' not in text,
           '3. second launch: data found, no setup (window drawn offscreen only)', text + r.stderr)
 
+    # 4. "Rebuild Game Data…": the game quits, the app starts itself again with
+    # EM_SETUP_REBUILD=1 and the setup runs over data that checks out. The title's
+    # OPTIONS test is the short game run on both sides.
+    dry = {'EM_SETUP_DISC': str(ISO), 'EM_DISC_ELF': str(ELF), 'EM_ASSETS_STUB_DRY': '1',
+           'EM_ASSETS_STUB_CHECKOUT': str(ROOT), 'EM_STARTUP_TEST': 'options'}
+    r = run(exe, home, dict(dry, EM_APP_REBUILD_ON_EXIT='1'), timeout=300)
+    prev = (data / 'extermination.prev.log').read_text(errors='replace')
+    text = log.read_text(errors='replace') + r.stdout
+    ok = 'startup test: options PASS'
+    check(r.returncode == 0 and ok in prev and 'starting again to rebuild' in prev,
+          '4. rebuild: the game ran, then the app started itself again', prev[-3000:] + r.stderr)
+    check('rebuild requested' in text and 'setup: done' in text and ok in text and stamp.is_file(),
+          '4. rebuild: the setup ran over good data, then the game ran again', text[-3000:])
+    check(not (data / 'assets.building').exists() and not (data / 'assets.old').exists(),
+          '4. rebuild: no staging folders left')
+    png = scratch / 'setup_rebuild.png'
+    r = run(exe, home, {'EM_SETUP_SNAPSHOT': str(png), 'EM_SETUP_REBUILD': '1'})
+    text = log.read_text(errors='replace')
+    check(r.returncode == 0 and png.is_file() and 'rebuild requested' in text,
+          '4. rebuild: the setup window in its rebuild form (drawn offscreen only)', text + r.stderr)
+
     first = stamp.read_text()
     stamp.write_text(first.replace('format ', 'format 9', 1))
     r = run(exe, home, {})
     text = log.read_text(errors='replace')
-    check(r.returncode == 1 and 'another version of this app' in text, '4. outdated stamp reported', text)
+    check(r.returncode == 1 and 'another version of this app' in text, '5. outdated stamp reported', text)
     stamp.write_text(first)
 
     req = [l.strip() for l in (ROOT / 'tools' / 'asset_required.txt').read_text().splitlines()
@@ -110,7 +135,7 @@ def main() -> int:
         victim.unlink()          # a clone (or a link) in the scratch copy only
     r = run(exe, home, {})
     text = log.read_text(errors='replace')
-    check(r.returncode == 1 and 'incomplete' in text and req[0] in text, '4. missing required file reported', text)
+    check(r.returncode == 1 and 'incomplete' in text and req[0] in text, '5. missing required file reported', text)
 
     if not a.keep:
         remove_scratch(scratch)
