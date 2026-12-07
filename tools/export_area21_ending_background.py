@@ -9,6 +9,10 @@ capture's GS freeze) over g79's end capture alone and installs the asset as
 assets/area21/sub0/background_<TEX0 hex>.embg, the name em_render_frame's
 background gate loads when the list's TEX0 is not the loaded asset's.
 
+Without the capture (docs/DISC_ONLY.md "disc-areas-b") the state comes from the original
+builders run over the disc-built AREA21 load image with flag 0x24 set (001D2830(0x24, 1), the
+flag on which 001C1D00 passes the ending TEX0 constant); the header and texels are the same.
+
 Usage (native arm64 macOS; the user's disc and ELF as for the area export):
   python3 tools/export_area21_ending_background.py
 Output: assets/area21/sub0/background_<TEX0>.embg (disc-derived, ignored).
@@ -35,7 +39,9 @@ def main():
     el = L13.L.load_export_level()
     out = ROOT / 'build/a21ending/background'
     out.mkdir(parents=True, exist_ok=True)
-    info = L13.export_background(el, caps, out)
+    # disc only (no g79 capture): the same builders over the disc-built load image, with the ending's
+    # flag 0x24 set through the original 001D2830 (export_disc_state.area_background)
+    info = L13.export_background(el, caps, out, ending=True)
     if not info:
         sys.exit(f'{CAPTURE}: the background is not armed')
     blob = (out / el.BG_ASSET).read_bytes()
@@ -43,7 +49,7 @@ def main():
     dest = ROOT / 'assets/area21/sub0' / f'background_{tex0:016X}.embg'
     dest.write_bytes(blob)
     (out / el.BG_ASSET).unlink()
-    print(f'{CAPTURE}: background TEX0 {tex0:016X}, {len(blob)} bytes -> {dest.relative_to(ROOT)}')
+    print(f'{caps[0].name}: background TEX0 {tex0:016X}, {len(blob)} bytes -> {dest.relative_to(ROOT)}')
     for line in info.get('log', []):
         print(' ', line)
 

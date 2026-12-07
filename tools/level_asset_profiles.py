@@ -64,18 +64,22 @@ def area03(sub):
     import export_area13_common as A
     overlay_sha256 = 'ea5cba26e5ea53bd0809177fb04d0ea549fa02c2bb01d86108a1ab1ce02ca361'
     target = A.Target('area03', 3, sub, 'AREA03.BIN', 0x5C00, 4, overlay_sha256,
-        'chunk07', True, ROOT/'assets/levels/03/sub0', 'AREA03')
+        'chunk07', True, ROOT/'assets/levels/03/sub0', 'AREA03', profile='03')
     A.TARGETS['area03'] = target
     base = A.DECOMP/'build/s87'
     # Resolve by recorded group/beat prefix; suffix spelling is metadata,
     # whereas the area bytes and loaded overlay below establish identity.
     paths = []
-    for group, prefix in (('a19e', 'a19e_07_'), ('a03', 'a03_00_')):
-        found = sorted(p for p in (base/f'route_{group}').iterdir()
-                       if p.name.startswith(prefix) and (p/'eeMemory.bin').is_file())
-        if len(found) != 1:
-            raise ValueError('missing or ambiguous AREA03 snapshot')
-        paths += found
+    groups = (('a19e', 'a19e_07_'), ('a03', 'a03_00_'))
+    if any((base/f'route_{group}').is_dir() for group, _prefix in groups):
+        for group, prefix in groups:
+            found = sorted(p for p in (base/f'route_{group}').iterdir()
+                           if p.name.startswith(prefix) and (p/'eeMemory.bin').is_file())
+            if len(found) != 1:
+                raise ValueError('missing or ambiguous AREA03 snapshot')
+            paths += found
+    # no snapshot folder at all: disc only (export_area13_common.disc_captures,
+    # the profile's pinned cursor)
     A.capture_paths = lambda: paths
     common = A.configure(target)
     A.read_overlay(target)

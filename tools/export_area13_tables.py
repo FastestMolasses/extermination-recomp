@@ -463,12 +463,13 @@ def export_target(name, out_root):
         # disc only: the word the previous load left is not modelled; the
         # rule is the list's (no id 0x41)
         words = {C.u32(cap.ram, T.D_0028A594) for cap in checks} or {NO_AREA_BANK[name]}
-        if 0x41 in rel or words != {NO_AREA_BANK[name]}:
+        if 0x41 in rel or (checks and words != {NO_AREA_BANK[name]}):
             raise SystemExit(f'*D_0028A594 {sorted(hex(w) for w in words)}: not the previous load\'s '
                              f'{NO_AREA_BANK[name]:#x} with no id 0x41 in the list')
         if (out / 'message_data.emmd').exists():
             (out / 'message_data.emmd').unlink()
-        report['messages'] = dict(area_bank=None, stale_word=hex(NO_AREA_BANK[name]),
+        stale = NO_AREA_BANK[name] if checks else None      # the previous load's word: not modelled from the disc
+        report['messages'] = dict(area_bank=None, stale_word=None if stale is None else hex(stale),
                                   file=None, reason='no id 0x41 in the nested list: no area message bank')
         if name in GLOBAL_ONLY_MESSAGES:
             report['messages'].update(global_only_messages(t, checks, out / 'message_data.emmd'),
