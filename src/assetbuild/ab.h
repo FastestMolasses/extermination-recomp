@@ -96,6 +96,12 @@ const char *ab_out_dir(ab_ctx *c);
 int ab_is_mem(const char *rel);
 /* the memory files whose path starts with prefix, in name order */
 int ab_mem_list(ab_ctx *c, const char *prefix, const char ***names);
+/* the files under dir (an earlier step's folder) in the output folder and, when one step is tested
+   alone, the reference tree: paths relative to dir, each once, in PurePosixPath order (what
+   sorted(Path.rglob('*')) gives); a missing folder lists nothing */
+int ab_out_list(ab_ctx *c, const char *dir, const char ***names);
+/* PurePosixPath order (the parts compared one by one), in place */
+void ab_path_sort(const char **v, int n);
 const char *ab_step_name(ab_ctx *c);                    /* the running step's recipe name */
 
 /* ---- hashes (hex, lower case, into out) ------------------------------------------------------- */
