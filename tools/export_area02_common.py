@@ -34,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_area01_common as C  # noqa: E402
+import area_disc as AD  # noqa: E402
 
 ROOT, DECOMP = C.ROOT, C.DECOMP
 OVERLAY_PATH = C.EXTRACT / 'OVERLAY/AREA02.BIN'
@@ -81,11 +82,18 @@ def capture_paths():
     return [ARRIVAL] + sorted(p for p in ROUTE_A02.glob('a02_*') if (p / 'eeMemory.bin').exists())
 
 
+def no_captures():
+    """True when the exports run from the disc alone (no capture, or EM_DISC_ONLY=1)."""
+    return AD.disc_only(p for p in capture_paths() if (p / 'eeMemory.bin').exists())
+
+
 def all_captures():
     """[(Capture, sub)] of every AREA02 capture. A capture belongs to AREA02
     when its area byte is 2 and the AREA02 overlay (MWo3 id 3) is resident;
     its sub is D_00810701."""
     out = []
+    if no_captures():
+        return out
     for p in capture_paths():
         if not (p / 'eeMemory.bin').exists():
             continue
@@ -99,6 +107,9 @@ def all_captures():
 
 
 def captures(sub, limit=None):
+    """The recorded captures of `sub`; without any: [the disc-built load image]."""
+    if no_captures():
+        return AD.disc_capture(C)
     out = [c for c, s in all_captures() if s == sub]
     if limit:
         out = out[:limit]
