@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 import struct
 import sys
+import spu2_adpcm  # the port's ADPCM decoder (rounding; docs/SPU2_OUTPUT.md "Voice path")
 
 
 def load_tool(path: Path, name: str):
@@ -53,7 +54,7 @@ def export(args) -> dict:
     left, right = audio.deinterleave(compressed, 64)
     if len(left) != len(right):
         raise ValueError('unequal opening stream channels')
-    pcm = audio.interleave_pcm(audio.decode_adpcm(left), audio.decode_adpcm(right))
+    pcm = audio.interleave_pcm(spu2_adpcm.decode_adpcm(left), spu2_adpcm.decode_adpcm(right))
     args.out.mkdir(parents=True, exist_ok=True)
     audio.write_wav(args.out / 'opening.wav', pcm, 48000, 2)
     # 001FAE70(0): AREA11's D8106C8=20081910, no override, selects25.
@@ -67,7 +68,7 @@ def export(args) -> dict:
     if len(resume_compressed) != resume_size:
         raise ValueError('ambient resume stream outside source')
     resume_left, resume_right = audio.deinterleave(resume_compressed, 64)
-    resume_pcm = audio.interleave_pcm(audio.decode_adpcm(resume_left), audio.decode_adpcm(resume_right))
+    resume_pcm = audio.interleave_pcm(spu2_adpcm.decode_adpcm(resume_left), spu2_adpcm.decode_adpcm(resume_right))
     audio.write_wav(args.out / 'opening_resume.wav', resume_pcm, 48000, 2)
 
     # Scene34 binds this fullscreen-fade track (0022EC30), not subtitles.

@@ -1911,6 +1911,13 @@ still required on main" list is the rest of the work.
    downsampler is the half-band family but not the model's rounding or taps (`SPU2_OUTPUT.md`
    "Step 3: the input path"). Left: the downsampler, then the output filter and EVOL from the
    tap minus the proven dry path; the fork lane's per-stage taps will separate them.
+   **Lane SOUND-2 (2026-12-07): the two live differences are fixed in the Original output**
+   (section 37): every ADPCM decode the port plays from rounds, every live renderer uses the
+   Gaussian over i..i+3 with Q15 products, and the live SFX path equals the tap over the
+   isolated voice (with the core chain added, which is not live yet). **The input downsampler is
+   matched**: each tap's product rounded half up, then summed, is inside the original's bounds on
+   all 5,572 steps of seven intervals (`make test-spu2-effect-input`). Left for step 3: the output
+   path (upsampler, EVOL) from the tap minus the proven dry path.
 4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where
    the tap allows, whole mix otherwise), then wire the core stage into the Original output and
    drop the dry mix. Re-measure the two result rows that were withdrawn with the code.
@@ -2083,3 +2090,39 @@ AREA0D 338 / 109, AREA00 sub 0 -> 1 90 / 9): disc time, the optional drive switc
 
 **L13.** Closed by lane ENDING (section 25); the whole-run check above re-verified the handoff segment
 (segment 1460) 27 / 27 with the drive replay.
+
+## 37. Lane SOUND-2 results (2026-12-07): the live voice path (S01, L09)
+
+**Changed in the Original output** (branch `sound2`; decomp branch `sound2` for its own decoder):
+- **The ADPCM decode rounds** (`(s1 f0 + s2 f1 + 32) >> 6`) in every decoder the port plays from:
+  `em_iop_stream` (streams), the SFX registry exporter and its native step, the startup-audio /
+  opening / Roger media exporters (now `tools/spu2_adpcm.py`, not the decomp's decoder) and their
+  native steps (`ab_audio.c`). Re-proven native = Python and re-pinned: startup_audio,
+  opening_media, roger_media, sfx_registry, area00/01/02/04/06/13/19/22_sfx, sfx_registry_final.
+  **Main's assets must be re-exported** for these steps (the files change).
+- **The Gaussian over i..i+3** with ENVX and the volume as floored Q15 products in the SFX
+  renderer, the stream voices (the next block's first three samples decoded ahead) and the
+  startup sounds (`em_spu2_gauss.h`). A non-looping voice is silent once i + 3 passes its last
+  sample; the voice record's end and its ENVX feedback are unchanged (L09 item 8 is still open).
+
+**Evidence**: `make test-spu2-voice` "live": the registry exporter's decode of the capture's
+sample, keyed and rendered by the port's own SFX driver, plus the core chain, equals the fork's
+tap over the isolated title cursor sound (1,900 samples, both sides, key-on at the same sample as
+the model); the old truncating decode is caught (374 differences). `SPU2_OUTPUT.md` "The live
+voice path" has the detail, why the earlier proofs passed with a truncating decoder (they compared
+against decodes written with the same formula), and the tests updated.
+
+`make test-spu2-stream-voice`: the stream backend's voice walk equals the proven voice model over
+the same memory (loops, a non-repeating end, three pitches; 0 of 12,400 samples differ).
+
+**The reverb's input downsampler is matched** (comparison-only, the reverb is not live): each
+tap's product rounded half up, then summed, is inside the bounds the original's effect memory puts
+on every step, 5,572 of 5,572 over seven tick intervals (`make test-spu2-effect-input`; the old
+floored sum: 2,043).
+
+**Still open in S01**: no isolated stream voice on the fork (the stream path equals the proven
+model, not a stream capture); the core stage (step 4: reverb with its input downsampler and output path, EVOL, the
+master volumes and core routing) is not in the live output; envelope curves and the rate-0x7F
+step; loops and other pitches. **L09**: unchanged; item 8 needs the fork's per-voice end events
+(lane FORK-SPU2).
+

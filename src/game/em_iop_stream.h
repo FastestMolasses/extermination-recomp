@@ -173,6 +173,8 @@ typedef struct {
     uint32_t counter;        /* 12-bit pitch fraction                        */
     int32_t s1, s2;          /* ADPCM history                                */
     int16_t block[28];
+    int16_t ahead[3];        /* the next block's first three samples, decoded ahead */
+    uint8_t ahead_state;     /* 0 not decoded, 1 decoded, 2 none (the voice ends) */
     EmSfxEnvelope env;
 } EmIopSpuVoice;
 

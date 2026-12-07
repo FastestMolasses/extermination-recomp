@@ -5,7 +5,8 @@
 #define AB_AUDIO_H
 #include "ab.h"
 
-/* decode n_frames (or all when < 0) 16-byte frames from start_frame to mono PCM16 */
+/* decode n_frames (or all when < 0) 16-byte frames from start_frame to mono PCM16; the prediction
+   rounds, (s1 f0 + s2 f1 + 32) >> 6 (tools/spu2_adpcm.py; docs/SPU2_OUTPUT.md "Voice path") */
 ab_view ab_adpcm_decode(ab_ctx *c, ab_view data, size_t start_frame, long n_frames);
 /* a RIFF WAVE file as Python's wave module writes it (PCM16) */
 void ab_wav(ab_ctx *c, ab_buf *out, const uint8_t *pcm, size_t n, unsigned rate, unsigned channels);

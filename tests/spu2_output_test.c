@@ -80,6 +80,10 @@ static void render_cases(void)
     CHECK(memcmp(whole_pcm, parts_pcm, sizeof whole_pcm) == 0);
     CHECK(memcmp(&whole_driver, &parts_driver, sizeof whole_driver) == 0);
     CHECK(memcmp(&whole_driver, &old_driver, sizeof whole_driver) == 0);
+    /* The bus differs from the live renderer: since 2026-12-07 the live one
+     * interpolates over samples i..i+3 (the window measured on the fork,
+     * docs/SPU2_OUTPUT.md "Voice path"), this comparison-only bus over
+     * i-3..i, the window the capture refuses (it was linear before). */
     CHECK(memcmp(whole_pcm, old_pcm, sizeof whole_pcm) != 0);
     for (unsigned i = 0; i < 16; ++i) CHECK(whole_pcm[i] == 0);
     CHECK(whole_pcm[16] == 0); /* first post-KON envelope level is zero */

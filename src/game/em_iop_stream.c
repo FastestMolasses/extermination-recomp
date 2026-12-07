@@ -6,6 +6,7 @@
  * drive and timing models. Comments describe what the original does in
  * words; no instruction stream is reproduced. */
 #include "game/em_iop_stream.h"
+#include "game/em_spu2_gauss.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -135,36 +136,67 @@ static uint16_t voice_reg(int32_t v) { return (uint16_t)(((v % 24) << 1) | (v / 
 
 static const int32_t ADPCM_COEF[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
 
-/* Decode the 16-byte block at p->nax. The rules are the port's existing
- * decoder's (tools/audio_export.py decode_adpcm, used for every exported
- * clip): filter > 4 decodes as 0, shift > 12 as 12, prediction >> 6
- * without rounding, clamp to s16. A loop-start flag (bit 2) sets LSA. */
-static void spu_load_block(EmIopStream *s, EmIopSpuVoice *p)
+/* Decode the 16-byte block at p->nax: the prediction rounds,
+ * (s1 * f0 + s2 * f1 + 32) >> 6, measured against the fork's audio tap over
+ * an isolated original voice (docs/SPU2_OUTPUT.md "Voice path"; until
+ * 2026-12-07 it truncated, as the exporters did). Filter > 4 decodes as 0 and
+ * shift > 12 as 12 (unmeasured), clamp to s16. A loop-start flag (bit 2) sets
+ * LSA. */
+static void adpcm_decode(const uint8_t *b, int32_t *s1, int32_t *s2, int16_t *out, int n)
 {
-    const uint8_t *b = s->spu_ram + (p->nax & (EM_SPU_RAM_SIZE - 16));
     int shift = b[0] & 0xF, filter = b[0] >> 4, i;
     if (filter > 4)
         filter = 0;
     if (shift > 12)
         shift = 12;
-    p->flags = b[1];
-    if (p->flags & 4)
-        p->lsa = p->nax;
-    for (i = 0; i < 28; i++) {
+    for (i = 0; i < n; i++) {
         int nib = (b[2 + (i >> 1)] >> ((i & 1) * 4)) & 0xF;
         int32_t x;
         if (nib > 7)
             nib -= 16;
         x = nib * (1 << (12 - shift)) +
-            ((p->s1 * ADPCM_COEF[filter][0] + p->s2 * ADPCM_COEF[filter][1]) >> 6);
+            ((*s1 * ADPCM_COEF[filter][0] + *s2 * ADPCM_COEF[filter][1] + 32) >> 6);
         if (x < -32768)
             x = -32768;
         if (x > 32767)
             x = 32767;
-        p->s2 = p->s1;
-        p->s1 = x;
-        p->block[i] = (int16_t)x;
+        *s2 = *s1;
+        *s1 = x;
+        out[i] = (int16_t)x;
     }
+}
+
+static void spu_load_block(EmIopStream *s, EmIopSpuVoice *p)
+{
+    const uint8_t *b = s->spu_ram + (p->nax & (EM_SPU_RAM_SIZE - 16));
+    p->flags = b[1];
+    if (p->flags & 4)
+        p->lsa = p->nax;
+    p->ahead_state = 0;
+    adpcm_decode(b, &p->s1, &p->s2, p->block, 28);
+}
+
+/* The interpolation reads three samples past the current one: near a block's
+ * end, the first three of the block the voice goes to next (spu_block_end's
+ * rule), decoded from the current history without changing the voice. The
+ * block is decoded again when the voice enters it. A non-repeating end has
+ * no next block: the voice is silent from there (the measured end,
+ * docs/SPU2_OUTPUT.md "The non-loop end"). */
+static void spu_look_ahead(EmIopStream *s, EmIopSpuVoice *p)
+{
+    uint32_t next;
+    int32_t s1 = p->s1, s2 = p->s2;
+    if (p->flags & 1) {
+        if (!(p->flags & 2)) {
+            p->ahead_state = 2;
+            return;
+        }
+        next = p->lsa;
+    } else {
+        next = (p->nax + 16) & (EM_SPU_RAM_SIZE - 1);
+    }
+    adpcm_decode(s->spu_ram + (next & (EM_SPU_RAM_SIZE - 16)), &s1, &s2, p->ahead, 3);
+    p->ahead_state = 1;
 }
 
 static void spu_key_on(EmIopStream *s, EmIopSpuVoice *p)
@@ -197,17 +229,33 @@ static void spu_block_end(EmIopStream *s, EmIopSpuVoice *p)
     spu_load_block(s, p);
 }
 
-/* One 48 kHz output sample of every keyed voice (no interpolation: the
- * streams run at pitch 0x1000; SPU2 Gaussian interpolation is not modelled,
- * as for the SFX voices). */
+/* The voice volume word as a Q15 gain: the signed 15-bit value doubled
+ * (em_sfx_volume_gain's value, as an integer). */
+static int16_t volume_q15(uint16_t word)
+{
+    int32_t value = word & 0x7FFF;
+    if (value & 0x4000)
+        value -= 0x8000;
+    return em_spu2_sat16(value * 2);
+}
+
+/* One 48 kHz output sample of every keyed voice: the SPU2 Gaussian over the
+ * current decoded sample and the three after it, at the pitch counter's
+ * fraction, then ENVX and the voice volume as floored Q15 products
+ * (em_spu2_gauss.h; measured over an isolated original voice,
+ * docs/SPU2_OUTPUT.md "Voice path"; the window one sample earlier is refused
+ * there). The streams run at pitch 0x1000, so the fraction is 0: the
+ * Gaussian's weights over samples pos..pos+2. Until 2026-12-07 the decoded
+ * sample was played as it is. */
 static void spu_sample(EmIopStream *s, float *l, float *r)
 {
     int v;
-    *l = *r = 0.0f;
+    int32_t sum[2] = {0, 0};
     for (v = 0; v < EM_IOP_VOICES; v++) {
         EmIopSpuVoice *p = &s->spu[v];
         uint32_t step;
-        float x;
+        int16_t window[4], x;
+        int k;
         if (!p->on)
             continue;
         if (p->env.phase == EM_SFX_ENV_OFF) {
@@ -216,9 +264,17 @@ static void spu_sample(EmIopStream *s, float *l, float *r)
         }
         if (s->tap)
             s->tap(s->tap_ctx, v, p->block[p->pos]);
-        x = (float)p->block[p->pos] / 32768.0f * ((float)p->env.level / 32768.0f);
-        *l += x * em_sfx_volume_gain(p->vol[0]);
-        *r += x * em_sfx_volume_gain(p->vol[1]);
+        if (p->pos + 3 >= 28 && !p->ahead_state)
+            spu_look_ahead(s, p);
+        if (p->pos + 3 < 28 || p->ahead_state == 1) {
+            for (k = 0; k < 4; k++) {
+                int at = (int)p->pos + k;
+                window[k] = at < 28 ? p->block[at] : p->ahead[at - 28];
+            }
+            x = em_spu2_q15(em_spu2_interp4(window, p->counter), (int16_t)p->env.level);
+            sum[0] += em_spu2_q15(x, volume_q15(p->vol[0]));
+            sum[1] += em_spu2_q15(x, volume_q15(p->vol[1]));
+        }
         em_sfx_envelope_step(&p->env);
         step = p->pitch > 0x3FFF ? 0x3FFFu : p->pitch;
         p->counter += step;
@@ -228,6 +284,8 @@ static void spu_sample(EmIopStream *s, float *l, float *r)
                 spu_block_end(s, p);
         }
     }
+    *l = (float)sum[0] / 32768.0f;
+    *r = (float)sum[1] / 32768.0f;
 }
 
 /* The ring the audio thread drains; every frame also feeds the digest. */

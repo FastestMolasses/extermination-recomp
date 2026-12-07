@@ -140,7 +140,7 @@ def source():
 def main():
     adpcm,report=source()
     sys.path.insert(0,str(DECOMP/'tools'))
-    from audio_export import decode_adpcm
+    from spu2_adpcm import decode_adpcm  # the port's rounding decoder
     pcm=struct.unpack('<%dh'%(len(decode_adpcm(adpcm))//2),decode_adpcm(adpcm))
     assert len(pcm)==report['source_samples'] and not any(pcm[:41])
     registry=json.loads((ROOT/'assets/sfx/sfx_registry.json').read_text())

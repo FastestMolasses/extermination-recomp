@@ -136,6 +136,30 @@ static int16_t filter(const int16_t *history, unsigned position, int gain)
     return saturate(floor_q15(sum * gain));
 }
 
+/* The input downsampler: each tap's product rounded half up to Q0, then the
+ * sum saturated. Solved from the original's effect memory (the two
+ * reflections each step writes bound its input independently): exact on all
+ * 5,572 steps of seven tick intervals of an isolated voice's wet send, both
+ * channels, where flooring the summed products is exact on 2,043 and
+ * rounding the sum on 2,165 (docs/SPU2_OUTPUT.md "Step 3: the input path",
+ * tools/spu2_effect_input.py). The output upsampler (filter) is unmeasured. */
+static int16_t filter_down(const int16_t *history, unsigned position)
+{
+    int64_t sum = 0;
+    for (unsigned i = 0; i < EM_SPU2_REVERB_FIR_TAPS; ++i) {
+#ifndef EM_SPU2_MUTATE_DOWNSAMPLE
+        sum += floor_q15((int64_t)history[position] * fir[i] + 16384);
+#else
+        sum += (int64_t)history[position] * fir[i];   /* test-only: the summed products floored */
+#endif
+        position = position ? position - 1 : EM_SPU2_REVERB_FIR_TAPS - 1;
+    }
+#ifdef EM_SPU2_MUTATE_DOWNSAMPLE
+    sum = floor_q15(sum);
+#endif
+    return saturate(sum);
+}
+
 void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
                             int16_t output[2])
 {
@@ -145,7 +169,7 @@ void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
         r->input_history[side][pos] = input[side];
         r->output_history[side][pos] = 0;
     }
-    const int16_t downsampled = filter(r->input_history[ch], pos, 1);
+    const int16_t downsampled = filter_down(r->input_history[ch], pos);
     r->output_history[ch][pos] = step_channel(r, ch, downsampled);
     for (unsigned side = 0; side < 2; ++side) {
         const int16_t upsampled = filter(r->output_history[side], pos, 2);

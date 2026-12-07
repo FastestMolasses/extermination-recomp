@@ -121,11 +121,55 @@ def main():
         print(f'mutation {name}:', text)
         if not m or int(m.group(3)) == 0:
             failures.append(f'mutation {name} was not caught')
+    # The live SFX path: the registry exporter's decode of the same sample from the capture's
+    # memory, rendered by the port's own driver (em_sfx_driver_render), plus the core chain.
+    ram = (CAPTURE / 'spu2_ram_T0.bin').read_bytes()
+    end = ssa
+    while not ram[end + 1] & 1:
+        end += 16
+    raw = ram[ssa:end + 16]
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import export_sfx_registry as registry
+    live = build_live()
+    for name, decoded in (('live', registry.sample_pcm(raw, None)[0]), ('live, truncating decode', truncated(raw))):
+        pcm = BIN / ('live.pcm' if name == 'live' else 'live_truncated.pcm')
+        pcm.write_bytes(struct.pack(f'<{len(decoded)}h', *decoded))
+        text, m = run(live, [str(pcm), *args[1:5], *args[6:]])
+        print(f'{name}:', text)
+        if name == 'live' and (not m or int(m.group(3)) != 0):
+            failures.append('the live SFX path differs from the tap')
+        if name != 'live' and (not m or int(m.group(3)) == 0):
+            failures.append('the truncating decode was not caught on the live path')
     if failures:
         print('FAIL: ' + '; '.join(failures))
         return 1
-    print('PASS: spu2 voice path equals the original\'s mixed output over the isolated voice')
+    print('PASS: spu2 voice path and the live SFX path equal the original\'s mixed output over the isolated voice')
     return 0
+
+
+def truncated(raw):
+    """Mutation: the decode the exporters used until 2026-12-07 (the prediction truncated)."""
+    coefs = ((0, 0), (60, 0), (115, -52), (98, -55), (122, -60))
+    h1 = h2 = 0
+    out = []
+    for at in range(0, len(raw), 16):
+        shift, (c1, c2) = raw[at] & 15, coefs[raw[at] >> 4]
+        for i in range(28):
+            nib = raw[at + 2 + (i >> 1)] >> (4 * (i & 1)) & 15
+            nib -= 16 if nib > 7 else 0
+            v = max(-32768, min(32767, (nib << (12 - shift)) + ((h1 * c1 + h2 * c2) >> 6)))
+            h2, h1 = h1, v
+            out.append(v)
+    return out
+
+
+def build_live():
+    out = BIN / 'spu2_live_capture'
+    BIN.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['cc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-ffp-contract=off',
+                    '-fsanitize=address,undefined', '-Isrc', 'tests/spu2_live_capture.c',
+                    'src/game/em_sfx_bank.c', '-o', str(out)], cwd=ROOT, check=True)
+    return out
 
 
 if __name__ == '__main__':

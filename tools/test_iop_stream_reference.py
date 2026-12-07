@@ -1698,6 +1698,9 @@ def continuity(native, disc):
     rch = b''.join(data[i + 0x400:i + 0x800] for i in range(0, len(data), 0x800))
 
     def decode(ch, total):
+        # The SPU2 ADPCM rule; the prediction rounds (+32), measured on the fork
+        # (docs/SPU2_OUTPUT.md "Voice path"). Until 2026-12-07 this decode and the
+        # backend both truncated, so this check proved the buffer path, not the rule.
         coef = ((0, 0), (60, 0), (115, -52), (98, -55), (122, -60))
         out, s1, s2, blocks = [], 0, 0, len(ch) // 16
         b = 0
@@ -1709,7 +1712,7 @@ def continuity(native, disc):
             for i in range(28):
                 nib = (ch[p + 2 + (i >> 1)] >> ((i & 1) * 4)) & 15
                 nib = nib - 16 if nib > 7 else nib
-                x = (nib << (12 - shift)) + ((s1 * coef[filt][0] + s2 * coef[filt][1]) >> 6)
+                x = (nib << (12 - shift)) + ((s1 * coef[filt][0] + s2 * coef[filt][1] + 32) >> 6)
                 x = max(-32768, min(32767, x))
                 s2, s1 = s1, x
                 out.append(x)

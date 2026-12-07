@@ -15,6 +15,7 @@ from pathlib import Path
 import struct
 
 from export_opening_media import load_tool
+import spu2_adpcm  # the port's ADPCM decoder (rounding; docs/SPU2_OUTPUT.md "Voice path")
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,7 +94,7 @@ def export(args):
         left, right = audio.deinterleave(compressed, 64)
         if len(left) != len(right):
             raise ValueError('unequal original stereo channels')
-        pcm = audio.interleave_pcm(audio.decode_adpcm(left), audio.decode_adpcm(right))
+        pcm = audio.interleave_pcm(spu2_adpcm.decode_adpcm(left), spu2_adpcm.decode_adpcm(right))
         audio.write_wav(args.out / f'{name}.wav', pcm, 48000, 2)
         streams.append(dict(name=name, cue=cue, loop=loop, source_start=start,
                             source_size=size, source_sector=sector, rate=48000,

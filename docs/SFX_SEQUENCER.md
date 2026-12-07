@@ -191,7 +191,8 @@ It also covers:
 | ADSR stepping (rates, ×4 above 0x6000, exponential decay, 0x8000-sample wait cap, first output sample at ENVX 0) | **Hardware model** from documented SPU2 semantics |
 | ENVX feedback timing: the previous exchange's reply, the IOP driver's ENVX snapshot at its tick (every 64 H-lines) | **Measured** against the audio captures (key-on to visible ENVX two ticks; stops and sample ends reset on the capture's tick, a sample's end one tick apart where the IOP tick's phase differs) |
 | A key-off in the key-on's own exchange is lost (the voice sounds on) | **Measured** for the flame's 0x413 in the captures; the other 12 such scripts follow by the same mechanism, unobserved |
-| Linear interpolation, dry output (no reverb), ADPCM decoder rounding | Unchanged boundaries |
+| Gaussian interpolation over source samples i..i+3 with ENVX and the volume as floored Q15 products; the ADPCM prediction rounded (+32) | **Measured** (since 2026-12-07; lane SOUND-2): the live renderer plus the exporter's decode equal the fork's audio tap over an isolated original voice, 1,900 samples x 2 sides (`make test-spu2-voice` "live", SPU2_OUTPUT.md "The live voice path"); linear interpolation and a truncating decoder before |
+| Dry output (no reverb, no core stage) | Unchanged boundary (FINISH_LINE.md section 33) |
 
 The ADSR model's only external check is **PCSX2 consistency** (emulator, not hardware). Every captured AREA11 kind-2 voice's D_002817C0 word equals the model's level within the window its age allows. That is 16 voices in the 6 captures that hold any:
 

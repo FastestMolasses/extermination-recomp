@@ -1046,7 +1046,9 @@ def banks_problems(banks, info, lmap):
 # The registry, re-derived without export_sfx_registry.py: every table is
 # read from the capture's RAM at the addresses the original reads (001FB9F0,
 # 00119EA0, 001152D8, 00115850, 00117918, 001179E0), every sample from the
-# disc bank body its tone names, decoded with the SPU ADPCM rule.
+# disc bank body its tone names, decoded with the SPU ADPCM rule (the prediction
+# rounds, measured on the fork: docs/SPU2_OUTPUT.md "Voice path"; truncated until
+# 2026-12-07).
 REC_REMAP = {0x3E8: (0x264A70, 0x264B30), 0x7D0: (0x264AD0, 0x264B90)}
 D_00281D50, D_0027C6C0, D_0027F740 = 0x281D50, 0x27C6C0, 0x27F740
 LADDER, PAN, SSHD = 0x241D70, 0x242630, 0x64685353
@@ -1202,7 +1204,7 @@ def _adpcm(raw, loop):
             for i in range(28):
                 nib = raw[16 * k + 2 + i // 2] >> (4 * (i & 1)) & 0xF
                 nib -= 16 if nib > 7 else 0
-                v = max(-32768, min(32767, (nib << (12 - shift)) + ((h1 * c1 + h2 * c2) >> 6)))
+                v = max(-32768, min(32767, (nib << (12 - shift)) + ((h1 * c1 + h2 * c2 + 32) >> 6)))
                 h2, h1 = h1, v
                 pcm.append(v)
         return pcm, (h1, h2)

@@ -8,8 +8,9 @@ driver's ring, the reply is its last status) and the field's 48 kHz
 samples, the commands applied at the IOP driver's ticks (every 128
 half-lines on the field clock); em_sfx_mix drains the samples. This tests
 the pitch cursor, gains, loops, ADSR, the exchange's timing and the mixer
-ring's partitioning; it is not a comparison with the SPU2's Gaussian
-interpolator or reverb output.
+ring's partitioning; it is not a comparison with the SPU2's reverb
+output (the Gaussian and the Q15 products are the ones measured against the
+fork's tap, docs/SPU2_OUTPUT.md "Voice path").
 """
 import json
 import shutil
@@ -24,9 +25,42 @@ def main():
     registry_runtime()
 
 
-def q14(word):
+def q14_word(word):
+    """The volume word as a Q15 gain: the signed 15-bit value doubled."""
     value=word&0x7FFF
-    return (value-0x8000 if value&0x4000 else value)/16384
+    return (value-0x8000 if value&0x4000 else value)*2
+
+
+def floor_q15(value):
+    return value>>15                     # Python's shift floors negatives too
+
+
+def q15(sample,gain):
+    return max(-32768,min(32767,floor_q15(sample*gain)))
+
+
+def gauss_table():
+    """The public 512-entry Gaussian table (PSX-SPX), read as data from the C
+    header that holds it; the arithmetic below is written separately."""
+    import re
+    text=(ROOT/'src/game/em_spu2_gauss.h').read_text()
+    body=text[text.index('em_spu2_gauss_table[512] = {'):]
+    body=body[body.index('{')+1:body.index('};')]
+    table=[int(x,0) for x in re.findall(r'-?0x[0-9A-Fa-f]+|-?\d+',body)]
+    assert len(table)==512
+    return table
+
+
+GAUSS=gauss_table()
+
+
+def gaussian(window,fraction):
+    """The SPU2 interpolation over four samples (oldest first), each product
+    floored (docs/SPU2_OUTPUT.md "Voice path")."""
+    i=fraction>>4&255
+    g=GAUSS
+    return max(-32768,min(32767,floor_q15(g[255-i]*window[0])+floor_q15(g[511-i]*window[1])
+                          +floor_q15(g[256+i]*window[2])+floor_q15(g[i]*window[3])))
 
 
 # ---- Independent SPU2 model (expected output) ------------------------------
@@ -35,7 +69,10 @@ def q14(word):
 # 1 << max(0, shift-11) samples (x4 above 0x6000 on an exponential rise,
 # capped at 0x8000), steps scaled by 1 << max(0, 11-shift), exponential
 # falls scaled by level/0x8000 (floor). The voice plays its decoded source
-# at pitch/4096 of 48 kHz, repeats the loop body, and ends at a non-loop end.
+# at pitch/4096 of 48 kHz through the SPU2 Gaussian over source samples
+# i..i+3, ENVX and the volume as floored Q15 products (linear in float until
+# 2026-12-07), repeats the loop body, and ends at a non-loop end (silent once
+# i+3 passes the last sample, the record kept until the last).
 
 def envelope_rate(rate,decrease,exponential,level):
     shift,index=rate>>2,rate&3
@@ -117,7 +154,7 @@ class Spu:
             voice=self.voices[v];sample=voice['sample'];envelope=voice['envelope']
             pcm,frames,loop=sample['values'],sample['frames'],sample['loop_start']
             pitch=min(self.registers[v]['pitch'],0x3FFF)
-            left,right=(q14(w) for w in self.registers[v]['volume'])
+            left,right=(q14_word(w) for w in self.registers[v]['volume'])
             for i in range(first,first+count):
                 due=voice['n']*48000//self.rate
                 while voice['steps']<due and envelope.phase!='off':
@@ -126,15 +163,13 @@ class Spu:
                 if envelope.phase=='off':del self.voices[v];break
                 index,remainder=divmod(voice['phase'],denominator)
                 if loop is None and index>=frames:del self.voices[v];break
-                nxt=frames-1 if loop is None and index+1>=frames else index+1
-                a=pcm[index] if index<frames else pcm[frames+(index-frames)%(frames-loop)]
-                b=pcm[nxt] if nxt<frames else pcm[frames+(nxt-frames)%(frames-loop)]
-                value=(a+(b-a)*remainder/denominator)/32768*(envelope.level/32768)
-                out[2*i]+=value*left;out[2*i+1]+=value*right
+                def at(k):
+                    return pcm[k] if k<frames else pcm[frames+(k-frames)%(frames-loop)]
+                if loop is not None or index+3<frames:   # silent once i+3 passes the end
+                    window=[at(index+k) for k in range(4)]
+                    value=q15(gaussian(window,remainder//self.rate),envelope.level)
+                    out[2*i]+=q15(value,left)/32768;out[2*i+1]+=q15(value,right)/32768
                 voice['phase']+=48000*pitch;voice['n']+=1
-                if loop is not None:
-                    body=frames-loop
-                    if voice['phase']>=(frames+body)*denominator:voice['phase']-=body*denominator
 
 
 def expected_mix(registry,samples,sid,first_field,request,limit=4000):

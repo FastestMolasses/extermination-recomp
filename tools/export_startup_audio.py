@@ -13,6 +13,7 @@ import importlib.util
 import json
 import struct
 from pathlib import Path
+import spu2_adpcm  # the port's ADPCM decoder (rounding; docs/SPU2_OUTPUT.md "Voice path")
 
 CUES = (5, 0x5DC, 0x5DD, 0x5DE, 0x5DF)
 
@@ -111,7 +112,7 @@ def export(root: Path, out: Path):
             if key not in samples:
                 sample_id = len(samples)
                 name = f"sample_{sample_id:02d}.wav"
-                audio.write_wav(out / name, audio.decode_adpcm(raw), 48000, 1)
+                audio.write_wav(out / name, spu2_adpcm.decode_adpcm(raw), 48000, 1)
                 samples[key] = dict(id=sample_id, file=name, adpcm_sha256=key)
             event.update(sample=samples[key]["id"], pitch=pitch, left=left, right=right,
                          adsr1=u16(tone + 6), adsr2=u16(tone + 8), flags=data[tone + 15],

@@ -29,6 +29,7 @@ import importlib.util
 import json
 import struct
 from pathlib import Path
+import spu2_adpcm  # the port's ADPCM decoder (rounding; docs/SPU2_OUTPUT.md "Voice path")
 
 ROOT = Path(__file__).resolve().parents[1]
 DECOMP = ROOT.parent / 'extermination-decomp'
@@ -561,7 +562,7 @@ def decode_blocks(raw, first, count, history):
         for i in range(ADPCM_SAMPLES):
             nibble = raw[at + 2 + (i >> 1)] >> (4 * (i & 1)) & 0xF
             nibble -= 16 if nibble > 7 else 0
-            value = (nibble << (12 - shift)) + ((hist1 * c1 + hist2 * c2) >> 6)
+            value = (nibble << (12 - shift)) + ((hist1 * c1 + hist2 * c2 + 32) >> 6)
             value = max(-32768, min(32767, value))
             hist2, hist1 = hist1, value
             out.append(value)
@@ -937,7 +938,7 @@ def export(out_dir: Path):
     for sample in ordered:
         # Cross-check the loop-aware decoder against the shared decoder.
         packed = struct.pack(f"<{len(sample['pcm'])}h", *sample['pcm'])
-        assert packed == A.decode_adpcm(sample['adpcm']), sample['offset']
+        assert packed == spu2_adpcm.decode_adpcm(sample['adpcm']), sample['offset']
     ladder = [elf.u16(A.PITCH_LADDER + 2 * i) for i in range(LADDER_COUNT)]
     # D_00242630, only in a registry with a pan slide (its size in the header's
     # last word; the other registries keep their bytes).

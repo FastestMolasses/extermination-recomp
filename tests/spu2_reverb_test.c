@@ -171,17 +171,20 @@ static void downsample_filter(void)
     setup(&r, ram);
     r.params.input_volume[0] = r.params.input_volume[1] = -32768;
     r.params.iir_volume = -16384;
-    const int16_t impulse[2] = {16384, 16384};
+    /* Each tap's product rounds half up (the rule solved from the original's
+     * effect memory, docs/SPU2_OUTPUT.md "Step 3: the input path"; this case
+     * used 16384 and the floored sum until 2026-12-07). */
+    const int16_t impulse[2] = {32767, 32767};
     const int16_t zero[2] = {0, 0};
     em_spu2_reverb_process(&r, impulse, out);
-    /* First tap: floor(16384 * -1 / 32768) = -1.
+    /* First tap: (32767 * -1 + 16384) >> 15 = -1.
      * Input inversion gives +1; IIR half-inversion gives -1. */
     assert(ram[24] == -1);
     em_spu2_reverb_process(&r, zero, out);
     assert(ram[32] == 0); /* right runs on FIR tap 1, which is zero */
     em_spu2_reverb_process(&r, zero, out);
-    /* Tap 2: +1, inverted input -1; previous SAME value -1.
-     * (-1 - (-1)) * -1/2 + (-1) = -1. */
+    /* Tap 2: (32767 * 2 + 16384) >> 15 = 2, inverted input -2; previous SAME
+     * value -1. floor((-2 - (-1)) * -1/2) + (-1) = -1. */
     assert(ram[25] == -1);
 }
 
