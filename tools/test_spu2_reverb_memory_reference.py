@@ -13,10 +13,10 @@ the area must equal the next read word for word. The chain is checked too: 802 f
 the left channel, where the second interval's 801 frames start (the fork mixes 799..802
 samples per vsync: its agent/docs/EXACTNESS.md AUD-02).
 
-What it proves: the effect's feedback path (the same- and different-side reflections with
-vIIR and vWALL, the four combs, both all-pass stages, their addresses relative to the cursor,
-the half-rate alternation and the arithmetic's rounding and saturation on this data) as the
-original's settings drive it. Not proven here: the input path (the downsampling filter and
+What it proves: on this data every word of the area is -1, 0 or 1 (the decayed tail's
+rounding cycle), so the match proves the effect's addresses relative to the cursor, the
+half-rate alternation and the rounding (signs and floors) of its products and sums as the
+original's settings drive it, not the coefficients' magnitudes or saturation. Not proven here: the input path (the downsampling filter and
 vLIN / vRIN, the input being zero), the output path (the upsampling filter, EVOL) and the
 mix around it. The fork is the emulator, not the console.
 
