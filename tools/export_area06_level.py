@@ -250,24 +250,24 @@ def verify_directory(elf, disc, caps):
     return rows, problems, calls
 
 
-def check_cells(image, caps, elf):
+def check_cells(image, caps, checks, elf):
     """(table, count, hulls, disc bytes, rows, calls): the directory's disc
-    bytes and verify_directory over every capture."""
+    bytes and verify_directory over every recorded capture (`checks`; none:
+    the disc bytes alone)."""
     install()
-    first = caps[0]
-    table = C.u32(first.spad, L.SPAD_CELLS)
-    if table != C.u32(first.ram, D_0028A5A8):
-        raise SystemExit('scratchpad 0x70003250 != D_0028A5A8')
+    table = C.u32(caps[0].ram, D_0028A5A8)
+    for cap in checks:
+        if C.u32(cap.spad, L.SPAD_CELLS) != table:
+            raise SystemExit('scratchpad 0x70003250 != D_0028A5A8')
     hit = image.locate(table)
     if hit is None:
         raise SystemExit(f'cell directory {table:#x} outside the load map')
     disc = image.read(table, hit[0] + hit[3] - table)
     count, hulls, size = L.cell_directory(disc, 0)
     disc = disc[:size]
-    for cap in caps:
-        if C.u32(cap.spad, L.SPAD_CELLS) != table:
-            raise SystemExit(f'{cap.name}: directory pointer differs')
-    rows, problems, calls = verify_directory(elf, disc, caps)
+    if not checks:
+        return table, count, hulls, disc, [], {}
+    rows, problems, calls = verify_directory(elf, disc, checks)
     if problems:
         raise SystemExit('cell directory: ' + '; '.join(problems))
     return table, count, hulls, disc, rows, calls
@@ -291,17 +291,18 @@ def export_sub(sub, el, elf, out_root, iso, skip_collision):
     A6.configure(sub)
     install()
     caps = C.captures()
+    checks = C.recorded(caps)        # the RAM checks compare with recorded frames only
     lmap, info = C.build_load_map(caps[0])
     image = C.LoadedImage(lmap)
     buffers = {caps[0].name: info['rambuf']}
-    for cap in caps[1:]:
+    for cap in checks[1:]:
         other, oinfo = C.build_load_map(cap)
         if other != lmap:
             raise SystemExit(f'{cap.name}: a different load map')
         buffers[cap.name] = oinfo['rambuf']
     if info['nested'] != f'chunk10.n{sub}':
         raise SystemExit(f'sub {sub}: nested block {info["nested"]}')
-    rproblems, rwhere = relocation_rows(caps)
+    rproblems, rwhere = relocation_rows(caps)    # the disc image obeys the formulas by construction
     if rproblems:
         raise SystemExit('relocations: ' + '; '.join(rproblems[:4]))
     cells_table = C.u32(caps[0].ram, D_0028A5A8)
@@ -310,7 +311,7 @@ def export_sub(sub, el, elf, out_root, iso, skip_collision):
         raise SystemExit(f'sub {sub}: cell directory {cells_table:#x} outside the load map')
     _count, _hulls, cells_size = L.cell_directory(image.read(cells_table, hit[0] + hit[3] - cells_table), 0)
     load_rows = {}
-    for cap in caps:
+    for cap in checks:
         rows = C.compare_load_map(image, cap, allow=[(cells_table, cells_table + cells_size)])
         bad = [r for r in rows if r['unexpected_rows']]
         if bad:
@@ -325,32 +326,36 @@ def export_sub(sub, el, elf, out_root, iso, skip_collision):
 
     bank = C.u32(caps[0].ram, D_0028A5A0)
     dyn_base = C.u32(caps[0].ram, D_0028A5A4)
-    for cap in caps:
+    for cap in checks:
         if (C.u32(cap.ram, D_0028A5A0), C.u32(cap.ram, D_0028A5A4)) != (bank, dyn_base):
             raise SystemExit(f'{cap.name}: bank pointers differ')
     if (rwhere.get(0x44), rwhere.get(0x45)) != (bank, dyn_base):
         raise SystemExit('D_0028A5A0 / D_0028A5A4 are not the relocated ids 0x44 / 0x45')
     objects = L.bank_objects(image.read, bank)
     dyn = L.dynamic_entries(image.read, dyn_base)
-    kicks, states, touched = L.check_kicks(caps, objects, dyn)
     prim = el.level_template_prim(el.BootElf(C.ELF_PATH))
-    want_state = (prim, el.GS_CLASS0_TEST, el.GS_CLASS0_ALPHA, el.GS_CLASS0_TEX1, el.GS_CLASS0_CLAMP)
-    if set(states) != {want_state}:
-        raise SystemExit(f'level kick GS state {states} != class 0 {want_state}')
-    ctx = C.u32(caps[0].ram, L.CTX_PTR) & 0x1FFFFFF
-    grid = C.u32(caps[0].ram, ctx + 0x140)
-    if not objects[0][1] <= grid < objects[1][1]:
-        raise SystemExit('render ctx +0x140 is not inside bank object 0')
-    ids = set()
-    stride = C.u32(caps[0].ram, ctx + 0x148)
-    for ix in range(32):
-        for iz in range(32):
-            for s in range(4):
-                v = C.s32(caps[0].ram, grid + 4 * ((ix * stride + iz) * 4 + s))
-                if v > 0:
-                    ids.add(v)
-    if ids != set(range(1, len(objects))):
-        raise SystemExit(f'grid ids {len(ids)} do not name objects 1..{len(objects) - 1}')
+    grid = None
+    if checks:
+        kicks, states, touched = L.check_kicks(checks, objects, dyn)
+        want_state = (prim, el.GS_CLASS0_TEST, el.GS_CLASS0_ALPHA, el.GS_CLASS0_TEX1, el.GS_CLASS0_CLAMP)
+        if set(states) != {want_state}:
+            raise SystemExit(f'level kick GS state {states} != class 0 {want_state}')
+        ctx = C.u32(checks[0].ram, L.CTX_PTR) & 0x1FFFFFF
+        grid = C.u32(checks[0].ram, ctx + 0x140)
+        if not objects[0][1] <= grid < objects[1][1]:
+            raise SystemExit('render ctx +0x140 is not inside bank object 0')
+        ids = set()
+        stride = C.u32(checks[0].ram, ctx + 0x148)
+        for ix in range(32):
+            for iz in range(32):
+                for s in range(4):
+                    v = C.s32(checks[0].ram, grid + 4 * ((ix * stride + iz) * 4 + s))
+                    if v > 0:
+                        ids.add(v)
+        if ids != set(range(1, len(objects))):
+            raise SystemExit(f'grid ids {len(ids)} do not name objects 1..{len(objects) - 1}')
+    else:
+        kicks, touched = None, None
 
     out = out_root / f'sub{sub}'
     level = out / 'level'
@@ -366,7 +371,7 @@ def export_sub(sub, el, elf, out_root, iso, skip_collision):
         if bad:
             raise SystemExit(f'{label}: {bad} records with a nonzero matrix slot')
         entries, blob = el.build_texture_blob(None, b.tex_table, gs_path)
-        for cap in caps:
+        for cap in checks:
             if cap.gs is None:
                 raise SystemExit(f'{cap.name}: no GS freeze')
             e2, b2 = el.build_texture_blob(None, b.tex_table, cap.gs)
@@ -391,15 +396,15 @@ def export_sub(sub, el, elf, out_root, iso, skip_collision):
     dyn_bytes = image.read(dyn_base, 0x10 + L.DYN_ENTRY * len(dyn))
     (level / 'dynamic_objects.emsc').write_bytes(C.emsc(dyn_base, dyn_bytes))
 
-    background = L.check_background(caps)
+    background = L.check_background(checks)
     if any(r['armed'] for r in background):
         raise SystemExit('a capture arms the background; run export_level.py --background for it')
-    with_setup = [c for c in caps if C.u32(c.ram, E22.D_008106C8) & 0x80]
-    room = E22.check_ctx_block(caps, elf)
+    with_setup = [c for c in checks if C.u32(c.ram, E22.D_008106C8) & 0x80]
+    room = E22.check_ctx_block(checks, elf)
 
-    table, count, hulls, cells, cell_rows, calls = check_cells(image, caps, elf)
+    table, count, hulls, cells, cell_rows, calls = check_cells(image, caps, checks, elf)
     (out / 'area06_cells.bin').write_bytes(cells)
-    drums = E22.drum_rows(caps, hulls, cells)
+    drums = E22.drum_rows(checks, hulls, cells)
     if any(d['state'] != 1 for d in drums):
         raise SystemExit(f'a drum not in state 1: {[d for d in drums if d["state"] != 1]}')
     cells_report = dict(address=hex(table), count=count, bytes=len(cells), sha256=C.sha(cells),
@@ -409,7 +414,7 @@ def export_sub(sub, el, elf, out_root, iso, skip_collision):
                         drums=drums, captures=cell_rows)
     coll = None
     if not skip_collision:
-        files, grid_hdr, log = E02.run_collision(image, caps, out / 'area06.emcl', C.SCRATCH)
+        files, grid_hdr, log = E02.run_collision(image, caps[0], checks, out / 'area06.emcl', C.SCRATCH)
         coll = dict(files=files, grid_header=hex(grid_hdr), log=log.strip().splitlines(),
                     sha256=C.sha((out / 'area06.emcl').read_bytes()))
         print(f'sub{sub}/area06.emcl: {files}; ' + ' '.join(l for l in log.splitlines() if l.startswith('wrote')))
@@ -424,7 +429,7 @@ def export_sub(sub, el, elf, out_root, iso, skip_collision):
         load_info={k: (hex(v) if isinstance(v, int) else v) for k, v in info.items()},
         load_map_bytes_equal=load_rows, descriptor_buffer=buffers,
         relocations={hex(k): hex(v) for k, v in sorted(rwhere.items())},
-        static_bank=dict(address=hex(bank), objects=len(objects), grid=hex(grid), span=[hex(lo), hex(hi)],
+        static_bank=dict(address=hex(bank), objects=len(objects), grid=hex(grid) if grid is not None else None, span=[hex(lo), hex(hi)],
                          sha256=C.sha(bank_bytes)),
         dynamic_list=dict(address=hex(dyn_base), entries=len(dyn), source=file_of(dyn_base),
                           sha256=C.sha(dyn_bytes),
@@ -435,8 +440,15 @@ def export_sub(sub, el, elf, out_root, iso, skip_collision):
         textures=dict(source='level-load GS upload replayed from the disc image', transfers=transfers,
                       sections=sections, texture_comparisons_with_captures=tex_checked),
         zones=zone_rows, background=background, ctx_room_block=room,
-        spawn_bit_0x80_captures=[c.name for c in with_setup])
+        spawn_bit_0x80_captures=[c.name for c in with_setup],
+        ram_source=('captures' if checks else f'disc ({caps[0].name}): the RAM checks were skipped'))
     (level / 'level.json').write_text(json.dumps(report, indent=1, default=str) + '\n')
+    if not checks:
+        print(f'sub {sub}: static bank {bank:#x}: {len(objects)} objects -> {len(zone_rows)} zone EMDLs; dynamic list '
+              f'{dyn_base:#x} ({len(dyn)} entries); cells {count} uids ({len(cells)} bytes); disc only '
+              f'({caps[0].name}): load map, kicks, GS freezes, cell hulls, collision RAM, background, ctx and drum '
+              'checks skipped (no capture)')
+        return image, caps, lmap
     print(f'sub {sub}: static bank {bank:#x}: {len(objects)} objects -> {len(zone_rows)} zone EMDLs; dynamic list '
           f'{dyn_base:#x} ({len(dyn)} entries); {sum(r["level_kicks"] for r in kicks)} level kicks and '
           f'{sum(r["dynamic_kicks"] for r in kicks)} dynamic kicks in {len(caps)} captures; '
@@ -462,7 +474,7 @@ def main(argv=None):
     A6.read_overlay()                      # pins AREA06.BIN
     pairs = A6.all_captures()
     proof = A6.loaded_sub_proof(pairs)
-    for cap, sub in pairs:
+    for cap, sub in pairs:                 # no captures: no pairs, the proof is empty
         rows = proof[cap.name]
         if sub not in A6.SUBS or not all(rows[sub] * 100 < rows[s] for s in A6.ALL_SUBS if s != sub):
             raise SystemExit(f'{cap.name}: its sub-{sub} map does not fit RAM far better than the others ({rows})')

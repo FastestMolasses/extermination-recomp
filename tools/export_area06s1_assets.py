@@ -69,6 +69,9 @@ SUB = 1
 TARGET = A13.Target('area06', 6, SUB, 'AREA06.BIN', 0x5A00, 6, AREA06_SHA256, 'chunk10', True,
                     ROOT / 'assets/area06/sub1', 'AREA06')
 A13.TARGETS['area06'] = TARGET
+# the export profile whose pinned D_0028A73C (tools/disc_cursors.json) the disc-built
+# load image takes when no capture exists (export_area13_common.Target.profile)
+TARGET.profile = '06s1'
 PATHS = [SET / 'g59_area01_area06', SET / 'g67_area16_out']
 PREVIOUS = SET_PRE / 'g58_area04_area01'
 DOORS = (0x1BC350, 0x1BB860)            # export_area06_tables.DOOR_BEHAVIOURS

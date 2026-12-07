@@ -287,7 +287,7 @@ def main(argv=None):
     A22.configure()
     elf, ov = C.read_elf(), A22.read_overlay()
     read = C.static_reader(elf, ov)
-    caps = A22.all_captures()
+    caps = A22.all_captures()          # recorded frames only (none: the disc-built image below)
     olo, ohi = E02.overlay_data_window(ov)
     for cap in caps:
         if cap.ram[C.OVERLAY_ARENA:olo] != ov[:olo - C.OVERLAY_ARENA]:
@@ -299,10 +299,11 @@ def main(argv=None):
     blob, (groups, placements), report['roster'] = export_roster(read, caps)
     (out / 'sub0/roster.emro').write_bytes(blob)
     report['roster']['nest_group'] = nest_group(read)
-    lmap, _info = C.build_load_map(caps[0])
+    first = C.captures()[0]            # the disc-built image without captures
+    lmap, _info = C.build_load_map(first)
     image = C.LoadedImage(lmap)
     report['messages'] = export_messages(caps, out / 'sub0/message_data.emmd')
-    wm, index = E02.export_world_models(image, caps, placements, groups)
+    wm, index = E02.export_world_models(image, first, caps, placements, groups)
     (out / 'sub0/world_models.emwm').write_bytes(wm)
     (out / 'sub0/world_models.json').write_text(json.dumps(index, indent=1) + '\n')
     report['world_models'] = dict(table=index['table_address'], count=index['count'], span=index['span_bytes'],
@@ -335,6 +336,8 @@ def main(argv=None):
     (out / 'overlay_data.emsc').write_bytes(C.emsc(olo, odata))
 
     report['captures'] = [c.name for c in caps]
+    if not caps:
+        report['ram_source'] = f'disc ({first.name}): the RAM checks were skipped'
     report['excluded_captures'] = [dict(capture=n, area_bytes=list(a)) for n, a in A22.excluded_captures()]
     (out / 'tables.json').write_text(json.dumps(report, indent=1) + '\n')
     r = report
@@ -345,7 +348,7 @@ def main(argv=None):
           f"stream rows, global bank {r['messages']['global_bank']['bytes']} bytes, no area table "
           f"(D_0028A594 {r['messages']['d_0028a594']}); world models {r['world_models']['count']} "
           f"({r['world_models']['span']} bytes at {r['world_models']['table']}); overlay data {r['overlay_data']['window']} "
-          f"equal in {len(caps)} captures")
+          + (f"equal in {len(caps)} captures" if caps else f"disc only ({first.name}): RAM checks skipped"))
     return 0
 
 

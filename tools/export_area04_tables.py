@@ -210,26 +210,27 @@ def main(argv=None):
     for sub in A4.SUBS:
         A4.configure(sub)
         sc = C.captures()
-        blob, (groups, placements), report['roster'][sub] = export_roster(read, sc, sub)
+        rc = C.recorded(sc)            # the RAM checks compare with recorded frames only
+        blob, (groups, placements), report['roster'][sub] = export_roster(read, rc, sub)
         placements_by_sub[sub] = placements
         (out / f'sub{sub}').mkdir(exist_ok=True)
         (out / f'sub{sub}/roster.emro').write_bytes(blob)
         lmap, _info = C.build_load_map(sc[0])
         image = C.LoadedImage(lmap)
         bank, _label = E02.area_bank(image, sc[0])
-        for cap in sc[1:]:
+        for cap in rc[1:]:
             if E02.area_bank(image, cap)[0] != bank:
                 raise SystemExit(f'{cap.name}: a different area message bank')
         source, labels = E02.bank_source(image, bank, C.SCRATCH)
         saved = T.AREA_BANK
         T.AREA_BANK = (str(source), 0)
         try:
-            report['messages'][sub] = T.export_messages(sc, out / f'sub{sub}/message_data.emmd')
+            report['messages'][sub] = T.export_messages(rc, out / f'sub{sub}/message_data.emmd')
         finally:
             T.AREA_BANK = saved
         report['messages'][sub]['area_bank'].update(source='the resident image from the bank address',
                                                     address=hex(bank), resident_files=labels)
-        wm, index = E02.export_world_models(image, sc, placements, groups)
+        wm, index = E02.export_world_models(image, sc[0], rc, placements, groups)
         (out / f'sub{sub}/world_models.emwm').write_bytes(wm)
         (out / f'sub{sub}/world_models.json').write_text(json.dumps(index, indent=1) + '\n')
         report['world_models'][sub] = dict(table=index['table_address'], count=index['count'],
@@ -269,6 +270,8 @@ def main(argv=None):
     (out / 'overlay_data.emsc').write_bytes(C.emsc(olo, odata))
 
     report['captures'] = [f'{c.name} (sub {s})' for c, s in pairs]
+    if not pairs:
+        report['ram_source'] = f'disc ({sc[0].name}): the RAM checks were skipped'
     (out / 'tables.json').write_text(json.dumps(report, indent=1) + '\n')
     r = report
     print(f"roster: {[(s, x['placements'], [g['address'] + 'x' + str(g['records']) for g in x['groups']]) for s, x in r['roster'].items()]}; "
@@ -276,7 +279,7 @@ def main(argv=None):
           f"scripts {len(chains)} chains / {r['scripts']['records']} records in {r['scripts']['window']}; "
           f"messages {[(s, m.get('area_records'), m.get('global_records'), m['area_bank']) for s, m in r['messages'].items()]}; "
           f"world models {[(s, w['count'], w['span'], w['table']) for s, w in r['world_models'].items()]}; "
-          f"run-time words {sorted({len(v) for v in ochanged.values()})}; {len(caps)} captures")
+          f"run-time words {sorted({len(v) for v in ochanged.values()})}; " + (f"{len(caps)} captures" if caps else f"disc only ({sc[0].name}): RAM checks skipped"))
     return 0
 
 

@@ -58,6 +58,9 @@ AREA00_SHA256 = '86fb5d594ca8963d13404933cfd7bd2fbe2268b2468a83aa399fd2c1558b878
 TARGET = A13.Target('area00', 0, 2, 'AREA00.BIN', 0x9F80, 1, AREA00_SHA256, 'chunk04', True,
                     ROOT / 'assets/area00/sub2', 'AREA00')
 A13.TARGETS['area00'] = TARGET
+# the export profile whose pinned D_0028A73C (tools/disc_cursors.json) the disc-built
+# load image takes when no capture exists (export_area13_common.Target.profile)
+TARGET.profile = '00s2'
 SUB = 2
 PATHS = (SET / 'route_k01/k01_00_load', SET / 'route_k01/k01_01_slab', SET / 'route_k01/k01_02_item26')
 PREVIOUS = SET / 'route_a02c/a02c_01_door22'

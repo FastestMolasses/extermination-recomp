@@ -76,6 +76,9 @@ SUB = 2
 TARGET = A13.Target('area02', 2, SUB, 'AREA02.BIN', 0x5D80, 3, AREA02_SHA256, 'chunk06', True,
                     ROOT / 'assets/area02/sub2', 'AREA02')
 A13.TARGETS['area02'] = TARGET
+# the export profile whose pinned D_0028A73C (tools/disc_cursors.json) the disc-built
+# load image takes when no capture exists (export_area13_common.Target.profile)
+TARGET.profile = '02s2'
 PATHS = [SETS / 'route_a04e/a04e_01_door41', SETS / 'route_a02c/a02c_00_seal']
 PREVIOUS = SETS / 'route_a04e/a04e_00_hall'
 DOORS = (0x1BC350, 0x1BB860)            # sub 2's door behaviours ([22], [25])
@@ -140,7 +143,9 @@ def install():
     TB.WRITERS['area02'] = ()
     # sub 2's nested list holds no id 0x41: no area message bank, as sub 1
     # (AREA02_ASSETS.md finding 2); *D_0028A594 keeps the previous load's word
-    TB.NO_AREA_BANK['area02'] = LV.previous_word('area02', LV.D_0028A594)
+    # (no previous capture, i.e. disc only: the disc load image's word, 0)
+    previous = LV.previous_word('area02', LV.D_0028A594)
+    TB.NO_AREA_BANK['area02'] = 0 if previous is None else previous
     TB.DOOR_BEHAVIOURS = DOORS
     TB.EXPLICIT_MODELS = {}
     TB.PLACEMENTS['area02'], TB.GROUPS['area02'], TB.SPAWN_SUB0['area02'], TB.DOOR_ROW['area02'] = pins()

@@ -478,3 +478,87 @@ users list (`page_textures.json`).
 **For asset_exporters.json.** New steps: `scene_manifest` (`python3 tools/export_scene_manifest.py`,
 output `assets/scene_snow/scene.txt`), and the recipe's decomp-side and movie steps. Output lists to
 extend: `area11_props` (+ the three props), `render_context` (+ `render_context_fade.emrc`).
+
+## disc-areas-a
+
+The level and table exports of AREA00, AREA02, AREA04, AREA06 and AREA22 run from the
+disc alone, on the base of "disc-foundation". The steps and their commands are unchanged.
+
+### What changed
+
+- **`tools/area_disc.py`** holds the two shared helpers:
+  - `disc_only(paths)` is true when none of the area's capture folders exists, or when
+    `EM_DISC_ONLY=1`.
+  - `disc_capture(C, profile)` returns `[DiscCapture(C.AREA, C.SUB, pinned cursor)]`, checks
+    that the overlay lies at the arena, and prints that the RAM checks are skipped.
+- **`export_area00/02/04/06/22_common.py`** gained `no_captures()`. `captures()` then returns
+  the disc image, and `all_captures()` returns `[]` (so the sub proof, the spawn rows and the
+  other per-capture loops run over nothing).
+- **The level and tables tools** take pointer words from `caps[0].ram` (the model's words)
+  and run every RAM comparison over `C.recorded(caps)`. Gated without captures:
+  - the load-map comparison, the display-list kicks and the grid ids;
+  - the GS-freeze texture compare (the gs.bin files are not needed);
+  - the cell hulls and flag calls (0019C6F0 / 001A2370 over scratchpad), the collision
+    `--verify-ram`, the background, the ctx room block and the drum rows;
+  - the roster, spawn, door, script and overlay-data comparisons, the message-bank compare
+    and the world-model binding.
+- The output bytes come from the disc as before. The capture contributed only addresses:
+  `static_bank.emsc`, `dynamic_objects.emsc` and `world_models.emwm` now take them from the
+  pinned cursor.
+- **Cursors used** (`tools/disc_cursors.json`, nothing added): profile `00` (both subs),
+  `02` (both subs), `04`, all 0x1335F40; `06` and `22`, 0x1337500.
+- **AREA02 sub 1** has no area message bank. The disc load leaves D_0028A594 = 0 (the
+  recorded value is a stale cursor), so the tool writes no `message_data.emmd` for the sub and
+  records `refused`, as the recorded run does.
+- **`loaded_sub_proof.json`** (AREA02, AREA04, AREA06) is a capture comparison. Without
+  captures it is written as `{}`.
+- With captures present (the real decomp) the steps run every check as before. The only
+  differences are the new `ram_source` field and, in the collision log, the decomp path.
+
+### Proof (2026-12-07)
+
+Sandbox: the decomp without `build/` (extract, ELF, ISO), main's assets cloned, only the
+step outputs deleted, the tools run in the sandbox port tree. Every step ran rc 0 in
+under 5 s.
+
+| Step | Binary outputs byte-identical | Report JSON that differs |
+|---|---|---|
+| area00_level | 9 of 9 | cells.json, sub0/level/level.json, sub1/level/level.json |
+| area00_tables | 8 of 8 | tables.json, world_models.json |
+| area02_level | 18 of 18 | loaded_sub_proof.json, sub0 and sub1 cells.json and level.json |
+| area02_tables | 9 of 9 | tables.json, sub0 and sub1 world_models.json |
+| area04_level | 25 of 25 | loaded_sub_proof.json, sub0/cells.json, sub0/level/level.json |
+| area04_tables | 7 of 7 | tables.json, sub0/world_models.json |
+| area06_level | 7 of 7 | loaded_sub_proof.json, sub0/cells.json, sub0/level/level.json |
+| area06_tables | 7 of 7 | tables.json, sub0/world_models.json |
+| area22_level | 6 of 6 | sub0/cells.json, sub0/level/level.json |
+| area22_tables | 6 of 6 | tables.json, sub0/world_models.json |
+
+The JSON files differ only in fields that name captures or verification results:
+
+- **level.json:**
+  - `captures`, `load_map_bytes_equal`, `descriptor_buffer` (the disc image's name),
+    `kicks`, `distinct_level_refs`, `background`, `ctx_room_block`;
+  - `textures.texture_comparisons_with_captures`, `static_bank.grid` (null);
+  - `shared.loaded_sub_proof` (AREA00);
+  - `excluded_captures` (AREA06, AREA22);
+  - `ram_source`.
+- **level.json, run-time words that the disc does not hold:**
+  - `dynamic_list.d_0028a5a4` (AREA00, AREA02, AREA22: the stale value of the previous area);
+  - AREA22 `stale_pointers.d_0028a594` and `.d_0028a5a4`;
+  - AREA00 sub 1 `load_info.rambuf` (the descriptor buffer's later content).
+- **cells.json:** `cells.captures`, `cells.moved_uids`, `cells.flag_calls`, `cells.drums`
+  and `collision.log` (the `--verify-ram` lines).
+- **tables.json:**
+  - `captures`, `ram_source`;
+  - `roster.*.captures`, `roster.*.ambiguous_sources`, `spawn.captures`;
+  - `scripts.run_time_words`, `overlay_data.run_time_words`, AREA02 `overlay_data.car_x`;
+  - `messages.*.captures_equal`, AREA22 `messages.d_0028a594`;
+  - `world_models.*.verified`;
+  - AREA02 sub 1 `messages.1.area_bank` (see above).
+- **world_models.json:** `verified` and each model's `captured_behaviours` /
+  `record_params_of_those_behaviours`.
+
+Nothing in src/ reads these files. Run beside the real decomp, the ten steps give the same
+outputs as before (the same byte-identical binaries, JSON differing only by `ram_source`
+and the collision log's decomp path).

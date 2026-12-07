@@ -78,13 +78,13 @@ def model_owner_nodes(ram):
     return [(s, a) for s, a in _POOL_NODES(ram) if C.u32(ram, a + 0x10) not in NO_MODEL_BEHAVIOURS]
 
 
-def export_world_models(image, caps, placements, groups):
+def export_world_models(image, first, caps, placements, groups):
     """export_area01_tables.export_world_models with its pool walk
     restricted to model_owner_nodes (swapped for the call and restored)."""
     saved = T.pool_nodes
     T.pool_nodes = model_owner_nodes
     try:
-        return T.export_world_models(image, caps, placements, groups)
+        return T.export_world_models(image, first, caps, placements, groups)
     finally:
         T.pool_nodes = saved
 
@@ -310,14 +310,30 @@ def main(argv=None):
     for sub in A2.SUBS:
         A2.configure(sub)
         sc = C.captures()
-        blob, (groups, placements), report['roster'][sub] = export_roster(read, sc, sub)
+        rc = C.recorded(sc)            # the RAM checks compare with recorded frames only
+        blob, (groups, placements), report['roster'][sub] = export_roster(read, rc, sub)
         placements_by_sub[sub] = placements
         (out / f'sub{sub}').mkdir(exist_ok=True)
         (out / f'sub{sub}/roster.emro').write_bytes(blob)
         lmap, _info = C.build_load_map(sc[0])
         image = C.LoadedImage(lmap)
+        if not rc and C.u32(sc[0].ram, T.D_0028A594) == 0:
+            # the disc load sets no area message bank for this sub (the
+            # recorded sub 1 word is a stale cursor and is refused below)
+            mm = out / f'sub{sub}/message_data.emmd'
+            if mm.exists():
+                mm.unlink()
+            report['messages'][sub] = dict(area_bank=dict(
+                refused='the disc load leaves D_0028A594 = 0: no area message bank in this sub'))
+            wm, index = export_world_models(image, sc[0], rc, placements, groups)
+            (out / f'sub{sub}/world_models.emwm').write_bytes(wm)
+            (out / f'sub{sub}/world_models.json').write_text(json.dumps(index, indent=1) + '\n')
+            report['world_models'][sub] = dict(table=index['table_address'], count=index['count'],
+                                               span=index['span_bytes'], source=index['source'],
+                                               verified=index['verified'])
+            continue
         bank, _label = area_bank(image, sc[0])
-        for cap in sc[1:]:
+        for cap in rc[1:]:
             if area_bank(image, cap)[0] != bank:
                 raise SystemExit(f'{cap.name}: a different area message bank')
         source, labels = bank_source(image, bank, C.SCRATCH)
@@ -325,7 +341,7 @@ def main(argv=None):
         T.AREA_BANK = (str(source), 0)
         mm = out / f'sub{sub}/message_data.emmd'
         try:
-            report['messages'][sub] = T.export_messages(sc, mm)
+            report['messages'][sub] = T.export_messages(rc, mm)
             report['messages'][sub]['area_bank'].update(source='the resident image from the bank address',
                                                         address=hex(bank), resident_files=labels)
         except ValueError as error:
@@ -339,7 +355,7 @@ def main(argv=None):
                                                           refused=f'export_message_data.bank_extent: {error}'))
         finally:
             T.AREA_BANK = saved
-        wm, index = export_world_models(image, sc, placements, groups)
+        wm, index = export_world_models(image, sc[0], rc, placements, groups)
         (out / f'sub{sub}/world_models.emwm').write_bytes(wm)
         (out / f'sub{sub}/world_models.json').write_text(json.dumps(index, indent=1) + '\n')
         report['world_models'][sub] = dict(table=index['table_address'], count=index['count'],
@@ -378,6 +394,8 @@ def main(argv=None):
     (out / 'overlay_data.emsc').write_bytes(C.emsc(olo, odata))
 
     report['captures'] = [f'{c.name} (sub {s})' for c, s in pairs]
+    if not pairs:
+        report['ram_source'] = f'disc ({sc[0].name}): the RAM checks were skipped'
     (out / 'tables.json').write_text(json.dumps(report, indent=1) + '\n')
     r = report
     print(f"roster: {[(s, x['placements'], [g['address'] + 'x' + str(g['records']) for g in x['groups']]) for s, x in r['roster'].items()]}; "
@@ -385,7 +403,7 @@ def main(argv=None):
           f"scripts {len(chains)} chains / {r['scripts']['records']} records in {r['scripts']['window']}; "
           f"messages {[(s, m.get('area_records'), m['area_bank']) for s, m in r['messages'].items()]}; "
           f"world models {[(s, w['count'], w['span'], w['table']) for s, w in r['world_models'].items()]}; "
-          f"{len(caps)} captures")
+          + (f"{len(caps)} captures" if caps else f"disc only ({sc[0].name}): RAM checks skipped"))
     return 0
 
 

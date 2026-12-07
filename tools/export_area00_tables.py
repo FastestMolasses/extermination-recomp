@@ -77,14 +77,14 @@ def model_owner_nodes(ram):
     return [(s, a) for s, a in _POOL_NODES(ram) if C.u32(ram, a + 0x10) not in NO_MODEL_BEHAVIOURS]
 
 
-def export_world_models(image, caps, placements, groups):
+def export_world_models(image, first, caps, placements, groups):
     """export_area01_tables.export_world_models with its pool walk
     restricted to model_owner_nodes (the walk is read by name at call time,
     so it is swapped for the call and restored)."""
     saved = T.pool_nodes
     T.pool_nodes = model_owner_nodes
     try:
-        return T.export_world_models(image, caps, placements, groups)
+        return T.export_world_models(image, first, caps, placements, groups)
     finally:
         T.pool_nodes = saved
 
@@ -300,7 +300,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     elf, ov = C.read_elf(), A0.read_overlay()
     read = C.static_reader(elf, ov)
-    pairs = A0.all_captures()
+    pairs = A0.all_captures()          # recorded frames only (none: the disc-built image below)
     caps = [c for c, _s in pairs]
     lo, _hi = overlay_data_window(ov)
     for cap in caps:
@@ -312,7 +312,7 @@ def main(argv=None):
     rosters = {}
     for sub in A0.SUBS:
         A0.configure(sub)
-        blob, rosters[sub], report['roster'][sub] = export_roster(read, C.captures(), sub)
+        blob, rosters[sub], report['roster'][sub] = export_roster(read, C.recorded(C.captures()), sub)
         (out / f'sub{sub}').mkdir(exist_ok=True)
         (out / f'sub{sub}/roster.emro').write_bytes(blob)
     A0.configure(0)
@@ -338,14 +338,17 @@ def main(argv=None):
     finally:
         T.AREA_BANK = saved
 
-    lmap, _info = C.build_load_map(caps[0])
+    first = C.captures()[0]            # sub 0's first capture (the disc image without captures)
+    lmap, _info = C.build_load_map(first)
     image = C.LoadedImage(lmap)
-    wm, index = export_world_models(image, caps, placements, groups)
+    wm, index = export_world_models(image, first, caps, placements, groups)
     (out / 'world_models.emwm').write_bytes(wm)
     (out / 'world_models.json').write_text(json.dumps(index, indent=1) + '\n')
     report['world_models'] = dict(table=index['table_address'], count=index['count'],
                                   span=index['span_bytes'], verified=index['verified'])
     report['captures'] = [f'{c.name} (sub {s})' for c, s in pairs]
+    if not pairs:
+        report['ram_source'] = f'disc ({first.name}): the RAM checks were skipped'
     (out / 'tables.json').write_text(json.dumps(report, indent=1) + '\n')
     r = report
     print(f"roster: {[(s, x['placements'], [g['address'] + 'x' + str(g['records']) for g in x['groups']]) for s, x in r['roster'].items()]}; "
@@ -353,7 +356,7 @@ def main(argv=None):
           f"scripts {len(r['scripts']['chains'])} chains / {r['scripts']['records']} records; "
           f"messages {r['messages']['area_records']} area records, bank {r['messages']['area_bank']['bytes']} bytes; "
           f"world models {index['count']} ({index['span_bytes']} bytes at {index['table_address']}); "
-          f"{len(caps)} captures")
+          + (f"{len(caps)} captures" if caps else f"disc only ({first.name}): RAM checks skipped"))
     return 0
 
 
