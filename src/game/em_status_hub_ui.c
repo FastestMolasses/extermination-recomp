@@ -66,6 +66,13 @@ struct EmStatusHubUI {
     unsigned count, mode, arena_used, trail_count;
     char arena[ARENA_MAX];
     int32_t trail[TRAIL_TRIANGLES][7];
+    /* 0020AC70's sixteen 00208AB0 fans of the prepared trail (the packet
+     * sink's: em_status_hub_ui_emit) */
+    struct {
+        float pos[4], angle, trig[4];
+        int32_t colour;
+    } fans[16];
+    unsigned fan_count;
     int prepared, failed, uploaded;
 };
 
@@ -500,6 +507,18 @@ static int collect_triangle(void *context, const int32_t xy[3][2], unsigned inte
     return 1;
 }
 
+static int collect_fan(void *context, const float pos[4], int32_t colour, float angle, const float trig[4])
+{
+    EmStatusHubUI *ui = context;
+    if (ui->fan_count >= 16)
+        return 0;
+    memcpy(ui->fans[ui->fan_count].pos, pos, sizeof ui->fans[0].pos);
+    memcpy(ui->fans[ui->fan_count].trig, trig, sizeof ui->fans[0].trig);
+    ui->fans[ui->fan_count].angle = angle;
+    ui->fans[ui->fan_count++].colour = colour;
+    return 1;
+}
+
 static int fail(EmStatusHubUI *ui)
 {
     ui->failed = 1;
@@ -548,7 +567,7 @@ int em_status_hub_ui_prepare(EmStatusHubUI *ui, const EmStatusHubDisplay *displa
     if (!ui || ui->failed)
         return 0;
     ui->prepared = 0;
-    ui->count = ui->arena_used = ui->trail_count = 0;
+    ui->count = ui->arena_used = ui->trail_count = ui->fan_count = 0;
     ui->mode = 0;
     if (!display || !stick || !ui_clock || !trail || display->hover > 5 ||
         !isfinite(display->infection) || display->infection < 0 || display->infection > 100 ||
@@ -570,9 +589,9 @@ int em_status_hub_ui_prepare(EmStatusHubUI *ui, const EmStatusHubDisplay *displa
             ui->mode = 1;
             Command *command = append(ui, EM_STATUS_HUB_UI_TRAIL);
             ok = command &&
-                 em_item_trail_step(trail, stick, real(p), real(p + 4), &ui->math,
-                                    collect_triangle, ui) &&
-                 ui->trail_count == TRAIL_TRIANGLES;
+                 em_item_trail_step_fans(trail, stick, real(p), real(p + 4), &ui->math,
+                                         collect_triangle, collect_fan, ui) &&
+                 ui->trail_count == TRAIL_TRIANGLES && ui->fan_count == 16;
             if (ok) {
                 command->arc[0] = real(p);
                 command->arc[1] = real(p + 4);
@@ -896,5 +915,69 @@ int em_status_hub_ui_help(const EmStatusHubUI *ui, unsigned line, unsigned index
     if (!ui || !out || line >= HELP_LINES || index >= ui->help_count[line])
         return 0;
     help_view(&ui->help[line][index], out);
+    return 1;
+}
+
+/* ---- the prepared stream as the leaf calls (the GS field) --------------- */
+
+static int emit_text(const EmStatusHubUISink *sink, const EmStatusHubUICommand *c)
+{
+    return sink->text && sink->text(sink->context, c->proportional, c->xy[0], c->xy[1], c->xy[2], c->xy[3],
+                                    c->text, c->null_style ? NULL : &c->tex0) == 1;
+}
+
+int em_status_hub_ui_emit(const EmStatusHubUI *ui, const EmStatusHubUISink *sink)
+{
+    if (!ui || ui->failed || !ui->prepared || !sink)
+        return 0;
+    EmStatusHubUICommand c;
+    for (unsigned i = 0; i < ui->count; ++i) {
+        view(ui, &ui->commands[i], &c);
+        int ok = 0;
+        switch (c.kind) {
+        case EM_STATUS_HUB_UI_BLEND:
+            ok = sink->blend && sink->blend(sink->context, 1, (int32_t)c.mode) == 1;
+            break;
+        case EM_STATUS_HUB_UI_SPRITE:
+            ok = sink->sprite &&
+                 sink->sprite(sink->context, 1, c.xy[0], c.xy[1], c.xy[2], c.xy[3], c.rgba, c.tex0) == 1;
+            break;
+        case EM_STATUS_HUB_UI_RECTANGLE:
+            ok = sink->rectangle &&
+                 sink->rectangle(sink->context, 1, c.xy[0], c.xy[1], c.xy[2], c.xy[3], c.rgba) == 1;
+            break;
+        case EM_STATUS_HUB_UI_ARC:
+            ok = sink->arc && sink->arc(sink->context, c.arc) == 1;
+            break;
+        case EM_STATUS_HUB_UI_MARKER:
+            ok = sink->marker && sink->marker(sink->context, 16, c.marker) == 1;
+            break;
+        case EM_STATUS_HUB_UI_TRAIL:
+            /* 0020AC70: 00207D00(1, 1), then its sixteen fans */
+            ok = ui->fan_count == 16 && sink->blend && sink->fan && sink->blend(sink->context, 1, 1) == 1;
+            for (unsigned f = 0; ok && f < ui->fan_count; ++f)
+                ok = sink->fan(sink->context, ui->fans[f].pos, ui->fans[f].colour, ui->fans[f].angle,
+                               ui->fans[f].trig) == 1;
+            break;
+        case EM_STATUS_HUB_UI_TEXT:
+            ok = emit_text(sink, &c);
+            break;
+        }
+        if (!ok)
+            return 0;
+    }
+    return 1;
+}
+
+int em_status_hub_ui_emit_help(const EmStatusHubUI *ui, int help_line, const EmStatusHubUISink *sink)
+{
+    if (!ui || ui->failed || !sink || help_line < 0 || help_line >= HELP_LINES)
+        return 0;
+    EmStatusHubUICommand c;
+    for (unsigned i = 0; i < ui->help_count[help_line]; ++i) {
+        help_view(&ui->help[help_line][i], &c);
+        if (!emit_text(sink, &c))
+            return 0;
+    }
     return 1;
 }

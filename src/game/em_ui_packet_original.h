@@ -163,6 +163,21 @@ int em_uip_001D66A0(EmUip *u, int32_t slot, const uint32_t a1[4], const uint32_t
  * count above EM_UIP_002082B0_MAX_COLUMNS faults. The cursor must be
  * quadword aligned (the original zeroes +0x10 with one quadword store). */
 int em_uip_002082B0(EmUip *u, int32_t slot, const uint32_t d[24]);
+/* 00208750(n, rows, ints) (decomp src/func_00208750.c, NEARMISS: the logic
+ * recovered; the hub's marker, 00209DF0 passes n = 16): nine line strips
+ * on slot 1's cursor (context + 0x14, which the original reads again for
+ * each strip). Each strip: the tag head (byte +3 0x10, word +4 0, halfword
+ * +0 2n + 2; bytes +2 and +8..+F left), the cursor advanced by (2n + 3) *
+ * 16, the quadword +0x10 zeroed with VIF DIRECT 2n + 1 at +0x1C, the GIF
+ * tag n | EOP | PRE, PRIM 0x4A (Gouraud line strip, ABE), PACKED RGBAQ /
+ * XYZ2 at +0x20 / +0x28, then n vertices of eight words: the four colour
+ * words and X, Y, then 0xFFFFFF and 0. `vertices` holds the 9 x n x 6 words
+ * (colour, X, Y) the original computes from its arguments (the Bezier
+ * weights over its int and float rows plus D_00265160's offsets, each
+ * through float_to_int): the caller's are the original instructions' own
+ * results (tools/export_status_hub.py executes 00208750 over the original's
+ * arguments). 1 <= n <= 0x100 (a strip is one DMA packet). */
+int em_uip_00208750(EmUip *u, int32_t n, const uint32_t *vertices);
 /* 001CC8A0(mode, x, y, offset): always slot 1. A mode other than 0 or 1
  * writes nothing and returns 0, as the original. */
 int em_uip_001CC8A0(EmUip *u, int32_t mode, int32_t x, int32_t y, int32_t offset);

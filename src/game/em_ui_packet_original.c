@@ -369,6 +369,40 @@ int em_uip_002082B0(EmUip *u, int32_t slot, const uint32_t d[24])
     return 0;
 }
 
+/* 00208750(n, rows, ints): see the header. The nine strips are one range
+ * on slot 1's cursor (each strip reads the cursor the previous one left),
+ * checked whole before the first write. */
+int em_uip_00208750(EmUip *u, int32_t n, const uint32_t *vertices)
+{
+    if (!u || u->fault) return -1;
+    if (!vertices) return fail(u, "00208750 vertices missing");
+    if (n < 1 || n > 0x100) return fail(u, "00208750 vertex count outside 1..0x100");
+    const uint32_t strip = ((uint32_t)n * 2u + 3u) * 16u;
+    Slot s;
+    if (open_slot(u, 1, 9u * strip, &s) < 0) return -1;
+    if (s.at & 15u) return fail(u, "00208750 cursor not quadword aligned");
+    const uint32_t start = s.at;
+    for (uint32_t j = 0; j < 9u; ++j) {
+        uint8_t *p = s.p + j * strip;
+        w8(p, 3, 0x10u);
+        w32(p, 4, 0u);
+        w16(p, 0, (uint32_t)n * 2u + 2u);
+        w32(s.cell, 0, start + (j + 1u) * strip);
+        w128_zero(p, 0x10);
+        w32(p, 0x1C, ((uint32_t)n * 2u + 1u) | 0x50000000u);
+        w64(p, 0x20, (uint64_t)(uint32_t)n | 0x8000u | (uint64_t)0x20254000u << 32);
+        w64(p, 0x28, 0x41u);
+        for (uint32_t i = 0; i < (uint32_t)n; ++i) {
+            const uint32_t *v = vertices + (j * (uint32_t)n + i) * 6u;
+            const uint32_t at = 0x30u + i * 0x20u;
+            for (unsigned k = 0; k < 6; ++k) w32(p, at + 4u * k, v[k]);
+            w32(p, at + 0x18u, 0xFFFFFFu);
+            w32(p, at + 0x1Cu, 0u);
+        }
+    }
+    return 0;
+}
+
 /* 001CCE80(pkt, dbp, dbw, dpsm, dsax, dsay, rrw, rrh, qwc): the 7-quadword
  * host-to-local transfer header (word asm in the decomp; its readable
  * comment and the instructions agree). */

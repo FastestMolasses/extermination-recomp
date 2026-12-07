@@ -232,3 +232,18 @@ int uipb_arc(const uint32_t *address, const uint32_t *size, uint8_t *const *byte
     if (fault && fault_cap) snprintf(fault, fault_cap, "%s", u.fault ? u.fault : "");
     return rc;
 }
+
+/* 00208750(n, rows, ints) in its vertex form: `vertices` the 9 x n x 6 words
+ * (colour, X, Y) the original computed (the test reads them from the
+ * original's own packet). */
+int uipb_marker(const uint32_t *address, const uint32_t *size, uint8_t *const *bytes, uint32_t count,
+                uint32_t context, int32_t n, const uint32_t *vertices, char *fault, uint32_t fault_cap)
+{
+    Regions r = {address, size, bytes, count, NULL};
+    EmUipMemory mem = {&r, region_bytes, region_to_int, NULL};
+    EmUip u;
+    if (!em_uip_init(&u, &mem, context, 0x814220u)) return -2;
+    const int rc = em_uip_00208750(&u, n, vertices);
+    if (fault && fault_cap) snprintf(fault, fault_cap, "%s", u.fault ? u.fault : "");
+    return rc;
+}

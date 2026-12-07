@@ -152,6 +152,22 @@ void em_status_models_set_node(EmStatusModels *models, uint32_t fn, EmStatusMode
 typedef int (*EmStatusModelsLightFn)(void *ctx, int32_t mode, const EmOwnerServicesOwner *owner,
                                      const uint32_t rgb[4], float a[16], float b[16]);
 void em_status_models_set_light(EmStatusModels *models, EmStatusModelsLightFn light, void *ctx);
+/* 001CB580's 001CB4F0(a, +0x44) as the original builds it (STATUS_FIELD.md
+ * section 3j): when set, each hub draw of the walk calls `unit` with the
+ * record's owner view, its +0x80 colour words, the record's original
+ * address and its +0x44 word (the port's model token); the hook builds the
+ * unit on channel 0 (em_owner_draw_live_001CB4F0, its own 001D8C20 /
+ * 001D89D0 included) and leaves the light matrices A and B in a / b (the
+ * scratch 0x70003400 / 0x70003440). It returns 1 (built), 0 (the token's
+ * original model bytes are not available: the draw lights through the
+ * light hook as before, and em_status_models_units_complete answers 0
+ * for this walk) or -1 (a fault). The GPU draw is queued either way. */
+typedef int (*EmStatusModelsUnitFn)(void *ctx, EmOwnerServicesOwner *owner, const uint32_t rgb[4],
+                                    uint32_t record, uint32_t model_token, float a[16], float b[16]);
+void em_status_models_set_unit(EmStatusModels *models, EmStatusModelsUnitFn unit, void *ctx);
+/* 1 when the unit hook is set and the last walk built a unit for every hub
+ * draw. */
+int em_status_models_units_complete(const EmStatusModels *models);
 /* 001F4BF0's glow sprite on the infected menu player: 001CD520(a0, a1, point,
  * TEX0, rgb, w, h, zbias), the floats as bits. Unbound, the call is only
  * counted (em_status_models_glows). */

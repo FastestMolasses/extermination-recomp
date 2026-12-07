@@ -33,6 +33,7 @@
 #include "game/em_sfx.h"
 #include "game/em_status_background.h"
 #include "game/em_owner_draw_live.h"
+#include "game/em_player_draw_live.h"
 #include "game/em_status_models.h"
 #include "game/em_options_live.h"
 #include "game/em_pad_actuator.h"
@@ -553,6 +554,12 @@ static int hub_models(void *context, EmStatusHubEvent event, unsigned argument)
     if (!equipment) return 0;
     EmStatusModelsInputs in = {.health = em_scene_state()->d810858, .infection = em_scene_state()->d81085C,
                                .d8104E4 = (uint8_t)g.pd_infected};
+    /* The walk reads D_00810858 / 5C as the hub draws them: during the
+     * count-up after HEALING's Yes the counting words, not the record's
+     * +0x220 / +0x228, which wait for the commit (STATUS_FIELD.md 3j). */
+    if (event == EM_STATUS_HUB_ACTORS_TICK && world.status &&
+        !em_status_runtime_hub_vitals(world.status, &in.health, &in.infection))
+        return 0;
     em_pickup_equipment_read(&in.d810C60, NULL, NULL);
     memcpy(in.ca, equipment, sizeof in.ca);
     return em_status_models_event(world.models, event, argument, &in) == 1 ? 1 : 0;
@@ -564,6 +571,13 @@ static int hub_models_draw(void *context, EmGfx *gfx)
 {
     (void)context;
     return em_status_models_render(world.models, gfx, em_rcl_zoom()) == 1;
+}
+
+/* Every hub draw of the last walk a 001CB4F0 unit (models_unit). */
+static int hub_models_field(void *context)
+{
+    (void)context;
+    return em_status_models_units_complete(world.models);
 }
 
 /* 00185420(item) over the published list (the collision world's, census
@@ -781,6 +795,59 @@ static int models_light(void *context, int32_t mode, const EmOwnerServicesOwner 
     return em_owner_draw_live_light(mode, owner, rgb, a, b);
 }
 
+/* 001CB4F0's unit for a hub draw (em_status_models_set_unit): the model the
+ * record's +0x44 token names, at its original address with its bytes: the
+ * menu player D_0028A57C = D_0028A490[0x3B] (the player's own model,
+ * em_player_draw_live_bank: the same resource), the equipment letters
+ * 001C6120(D_0028A56C, glyph) in the global library (the Roger export's
+ * library spans). The other menu-player variants (D_0028A584 / 588 / 58C /
+ * 590) have no raw export yet: 0 (the draw is lit as before and the hub's
+ * frame is not drawn as the GS field). */
+static int models_unit(void *context, EmOwnerServicesOwner *owner, const uint32_t rgb[4], uint32_t record,
+                       uint32_t token, float a[16], float b[16])
+{
+    (void)context;
+    uint32_t address = 0, size = 0;
+    const uint8_t *bytes = NULL;
+    if (token == 0x0028A57Cu) {
+        const EmWorldModels *bank = em_player_draw_live_bank();
+        uint32_t word = 0;
+        if (!bank || em_area11_roger_table_word(token, &word) < 0) return -1;
+        const EmWorldModel *mdl = em_world_models_at(bank, word);
+        if (!mdl) return 0;
+        address = mdl->address, bytes = mdl->bytes, size = mdl->size;
+    } else if ((token & 0xF0000000u) == 0x10000000u) {
+        const uint32_t *library = em_area11_roger_library_word();
+        const uint32_t id = token & 0x7FFFu;
+        const uint8_t *table = library ? em_area11_roger_resource(*library, 4) : NULL;
+        if (!table) return -1;
+        const uint32_t count = (uint32_t)table[0] | (uint32_t)table[1] << 8 | (uint32_t)table[2] << 16 |
+                               (uint32_t)table[3] << 24;
+        const uint8_t *entry = id < count ? em_area11_roger_resource(*library + 4u * (1u + id), 4) : NULL;
+        if (!entry) return 0;
+        const int32_t w = (int32_t)((uint32_t)entry[0] | (uint32_t)entry[1] << 8 | (uint32_t)entry[2] << 16 |
+                                    (uint32_t)entry[3] << 24);
+        address = *library + (uint32_t)((w >> 2) << 2);
+        const uint8_t *head = em_area11_roger_resource(address, 0x10);
+        if (!head) return 0;
+        const uint32_t bones = (uint32_t)head[8] | (uint32_t)head[9] << 8 | (uint32_t)head[10] << 16 |
+                               (uint32_t)head[11] << 24;
+        const uint32_t skeleton = (uint32_t)head[12] | (uint32_t)head[13] << 8 | (uint32_t)head[14] << 16 |
+                                  (uint32_t)head[15] << 24;
+        if (bones > 0xFFu || skeleton > 0x01000000u) return -1;
+        size = skeleton + 0x50u * bones;
+        if (!(bytes = em_area11_roger_resource(address, size))) return 0;
+    } else {
+        return 0;
+    }
+    if (em_owner_draw_live_001CB4F0(owner, rgb, record, address, bytes, size) < 0) return -1;
+    const uint8_t *sa = em_owner_draw_live_memory(0x70003400u, 0x40), *sb = em_owner_draw_live_memory(0x70003440u, 0x40);
+    if (!sa || !sb) return -1;
+    memcpy(a, sa, 64);
+    memcpy(b, sb, 64);
+    return 1;
+}
+
 /* The status pages' storage (em_status_pages_live.h): the canonical
  * request and progress bytes, the live message block, the mode byte, the
  * vitals D_00810858 / 5C (the progress block's words), D_008104E4 =
@@ -845,6 +912,7 @@ static EmStatusRuntimeHooks native_status_hooks(void)
         .frame_event = status_frame_event, .page_event = status_page_event,
         .sound = status_sound, .battery_page = battery_page, .hub_display = hub_display,
         .hub_models = hub_models, .hub_models_draw = hub_models_draw,
+        .hub_models_field = hub_models_field,
         .message_words = message_words, .pages_frame = pages_frame, .save_page = save_page,
         .save_render = save_render, .save_release = save_release};
 }
@@ -1496,6 +1564,7 @@ static int load_status(const char *directory,const EmItemMath *math,
      * without it a node that binds a map model faults (reported). */
     (void)em_status_models_load_map(world.models, "assets/status_map");
     em_status_models_set_light(world.models, models_light, NULL);
+    em_status_models_set_unit(world.models, models_unit, NULL);
     em_status_models_set_sprite(world.models, models_sprite, NULL);
     /* The original hub's 00209DF0 records (tools/export_status_hub.py). */
     snprintf(path, sizeof path, "%s/panel/status_hub.emhs", directory);

@@ -100,14 +100,20 @@ typedef struct {
      *   hub_models   the status-model workers EM_STATUS_HUB_INSTALL_DRAW
      *                (001AFF10 + callback 0020E6F0), _BUILD_MODELS
      *                (0020E250) and _ACTORS_TICK (001B0000).
-     *   hub_models_draw  the model draws the last 001B0000 walk queued.
-     *                em_status_runtime_render calls it after 0020A7A0's
-     *                background (flushed first, em_gfx_overlay_backdrop_flush)
-     *                and before 00209DF0's 2D layer: the original's GS
-     *                packet order. */
+     *   hub_models_draw  the model draws the last 001B0000 walk queued
+     *                (the GPU renderer's hub: after 0020A7A0's background,
+     *                flushed first, em_gfx_overlay_backdrop_flush, and
+     *                before 00209DF0's 2D layer. The original's list sends
+     *                slot 1, the background and the 2D layer, before
+     *                channel 0's model units: STATUS_FIELD.md 3j).
+     *   hub_models_field  1 when the last walk built every hub draw as
+     *                001CB4F0's unit (em_status_models_units_complete):
+     *                with the hub sink the Original profile's GS field
+     *                then draws the frame from its list. Optional. */
     int (*hub_display)(void *, EmStatusHubDisplay *);
     int (*hub_models)(void *, EmStatusHubEvent, unsigned argument);
     int (*hub_models_draw)(void *, EmGfx *);
+    int (*hub_models_field)(void *);
     /* The live message block's words the pages write (the live scene route
      * only): words[0..3] = D_002821B0 (mode), D_002821B4 (phase),
      * D_002821B8 (line) and D_00282240 (the mode-4 group). With it, the
@@ -172,6 +178,16 @@ uint32_t em_status_runtime_ending_chunks(void);
 /* The shared UI+0x20 clock (00208AD0 advances it; the 0020E060 memset
  * clears it), for tests. */
 uint32_t em_status_runtime_ui_clock(const EmStatusRuntime *);
+/* The shared trail D_00821300 / D_00275C90 (0020E020 resets it, 0020AC70
+ * steps it), for the comparison dumps; NULL without a runtime. */
+const EmItemTrail *em_status_runtime_trail(const EmStatusRuntime *);
+/* D_00810858 / D_0081085C as the hub draws them this frame (set before
+ * its EM_STATUS_HUB_ACTORS_TICK: the scene's words, or during the
+ * count-up of page id 8 the counting words, which the original's
+ * 0020E6F0 reads for the menu player's tint and clip while the player
+ * record keeps its +0x220 / +0x228 until the commit). 1, or 0 without a
+ * runtime. */
+int em_status_runtime_hub_vitals(const EmStatusRuntime *, float *health, float *infection);
 /* The UI block D_00810130 as one byte image (UI+0x20 from the clock), for
  * the tick log; NULL without a runtime. Valid until the next call. */
 const uint8_t *em_status_runtime_ui_block(const EmStatusRuntime *);
@@ -239,5 +255,18 @@ typedef struct {
     int (*fan)(void *, const float pos[4], int32_t colour, float angle, const float trig[4]);
 } EmStatusItemSink;
 void em_status_runtime_set_item_sink(const EmStatusItemSink *sink);
+
+/* The hub's live packet sink (docs/STATUS_FIELD.md section 3j; bound by
+ * em_status_gs_page): when set, 0020CDC0's hub frame (phase 1, and phase 2's
+ * count-up) runs its 0020A7A0 at its call time (`background`; the render
+ * then draws that step), 00209DF0's leaf calls after the stream is prepared
+ * (em_status_hub_ui_emit) and the presenter line's text runs
+ * (em_status_hub_ui_emit_help) through `ui`. NULL, the default. */
+typedef struct {
+    void *context;
+    int (*background)(void *, uint64_t tex0, uint32_t *token);
+    EmStatusHubUISink ui;
+} EmStatusHubSink;
+void em_status_runtime_set_hub_sink(const EmStatusHubSink *sink);
 
 #endif

@@ -182,6 +182,10 @@ int em_sgp_field_claim_page(void)
 {
     return 0;
 }
+int em_sgp_field_claim_hub(void)
+{
+    return 0;
+}
 /* The hub's ordered 2D layer: this fixture never binds the hub (its hub
  * pages run the other_page hooks), so nothing may flush it. */
 void em_gfx_overlay_backdrop_flush(EmGfx *g)

@@ -14,9 +14,12 @@ Since step 3d (section 3d) the Original profile draws the BATTERY page's
 frames as the original's GS field, since step 3e (section 3e) the ITEM
 root's, since step 3f (section 3f) the ITEM children EQUIPMENT's and
 EVENT's, since step 3g (section 3g) the hub's DATABASE page's and since
-step 3h (section 3h) the SPR4 page's with its part pages. The rest
-of this section is the state before them, which still holds for the hub
-and the other pages. Those status frames have no GS field in the port: they are drawn
+step 3h (section 3h) the SPR4 page's with its part pages, since step
+3i (section 3i) HEALING's and since step 3j (section 3j) the hub's (the
+count-up hub: its 2D layer and its model units). The rest
+of this section is the state before them, which still holds for MAP,
+the hub's variant frames (the infected glow among them) and the page
+transitions. Those status frames have no GS field in the port: they are drawn
 whole by the GPU renderer
 (em_status_runtime_render: em_battery_ui, em_item_ui, em_status_hub_ui,
 em_page_draw, em_status_models), at host resolution, from the leaf calls
@@ -936,6 +939,133 @@ count-up after Yes, which steps the gauge, and the Circle frame); the
 module-load frames around the page (the head alone in the original, the
 GPU renderer's in the port; section 5).
 
+## 3j. Step 3, eighth part: the hub in the GS field (2026-12-07)
+
+The Original profile now draws the status hub (0020CDC0 phases 1 / 2: the
+MAIN page and the health count-up after HEALING's Yes) as the original's
+GS draws it: its 2D layer and its 3D models in one kicked list, presented
+as the field (lane FIN-SWEEP round 3, FINISH_LINE.md L18).
+
+**The original's list** (g66 row 2900, the count-up hub, walked from the
+capture's RAM): the head (REF 25 qwords of environment, REF 8 of clear),
+then NEXT into slot 1 (0020A7A0's background and 00209DF0's 2D layer),
+back to the main list, then channel 0 with the model units (each a CALL to
+the object kernel 0x0023C750), then channel 3, then the end. The models
+are drawn after the 2D layer (the GPU path's comment said before; it is
+corrected).
+
+**The 2D layer.** em_status_hub_ui's prepared stream reaches the packet
+sink in the original's call order (`em_status_hub_ui_emit`): blends,
+sprites, rectangles, 002082B0 arcs, the 0020AC70 trail (00207D00(1, 1),
+then its sixteen 001D66A0 fans), texts (001CBA50's small font; a
+style-less run is 001CC1E0's tall font), and new: the marker strips of
+00208750. The presenter line (001FCB90) goes through the same sink
+(`em_status_hub_ui_emit_help`), and 0020A7A0 is stepped through the sink at
+its call time (the GPU path draws that step). New `em_uip_00208750`
+(em_ui_packet_original.c) builds 00208750's nine strips (decomp
+`src/func_00208750.c`, NEARMISS: logic faithful): per strip the CNT tag
+(+3 = 0x10, +4 = 0, +0 = 2n + 2), the cursor moved (2n + 3) x 16, the
+cleared quadword with DIRECT 2n + 1, the PACKED GIF tag (NLOOP n, EOP,
+PRE with PRIM 0x4A: a Gouraud line strip with alpha blending; registers
+RGBAQ and XYZF2), then n vertices of two quadwords (the four colour words;
+X, Y, 0xFFFFFF, 0). The vertex words are the hub
+model's (its quadratic ribbon, already compared with the original's
+00209DF0 by test-status-hub-ui-reference).
+
+**The models.** Every 001CB580 draw of the hub walk (the menu player
+0020E6F0 and the letters 0020E460) is the original's 001CB4F0 sequence in
+`em_owner_draw_live_001CB4F0`: 001D2910(0), 001D2830(0, 0), 001D8C20(1),
+001C7420(e, 0x3F5, 0), 001D1F80(0, 1, 0), 001D38A0(0, model) on channel 0,
+001D8C20(0), 001D2830(0, saved). The unit it writes is parsed with
+em_object_unit (it must be exactly one object-kernel unit), and the
+status field's list walk (`list_gif`) replaces the unit's tags with its
+GS output: the class-0 state block D_00815360, then each triangle the VU1
+programs kick as A+D writes of TEX0_1, PRIM, and per vertex RGBAQ, ST,
+XYZF2 (the register values the world frame's GS recorder takes). The walk
+fails unless it met every unit of the frame. The models' bytes: the menu
+player D_0028A57C is the player model (em_player_draw_live's bank); the
+letters are the library D_0028A56C's records.
+
+**The frame.** DRAW_HUB claims the field (`em_sgp_field_claim_hub`) when
+the hub's leaves built packets and every model of the walk was a unit
+(the host's `hub_models_field`); otherwise the GPU renderer draws the
+frame as before. Models with no raw export fall back that way: the
+menu player's variants D_0028A584 / 588 / 58C (costumes 1 and 2) and
+D_0028A590 (the infected variant, D_008104E4 == 1, so C04's glow frames).
+
+**A fix the comparison found.** During the count-up after HEALING's Yes
+(page id 8) the original's 0020E6F0 reads the counting D_00810858 /
+D_0081085C (the menu player's tint, and its clip: 0x0A at or below 35
+health, back to 0x1C2 above), while the player record keeps +0x220 / +0x228
+until the commit. The port's walk read the record's words, so the menu
+player kept the low-health clip and the tint of the old infection through
+the count-up (g66 row 2900: tint -58.37 for infection 64 where the
+original has -35.26 for 39). The host's walk now takes the hub's vitals
+(`em_status_runtime_hub_vitals`: the counting words during the count-up).
+
+**Proved.**
+- `make test-ui-packet-reference`: 00208750 against the original
+  instructions (the test's EE interpreter runs 00208750, with
+  the original's vertex words): n = 16 at two cursor offsets, 2, 5, 33,
+  and random rows with n 3, 9 or 16 (8 cases quick, 29 with
+  EM_TEST_FULL=1), every byte of the area, the cursor and the stores
+  equal; 4 of 4 mutations
+  killed (register 0x41 as 0x40, DIRECT 2n + 2, the vertex word 0xFFFFFE,
+  the cursor not moved per strip).
+- `make test-status-gs-page` decodes the hub frames' slot-1 packets into
+  the builders (the dump's flag 16); the gates of section 3i pass.
+- The live field against a constructed original capture. Chain g16 -> g66
+  (no constructed start), dumps c35224..c35237. The port's state after
+  c35228 equals the original's at loop top 2901 in the menu player's yaw,
+  breathing scale and tint (bit for bit), the status clock UI+0x20 (131)
+  and the trail ring and cursor (D_00821300, D_00275C90 = 12); only the
+  background D_002655A0 differs (the frames since the status open: the
+  modules load at host speed). With the port's D_002655A0 written at loop
+  top 2901 (`capture_gs_original.py g66_area16_bed 2901 --write
+  r2901:0x2655A0:<c35228's bg> --gs-dump --ram`, decomp
+  `build/gspics/orig/g66_hub_bg35228`):
+  1. the port's field c35230 (FRAME_1 0x00) is **4 of 114,688 pixels** off
+     the original's displayed field (loop top 2903), each by one level;
+     c35231 (0x38) is 4 pixels off loop top 2904's, each by one level;
+  2. the split: the original's own GS stream of that frame (the fork's
+     dump) replayed through the port's CPU GS model is **0 pixels** off the
+     port's field c35231 and has the same 4 one-level pixels against the
+     original: the port's list draws what the original's list draws, and
+     the 4 pixels are the GS model's open interpolation items (GS_EXACT.md
+     section 8).
+  Before the vitals fix the same frames were about 98,000 pixels off (the
+  menu player's pose and tint, and the background).
+
+**Comparison aids (new).** EM_GS_DUMP_AT's json carries `trail` (the 256
+bytes of D_00821300) and `trail_cursor`, and each dump writes `<name>.pool`
+(the status models' pool D_0028B020, 24 x 0x2F0, the original's record
+layout) beside the field. EM_STATUS_GS_DUMP_FROM=<n> starts the
+EM_STATUS_GS_DUMP records at counter n; EM_STATUS_GS_KICK_DIR=<dir> writes
+the GIF data each claimed status frame sends the GS model (k<n>.gif).
+Aligning a hub frame: pick the port frame whose pool record matches the
+original's (yaw +0xC4 steps 0.01 a tick), then write only what still
+differs.
+
+Not compared by pixels yet: the MAIN hub away from the count-up (the same
+leaves and units; the trail moving with the stick), the hub with a costume
+or the infected variant (GPU path), and the module-load frames around it.
+
+**MAP (captured, not bound).** The original's MAP list was captured with
+its RAM (decomp `build/gspics/orig/g02_map/r4000`, the guided run's MAP
+take page in g02; `g02_map_probe` holds the probe rows). Slot 1 holds the
+page's 2D layer (00208040's flat triangle among its leaves) and two model
+units; each unit is a CALL of the object kernel (0x0023C750) followed by a
+CALL of the clip program (0x002354A0, 001D3BA0's channel-1 pass), so MAP's
+units are clip units, the case em_object_unit already parses
+(EM_OBJECT_UNIT_CLIP_KERNEL). Still to do: the bound page (its sink for
+00208040), 001CB480's units with the clip pass into slot 1, and the
+comparison with this capture. Until then MAP's frames are the GPU
+renderer's.
+
+**DRAW_OTHER.** No live path reaches it: the host binds the hub and the
+pages and sets no other-page hooks, so only the fixtures draw through it.
+Nothing to bind.
+
 ## 4. The captures (decomp, ignored)
 
 - `build/status_field_capture/capture.py <beat> <T> ...` (and
@@ -1039,11 +1169,16 @@ not commit to the decomp).
    DATABASE (00214020) with the sink's 00207D90; (done, section 3h) SPR4
    (00211970) with its five part pages and the sink's 0020AC70 fans;
    (done, section 3i) HEALING (002160B0) with 00208AD0's gauge and the
-   translated 002082B0 arcs. Still to bind (FINISH_LINE.md L18): MAP
-   (00208040's flat triangle and 001B0000's models:
-   VU1, item 4), the hub's 2D layer (em_status_hub_ui; with its models,
-   item 4) and DRAW_OTHER, each with its 0020A7A0 at call time and each
-   list checked for VU1 code with a capture first; the page transitions
+   translated 002082B0 arcs; (done, section 3j) the hub's 2D layer
+   (00209DF0 with 00208750's ribbon) and its model units through
+   em_object_unit. Still to bind (FINISH_LINE.md L18): MAP
+   (00208040's flat triangle and 001B0000's models; its list is captured,
+   section 3j: the 2D layer and two model units on slot 1, each unit a
+   call of the object kernel and then of the clip program, which
+   em_object_unit already supports), the hub's variant frames (the
+   infected glow needs the variant textures exported raw, section 3j).
+   DRAW_OTHER needs nothing: the live game sets no other-page hooks, so
+   only the fixtures reach it (section 3j). The page transitions
    (0020EE50 state 3's module-load frames, the page core's module loads
    and reloads around SPR4 and DATABASE, the frames after a Circle: the
    original's lists there are the head alone, section 3h);
@@ -1057,4 +1192,5 @@ not commit to the decomp).
    or a designed write of the entry's ownership byte.
 4. The hub and the pages with models (001B0000's units through the object
    kernel's GS output, as the world frames draw them), with GS-dump
-   captures; segment 5.
+   captures; segment 5. (Done for the count-up hub, section 3j; MAP's
+   units remain.)

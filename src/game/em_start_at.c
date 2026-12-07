@@ -4,6 +4,7 @@
 #include "game/em_start_at.h"
 #include "game/em_status_background.h"
 #include "game/em_area11_interaction_host.h"
+#include "game/em_status_models.h"
 #include "game/em_frame.h"
 #include "game/em_random.h"
 #include "em_input.h"
@@ -1607,16 +1608,38 @@ void em_start_at_gs_dump(void)
              * advance it (00208AD0's gauge sweep reads it); a page capture
              * is given it with the background. */
             const EmStatusRuntime *status = em_area11_interaction_host_status();
+            /* The shared trail D_00821300 (16 x {x, y, magnitude, angle},
+             * the floats' bits little-endian) and its cursor D_00275C90,
+             * after this frame: a hub or ITEM capture is given them too. */
+            const EmItemTrail *trail = status ? em_status_runtime_trail(status) : NULL;
+            char trail_hex[2 * sizeof trail->slots + 1];
+            trail_hex[0] = 0;
+            for (size_t k = 0; trail && k < sizeof trail->slots; ++k)
+                snprintf(trail_hex + 2 * k, 3, "%02x", ((const unsigned char *)trail->slots)[k]);
             fprintf(j, "{\"name\": \"%s\", \"counter\": %u, \"frame_1\": \"0x%016llx\", \"e80\": %u, \"e88\": %u, "
                        "\"area\": [%u, %u, %u], \"rand\": \"%08x\", \"bg\": \"%s\", \"bg_steps\": %lu, "
-                       "\"ui_clock\": %u}\n",
+                       "\"ui_clock\": %u, \"trail\": \"%s\", \"trail_cursor\": %u}\n",
                     name, (unsigned)em_frame_counter(), (unsigned long long)frame, e80, e88, sc->d810700,
                     sc->d810701, sc->d810702, (unsigned)em_random_peek(), bg_hex,
-                    em_status_background_live_steps(), status ? (unsigned)em_status_runtime_ui_clock(status) : 0u);
+                    em_status_background_live_steps(), status ? (unsigned)em_status_runtime_ui_clock(status) : 0u,
+                    trail_hex, trail ? (unsigned)trail->cursor : 0u);
             fclose(j);
         }
         printf("startup: EM_GS_DUMP_AT: %s -> %s/%s.gsfield%s (comparison only)\n", name, gsd.dir, name,
                ok && j ? "" : " (write failed)");
+        /* The status models' pool D_0028B020 (24 x 0x2F0, the original's
+         * record layout) after this frame: a hub capture is given the menu
+         * player's state words from it. */
+        EmStatusModels *models = (EmStatusModels *)em_area11_interaction_host_status_models();
+        const uint8_t *pool = models ? em_status_models_pool_bytes(models) : NULL;
+        if (pool) {
+            snprintf(path, sizeof path, "%s/%s.pool", gsd.dir, name);
+            FILE *pf = fopen(path, "wb");
+            if (pf) {
+                fwrite(pool, 1, 24u * 0x2F0u, pf);
+                fclose(pf);
+            }
+        }
         const char *mem = getenv("EM_GS_DUMP_MEM");
         if (mem && mem[0] == '1') {
             static uint8_t local[4u << 20];   /* EM_GS_MEM_BYTES */
