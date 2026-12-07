@@ -196,6 +196,16 @@ same as the disc-only Python path.
 | 65, 85, 228 | module_loader, module_loader_final, level_module_pack_final | `steps/module_loader.c`, `ab_restab.c` | ref and fresh: 6/6 (the two EMML packs, 238 MB and 222 MB, written straight from the image, and their receipts) |
 | 42, 43, 236-244 | player_shadow, roger_shadow, npc2a_shadow .. npc34_shadow | `steps/model_banks.c`, `ab_anim.c` | ref and fresh: 11/11 |
 | 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
+| 35 | status_models | `steps/disc_textures.c` (step 4's part alone) | ref: 23/23 |
+| 62, 79 | player_model, player_model_variants | `steps/status_player.c` | fresh (disc path: `--no-verify` / `EM_DISC_ONLY=1`): 2/2, 5/5; against main's tree the `.emom` files are identical, the reports differ in their capture fields (`verified`, `snapshots`: empty natively, as on the disc path) |
+| 63 | status_pages | `steps/status_pages.c`, `ab_status.c` | ref and fresh: the `.emsp` identical; `status_pages_source.json` differs only in `output` (the Python writes its own output path; the native report names it repo-relative) |
+| 64 | status_map | `steps/status_map.c` | ref and fresh: 23/23 |
+| 78 | item_root | `steps/status_item_root.c`, `ab_panel.c` (`ab_item_root_trails`) | fresh: 2/2; against main's tree the `.emir` is identical, the report differs in `texels` / `capture_sha256` (main's predates the disc path and was made with the capture) |
+| 80 | status_coat | `steps/status_coat.c` | ref and fresh: 2/2 |
+| 81 | status_hub | `steps/status_hub.c` | ref and fresh: 3/3 (the EMHA, the EMHS records and `status_hub_commands.json`: the twelve layouts, the fixture with its dynamic workers executed, the marker strips on their own oracle instance, the ten help lines over the first level's memory) |
+| 39 | roger_resources | `steps/status_roger.c`, `ab_model.c` (`ab_mesh_exact`) | ref and fresh: 4/4 |
+| 82 | roger_cinematic | `steps/status_roger.c` | ref and fresh: the three binaries identical; `encounter_camera.json` differs only in `source` (decomp-relative, like `opening_camera.json`) |
+| 92 | area11_player_variants | `steps/status_area11_variants.c` (`ab_object_tex0_fixed` in `steps/disc_textures.c`) | fresh on the disc path (`EM_REFERENCE=v263`: no guided recording): 7/7; against main's tree and a fresh run with the recording present only `variants[1].cross_checked` differs |
 
 ## What remains, by class
 
