@@ -19,14 +19,22 @@ import struct
 import export_area04_common as A0
 import export_area01_world_textures as E
 import reference_root as refs
+import texture_census as TC
 
 
 # No AREA04 overlay owner hands a source record to 001CFBE0.
 PACKETS = ()
 
+DISC_RUNS = {}      # sub -> True when export() ran on the disc-built image
 
-def collect(image, caps, elf, overlay):
+
+def collect(image, caps, elf, overlay, rows=None):
+    """`rows`: the captures' run-time facts (texture_census); read from
+    `caps` when None. With the disc-built image they bind over caps[0]."""
     out = {}
+    if rows is None:
+        rows = [None] * len(caps)
+    pairs = list(zip(caps, rows)) if TC.recorded(caps) else [(caps[0], row) for row in rows]
     cap = caps[0]
     table = E.A.u32(cap.ram, 0x28A59C)
     bank = image.read(table, image.span()[1] - table)
@@ -40,9 +48,9 @@ def collect(image, caps, elf, overlay):
         data = image.read(address, 0x40 + 0x820*blocks)
         E.O.block_tex0(data, 0, blocks, f'AREA04 static object {ident}', out)
     # As in AREA00, D_0028A5A4 (the dynamic list) is not read here.
-    for capture in caps:
-        E.library_tex0(capture, out)
-        E.resource_tex0(capture, image, out)
+    for capture, row in pairs:
+        E.library_tex0(capture, out, None if row is None else TC.bindings(row['library']))
+        E.resource_tex0(capture, image, out, None if row is None else (TC.bindings(row['resource']), TC.bindings(row['face'])))
     # A zero TEX0 is not a texture (AREA00's model 0 has one): a draw using
     # that key must fail, not acquire substitute pixels.
     out.pop(0, None)
@@ -75,14 +83,20 @@ def collect(image, caps, elf, overlay):
 def export(sub, out, iso=None, full=True):
     A = A0.configure(sub)
     all_caps = A0.captures(sub)
+    rows = TC.evidence(f'04.{sub}', all_caps)
     image = A.LoadedImage(A.build_load_map(all_caps[0])[0])
-    keys = collect(image, all_caps, A.read_elf(), A0.read_overlay())
+    keys = collect(image, all_caps, A.read_elf(), A0.read_overlay(), rows)
+    TC.check_keys(f'area04_world_textures/{sub}', keys, all_caps)
     loader = E.G.FirstLevel(E.G.Disc(iso), A.EXTRACT)
     pixels = E.O.disc_texels(loader.world(4, sub), keys)
-    caps = all_caps if full else [all_caps[0], all_caps[-1]]
-    if not all(c.gs for c in caps):
-        raise ValueError('AREA04 capture lacks its GS freeze')
-    E.O.cross_check(pixels, [c.gs for c in caps])
+    names = [r['name'] for r in rows]
+    names = names if full else [names[0], names[-1]]
+    DISC_RUNS[sub] = TC.disc_run(all_caps)
+    if not DISC_RUNS[sub]:
+        caps = all_caps if full else [all_caps[0], all_caps[-1]]
+        if not all(c.gs for c in caps):
+            raise ValueError('AREA04 capture lacks its GS freeze')
+        E.O.cross_check(pixels, [c.gs for c in caps])
     data = E.O.emot(pixels)
     if any(p.is_symlink() for p in out.parents):
         raise ValueError(f'{out}: symlink parent')
@@ -91,7 +105,7 @@ def export(sub, out, iso=None, full=True):
         out.unlink()
     out.write_bytes(data)
     report = dict(area=4, sub=sub, reference=refs.label(), count=len(keys), bytes=len(data),
-                  captures=[c.name for c in caps], sources=loader.sources,
+                  captures=names, sources=loader.sources,
                   textures=[dict(tex0=f'{key:#018x}', users=sorted(keys[key]),
                                  sha256=hashlib.sha256(pixels[key]).hexdigest()) for key in sorted(keys)])
     path = out.with_suffix('.json')
@@ -108,7 +122,8 @@ def main():
     args = ap.parse_args()
     for sub in A0.SUBS:
         _, report = export(sub, args.out/f'area04_sub{sub}_world_textures.emot', args.iso)
-        print(f'AREA04/{sub}: {report["count"]} textures, {len(report["captures"])} exact GS freezes')
+        print(f'AREA04/{sub}: {report["count"]} textures, {len(report["captures"])} '
+              + ('census captures (no GS freeze checked)' if DISC_RUNS.get(sub) else 'exact GS freezes'))
 
 
 if __name__ == '__main__':

@@ -478,3 +478,51 @@ users list (`page_textures.json`).
 **For asset_exporters.json.** New steps: `scene_manifest` (`python3 tools/export_scene_manifest.py`,
 output `assets/scene_snow/scene.txt`), and the recipe's decomp-side and movie steps. Output lists to
 extend: `area11_props` (+ the three props), `render_context` (+ `render_context_fade.emrc`).
+
+## disc-textures
+
+Steps: `area01_world_textures`, `area00_world_textures`, `area02_world_textures`,
+`area04_world_textures`, `level_world_textures@<profile>` (25), `player_texture_variants@<profile>`
+(23). Commands unchanged.
+
+**What the captures supplied.** The texels were already the disc replay
+(`FirstLevel.world(area, sub, mode, costume)`); the `.emot` bytes depend only on the key set. The key
+set is disc data (model bank, static and dynamic objects, shared player/page producers, the ELF's
+surface words) plus run-time facts of each recorded capture:
+
+- the live pool records (D_007A5640, stride 0x2F0, +0x14 live, +0x10 owner, +0x44 model) that bind a
+  chunk27 library model or a nonzero D_0028A490 resource entry, and the face type +0x0D of the
+  001BA8E0 owner 00825350 (AREA01);
+- the keys the page replay over the capture's DMA chains draws (`level_texture_page.captured`);
+- the pair (D_00810707, D_00810C60), which picks the variant file a capture's keys go to.
+
+These are the union over a route's captures: "decode every resident model" would give a different
+catalog (AREA04 sub 0 binds 4 of 105 resource ids), and the disc-built load image has no live owners
+(AREA01 would get 396 textures instead of 460).
+
+**The census (`tools/texture_census.json`, 75 KB).** Per scope `<profile>.<sub>` of
+`level_asset_profiles.SUBS` (36 scopes, 142 capture rows): one row per capture with its name, pair,
+library and resource bindings (`"id@owner"`, hex, once each, pool order), faces (`"owner@type"`) and
+the page replay's keys and counts. Per export output (`area01_world_textures`,
+`area0N_world_textures/<sub>`, `level_world_textures/<profile>.<sub>`): the count and SHA-256 of its
+final key list. Numbers and capture names only. `python3 tools/texture_census.py derive [--profile P]
+[-j N]` regenerates it from the captures (one process per profile, about 90 s for all with 4 jobs).
+
+**How the exporters use it.** `export_area01_world_textures.library_bindings` / `resource_bindings`
+read the facts from a capture; `library_tex0` / `resource_tex0` / `export_level_world_textures.resources`
+take them as a list, so both paths run the same key code. `texture_census.evidence(scope, caps)`:
+
+- with recorded captures it reads every capture's facts (page replay included where the exporter
+  replays) and stops unless each equals the census row of the same name; then the exporter runs every
+  check as before (GS freezes, kicks/undrawn kicks, microprogram identity, fork recordings);
+- with the disc-built image (`DiscCapture`: no capture, or `EM_DISC_ONLY=1`) it returns the census
+  rows; bindings are resolved over that one image (D_0028A490 and the load map from the disc model),
+  the capture checks are skipped and the exporter says so on stdout.
+
+`texture_census.check_keys` then compares the final key list with the census digest in both modes;
+the disc path refuses an output the census does not name, so a catalog missing the owners' keys can no
+longer be written silently. The JSON reports keep the census's capture names (`captures`,
+`variants[].captures`, `inventory.pages`, `page <name>` users), which name where the facts came from.
+`export_player_texture_variants` skips its fork-recording cross-check without captures:
+`variants[].cross_checked` is then `[]` (a verification result; it lists recordings only when they
+were compared).
