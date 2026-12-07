@@ -161,6 +161,7 @@ def install():
     AREA19."""
     A19.install()                                  # the first lane's re-pointing, then ours over it
     TARGET.out = TREE / 'sub0'
+    TARGET.profile = '19x'                         # the disc image's pinned D_0028A73C (disc_cursors.json)
     A13.OUT = TREE
     A13.SCRATCH = SCRATCH / 'scratch'
     A13.capture_paths = capture_paths

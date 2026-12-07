@@ -82,8 +82,12 @@ D_0028A490 = 0x28A490                         # the relocation targets, D_0028A4
 class Target:
     """One (area, sub) the a13 captures load."""
 
-    def __init__(self, name, area, sub, overlay, overlay_size, overlay_id, sha256, chunk, nested, out, label):
+    def __init__(self, name, area, sub, overlay, overlay_size, overlay_id, sha256, chunk, nested, out, label,
+                 profile=None):
         self.name, self.area, self.sub = name, area, sub
+        # the export profile whose pinned D_0028A73C (tools/disc_cursors.json)
+        # the disc-built load image takes; None: the table's default for the area
+        self.profile = profile
         self.overlay_path = C.EXTRACT / 'OVERLAY' / overlay
         self.overlay_size, self.overlay_id, self.overlay_sha256 = overlay_size, overlay_id, sha256
         self.chunk, self.nested, self.out, self.label = chunk, nested, out, label
@@ -101,9 +105,9 @@ class Target:
 AREA13_OVERLAY_SHA256 = 'c2b7e7ecdf8764db8cb2aec01a2846791e1466c99acf5be6bc0095ec9db197e9'
 AREA19_OVERLAY_SHA256 = '75a2a056049a853a2ba675f9922b36d80f0bbb6de03a6d7c47b1958c20c175e9'
 AREA13 = Target('area13', 0x0D, 0, 'AREA13.BIN', 0xAD80, 10, AREA13_OVERLAY_SHA256,
-                'chunk17', False, OUT / 'sub0', 'AREA13')
+                'chunk17', False, OUT / 'sub0', 'AREA13', profile='13')
 AREA19 = Target('area19', 0x13, 0, 'AREA19.BIN', 0xC380, 0x10, AREA19_OVERLAY_SHA256,
-                'chunk23', True, OUT / 'area19/sub0', 'AREA19')
+                'chunk23', True, OUT / 'area19/sub0', 'AREA19', profile='19')
 TARGETS = {t.name: t for t in (AREA13, AREA19)}
 _CURRENT = [AREA13]
 
@@ -298,7 +302,40 @@ def excluded_captures(target):
     return out
 
 
+def disc_only():
+    """True when the exports run from the disc alone: no capture folder of
+    capture_paths() holds an eeMemory.bin, or EM_DISC_ONLY=1 (forces the
+    disc path beside the captures). docs/DISC_ONLY.md "disc-areas-b"."""
+    import os
+    if os.environ.get('EM_DISC_ONLY') == '1':
+        return True
+    try:
+        return not any((p / 'eeMemory.bin').exists() for p in capture_paths())
+    except (FileNotFoundError, ValueError):            # a route folder that is absent altogether
+        return True
+
+
+def have_captures():
+    return not disc_only()
+
+
+def disc_captures(target):
+    """[DiscCapture(area, sub, the profile's pinned D_0028A73C)]: the EE RAM
+    the target's load leaves, rebuilt from the disc (tools/disc_capture.py,
+    tools/disc_cursors.json). Its RAM checks are skipped (C.recorded)."""
+    import disc_capture as DC
+    t = TARGETS[target] if isinstance(target, str) else target
+    cap = DC.DiscCapture(t.area, t.sub, DC.pinned_cursor(t.area, t.sub, t.profile))
+    if cap.ram[C.OVERLAY_ARENA:C.OVERLAY_ARENA + 4] != b'MWo3' or \
+            C.u32(cap.ram, C.OVERLAY_ARENA + 4) != t.overlay_id:
+        raise SystemExit(f'the disc image has no {t.label} overlay at the arena')
+    print(f'no {t.label} capture: using {cap.name} (the disc-built load image); RAM checks skipped')
+    return [cap]
+
+
 def captures(target, limit=None):
+    if disc_only():
+        return disc_captures(target)
     out = all_captures(target)
     if limit:
         out = out[:limit]

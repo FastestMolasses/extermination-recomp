@@ -34,7 +34,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     S1.install()
     report = TB.export_target('area19', args.out.resolve())
-    if tuple(report['captures']) != S1.CAPTURE_NAMES or report['roster']['sub'] != S1.SUB:
+    if (report['captures'] and tuple(report['captures']) != S1.CAPTURE_NAMES) or report['roster']['sub'] != S1.SUB:
         raise SystemExit(f'AREA19 sub {report["roster"]["sub"]} captures {report["captures"]}, not sub 1 '
                          f'{S1.CAPTURE_NAMES}')
     return 0

@@ -48,8 +48,8 @@ def main(argv=None):
     A13.read_overlay(S1.TARGET)                  # pins the overlay
     S1.install()
     caps = C.captures()
-    names = tuple(c.name for c in caps)
-    if names != S1.CAPTURE_NAMES:
+    names = tuple(c.name for c in C.recorded(caps))
+    if names and names != S1.CAPTURE_NAMES:                    # () disc only
         raise SystemExit(f'AREA19 sub-1 captures {names}, not the pinned {S1.CAPTURE_NAMES}')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'loaded_sub_proof.json').write_text(json.dumps(A19L.sub_proof(caps), indent=1) + '\n')

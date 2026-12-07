@@ -311,6 +311,7 @@ def install():
     the scratch tree (idempotent). Returns export_area01_common configured
     for AREA13."""
     A13.AREA13.out = TREE / 'sub0'
+    A13.AREA13.profile = '13x'                     # the disc image's pinned D_0028A73C (disc_cursors.json)
     A13.OUT = TREE
     A13.SCRATCH = SCRATCH / 'scratch'
     A13.capture_paths = capture_paths

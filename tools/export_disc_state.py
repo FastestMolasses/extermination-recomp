@@ -379,6 +379,81 @@ def first_frame(disc: G.Disc, elf: bytes, extract: Path = G.EXTRACT,
     return state
 
 
+# ---------------------------------------------------------------------------
+# The level background of any area (docs/DISC_ONLY.md "disc-areas-b")
+
+AREA_FLAGS_INIT = 0x1C1DC0               # gameplay bring-up: the render flags, then 001C1F50 (TEX0, colour)
+CHANNEL_BUILD = 0x1C1D00                 # per world frame: 001E0CF0 -> 001E1E60 (render channel 3's list)
+FLAG_SET = 0x1D2830                      # 001D2830(flag, on)
+CHANNELS, CHANNELS_SIZE = 0x1E0CF0, 0x80
+SECOND_LIST = 0x1E1AD0                   # 001E0CF0's next builder (flag 0x22): after the background list
+FLARE_POINT, FLARE_SPRITE = 0x1D72D0, 0x1D75E0
+ENDING_FLAG = 0x24                       # 001C1D00 picks AREA21's ending TEX0 on it
+
+
+def area_background(cap, elf: bytes, ending: bool = False):
+    """(EE image, boundaries): the render state of one world frame's render
+    channel 3 over `cap` (a tools/disc_capture.DiscCapture: the EE RAM the
+    area load leaves), built by the original code alone:
+
+      1. 001D0F20, the boot's render builder (the context D_00275670, the
+         packet arena, the GS register blocks);
+      2. 001C1DC0, the gameplay bring-up's render-flag init, whose 001C1F50
+         arms flags 0x20 / 0x21 for the area key D_00810700 << 8 |
+         D_00810701 and stores the area's TEX0 (001E2260) and colour
+         (001E2270(&D_00250F30)) in the context;
+      3. `ending`: 001D2830(0x24, 1), the flag AREA21's ending sets (its
+         001C1D00 then passes the other TEX0 constant);
+      4. main-loop step B 001D1AE0 (the frame's packet buffers);
+      5. 001C1D00 in state 1 through 001E0CF0's 001E1E60 (the background
+         list, its node stored at context +0x1D8). The run stops when
+         001E0CF0 returns or calls its next builder 001E1AD0 (flag 0x22),
+         whose list follows the background list's closing tag.
+
+    Boundaries (reported): on the flag-0x23 path (area key 0x1500) 001E1E60
+    projects a world point (001D72D0) and appends a sprite (001D75E0) after
+    the background's MSCAL; both use the run-time camera (the scratchpad)
+    and VU0 VMINI, which the measured model does not define. They are held:
+    001D72D0 returns -1 (its "not projected" result) and 001D75E0 appends
+    nothing (its rejected-point outcome). Neither touches the GS state of
+    the background kick that export_level.export_background reads."""
+    if hashlib.sha256(elf).hexdigest() != G.ELF_SHA256:
+        raise SystemExit('not the pinned SCUS-97112 boot ELF')
+    e = DiscEE(elf, bytearray(cap.ram))
+    boundaries = []
+
+    def stop(_ee):
+        raise Stop()
+
+    def held(label, value=None):
+        def hook(ee):
+            boundaries.append(label)
+            if value is not None:
+                ee.r[2] = value
+        return hook
+    e.call(BOOT_RENDER)
+    e.call(AREA_FLAGS_INIT)
+    if ending:
+        e.call(FLAG_SET, [ENDING_FLAG, 1])
+    e.call(STEP_B, [struct.unpack_from('<h', e.mem, BUFFER_INDEX)[0]])
+    state = 0x7F000                       # 001C1D00's state byte (a scratch word; 1 = its running state)
+    kept = bytes(e.mem[state:state + 4])
+    e.mem[state:state + 4] = b'\x01\0\0\0'
+    e.hooks[jal_return(e, CHANNEL_BUILD, 0xC0, CHANNELS)] = stop
+    e.hooks[SECOND_LIST] = stop
+    e.hooks[FLARE_POINT] = held('001D72D0 (flare point): held, returns -1', MASK64)
+    e.hooks[FLARE_SPRITE] = held('001D75E0 (flare sprite): held, appends nothing')
+    try:
+        e.call(CHANNEL_BUILD, [state])
+        raise SystemExit('001C1D00 returned without reaching 001E0CF0\'s end')
+    except Stop:
+        pass
+    finally:
+        e.cstack.clear()
+    e.mem[state:state + 4] = kept
+    return bytes(e.mem), boundaries
+
+
 def _watch(e: DiscEE, state: DiscState):
     """Record which behaviour stores each node's +0x00 / +0x08 / +0x30."""
     plain = e.save

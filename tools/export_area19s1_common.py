@@ -334,6 +334,7 @@ def install():
     export_area01_common configured for AREA19 sub 1."""
     X19.install()                                  # the AREA19 / AREA19X lanes' re-pointing, then ours
     TARGET.sub = SUB
+    TARGET.profile = '19s1'                        # the disc image's pinned D_0028A73C (disc_cursors.json)
     TARGET.out = TREE / 'sub1'
     A13.OUT = TREE
     A13.SCRATCH = SCRATCH / 'scratch'
@@ -356,6 +357,7 @@ def install():
 def uninstall():
     """Back to the AREA19X lane's sub-0 state (for checks over its exports)."""
     TARGET.sub = 0
+    TARGET.profile = '19x'
     LV.flag_calls = _BASE_FLAG_CALLS
     LV.owner_matrix = _BASE_OWNER_MATRIX
     LV.verify_directory = _BASE_VERIFY

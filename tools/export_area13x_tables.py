@@ -32,7 +32,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     X13.install()
     report = TB.export_target('area13', args.out.resolve())
-    if tuple(report['captures']) != X13.CAPTURE_NAMES:
+    if report['captures'] and tuple(report['captures']) != X13.CAPTURE_NAMES:        # [] disc only
         raise SystemExit(f'AREA13 captures {report["captures"]}, not the pinned {X13.CAPTURE_NAMES}')
     return 0
 

@@ -32,7 +32,7 @@ def main(argv=None):
     S1.install()
     SX.X.Elf()                                   # pins the boot ELF
     summary = SX.export_target('area19', args.out.resolve())
-    if tuple(summary['captures']) != S1.CAPTURE_NAMES or summary['sub'] != S1.SUB:
+    if (summary['captures'] and tuple(summary['captures']) != S1.CAPTURE_NAMES) or summary['sub'] != S1.SUB:
         raise SystemExit(f'AREA19 sub {summary["sub"]} captures {summary["captures"]}, not sub 1 {S1.CAPTURE_NAMES}')
     return 0
 

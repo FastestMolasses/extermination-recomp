@@ -40,7 +40,7 @@ def main(argv=None):
         A15.TARGET.out = tree / f'part{s}' / f'sub{s}'
         A15.A13.OUT = tree / f'part{s}'
         report = A15.TB.export_target('area15', A15.A13.OUT)
-        if tuple(report['captures']) != A15.CAPTURE_NAMES[s]:
+        if report['captures'] and tuple(report['captures']) != A15.CAPTURE_NAMES[s]:     # [] disc only
             raise SystemExit(f'AREA15 sub-{s} captures {report["captures"]}, not the pinned {A15.CAPTURE_NAMES[s]}')
     return 0
 

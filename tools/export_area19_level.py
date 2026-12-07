@@ -46,7 +46,10 @@ def install():
 
 def sub_proof(caps):
     """export_area13_common.loaded_sub_proof, required to favour each
-    capture's own sub by a factor over 100 (the AREA13 lane's rule)."""
+    capture's own sub by a factor over 100 (the AREA13 lane's rule).
+    Recorded captures only (disc only: each disc image named, not compared)."""
+    if not C.recorded(caps):
+        return {c.name: 'not compared: disc only (no recorded capture)' for c in caps}
     proof = A13.loaded_sub_proof(caps)
     for cap in caps:
         rows, sub = proof[cap.name], cap.ram[0x810701]
@@ -69,8 +72,8 @@ def main(argv=None):
     A13.read_overlay(A19.TARGET)                 # pins the overlay
     install()
     caps = C.captures()
-    names = tuple(c.name for c in caps)
-    if names != A19.CAPTURE_NAMES:
+    names = tuple(c.name for c in C.recorded(caps))
+    if names and names != A19.CAPTURE_NAMES:                   # () disc only
         raise SystemExit(f'AREA19 captures {names}, not the pinned {A19.CAPTURE_NAMES}')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'loaded_sub_proof.json').write_text(json.dumps(sub_proof(caps), indent=1) + '\n')

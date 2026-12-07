@@ -36,7 +36,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     A19.install()
     report = TB.export_target('area19', args.out.resolve())
-    if tuple(report['captures']) != A19.CAPTURE_NAMES:
+    if report['captures'] and tuple(report['captures']) != A19.CAPTURE_NAMES:      # [] disc only
         raise SystemExit(f'AREA19 captures {report["captures"]}, not the pinned {A19.CAPTURE_NAMES}')
     return 0
 

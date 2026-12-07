@@ -46,8 +46,8 @@ def main(argv=None):
     elf = C.read_elf()
     A13.read_overlay(A13.AREA13)                 # pins the overlay
     X13.install()
-    names = tuple(c.name for c in C.captures())
-    if names != X13.CAPTURE_NAMES:
+    names = tuple(c.name for c in C.recorded(C.captures()))
+    if names and names != X13.CAPTURE_NAMES:                   # () disc only
         raise SystemExit(f'AREA13 captures {names}, not the pinned {X13.CAPTURE_NAMES}')
     out.mkdir(parents=True, exist_ok=True)
     LV.export_target('area13', el, elf, out, args.iso.resolve(), args.skip_collision)
