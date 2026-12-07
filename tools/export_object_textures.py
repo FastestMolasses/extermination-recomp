@@ -85,7 +85,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 
 import export_player_model as epm  # noqa: E402
@@ -321,7 +321,7 @@ def write(out: Path, texes: dict, texels: dict, left_out: dict, captures=()) -> 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     ap.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     ap.add_argument('--extract', type=Path, default=DECOMP / 'extract')
     ap.add_argument('--out', type=Path, default=ROOT / 'assets/scene_snow/object_textures.emot')

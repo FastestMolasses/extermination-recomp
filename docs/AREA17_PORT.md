@@ -622,7 +622,7 @@ all).
 ### Lane PORT-A11-RETURN (2026-11-18, branch `a11return`): AREA11 from the title
 
 The continuous chain from the title (`watch_takes.py --check --root
-../Extermination/build/guided_play g01_title_newgame`) stopped at segment
+../extermination-decomp/build/guided_play g01_title_newgame`) stopped at segment
 1056's first tick (g48, the AREA11 entry-3 arrival after the cable ride,
 original counter 466,803): the render context faulted composing scene_snow
 at 0x4513113C (module 2, code 4: a float read as an object address).

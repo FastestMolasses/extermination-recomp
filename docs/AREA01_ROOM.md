@@ -9,7 +9,7 @@ fix round (2026-10-03; section 6). The other six are not called yet.
 ## 1. Scope
 
 The census field `room_beats_new_functions` of
-`../Extermination/build/s87/census/a01_delta.json`: the 20 functions (18,740 bytes) that
+`../extermination-decomp/build/s87/census/a01_delta.json`: the 20 functions (18,740 bytes) that
 only the AREA01 room beats run for the first time (SECOND_LEVEL_ROUTE.md section 9.6):
 a01_s4_east_room (door [17] and the save terminal), a01_s5_duct (the control-room duct,
 its pickup and the healing-item page) and a01_s6_bridge_blocked (the untaken Use at the
@@ -153,7 +153,7 @@ again with AREA01 room captures in their place (section 5).
 
 **Oracle.** FallEE (the shared EE interpreter with the measured COP1 / VU0 model) runs the
 original code of each routine over the end-of-beat images
-`../Extermination/build/s87/route_a01/<beat>/{eeMemory,scratchpad}.bin` of a01_s4, a01_s5,
+`../extermination-decomp/build/s87/route_a01/<beat>/{eeMemory,scratchpad}.bin` of a01_s4, a01_s5,
 a01_s6 and a01_s7; the native module runs over a copy of the same bytes. The captured code
 of the seven routines is checked equal to the pinned ELF first. The harness is lane SIDE's,
 with PCPYH added to the interpreter for the memset 00121A28 (as lane UI):

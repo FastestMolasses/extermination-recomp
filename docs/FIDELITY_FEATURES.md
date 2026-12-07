@@ -44,7 +44,7 @@ AREA01's first frame).
 
 Numbers are quoted only from the cited evidence. Entries name the port doc
 (under `docs/`), the test, and the commit. "Decomp" means the companion
-decompilation repository (`../Extermination`).
+decompilation repository (`../extermination-decomp`).
 
 ---
 
@@ -3214,7 +3214,7 @@ side's own length, so their ticks are not compared. `test1` likewise: 17,212 of 
 
 Claude's guided run (the decomp's `build/guided_play`, g01 onward) plays the same way
 from the title: `python3 tools/watch_takes.py --check --root
-../Extermination/build/guided_play g01_title_newgame` puts every compared tick of
+../extermination-decomp/build/guided_play g01_title_newgame` puts every compared tick of
 segments 0 .. 340 on the recording (161,881 ticks: AREA11, AREA01, AREA00 and on through
 AREA19 sub 0's event, its movie E39S2 and into sub 1), then 1,195 more of g12's first
 gameplay segment, 163,194 of 165,990 in all. The first difference is at original counter
@@ -3254,12 +3254,12 @@ recording one pi/8 turn step ahead: the tool fed a guided take's pad one tick ea
 
 ### Watching Claude's run
 
-Start the guided run (Claude's whole game, `../Extermination/build/guided_play`) at a
+Start the guided run (Claude's whole game, `../extermination-decomp/build/guided_play`) at a
 chapter instead of the title (native macOS, `build/extermination` built):
 
-    python3 tools/watch_takes.py --root ../Extermination/build/guided_play g01_title_newgame --chapters
-    python3 tools/watch_takes.py --root ../Extermination/build/guided_play g01_title_newgame --from g16_area08
-    python3 tools/watch_takes.py --root ../Extermination/build/guided_play g01_title_newgame --at 2:41:37
+    python3 tools/watch_takes.py --root ../extermination-decomp/build/guided_play g01_title_newgame --chapters
+    python3 tools/watch_takes.py --root ../extermination-decomp/build/guided_play g01_title_newgame --from g16_area08
+    python3 tools/watch_takes.py --root ../extermination-decomp/build/guided_play g01_title_newgame --at 2:41:37
 
 `--chapters` lists the decomp's chapters (`record_guided_run.py chapters`) with their
 times and marks those past the port's exact frontier; `--from <take>` starts at that

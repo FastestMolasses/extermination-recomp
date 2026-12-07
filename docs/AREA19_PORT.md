@@ -152,7 +152,7 @@ behaviour defects until a row comparison says so.
 
 ## The guided chain from the title (lane PORT-A19-OWNER, 2026-11-18)
 
-`python3 tools/watch_takes.py --check --root ../Extermination/build/guided_play
+`python3 tools/watch_takes.py --check --root ../extermination-decomp/build/guided_play
 g01_title_newgame` now plays g11_area19 through AREA19 sub 0's event and into sub 1:
 segments 0 .. 340 exact (161,881 ticks), then 1,195 ticks of segment 341 (g12) on the
 recording; 163,194 of 165,990 compared ticks in all. Two gaps were closed:
@@ -337,7 +337,7 @@ gaps, each closed by binding a translation proven against the original instructi
    and bound in the runtime but refused by em_area01_script_live's `record` (fault at 001BA1F0);
    it is now admitted in area 0.
 
-Chain now (`watch_takes --check --root ../Extermination/build/guided_play g01_title_newgame`):
+Chain now (`watch_takes --check --root ../extermination-decomp/build/guided_play g01_title_newgame`):
 segments 0 .. 978 exact but segment 454's last tick and segment 940's tail: 403,653 ticks compared
 (402,719 on the recording), through g33 / g34 (the AREA00 boss fight, segments 915 .. 920 exact),
 g35, g36 into AREA14, g37 .. g40. **Segment 940** (g36's AREA14 arrival cutscene, area 14 sub 0):
@@ -406,7 +406,7 @@ maps the run's counter onto the recording's tick by tick, so `watch_takes.py` se
 original's measured busy polls (IOP_STREAM.md "Guided takes"; on by default when watching,
 `--no-drive-replay` without; a comparison aid, never game behaviour).
 
-Chain now (`watch_takes --check --root ../Extermination/build/guided_play g01_title_newgame`, every
+Chain now (`watch_takes --check --root ../extermination-decomp/build/guided_play g01_title_newgame`, every
 take's table): **segments 0 .. 1056 exact, 449,925 ticks compared, 449,925 on the recording**, through
 g41 .. g47 and into g48. Segment 454 (g15's message) and segment 940 (g36's arrival) are exact, and
 with them segment 979 (g41's run to the plane) and everything after. Over the chain's first 80,000

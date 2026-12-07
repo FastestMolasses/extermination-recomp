@@ -43,7 +43,7 @@ decomp code was touched. The census uses three kinds of evidence:
   entry, a1 = id, with its caller) and 001FC580 (the impact queue), and
   records v0 at the return address. It found 1,273 requests and 82 distinct
   ids in 11.0 (plus 0x5DD at the title, area 0.0). Output:
-  `../Extermination/build/sfx_probe/report_A.json` (ignored).
+  `../extermination-decomp/build/sfx_probe/report_A.json` (ignored).
 - **CONST (reachability scan).** A constant id at a sound call or tail
   jump: 001FB9F0 a0, 001FBD50 or 001FC580 a1, 001FC3C0 a2.
   `sfx_request_probe.py scan` reproduces this evidence, and the port test
@@ -223,7 +223,7 @@ Probe notes:
     both AREA11 captures (playable and opening). A result of -1 must be
     ABSENT, and a track must be UNSUPPORTED: 16 entries, 32 runs. The
     native driver must also refuse every UNSUPPORTED entry.
-  - **Census completeness.** When `../Extermination/build/s87/census`
+  - **Census completeness.** When `../extermination-decomp/build/s87/census`
     exists (ignored, local), the test runs `sfx_request_probe.scan` in
     process over the playable capture, with the exported 11.0/global ids
     as the census. It fails when a reachable id (constant, rand5, forwarded
@@ -244,7 +244,7 @@ Probe notes:
     bank 0 names handle 3, and that handle's `D_0027C6C0` header fails
     00119EA0's SShd check.
 - **The original's own results on the route.** When
-  `../Extermination/build/sfx_probe/report_A.json` exists, every id the
+  `../extermination-decomp/build/sfx_probe/report_A.json` exists, every id the
   original requested in 11.0 must be exported. An id whose 001FB9F0
   returned a track must be AUDIBLE, and one that returned -1 must be
   ABSENT. The test reads only the report's 11.0 counts (`by_area`), so a

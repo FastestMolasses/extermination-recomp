@@ -17,7 +17,7 @@ AREA19 (area 0x13) **sub 1** (nested block `chunk23.n1` of INDEX.IDX sector
 The thirteenth level went into sub 1 by the ladder at z 859.5
 (THIRTEENTH_LEVEL_ROUTE.md: request 13 01 07 01 at a19c_06 f1460) and then
 through door [52] to sub 1's entry 1. Its two captures that end in sub 1
-(`../Extermination/build/s87/route_a19c/`, ignored):
+(`../extermination-decomp/build/s87/route_a19c/`, ignored):
 
 | Capture | Area bytes D_00810700..702 | Where |
 |---|---|---|
@@ -236,7 +236,7 @@ sections; each is reported for the planted copy and not for the original.
   the directory derivation recomputed in this run; the freed-drum hulls
   exactly 23, 29, 30, 32 .. 36 in a19c_07 and none in a19c_06; no orphan or
   underived hull;
-- census (`../Extermination/build/s87/census/a19c_delta.json`): the pass
+- census (`../extermination-decomp/build/s87/census/a19c_delta.json`): the pass
   A19C over the eight beats, replays complete; 001FFCD0 in a19c_06 only;
   sub 1's owners (0x826C10, 0x827430, 0x826570, 0x8279E0, 0x829A70,
   0x823D10, 0x827B60) in a19c_06 and a19c_07; the callbacks 0x827B10 and

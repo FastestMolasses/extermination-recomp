@@ -12,7 +12,7 @@ Modules under test (built privately into build/area01/math/):
   src/game/em_area01_math_player.c  00183250 00187DE0 00187EC0
 
 The oracle. The user's pinned ELF and the AREA01 route captures
-(../Extermination/build/s87/route_a01/<beat>/eeMemory.bin + scratchpad.bin)
+(../extermination-decomp/build/s87/route_a01/<beat>/eeMemory.bin + scratchpad.bin)
 supply every instruction and every byte; nothing original is embedded here.
 The interpreter is the shared EE core with the measured float model
 (test_player_fall_reference.FallEE: every COP1 and VU0 macro op through
@@ -91,7 +91,7 @@ from test_player_slide_reference import EE, RETURN, read_elf  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK = 0xFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 BEATS = refs.capture('s87/route_a01')
 LANE = ROOT / 'build/area01/math'
 SOURCES = ['src/game/em_area01_math_core.c', 'src/game/em_area01_math_actor.c',

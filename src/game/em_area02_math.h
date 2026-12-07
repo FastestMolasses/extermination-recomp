@@ -4,7 +4,7 @@
  * subsystems math_vector, entity_logic, actor_anim and anim_runtime
  * (docs/AREA02_MATH.md). Prefix em_area02_math_.
  *
- * The census lists 28 such functions (../Extermination/build/s87/census/
+ * The census lists 28 such functions (../extermination-decomp/build/s87/census/
  * a02_delta.json, region boot). Four already have a verified translation in
  * the port and are reused, not translated again (00176DC0, 0017FD40,
  * 00180530, 001C47E0; docs/AREA02_MATH.md section 1 names each module and

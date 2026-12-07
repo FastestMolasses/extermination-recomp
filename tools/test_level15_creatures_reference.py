@@ -24,7 +24,7 @@ FUNCS={
     0x00141C90:('em_level15_creatures_00141C90',0x90,[U, U],None),
 }
 OVERLAY_OF={}
-OVERLAY_FILES={4:ROOT.parent/'Extermination/extract/OVERLAY/AREA03.BIN'}
+OVERLAY_FILES={4:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA03.BIN'}
 HOOKS=[
     ('w_001028B8',0x001028B8,[('u', 4), ('u', 5), ('u', 6)],None),
     ('w_0011DE90',0x0011DE90,[('f', 12)],'f'),

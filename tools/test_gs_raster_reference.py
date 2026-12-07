@@ -2,7 +2,7 @@
 """src/gs/em_gs_raster (the CPU GS model) against the GS conformance captures.
 
 docs/GS_EXACT.md section 7. The decomp's conformance harness
-(../Extermination/tools/gs_conformance*.py, docs/GS_CONFORMANCE.md) sent
+(../extermination-decomp/tools/gs_conformance*.py, docs/GS_CONFORMANCE.md) sent
 designed GIF packets to PCSX2's software renderer and saved the GS local
 memory after each batch (build/b16/gscap*/<batch>/snap/gs.bin, ignored,
 generated locally; nothing disc-derived). This test sends the SAME packet
@@ -69,7 +69,7 @@ from reference_mode import FULL, MODE  # noqa: E402
 import reference_root as refs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 # The GS conformance captures: GSCAP_ROOT, else the EM_REFERENCE set
 # (tools/reference_root.py): the fork's build/fork_refs/pixels/b16 by
 # default, build/b16 (PCSX2 2.6.3) with EM_REFERENCE=v263.

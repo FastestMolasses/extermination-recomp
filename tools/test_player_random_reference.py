@@ -53,7 +53,7 @@ def stream(state, count):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     report = {}
     with tempfile.TemporaryDirectory(prefix='player_random_reference_') as folder:
         source = Path(folder) / 'bridge.c'

@@ -12,7 +12,7 @@ Two targets, each the area and sub a capture loaded:
 
 | Target | Area / sub | Captures | Export tree |
 |---|---|---|---|
-| `area13` | AREA13 (0x0D) sub 0 | the arrival (end of a04b_04, `../Extermination/build/s87/route_a04b/a04b_04_lift/`) and a13_00 .. a13_04 (`build/s87/route_a13/`): 6 | `assets/area13/sub0/` + `assets/area13/` |
+| `area13` | AREA13 (0x0D) sub 0 | the arrival (end of a04b_04, `../extermination-decomp/build/s87/route_a04b/a04b_04_lift/`) and a13_00 .. a13_04 (`build/s87/route_a13/`): 6 | `assets/area13/sub0/` + `assets/area13/` |
 | `area19` | AREA19 (0x13) sub 0 | a13_05 (`route_a13/a13_05_shaft/`, the foot of AREA19's entry-9 ladder): 1 | `assets/area13/area19/sub0/` + `assets/area13/area19/` |
 
 Every capture holds RAM, scratchpad and GS freeze. a13_05 is the only
@@ -25,7 +25,7 @@ for the sub-0 map (all in the cell directory) against 186,960 for sub 1.
 
 ## The two load layouts
 
-001FFCD0 (NEARMISS C `../Extermination/src/func_001FFCD0.c`) state 5 streams
+001FFCD0 (NEARMISS C `../extermination-decomp/src/func_001FFCD0.c`) state 5 streams
 a block's bytes from its resident offset (+0x14) to its size (+8) to the
 first cursor D_0028A73C, state 7 relocates the block's file list as
 D_0028A490[id] = D_0028A73C + offset; for a nested block, state 9 streams it
@@ -572,7 +572,7 @@ the seven above, each argued equivalent here.
     both overlays' 0x823580 are doors. The lane recomputes `used`; the
     shared function is not edited.
 
-The census delta (`../Extermination/build/s87/census/a13_delta.json`, 44
+The census delta (`../extermination-decomp/build/s87/census/a13_delta.json`, 44
 new functions) names none of the load-path functions these exports run
 (001FFCD0, 001B6910, 001B6990, 001C6120, 001A2370, 0019C6F0, 0x219F50,
 001D8FD0, 001D1C50). Of its AREA13 overlay entries, 0x824BB0 (the

@@ -441,7 +441,7 @@ at row 957 (LEVEL2_BINDING.md).
 ### Guided takes (lane PORT-DRIVE-REPLAY, 2026-11-18)
 
 Claude's guided chain from the title (`tools/watch_takes.py --check --root
-../Extermination/build/guided_play g01_title_newgame`) was exact for 403k ticks
+../extermination-decomp/build/guided_play g01_title_newgame`) was exact for 403k ticks
 through segment 978, and every break left was the drive model's one value per
 distance class against the original's per-read busy polls: segment 454 (g15's
 13-line voiced message, start latencies off by 1..2 ticks, net -2), segment 940
@@ -602,7 +602,7 @@ now recorded and replayed, not modelled.
   no load runs across a take's end there: no `O` / `C` lines) and g01 .. g40, which
   have no g27 (`--loader --bank`, both halves in one replay each; g10 .. g40 in one
   batch of 30 takes, 3405 s, every replay exact, none `.diverged`). **Chain from the
-  title** (`watch_takes.py --check --root ../Extermination/build/guided_play
+  title** (`watch_takes.py --check --root ../extermination-decomp/build/guided_play
   g01_title_newgame`, port loadrec, 2026-11-19): exact on all 1464 segments, 674,917
   of 674,917 ticks compared (654,989 with the loader reads of g41 .. g80 alone; the
   tick counts grow because the loads now pass the original's frames); all 271 load

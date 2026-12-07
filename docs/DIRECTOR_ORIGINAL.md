@@ -257,7 +257,7 @@ Build command (a Makefile hunk for the lead, section 6):
 ```
 cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc -ffp-contract=off \
    tests/director_original_test.c src/game/em_director_original.c -lm -o build/director_original_test
-./build/director_original_test ../Extermination/extract/OVERLAY/AREA11.BIN ../Extermination/config/SCUS_971.12
+./build/director_original_test ../extermination-decomp/extract/OVERLAY/AREA11.BIN ../extermination-decomp/config/SCUS_971.12
 ```
 
 ## 5. Limits

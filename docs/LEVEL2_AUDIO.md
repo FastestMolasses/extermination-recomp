@@ -30,7 +30,7 @@ algorithm changes. The existing scene binding already calls
 
 ### Recorded evidence and conditional callers
 
-The first-visit input is `../Extermination/build/s87/census/a01_delta.json`
+The first-visit input is `../extermination-decomp/build/s87/census/a01_delta.json`
 and its 16 `runs/A01` files, with the sampled traces under `route_a01`.
 The census logs function entry, not sound ID arguments. A static backward
 constant trace inside the 867 functions tagged with phase `area01` finds

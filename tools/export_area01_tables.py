@@ -5,7 +5,7 @@ scripts, the overlay data section, the message records + area bank and the
 world model bank (docs/AREA01_ASSETS.md).
 
 Every table is walked the way the original reads it (the byte-matched C under
-../Extermination/src: 001B6910/001B6660/001B6990 for the roster, 001B07C0 /
+../extermination-decomp/src: 001B6910/001B6660/001B6990 for the roster, 001B07C0 /
 001B0250 for the spawn records, 001BC150 for the door row, 001B0EA0 ->
 001C6120 for the model bank) by the existing AREA11 exporters, imported
 unchanged: export_area11_roster.walk_roster/encode_roster,

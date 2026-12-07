@@ -4,7 +4,7 @@
 the presenters' exported data against the captures.
 docs/MESSAGE_PRESENTER_REST.md.
 
-The user's pinned ELF and the captured EE RAM (../Extermination/build/
+The user's pinned ELF and the captured EE RAM (../extermination-decomp/build/
 startup-reference and the s87 route beats 00..14) supply every instruction,
 table, bank and record; none are embedded here. The report in build/ holds
 addresses, counts and differences only.

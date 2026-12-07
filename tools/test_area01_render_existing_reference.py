@@ -6,7 +6,7 @@ docs/AREA01_RENDER.md, section "Existing translations". Five of the lane's
 21 census functions have port translations written for the first level;
 this file does not edit or duplicate them. It reuses each one's own
 original-instruction harness (imported, unmodified) and feeds it AREA01
-inputs from the recorded route captures (../Extermination/build/s87/
+inputs from the recorded route captures (../extermination-decomp/build/s87/
 route_a01/<beat>/), building every native library under this lane's
 private build/area01/<EM_LANE>/ directory (EM_LANE defaults to 'render'):
 
@@ -63,7 +63,7 @@ import test_status_scene_reference as SCN  # noqa: E402
 from test_player_slide_reference import read_elf  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a01')
 OUT = ROOT / 'build' / 'area01' / LANE
 PLAYER = 0x8102B0

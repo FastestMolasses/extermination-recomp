@@ -1,6 +1,6 @@
 /* Scene frame core (WP-3 step S2, SCENE_COORDINATOR_DESIGN.md sections 2.3,
  * 2.4 and 3.1): translations of the original in-game frame machine 0x1AE040
- * (Extermination/src/anim_frame_top_b.c, NEARMISS; checked against its splat
+ * (extermination-decomp/src/anim_frame_top_b.c, NEARMISS; checked against its splat
  * .s) and its two world-frame variants 001AE5E0 (gameplay) and 001AE6B0
  * (cutscene) (NEARMISS; checked against their .s).
  *

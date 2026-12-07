@@ -10,8 +10,8 @@ hold; a table only one side holds is named. The raw probe logs (loader_calls.bin
 bank_calls.bin) are compared byte for byte as information (their records carry the
 emulator's own sequence numbers and cycles), not part of the verdict.
 
-  python3 tools/compare_drive_tables.py ../Extermination/build/drive_replay_guided \\
-      ../Extermination/build/drive_replay_guided_agent [takes...]
+  python3 tools/compare_drive_tables.py ../extermination-decomp/build/drive_replay_guided \\
+      ../extermination-decomp/build/drive_replay_guided_agent [takes...]
 
 Reads disc-derived timing data under the decomp's ignored build/; prints only
 counters, file names and verdicts.

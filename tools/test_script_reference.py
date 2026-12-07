@@ -155,7 +155,7 @@ def cases():
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp',type=Path,default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp',type=Path,default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--candidate-object',type=Path,
                         help='Also execute a locally compiled readable PS2 candidate')
     args=parser.parse_args()

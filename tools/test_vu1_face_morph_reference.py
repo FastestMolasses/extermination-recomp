@@ -5,7 +5,7 @@ Checks src/game/em_vu1_face_morph.h, the CPU translation of the 80
 instruction program the face packet uploads (ELF 0x0023C4B0), kick for kick
 against a VU1 interpreter that executes those original instructions.
 Docs: docs/VU1_FACE_MORPH.md. Reads the owner's pinned ELF and the captured
-EE RAM under ../Extermination/build/; embeds no original bytes; the report
+EE RAM under ../extermination-decomp/build/; embeds no original bytes; the report
 holds addresses, counts and hashes only.
 
 The oracle is the object-kernel test's (tools/test_vu1_object_kernel_
@@ -92,7 +92,7 @@ from reference_mode import FULL, banner, part, pick, parallel_map, in_scope_beat
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build/vu1_face_morph_reference'

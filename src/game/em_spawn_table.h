@@ -1,7 +1,7 @@
 /* Area spawn table D_0024D650 and the original player placement (WP-3 step
  * S12a, SCENE_COORDINATOR_DESIGN.md section 6).
  *
- * Hand translation of (Extermination/src, splat .s checked):
+ * Hand translation of (extermination-decomp/src, splat .s checked):
  *   001B0250  area flags: D_008106C8 = spawn record +0x1C, and in area 0x0B
  *             with D_00810788 != 0 the mask 0xF1FFFF8F then | 0x44
  *             (byte-matched)

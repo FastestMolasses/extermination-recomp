@@ -15,7 +15,7 @@ from test_interaction_scan_reference import ELF_SHA
 from test_point_light_reference import bits
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ACTOR, PLAYER, DESCRIPTOR = 0x920000, 0x930000, 0x940000
 
 

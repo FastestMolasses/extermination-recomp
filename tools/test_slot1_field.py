@@ -40,7 +40,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / 'build' / 'extermination'
 OUT = ROOT / 'build' / 'slot1_field'
-CAPTURE = ROOT.parent / 'Extermination' / 'build' / 'sights_ref' / 'zoom'
+CAPTURE = ROOT.parent / 'extermination-decomp' / 'build' / 'sights_ref' / 'zoom'
 LOCK = 100
 R2, L1, L2 = 0x200, 0x400, 0x100
 # port tick -> the original's frame (same zoom, same field phase: OFY 1936.5)

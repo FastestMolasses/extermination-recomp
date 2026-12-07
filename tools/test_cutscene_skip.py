@@ -18,7 +18,7 @@ START press; the smoke drives everything else). The fixture prints one
 eight frames after control returns.
 
 The reference is the original's captures of the same skips
-(../Extermination/build/startup-reference/cutscene_skip/, recorded in
+(../extermination-decomp/build/startup-reference/cutscene_skip/, recorded in
 PCSX2 from the user's own disc; nothing original is embedded here). Rows
 are aligned on the first frame with 3B91 == 2. Every aligned row must
 agree exactly on 3B91, 3B8D, the player's +4, +5, +1F0, +20C, +2F3, +34,
@@ -81,7 +81,7 @@ import level_smoke_area01 as a01  # noqa: E402
 import level_smoke_area01r as a01r  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 CAPTURES = DECOMP / 'build/startup-reference/cutscene_skip'
 BIN = ROOT / 'build/extermination'
 LANE = ROOT / 'build/cutscene_skip'

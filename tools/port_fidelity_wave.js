@@ -29,8 +29,8 @@ const SCHEMA = {
   required: ['file', 'fixes', 'left_alone', 'builds', 'notes'],
 }
 
-const PORT = '/Users/abe/Documents/Extermination.nosync/extermination-port'
-const DECOMP = '/Users/abe/Documents/Extermination.nosync/Extermination'
+const PORT = '/Users/abe/Developer/Extermination/extermination-recomp'
+const DECOMP = '/Users/abe/Developer/Extermination/extermination-decomp'
 
 const PROMPT = (id, target) => `You are correcting the Extermination NATIVE PORT against the matching decompilation.
 

@@ -51,7 +51,7 @@ from test_point_light_reference import Oracle, RETURN, STACK, bits, signed
 import reference_mode
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 TABLE = ROOT / 'assets/spawn/spawn_table.emsp'
 CAPTURES = ['opening_ee.bin', 'handoff_ee.bin', 'playable_ee.bin']

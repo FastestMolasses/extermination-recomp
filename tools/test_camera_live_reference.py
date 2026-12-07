@@ -43,7 +43,7 @@ import test_render_verify_rest_reference as rvr  # noqa: E402
 from test_player_slide_reference import read_elf, STACK_TOP  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build' / 'camera_live_reference'

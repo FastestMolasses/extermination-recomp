@@ -1,6 +1,6 @@
 # AREA01 static overview (the next level)
 
-Date: 2026-09-25 (session s87, side lane "a01-overview", revised by lane "overview-doc"); refreshed 2026-09-28 by lane "A01DOC" (every generated block at decomp fa4b42c / port aaacac6, prose re-checked against the commits since). Static analysis of the pinned boot ELF, the AREA01 overlay (`OVERLAY/AREA01.BIN`), the extracted `chunk05` blocks, the decomp's committed sources and splat trees, and the captured RAM of the AREA01 arrival (`../Extermination/build/s87/route/15_level_exit/eeMemory.bin`, FIRST_LEVEL_EXIT.md beat 15, frame f801: area bytes 01 00 04 01, overlay id 2 resident). Execution facts are quoted from recorded census outputs (the beat-15 exit census and the AREA01 route census of SECOND_LEVEL_ROUTE.md); no emulator was run for this document. It lists addresses, sizes, counts, statuses and table values only: no original code, no disassembly and no on-screen text.
+Date: 2026-09-25 (session s87, side lane "a01-overview", revised by lane "overview-doc"); refreshed 2026-09-28 by lane "A01DOC" (every generated block at decomp fa4b42c / port aaacac6, prose re-checked against the commits since). Static analysis of the pinned boot ELF, the AREA01 overlay (`OVERLAY/AREA01.BIN`), the extracted `chunk05` blocks, the decomp's committed sources and splat trees, and the captured RAM of the AREA01 arrival (`../extermination-decomp/build/s87/route/15_level_exit/eeMemory.bin`, FIRST_LEVEL_EXIT.md beat 15, frame f801: area bytes 01 00 04 01, overlay id 2 resident). Execution facts are quoted from recorded census outputs (the beat-15 exit census and the AREA01 route census of SECOND_LEVEL_ROUTE.md); no emulator was run for this document. It lists addresses, sizes, counts, statuses and table values only: no original code, no disassembly and no on-screen text.
 
 **Scope and isolation.** Preparation for the second level while the first level (AREA11) is being finished. Nothing here changes the live port. Per the project rule, a label quoted from FINDINGS.md, a decomp comment or a name is a claim, not evidence, and is marked as such.
 
@@ -13,10 +13,10 @@ Date: 2026-09-25 (session s87, side lane "a01-overview", revised by lane "overvi
 ```
 .venv/bin/python tools/area_overview.py --area 1 \
     --ram build/s87/route/15_level_exit/eeMemory.bin --compile-check \
-    --doc ../extermination-port/docs/AREA01_OVERVIEW.md
+    --doc ../extermination-recomp/docs/AREA01_OVERVIEW.md
 .venv/bin/python tools/area_overview.py --area 1 \
     --ram build/s87/route/15_level_exit/eeMemory.bin --compile-check \
-    --check-doc ../extermination-port/docs/AREA01_OVERVIEW.md   # exit 1 when a block is stale
+    --check-doc ../extermination-recomp/docs/AREA01_OVERVIEW.md   # exit 1 when a block is stale
 ```
 
 It writes `build/s87/area01/overview.json` and `build/s87/area01/tables.md` (both ignored). **Every table and every block between `<!-- area_overview:NAME -->` markers in this document is printed by the tool**; `--doc` rewrites those blocks in place and `--check-doc` compares them (without `--compile-check` the Evidence column of section 8 falls back to the build's own compiled objects, so that block then differs). Everything outside the markers is manual prose. Where prose states a number, its source is named: a generated block of this document, `overview.json`, or a recorded census output. The lane map of section 11 (`LANES`), the claim labels of sections 10 and 11 (`CLAIMS`, the lanes' `claim`) and the dated script-host admission snapshot of section 9 (`ADMISSION_SNAPSHOT`) are constant tables inside `tools/area_overview.py`.

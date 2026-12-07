@@ -37,7 +37,7 @@ import test_area01_runtime_reference as R
 import test_area01_revisit_runtime_reference as RT
 
 MASK = (1 << 64) - 1
-DECOMP = R.ROOT.parent / 'Extermination'
+DECOMP = R.ROOT.parent / 'extermination-decomp'
 FORK = DECOMP / 'build/fork_refs/s87'
 OVERLAY_FILE = DECOMP / 'extract/OVERLAY/AREA02.BIN'
 ARENA, TEXT_END = 0x823500, 0x825680

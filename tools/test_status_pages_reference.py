@@ -3,8 +3,8 @@
 compare the native em_status_pages_* translations byte for byte.
 
 docs/STATUS_PAGES.md. The user's pinned ELF and the recorded AREA11
-captures (../Extermination/build/startup-reference/status-hub and
-../Extermination/build/s87/route/<beat>/{eeMemory,scratchpad}.bin) supply
+captures (../extermination-decomp/build/startup-reference/status-hub and
+../extermination-decomp/build/s87/route/<beat>/{eeMemory,scratchpad}.bin) supply
 every instruction and every table; none are embedded here.
 
 Method: the AREA01 UI lane's (tools/test_area01_ui_reference.py, whose
@@ -72,7 +72,7 @@ FREE = 0x1A00000                   # zero in every capture: crafted inputs live 
 # of 13 s (the ~10 s default budget). EM_TEST_JOBS=1 runs it serially.
 JOBS = R.JOBS
 
-CAP = ROOT.parent / 'Extermination' / 'build'
+CAP = ROOT.parent / 'extermination-decomp' / 'build'
 IMAGES = {  # name -> capture directory (eeMemory.bin, scratchpad.bin)
     'hub': CAP / 'startup-reference' / 'status-hub',      # the status hub open (t[1] = 1)
     'r01': refs.capture('s87/route/01_battery'),           # after the battery take

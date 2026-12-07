@@ -185,7 +185,7 @@ void em_collision_free(EmCollision *c)
 }
 
 /* Surface classification — func_001A4030's tail. CONFIRMED (audit)
- * against decomp Extermination/src/func_001A4030.c: the ratio is
+ * against decomp extermination-decomp/src/func_001A4030.c: the ratio is
  * ny^2/(nx^2+nz^2), tested `< 0.49029058f` then `<= 3.0f`, with the
  * sign of the plane normal's y selecting the family:
  *   ny <  0:  wall 0x2000 / down-slope 0x800  / ceiling 0x8000

@@ -127,7 +127,7 @@ def check_reentry(elf,native,Motor):
                 assert m.mode==original.get(ACTOR+0x1f0,1)
                 assert m.substate==original.get(ACTOR+0x1f1,1)==0
                 checks+=2
-    live=Path(__file__).resolve().parents[2]/'Extermination/build/startup-reference/interrupted_run_poll.json'
+    live=Path(__file__).resolve().parents[2]/'extermination-decomp/build/startup-reference/interrupted_run_poll.json'
     if live.exists():
         rows={r['frame']:r for r in json.loads(live.read_text())['rows']}
         first=next(f for f,r in rows.items() if r['state'][2]==0x63)

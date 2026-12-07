@@ -7,7 +7,7 @@ channel0 has no translation; actor+A0/world placement stays fixed while
 node1/actor+B0 supplies the animated hip. No locomotion recentering,
 matrix interpolation, or fabricated player movement is baked here.
 The clip is baked from the user's disc bank alone; the captured-palette
-proof runs when the capture ../Extermination/build/startup-reference/
+proof runs when the capture ../extermination-decomp/build/startup-reference/
 panel/animation_ee.bin is present (the same bytes are written without it).
 """
 import argparse
@@ -22,7 +22,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--decomp',type=Path,default=ROOT.parent/'Extermination')
+    ap.add_argument('--decomp',type=Path,default=ROOT.parent/'extermination-decomp')
     ap.add_argument('--player',type=Path,default=ROOT/'assets/player.emdl')
     args=ap.parse_args();sys.path.insert(0,str(args.decomp/'tools'))
     from export_opening_actors import OpeningClip,matrix_multiply,original_palette

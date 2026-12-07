@@ -75,7 +75,7 @@ import re
 import struct
 from pathlib import Path
 
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 CAPTURES = refs.capture('c10/damage')
 KNOCK_STEP = 0.01          # per-tick knock-back step, |port - recording|

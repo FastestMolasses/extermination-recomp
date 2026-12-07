@@ -5,7 +5,7 @@ file through the port's own loader.
 
 The target is AREA13 sub 0 in its second load (export_area13x_common): the
 a13b captures a13b_00 .. a13b_04, a13b_s0 and the eleventh level's a13c_00
-.. a13c_06 (../Extermination/build/s87/route_a13b/, route_a13c/). The
+.. a13c_06 (../extermination-decomp/build/s87/route_a13b/, route_a13c/). The
 checked tree is a view: every file reload.json lists as identical is the
 a13 group's file (assets/area13/), every differing one the reload/ file.
 Missing exports, ELF, ISO, overlay, captures or census print SKIPPED.

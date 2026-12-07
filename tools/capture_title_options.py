@@ -53,13 +53,13 @@ after step N+2.  VU1 runs on the EE thread (mtvu off) so GS memory is the same
 in every run; the renderer is the session default.
 
 Outputs (disc-derived, gitignored, never committed):
-  ../Extermination/build/options_ref/trace.json and one folder per snapshot
+  ../extermination-decomp/build/options_ref/trace.json and one folder per snapshot
   (title_start, p0_vibration, p1_sound, p2_screen_position, p3_brightness,
   p4_button_config, p5_default, menu).
 
 Usage (port root; native arm64 macOS, the fork x86_64 under Rosetta; the
 decomp's .venv python, which has zstandard for the snapshots):
-  ../Extermination/.venv/bin/python tools/capture_title_options.py
+  ../extermination-decomp/.venv/bin/python tools/capture_title_options.py
 """
 import json
 import struct
@@ -67,7 +67,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 from pcsx2_session import ForkSession, fork_state  # noqa: E402
 

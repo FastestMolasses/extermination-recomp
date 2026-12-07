@@ -72,7 +72,7 @@ from test_player_fall_reference import FallEE  # noqa: E402
 import ee_float_model as M  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OVERLAY_FILES = {10: DECOMP / 'extract/OVERLAY/AREA13.BIN'}
 OUT = ROOT / 'build/level11/port'
 MASK = 0xFFFFFFFF

@@ -2,7 +2,7 @@
 """Execute the original AREA01 lane-SYS routines and compare em_area01_sys.c.
 
 docs/AREA01_SYS.md. The user's pinned ELF and the captured AREA01 route RAM
-(../Extermination/build/s87/route_a01/<beat>/, end-of-beat images) supply
+(../extermination-decomp/build/s87/route_a01/<beat>/, end-of-beat images) supply
 every instruction and every table; none are embedded here.
 
 The oracle is FallEE (tools/test_player_fall_reference.py: every COP1 and
@@ -144,7 +144,7 @@ from test_player_fall_reference import FallEE  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a01')
 OUT = ROOT / 'build' / 'area01' / os.environ.get('EM_LANE', 'sys')
 STACK_BASE, STACK_SIZE = 0x7F000000, 0x100000

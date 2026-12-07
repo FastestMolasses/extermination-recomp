@@ -24,7 +24,7 @@ import sys
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / "Extermination"
+DECOMP = ROOT.parent / "extermination-decomp"
 MAGIC = b"EMRV"
 VERSION = 1
 HEADER_SIZE = 96

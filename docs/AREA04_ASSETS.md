@@ -13,9 +13,9 @@ checked against the recorded original captures of AREA04
 
 The captures (10 in all, every one with RAM, scratchpad and GS freeze):
 - the AREA04 arrival, the end of beat a02_05
-  (`../Extermination/build/s87/route_a02/a02_05_progression_exit/`);
+  (`../extermination-decomp/build/s87/route_a02/a02_05_progression_exit/`);
 - a04_00 .. a04_04 and the side beats a04_s0 .. a04_s3
-  (`../Extermination/build/s87/route_a04/`).
+  (`../extermination-decomp/build/s87/route_a04/`).
 
 a04_05 ends in AREA22 and is excluded by its area byte.
 
@@ -449,7 +449,7 @@ ends. Every byte of every capture's RAM directory is then derived:
   length, so a window of another length also fails `d != disc`, which the
   next line reports.
 - The review then ran its own 40 mutants (N01..N40; its harness and
-  results are in `../Extermination/build/r5review/A04ASSETS/`): 23 killed,
+  results are in `../extermination-decomp/build/r5review/A04ASSETS/`): 23 killed,
   8 non-equivalent survivors, the rest equivalent or masked. The fix
   round added the controls above for each survivor and re-applied those
   mutants alone to the fixed checker in quick mode

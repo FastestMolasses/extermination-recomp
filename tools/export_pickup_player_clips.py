@@ -39,7 +39,7 @@ def sha(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    parser.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     parser.add_argument('--player', type=Path, default=ROOT / 'assets/player.emdl')
     parser.add_argument('--channels', type=Path, default=ROOT / 'assets/player_channels.empc')
     args = parser.parse_args()

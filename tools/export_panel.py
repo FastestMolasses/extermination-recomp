@@ -110,11 +110,11 @@ def battery_emba(elf: bytes, decode_token, extract: Path) -> tuple:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--decomp', type=Path, default=ROOT.parent/'Extermination')
-    ap.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--decomp', type=Path, default=ROOT.parent/'extermination-decomp')
+    ap.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     ap.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     ap.add_argument('--capture', type=Path, help='optional cross-check: the BATTERY page capture folder '
-                    '(e.g. ../Extermination/build/startup-reference/panel)')
+                    '(e.g. ../extermination-decomp/build/startup-reference/panel)')
     ap.add_argument('--out', type=Path, default=ROOT/'assets/scene_snow/panel')
     args = ap.parse_args()
     args.decomp = args.decomp.resolve()

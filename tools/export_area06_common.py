@@ -32,11 +32,11 @@ process must not mix AREA06 work with another area's.
 
 Nothing here is original data: every byte is read from the user's own files
 (the pinned boot ELF, the AREA06 overlay and the extracted chunk10 files
-under ../Extermination/extract/, the disc image for the descriptors and the
+under ../extermination-decomp/extract/, the disc image for the descriptors and the
 GS upload replay), and every check compares them with the recorded AREA06
 captures (SEVENTH_LEVEL_ROUTE.md):
   * the AREA06 arrival: the end of beat a01u_02
-    (../Extermination/build/s87/route_a01u/a01u_02_progression_exit/, area
+    (../extermination-decomp/build/s87/route_a01u/a01u_02_progression_exit/, area
     bytes 06 00 00, overlay id 6 resident);
   * the a06 beats a06_00 .. a06_05 and the side beat a06_s1
     (build/s87/route_a06/); a06_s0 ends in AREA01 and is excluded by its area

@@ -14,14 +14,14 @@ GS memory), hidden, the run lock (decomp pcsx2_session), no memory write.
 At each wanted script frame F it keeps the GS local memory at the loop tops F + 1 + k (k = 1, 2,
 3: the port's frame F is the original's row control + 1 + F, whose field is whole at loop top
 R + 2: tools/capture_gs_original.py) in tools/compare_gs_frame.py's layout:
-  ../Extermination/build/gspics/orig/<lane>/<card>/r<F>/s<k>.vram, s<k>.json, s<k>.png
+  ../extermination-decomp/build/gspics/orig/<lane>/<card>/r<F>/s<k>.vram, s<k>.json, s<k>.png
 and the run's log, the per-tick table (counter, frame index, field, rand, pad, position) and the
-loaded block in ../Extermination/build/fork_refs/<lane>/<card>/ (kept forever; disc-derived,
+loaded block in ../extermination-decomp/build/fork_refs/<lane>/<card>/ (kept forever; disc-derived,
 never committed). The port's side: EM_GS_DUMP_AT=<F,...> with the same card and pad
 (build/gsstrip/... scratch), compared with compare_gs_frame.py.
 
 Usage (port root; native arm64 macOS, the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/gsstrip_capture.py x_flame_g76 100-118
+  ../extermination-decomp/.venv/bin/python tools/gsstrip_capture.py x_flame_g76 100-118
   GSSTRIP_LANE=aimview ...   (another lane's folder: a capture is never overwritten)
 """
 import json
@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 
 PORT = Path(__file__).resolve().parents[1]
-DECOMP = PORT.parent / 'Extermination'
+DECOMP = PORT.parent / 'extermination-decomp'
 sys.path.insert(0, str(PORT / 'tools'))
 sys.path.insert(0, str(DECOMP / 'tools'))
 os.environ.setdefault('GUIDED_REPLAY_RENDERER', '13')

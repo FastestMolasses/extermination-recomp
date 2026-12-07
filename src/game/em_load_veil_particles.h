@@ -3,7 +3,7 @@
  * draw-packet builders they reach. Docs: docs/LOAD_VEIL_PARTICLES.md.
  *
  * Hand translation of these original functions (boot ELF SCUS-97112,
- * Extermination/src plus the splat .s where the C is not byte-matched):
+ * extermination-decomp/src plus the splat .s where the C is not byte-matched):
  *   0021B1B0  the veil draw (asm-word; translated from its instructions):
  *             veil +0x14 = 0x07234567, a 512-segment line strip across the
  *             screen (one 001D63B0 packet per segment, the Y offset a

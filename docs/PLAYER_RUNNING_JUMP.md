@@ -13,7 +13,7 @@ Lane "player-running-jump". This document covers the end of the Use chain
 - **001634A0**, the +5 = 6 callback (the jump itself).
 - **001747F0**, the +5 = 0x24 callback.
 
-On the route to Roger (`../Extermination/build/s87/route/`,
+On the route to Roger (`../extermination-decomp/build/s87/route/`,
 FIRST_LEVEL_ROUTE.md) the jump runs twice:
 
 - beat 12_crevice_jump: Cross at f227, +5 = 6 / +1F0 = 0xC at f230, the

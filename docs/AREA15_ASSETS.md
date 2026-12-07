@@ -17,7 +17,7 @@ AREA15 (area 0x0F, `OVERLAY/AREA15.BIN` = MWo3 id 0x0C at 0x823500,
 (resident offset 0) and two nested blocks (`chunk19.n0`, `chunk19.n1`, one
 per sub), each with a sound container (section 0) and a GS texel upload
 (section 1). The fourteenth level (FOURTEENTH_LEVEL_ROUTE.md) loaded each
-sub once; one capture ends in each (`../Extermination/build/s87/`,
+sub once; one capture ends in each (`../extermination-decomp/build/s87/`,
 ignored):
 
 | Sub | Capture | Area bytes D_00810700..702 | Capture before the load |
@@ -261,7 +261,7 @@ is an AREA15 owner (sub 0 hulls 0 .. 4, sub 1 hull 8).
   argument (two guards, comments stripped) and [8]'s C
   calls 0019C6F0 exactly (0x22, 1) in case 0 and (0x22, 0) in case 3 (case
   2 falls through), each owner file's runtime address its own;
-- census (`../Extermination/build/s87/census/a15_delta.json`): the passes
+- census (`../extermination-decomp/build/s87/census/a15_delta.json`): the passes
   A19D and A15 over the 23 beats, replays complete; 001FFCD0 in both AREA15
   loads; 0x825320 / 0x825430 / 0x825D10 in a19d_20 and not in a15_01; [8]
   0x826600 in a15_01 only; no unattributed hit; other-overlay hits only of
@@ -330,7 +330,7 @@ comparison with a planted non-empty list ([0x22, 1]), which
 
 Single-operation mutants of this lane's code, each run in a private copy
 of the port root (`tools/` copied and mutated, `src/`, `assets/*` and the
-export tree symlinked, `../Extermination` symlinked, the loader dylibs
+export tree symlinked, `../extermination-decomp` symlinked, the loader dylibs
 copied), 4 workers; the mutant that changes the split (X19) re-ran
 `export_area15_split.py` into a private `assets/area15/` first.
 `build/area15/sweep/` (ignored: `mutants.py`, `sweep.py`, `pass1.txt`,

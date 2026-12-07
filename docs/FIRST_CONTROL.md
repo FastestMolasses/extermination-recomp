@@ -37,7 +37,7 @@ The isolated original state 04 starts at game frame 4083, player
 and never saved over. PINE sampled 76 consecutive game frames with no gaps;
 changing samples within a frame were retained, and final samples used for
 comparison. Raw pad [128, 0] was visible for exactly 30 frames 4086–4115.
-Local ignored evidence: `../Extermination/build/startup-reference/first_control_poll.json`.
+Local ignored evidence: `../extermination-decomp/build/startup-reference/first_control_poll.json`.
 
 | Original frame | Player callback result |
 |---|---|
@@ -130,7 +130,7 @@ control trace reduces the prior 0.0085 horizontal endpoint difference to
 An additional original probe starts from the same immutable state04, holds
 forward for30 ticks, releases until clip5 begins, then holds forward again.
 Its archive hash is unchanged. Local evidence:
-`../Extermination/build/startup-reference/interrupted_run_poll.json`.
+`../extermination-decomp/build/startup-reference/interrupted_run_poll.json`.
 
 At original frame4134, the first new input reaches 0017C030 mode4. Input gait
 greater than1 takes priority over the animation end flag. The handler sets
@@ -176,7 +176,7 @@ evidence: `build/opening_control/reentry_run.log` and `reentry.png`.
 
 The contact previously described as a railing is the battery panel's original
 cell18 box. A second immutable-state04 replay captures the full actor bytes
-through the interrupted run (`../Extermination/build/startup-reference/
+through the interrupted run (`../extermination-decomp/build/startup-reference/
 collision_run_poll.json`). At frame4140 the obstruction byte+314 becomes0x02;
 +236 remains0, surface mode+23B is5, and the slope remains0.0016297102. The
 movement correction is therefore not a slope-speed multiplier or clearance

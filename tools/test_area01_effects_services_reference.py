@@ -36,7 +36,7 @@ def main():
                    cwd=ROOT, check=True)
     env = dict(os.environ, UBSAN_OPTIONS='halt_on_error=1')
     subprocess.run([str(exe)], cwd=ROOT, env=env, check=True)
-    elf = (ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     vectors = struct.pack('<8I', 0x3F800000, 0x40000000, 0x40400000, 0x40800000,
                           0x3E800000, 0x3F000000, 0xBF800000, 0x3F800000)

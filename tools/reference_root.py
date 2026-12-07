@@ -3,10 +3,10 @@
 One switch for every test and checker: EM_REFERENCE.
 
   fork (default)  the PCSX2 agent-debug fork's re-recordings
-                  (../Extermination/build/fork_refs/ and the fork states in
-                  ../Extermination/build/startup-reference/fork-states/;
+                  (../extermination-decomp/build/fork_refs/ and the fork states in
+                  ../extermination-decomp/build/startup-reference/fork-states/;
                   decomp docs/PCSX2_FORK.md "Retiring the 2.6.3 app")
-  v263            the PCSX2 2.6.3 recordings (../Extermination/build/ and the
+  v263            the PCSX2 2.6.3 recordings (../extermination-decomp/build/ and the
                   user's save-state slots), kept on disk and usable explicitly
 
 The fork sets keep the v2.6.3 layout, so capture('s87/route') is
@@ -26,7 +26,7 @@ equal up to a load that runs longer on the fork.
 import os
 from pathlib import Path
 
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'
 BUILD = DECOMP / 'build'
 FORK = BUILD / 'fork_refs'
 FORK_STATES = BUILD / 'startup-reference' / 'fork-states'

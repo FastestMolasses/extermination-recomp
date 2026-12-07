@@ -75,12 +75,12 @@ never deleted) and bank_receipt.json. The port's em_sound_bank serves them
 under the drive replay ("B" lines). --loader --bank records both in one replay.
 
 Usage (native arm64 macOS; run with the decomp's .venv python, which has numpy):
-  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py g36_area00_area14 [more takes]
-  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --all       # every kept take not yet recorded
-  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --loader g73_area04_area20 [more]
-  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --loader --all
-  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --bank g73_area04_area20 [more]
-  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --loader --bank g01_title_newgame [more]
+  ../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py g36_area00_area14 [more takes]
+  ../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py --all       # every kept take not yet recorded
+  ../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py --loader g73_area04_area20 [more]
+  ../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py --loader --all
+  ../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py --bank g73_area04_area20 [more]
+  ../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py --loader --bank g01_title_newgame [more]
 
 ANOTHER BUILD (the move to pcsx2-agent, 2026-12-06): --guided-root / --out-root read the
 takes from another take tree and write the tables into another table tree (the
@@ -91,12 +91,12 @@ watch table and the log probes are inline: no observer effect; the proof is the
 replay's end check and equality with the recorded tables, tools/compare_drive_tables.py).
 Every take folder written gets provenance.json (the emulator's identity: engine,
 save version, timing model, configuration fingerprint; the source take tree).
-  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --one-pass \
-      --guided-root ../Extermination/build/guided_play_agent \
-      --out-root ../Extermination/build/drive_replay_guided_agent --all
-  ../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --human \
-      --human-root ../Extermination/build/human_play_agent \
-      --human-out ../Extermination/build/drive_replay_takes_agent test1
+  ../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py --one-pass \
+      --guided-root ../extermination-decomp/build/guided_play_agent \
+      --out-root ../extermination-decomp/build/drive_replay_guided_agent --all
+  ../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py --human \
+      --human-root ../extermination-decomp/build/human_play_agent \
+      --human-out ../extermination-decomp/build/drive_replay_takes_agent test1
 The port reads another tree with EM_DRIVE_REPLAY_GUIDED_DIR / EM_DRIVE_REPLAY_TAKES_DIR,
 or, under watch_takes.py --root, from the tree named after the take folder
 (tools/drive_replay.py table_dir_for).
@@ -109,7 +109,7 @@ import sys
 import time
 from pathlib import Path
 
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'   # the decomp is the port's sibling
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'   # the decomp is the port's sibling
 sys.path.insert(0, str(DECOMP / 'tools'))
 GUIDED = DECOMP / 'build/guided_play'
 OUT = DECOMP / 'build/drive_replay_guided'

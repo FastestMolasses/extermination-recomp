@@ -130,7 +130,7 @@ int main(void) {
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--decomp", type=Path, default=ROOT.parent / "Extermination")
+    parser.add_argument("--decomp", type=Path, default=ROOT.parent / "extermination-decomp")
     parser.add_argument("--cc", default="clang")
     args = parser.parse_args()
     code = PRELUDE + "\n".join(body(args.decomp, address) for address in FUNCTIONS)

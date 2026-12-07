@@ -65,7 +65,7 @@ def original(elf,face,start,end,movement):
     return o.r[2],values,o.get(0x700030ca,2)
 
 def check_capture(native,elf):
-    trace=ROOT.parent/'Extermination/build/startup-reference/collision_run_poll.json'
+    trace=ROOT.parent/'extermination-decomp/build/startup-reference/collision_run_poll.json'
     asset=ROOT/'assets/scene_snow/props/panel_cell18.emcb'
     if not trace.exists() or not asset.exists():return
     cell=Cell();world=World()
@@ -74,7 +74,7 @@ def check_capture(native,elf):
     assert native.em_collision_cell_bind(C.byref(world),C.byref(cell))
     assert cell.uid==18 and cell.attr==0x46 and cell.face_count==5
     # Every exported origin/extent comes from the actual cell records.
-    source=(ROOT.parent/'Extermination/extract/chunk15/f12_id44.bin').read_bytes()
+    source=(ROOT.parent/'extermination-decomp/extract/chunk15/f12_id44.bin').read_bytes()
     base=0x39800;at=base+(struct.unpack_from('<I',source,base+4+18*4)[0]&0x3fffffff)
     for index in range(cell.face_count):
         record=at+28+index*28;face=cell.faces[index]
@@ -100,7 +100,7 @@ def check_capture(native,elf):
     print('captured frame4140: original panel cell18 upper-lane push reproduced within0.0001')
 
 def main():
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     rng=random.Random(0x1a4d10);checks=hits=0
     with tempfile.TemporaryDirectory(prefix='em_compact_face_') as folder:
         lib=Path(folder)/'collision.dylib'

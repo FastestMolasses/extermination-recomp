@@ -7,7 +7,7 @@ The ORIGINAL instructions of 001F9820, 001F9CF0, 001FA0D0, 001FA330, 001FA5F0,
 (0011A4B8, 0011A4E8, 0011A608, 0011A658, 0011A6A0, 0011A6E8, 0011A730,
 001281C0, 00128250, 001278C0) run in
 a bounded EE interpreter defined here, over captured original RAM (the
-user's ../Extermination/build/startup-reference/ and build/s87/route/ images,
+user's ../extermination-decomp/build/startup-reference/ and build/s87/route/ images,
 never copied into the repository). Code bytes come from the user's pinned
 boot ELF; the capture's copy of every executed function is checked to be
 identical. COP1 arithmetic is tools/ee_float_model.py (docs/EE_FLOAT_MODEL.md).
@@ -58,7 +58,7 @@ from reference_mode import banner, part, pick, select  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 M64 = (1 << 64) - 1
 STACK, RETURN = 0x01F00000, 0x0BADF00C

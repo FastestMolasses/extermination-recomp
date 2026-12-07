@@ -18,7 +18,7 @@ SHA='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--elf',type=Path,default=ROOT.parent/'Extermination/config/SCUS_971.12')
+    parser.add_argument('--elf',type=Path,default=ROOT.parent/'extermination-decomp/config/SCUS_971.12')
     parser.add_argument('--output',type=Path,default=ROOT/'assets/aim_fire_tables.emaf')
     args=parser.parse_args()
     elf=args.elf.read_bytes()

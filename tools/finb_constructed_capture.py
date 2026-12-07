@@ -5,7 +5,7 @@ pad, with memory writes at given ticks (the constructed part: each written byte 
 capture.json), and per-tick tables of the player's vitals plus PC-triggered tables for the
 functions FINISH_LINE rows C04 / L02 name. Output: decomp build/fork_refs/finb/<name>/ (kept).
 Run from the decomp root with its venv (native arm64 macOS; takes the run lock build/.pcsx2.lock):
-  cd ../Extermination && .venv/bin/python ../extermination-port/tools/finb_constructed_capture.py [job ...]
+  cd ../extermination-decomp && .venv/bin/python ../extermination-recomp/tools/finb_constructed_capture.py [job ...]
 The writes go through the fork's write_memory (GuidedSession.write refuses them: a guided take writes
 no memory; these are not guided takes). The port side of each job is a run of a private build with
 tools/finb_poke.patch applied (FINB_POKES="n:field:value,..." at the n-th frame end; never committed
@@ -18,7 +18,7 @@ pad draws its own rand() stream, so the guided chain needs EM_START_AT_RANDS bui
 Outputs are disc-derived (RAM tables): never committed."""
 import json, shutil, struct, sys, time
 from pathlib import Path
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 import record_guided_run as rgr  # noqa
 rop = rgr.rop

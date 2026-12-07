@@ -294,7 +294,7 @@ def c_decode(codes):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--decomp-root', type=Path, default=ROOT.parent / 'Extermination')
+    ap.add_argument('--decomp-root', type=Path, default=ROOT.parent / 'extermination-decomp')
     ap.add_argument('--scene', type=Path, default=ROOT / 'assets/scene_snow')
     ap.add_argument('--report', type=Path,
                     default=ROOT / 'build/level_material_reference/report.json')

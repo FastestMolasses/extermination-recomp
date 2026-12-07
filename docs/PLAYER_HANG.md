@@ -246,7 +246,7 @@ it translates.
   - +21C stored after 00178B90;
   - vadd without w.
 - **Route captures.** None of the route captures
-  (`../Extermination/build/s87/route/`, beats 00–14) contains a frame with
+  (`../extermination-decomp/build/s87/route/`, beats 00–14) contains a frame with
   +5 = 9. The per-beat +5 census has 0, 1, 2, 5, 6, 8, 0xB, 0xC, 0x1C and
   0x25. So no original capture of the hang in AREA11 exists yet. The
   evidence is the instruction oracle above.

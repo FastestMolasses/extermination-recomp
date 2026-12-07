@@ -49,7 +49,7 @@ def module(name, lane):
 
 
 def pinned(m, sha_name="ELF_SHA"):
-    data = (ROOT.parent / "Extermination/config/SCUS_971.12").read_bytes()
+    data = (ROOT.parent / "extermination-decomp/config/SCUS_971.12").read_bytes()
     assert hashlib.sha256(data).hexdigest() == getattr(m, sha_name)
     return data
 

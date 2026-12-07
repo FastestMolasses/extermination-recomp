@@ -105,7 +105,7 @@ def configure():
     O.FREE = FREE
     O.FUNCS, O.HOOKS = FUNCS, HOOKS
     O.OVERLAY_OF = {}
-    O.OVERLAY_FILES = {4: ROOT.parent / 'Extermination/extract/OVERLAY/AREA03.BIN'}
+    O.OVERLAY_FILES = {4: ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA03.BIN'}
     O.OUT = ROOT / 'build/area21_creature_b'
     O.SOURCES = ('em_area21_creature_b.c', 'em_area21_creature_b_moves.c', 'em_area21_creature_b_parts.c')
     O.BEATS = [BEAT]

@@ -3,7 +3,7 @@
 
 One target, the only (area, sub) the recorded AREA19 captures load:
 AREA19 (area 0x13) sub 0, OVERLAY/AREA19.BIN = MWo3 id 0x10 at 0x823500.
-Its captures (../Extermination/build/s87/, ignored):
+Its captures (../extermination-decomp/build/s87/, ignored):
   * route_a13/a13_05_shaft: the arrival at the foot of the entry-9 ladder
     (NINTH_LEVEL_ROUTE.md; area bytes 13 00 09);
   * route_a19/a19_00_duct, a19_01_pickup_g2, a19_02_duct_back: the tenth

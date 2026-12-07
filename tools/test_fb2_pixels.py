@@ -7,7 +7,7 @@ CAPTURES_C7.md 5b): 19 route points, each the DISPFB2 field (512x224
 PSMCT32, RGBA bytes, raster order) two main-loop iterations after a
 recorded state. They are PCSX2's software GS, not real hardware. By
 default they are the PCSX2 agent-debug fork's re-recordings
-(`../Extermination/build/fork_refs/pixels/fb2/<point>/displayed.bin`, with
+(`../extermination-decomp/build/fork_refs/pixels/fb2/<point>/displayed.bin`, with
 the fork's route `build/fork_refs/s87/route`; decomp PCSX2_FORK.md "Pixel
 references re-recorded on the fork"); EM_REFERENCE=v263 reads PCSX2
 2.6.3's (`build/s87/c7cap/fb2`, `build/s87/route`; tools/reference_root.py).
@@ -111,7 +111,7 @@ port's phase:
   are the port field's;
 - **same phase** (fork reference only): the decomp's same-game-state
   re-recording on the port's phase
-  (`../Extermination/build/fork_refs/pixels/fb2_phase/<point>` and, for
+  (`../extermination-decomp/build/fork_refs/pixels/fb2_phase/<point>` and, for
   08, 13 and 14 since the fixtures' CROSS moved to menu tick 15,
   `fb2_phase_d4b_1016/<point>`: the sets FB2_PHASE_SETS, searched in that
   order, each with its manifest; decomp tools/fb2_phase_refs.py and
@@ -167,7 +167,7 @@ import reference_mode as RM            # noqa: E402
 import reference_root as refs          # noqa: E402  (EM_REFERENCE: fork by default)
 import test_level_smoke as T           # noqa: E402
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 # The fb2 points and the route (EM_REFERENCE, tools/reference_root.py): the
 # fork's re-recordings by default (build/fork_refs/pixels/fb2 and
 # build/fork_refs/s87/route; decomp PCSX2_FORK.md "Pixel references

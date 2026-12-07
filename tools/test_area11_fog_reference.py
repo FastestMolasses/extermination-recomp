@@ -94,7 +94,7 @@ def ctx_block(read, base):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--scene', type=Path, default=ROOT/'assets/scene_snow/scene.txt')
     args = parser.parse_args()
     decomp = args.decomp_root.resolve()

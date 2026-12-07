@@ -208,7 +208,7 @@ int main(void) {
 
 
 def main():
-    decomp = ROOT.parent / 'Extermination'
+    decomp = ROOT.parent / 'extermination-decomp'
     elf = (decomp / 'config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     source = (ROOT / 'src/game/em_game.c').read_text()

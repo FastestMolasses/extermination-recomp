@@ -5,7 +5,7 @@ through the port's own loader.
 
 The target is AREA19 sub 0 in its second load (export_area19x_common): the
 twelfth level's a19b_00_arrival, a19b_01_ledge and a19b_02_ladder1023
-(../Extermination/build/s87/route_a19b/). The checked tree is a view: every
+(../extermination-decomp/build/s87/route_a19b/). The checked tree is a view: every
 file reload.json lists as identical is the first load's file
 (assets/area19/), every differing or added one the reload/ file. Missing
 exports, ELF, ISO, overlay, captures or census print SKIPPED.

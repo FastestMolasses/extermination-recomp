@@ -15,8 +15,8 @@ This document covers:
 - how it was verified, and its limits.
 
 Addresses are boot-ELF addresses. RAM and scratchpad values come from the
-route captures (`../Extermination/build/s87/route/`, FIRST_LEVEL_ROUTE.md)
-and `../Extermination/build/startup-reference/`.
+route captures (`../extermination-decomp/build/s87/route/`, FIRST_LEVEL_ROUTE.md)
+and `../extermination-decomp/build/startup-reference/`.
 
 ## 1. What the original does
 

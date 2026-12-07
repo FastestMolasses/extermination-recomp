@@ -106,7 +106,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--recording", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--decomp", type=Path, default=ROOT.parent / "Extermination")
+    ap.add_argument("--decomp", type=Path, default=ROOT.parent / "extermination-decomp")
     ap.add_argument("--ticks", type=int, default=2400)
     ap.add_argument("--title-delay", type=int, choices=(0,), default=0)
     ap.add_argument("--lock-wait", type=float, default=30)

@@ -8,7 +8,7 @@ addresses and values only.
 
 ## 1. Method
 
-Tool: `../Extermination/tools/load_wait_probe.py` (decomp repo, new). It replays route beats
+Tool: `../extermination-decomp/tools/load_wait_probe.py` (decomp repo, new). It replays route beats
 01 (battery pick-up, the ITEM pop-up) and 03 (panel, the BATTERY prompt) of
 `tools/route_capture.py` from their recorded source snapshots (slot 04 and
 `build/s87/route/02_elevator_refusal/state.p2s`) with the same closed-loop pad driver, and
@@ -29,7 +29,7 @@ Two modes:
 So mid-frame EE pauses can shift PCSX2's disc timing; the frame counts below come from the
 unperturbed runs only (both boundary runs of 03, both runs of 01, and the recorded traces).
 
-Outputs (ignored): `../Extermination/build/s87/loadwait/{01_battery,03_panel_power}/probe_*.json`.
+Outputs (ignored): `../extermination-decomp/build/s87/loadwait/{01_battery,03_panel_power}/probe_*.json`.
 Print the tables with `.venv/bin/python tools/load_wait_probe.py table --beats 01,03 --mode boundary`
 (or `--mode breakpoints`).
 

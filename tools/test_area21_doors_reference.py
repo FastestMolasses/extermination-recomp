@@ -58,8 +58,8 @@ FUNCS = {
     0x828350: ('em_area21_doors_00828350', 0xC0, [U], None),
 }
 OVERLAY_ID = 0x12
-AREA21 = ROOT.parent / 'Extermination/extract/OVERLAY/AREA21.BIN'
-AREA03 = ROOT.parent / 'Extermination/extract/OVERLAY/AREA03.BIN'
+AREA21 = ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA21.BIN'
+AREA03 = ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA03.BIN'
 BEAT = 'a03b_03_item2a'
 DESIGNED = 'designed-a21-doors/' + BEAT   # the capture with AREA21.BIN loaded over the arena
 FREE = 0x1E61000             # zero in the capture

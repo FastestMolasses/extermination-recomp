@@ -18,7 +18,7 @@ answers them by executing the original routine over a copy of the native
 RAM at the moment of the call.
 
 COP1 arithmetic comes from tools/ee_float_model.py (docs/EE_FLOAT_MODEL.md).
-Memory is a captured route snapshot (../Extermination/build/s87/route/<beat>/
+Memory is a captured route snapshot (../extermination-decomp/build/s87/route/<beat>/
 eeMemory.bin; beats 00..14). The oracle's stack lives in the scratchpad, so
 every EE RAM byte either side changes is a byte the routines write.
 

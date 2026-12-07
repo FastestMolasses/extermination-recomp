@@ -9,7 +9,7 @@ Files:
 - `tools/test_fan_original_reference.py`: the overlay-instruction oracle.
 - `tests/fan_original_test.c`: the native contract test.
 
-Manifest suffix: `Extermination/tools/export_level.py --fan-owner`.
+Manifest suffix: `extermination-decomp/tools/export_level.py --fan-owner`.
 
 ## Identity (checked)
 
@@ -22,7 +22,7 @@ Manifest suffix: `Extermination/tools/export_level.py --fan-owner`.
 - The overlay function lives at file offset 0x4130 of AREA11.BIN and runs at 0x827630. The splat listing calls it
   `func_overlay_AREA11_008275F0` because the splat vram base for this overlay is 0x40 low. Branch labels in that
   listing are shifted by the same 0x40.
-- Every captured RAM image in `Extermination/build/startup-reference` holds the two fans in pool slots 10 and 11:
+- Every captured RAM image in `extermination-decomp/build/startup-reference` holds the two fans in pool slots 10 and 11:
   callback 0x827630, lifecycle 1, draw callback +0x4C = 0x1CAA00.
 
 ## Behaviour (all numbers read from the original code)

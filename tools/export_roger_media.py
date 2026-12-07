@@ -18,7 +18,7 @@ from export_opening_media import load_tool
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 PROGRAM = 0x8283D0
 TEXT_OFFSET = 0x3E800
 

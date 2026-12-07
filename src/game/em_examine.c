@@ -225,7 +225,7 @@ static float ex_norm_ang(float a)
  * auto pass; nearest passer wins.
  *
  * CORRECTED (audit): the facing half-angle is pi/2, not pi/4. Read in
- * decomp Extermination/src/func_00183EF0.c, `case 3: case 4:` — the
+ * decomp extermination-decomp/src/func_00183EF0.c, `case 3: case 4:` — the
  * archetype-3 branch ends in `if (fabs(ang) <= 1.5707964f) { ... return
  * 1; } return 0;` and RETURNS there; the pi/4 test (0.7853982f) at the
  * tail of that function is only reached by archetypes 0/1/2, which

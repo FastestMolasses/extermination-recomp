@@ -48,7 +48,7 @@ from reference_mode import FULL, banner
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/object_unit_gpu'
 BEATS = ('03_panel_power', '07_truck_preview')   # the default run: 03 only
 CLD = ~(7 << 61) & (2 ** 64 - 1)

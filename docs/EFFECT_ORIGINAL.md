@@ -208,7 +208,7 @@ rows. The oracle compares those bit for bit. The packets come from the per-subty
 The oracle is our own bounded EE/VU0 interpreter:
 - It runs the ORIGINAL instructions of the pinned ELF for every function above.
 - Arithmetic comes from `tools/ee_float_model.py`.
-- Memory is a route snapshot (`../Extermination/build/s87/route/<beat>/eeMemory.bin` + `scratchpad.bin`).
+- Memory is a route snapshot (`../extermination-decomp/build/s87/route/<beat>/eeMemory.bin` + `scratchpad.bin`).
 - Workers are recorded as calls with scripted results.
 
 After every call, three checks run:

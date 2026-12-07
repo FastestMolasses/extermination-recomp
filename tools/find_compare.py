@@ -10,7 +10,7 @@ position (0.01), rand(), the pad word, and for each creature record of the job i
 halfword and position (0.01). Prints the first difference of each field and the counts.
 
 Usage (port root, native arm64 macOS):
-  ../Extermination/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N] [--drive]
+  ../extermination-decomp/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N] [--drive]
   (lane FLYER: the jobs of tools/flyer_capture.py and lane CREATURES' tools/creatures_capture.py too, their captures in fork_refs/flyer/ and their
    pad the capture's pad.ema; --cap <dir> reads a scouting run's <dir>/<job>; --shift defaults to the job's
    `shift`, else 1)
@@ -20,7 +20,7 @@ import json, os, struct, subprocess, sys, time
 from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
 ROOT = PORT.parent
-sys.path.insert(0, str(ROOT / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
+sys.path.insert(0, str(ROOT / 'extermination-decomp/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
 from pcsx2dbg.tables import Table  # noqa: E402
 sys.path.insert(0, str(PORT / 'tools'))
 import find_capture as fc  # noqa: E402
@@ -39,7 +39,7 @@ else:   # lane FLYER's closed-loop jobs (tools/flyer_capture.py): the pad the ca
     import flyer_capture  # noqa: E402
     import creatures_capture  # noqa: E402  (lane CREATURES' closed-loop jobs, the same layout)
     spec = flyer_capture.JOBS.get(job) or creatures_capture.JOBS[job]
-cap = ROOT / 'Extermination/build/fork_refs' / spec.get('dir', 'find') / job
+cap = ROOT / 'extermination-decomp/build/fork_refs' / spec.get('dir', 'find') / job
 if SHIFT is None:   # lane FLYER's a19c_02 card: the port's control row pairs with the original's (no + 1)
     SHIFT = spec.get('shift', 1)
 if '--cap' in sys.argv:   # a scouting run's folder (FLYER_SCOUT) in place of the kept capture

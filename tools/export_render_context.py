@@ -70,7 +70,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 BLOCKS = ((0x00241010, 0x8), (0x00250F30, 0x2250), (0x0026E510, 0x10), (0x0026E850, 0x10),
           (0x0026E880, 0x10), (0x00275670, 0x30))

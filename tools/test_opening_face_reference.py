@@ -119,7 +119,7 @@ def oracle(elf,initial,draws):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--decomp-root',type=Path,default=ROOT.parent/'Extermination')
+    p.add_argument('--decomp-root',type=Path,default=ROOT.parent/'extermination-decomp')
     p.add_argument('--reference-ee',type=Path)
     args=p.parse_args();elf=(args.decomp_root/'config/SCUS_971.12').read_bytes()
     assert elf[:6]==b'\x7fELF\x01\x01'

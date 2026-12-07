@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export the AREA11 static roster (WP-3 S7) from the user's own ELF and overlay.
 
-What the original state-0 spawners read (Extermination/src, byte-matched
+What the original state-0 spawners read (extermination-decomp/src, byte-matched
 001B6910/001B6660/001B6990):
 - 001B6910: list = D_0024D820[D_00810700][D_00810701]; for every item of the
   list (do-while, stops at a zero word) 001B6660 walks 0x2C-byte records until
@@ -115,7 +115,7 @@ def build_area11_roster(elf: bytes, overlay: bytes) -> bytes:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--out', type=Path, default=ROOT/'assets/scene_snow/roster.emro')
     args = parser.parse_args()
     elf = (args.decomp_root/'config/SCUS_971.12').read_bytes()

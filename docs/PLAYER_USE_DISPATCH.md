@@ -174,7 +174,7 @@ Mutants that fail the default run:
 bits for both.
 
 `EM_TEST_WORLD=1` (about 7 minutes) runs the original player stage on
-the captured RAM (`../Extermination/build/s87/route/`) twice: once as is,
+the captured RAM (`../extermination-decomp/build/s87/route/`) twice: once as is,
 and once with 00160220, 001798D0 and 0017C440 replaced by this module. The
 native workers there call the original callees in the same EE. Every
 frame must leave the whole RAM, the scratchpad and the player record

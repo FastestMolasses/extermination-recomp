@@ -23,11 +23,11 @@ Usage: python3 tools/fina2_compare.py <job> <port trace.jsonl>   (FINA_LANE=fina
 import json, os, struct, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
+sys.path.insert(0, str(ROOT / 'extermination-decomp/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
 from pcsx2dbg.tables import Table  # noqa: E402
 
 job, trace = sys.argv[1], sys.argv[2]
-d = ROOT / 'Extermination/build/fork_refs' / os.environ.get('FINA_LANE', 'fina2') / job   # FINA_LANE=fina3: K2
+d = ROOT / 'extermination-decomp/build/fork_refs' / os.environ.get('FINA_LANE', 'fina2') / job   # FINA_LANE=fina3: K2
 
 
 def orig_rows():

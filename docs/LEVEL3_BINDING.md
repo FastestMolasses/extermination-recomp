@@ -296,7 +296,7 @@ their address if a fight reaches them.
 **2026-10-30, lane B2 (branch `a02-items`): HEALING from the menu, the
 medicines' count-up and the car's sound.** Three fork recordings of the
 menu use (tools/capture_heal_beats.py, run with the decomp's venv; beats
-in `../Extermination/build/fork_refs/s87/route_*/`, drive tables in
+in `../extermination-decomp/build/fork_refs/s87/route_*/`, drive tables in
 `build/drive_replay/route_heal_20261030`) are side phases, each row-exact
 from New Game:
 
@@ -499,7 +499,7 @@ stops; neither is fixed:**
     D_00275478 and D_00275488 as two windows. 00183EF0 reads three floats
     at D_00275480, so that read crosses the boundary between them.
   - The candidate fix is one window D_00275458..D_00275490. It is saved,
-    not run, in `../Extermination/build/agentkit/port/F2_wip.diff`.
+    not run, in `../extermination-decomp/build/agentkit/port/F2_wip.diff`.
 - **a02_s0** (the bed, from a01r_03): rows 0..378 are exact.
   - The failure: owner 00159620 node 0x7A5F10, at 00247F34 (a runtime
     read).
@@ -2436,15 +2436,15 @@ run lock:
 
 ```sh
 # native arm64 macOS; the decomp's .venv supplies zstandard
-nice -n 10 ../Extermination/.venv/bin/python tools/record_level_boundaries.py \
+nice -n 10 ../extermination-decomp/.venv/bin/python tools/record_level_boundaries.py \
   --route-set build/fork_refs/s87/route_a00 --beats a00_05_ferry_deck,a00_07_duct_to_ne_room \
-  --out-root ../Extermination/build/fork_refs/levels-boundaries-<new>
+  --out-root ../extermination-decomp/build/fork_refs/levels-boundaries-<new>
 ```
 
 `--route-set` reads the set's `manifest.json` instead of the supplemental
 index and applies the same replay and full endpoint check. Status:
 **blocked**. The 2026-10-19 attempt
-(`Extermination/build/fork_refs/levels-boundaries-20261019-2/`) resolved
+(`extermination-decomp/build/fork_refs/levels-boundaries-20261019-2/`) resolved
 a00_05's gap (4, three missing counters) and its source/target hashes, then
 waited in the run lock: `build/.pcsx2.lock` is a 0-byte regular file dated
 2026-10-18 13:33 with no `owner.json` and no open handle, not the lock

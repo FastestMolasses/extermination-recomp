@@ -50,7 +50,7 @@ def elf_word(elf, address):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    parser.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     parser.add_argument('--out', type=Path, default=ROOT / 'assets/sdk_math_tables.emsm')
     parser.add_argument('--soft-out', type=Path, default=ROOT / 'assets/sdk_soft_float.emsf')
     args = parser.parse_args()

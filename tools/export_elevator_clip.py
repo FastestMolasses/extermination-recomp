@@ -8,7 +8,7 @@ clip tables remain byte-identical. Generated assets and reports stay ignored.
 
 The clip is baked from the user's disc bank alone. The captured-palette
 proof runs when the capture is present (--reference-ee FILE, default
-../Extermination/build/startup-reference/elevator/clip47_ee.bin); without it
+../extermination-decomp/build/startup-reference/elevator/clip47_ee.bin); without it
 the export is the same bytes and the report records that no capture
 proof ran.
 """
@@ -32,7 +32,7 @@ def sha256(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp', type=Path, default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp', type=Path, default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--player', type=Path, default=ROOT/'assets/player.emdl')
     parser.add_argument('--reference-ee', type=Path)
     args = parser.parse_args()

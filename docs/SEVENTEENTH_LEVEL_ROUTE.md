@@ -6,7 +6,7 @@ Lane L1 (capture), 2026-10-31. Original executable SHA-256
 `SIXTEENTH_LEVEL_ROUTE.md` stopped in AREA07's chamber C at health 17, infection 100, and
 exploration died on the walk back. This document records the branch that arrives with more health
 and finishes AREA07: subs 0, 2 and 3, the script of the 0x823990 actor (flag 0x25), and the lift out.
-Beat groups `a03d`, `a04d`, `a07b` of `../Extermination/tools/route_capture.py`. Hidden PCSX2 fork,
+Beat groups `a03d`, `a04d`, `a07b` of `../extermination-decomp/tools/route_capture.py`. Hidden PCSX2 fork,
 exact one-frame steps, pad input only, no teleports and no memory writes (the recorder rejects a
 write), one trace and one resumable snapshot per beat. Nothing here is port behaviour.
 
@@ -17,7 +17,7 @@ the table is rebuilt on each sub load).
 
 **Status.**
 
-- **The set is new**: `../Extermination/build/fork_refs/levels-recordings-20261031-1/`
+- **The set is new**: `../extermination-decomp/build/fork_refs/levels-recordings-20261031-1/`
   (`s87/route_a03d/`, `route_a04d/`, `route_a07b/`, each with `manifest.json`; the run log per beat
   and `progress.json` at the top). `levels-recordings-20261030-1` was not touched: lanes N1 and P1
   go on porting `a03c_02`..`a07_00` from it. The first set's a03c_00 and a03c_01 are this branch's

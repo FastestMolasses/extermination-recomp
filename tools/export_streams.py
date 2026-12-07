@@ -328,7 +328,7 @@ def export(args) -> dict:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--decomp-root', type=Path, default=Path(__file__).resolve().parents[1].parent / 'Extermination')
+    p.add_argument('--decomp-root', type=Path, default=Path(__file__).resolve().parents[1].parent / 'extermination-decomp')
     p.add_argument('--iso', type=Path)
     p.add_argument('--music', type=Path)
     p.add_argument('--voice', type=Path)

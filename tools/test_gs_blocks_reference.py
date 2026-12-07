@@ -44,7 +44,7 @@ from reference_mode import FULL, banner, in_scope_beat, pick  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route')
 REF = DECOMP / 'build/startup-reference'
 OUT = ROOT / 'build/gs_blocks_reference'

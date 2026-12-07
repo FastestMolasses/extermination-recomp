@@ -16,7 +16,7 @@ FUNCS={
     0x00825470:('em_area07_probe_00825470',0x4D0,[U, U, S],I),
 }
 OVERLAY_OF={entry:7 for entry in FUNCS}
-OVERLAY_FILES={7:ROOT.parent/'Extermination/extract/OVERLAY/AREA07.BIN'}
+OVERLAY_FILES={7:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA07.BIN'}
 HOOKS=[
     ('w_001026A0',0x001026A0,[('u', 4), ('u', 5), ('u', 6)],None),
     ('w_00102738',0x00102738,[('u', 4), ('u', 5)],'f'),
@@ -42,7 +42,7 @@ HOOKS=[
  ]
 BEATS=('a07b_01_sub2','a07b_02_duct')
 BEAT=BEATS[0]
-SET2=ROOT.parent/'Extermination/build/fork_refs/levels-recordings-20261031-1/s87/route_a07b'
+SET2=ROOT.parent/'extermination-decomp/build/fork_refs/levels-recordings-20261031-1/s87/route_a07b'
 FREE=0x1F00000
 A,P,B0,B1,M,H=tuple(FREE+n for n in (0x1000,0x2000,0x3000,0x4000,0x5000,0x6000))
 

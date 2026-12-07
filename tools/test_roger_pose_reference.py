@@ -11,7 +11,7 @@ from test_pose_bank_reference import Bank,State
 from test_pose_transition_reference import Original,A,OUT,bits
 
 ROOT=Path(__file__).resolve().parents[1]
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 
 
 def main():

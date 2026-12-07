@@ -939,7 +939,7 @@ is created.
 
 `008287C0` previously had only an unbound hook. Its new narrow translation
 follows the byte-matched decomp source
-`Extermination/src/overlays/AREA01/func_overlay_AREA01_00828780.c` (runtime
+`extermination-decomp/src/overlays/AREA01/func_overlay_AREA01_00828780.c` (runtime
 address is link address plus `40`). It allocates class C, copies the
 canonical `0082CB30` vector into its stack local, copies the input matrix
 and position to the child, transforms the vector into child `+100`, and

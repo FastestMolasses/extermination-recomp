@@ -14,13 +14,13 @@ position (0.01), the player's health and rand(). --capture-rands D feeds the cap
 to the port (a test aid: the load's frame count parts the streams; comparison only), as find_compare.
 
 Usage (port root, native arm64 macOS; the decomp's venv for the table reader):
-  ../Extermination/.venv/bin/python tools/missile_compare.py <job> [--no-run] [--shift N] [--capture-rands D]
+  ../extermination-decomp/.venv/bin/python tools/missile_compare.py <job> [--no-run] [--shift N] [--capture-rands D]
 """
 import json, os, struct, subprocess, sys, time
 from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
 ROOT = PORT.parent
-sys.path.insert(0, str(ROOT / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
+sys.path.insert(0, str(ROOT / 'extermination-decomp/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
 from pcsx2dbg.tables import Table  # noqa: E402
 sys.path.insert(0, str(PORT / 'tools'))
 import missile_capture as mc  # noqa: E402

@@ -14,7 +14,7 @@ then the bytes; docs/SCRIPT_HOST_WORKERS.md):
       0x8257A0's area 0x82ACA0 (4 XYZW vertices each)
 
 Nothing is rewritten. With the captured first-control RAM present
-(../Extermination/build/startup-reference/playable_ee.bin), both ranges are
+(../extermination-decomp/build/startup-reference/playable_ee.bin), both ranges are
 checked byte for byte against the loaded overlay there. The outputs hold
 disc-derived data and stay ignored (never committed).
 """
@@ -25,7 +25,7 @@ from pathlib import Path
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OVERLAY_BASE, OVERLAY_SIZE = 0x823500, 0x7800
 SCRIPTS = (0x8292C0, 0x82A3C0)
 QUADS = (0x82ABE0, 0x82ACE0)

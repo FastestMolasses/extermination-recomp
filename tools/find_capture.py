@@ -20,8 +20,8 @@ forever; disc-derived: never committed; a job's `dir` puts it in fork_refs/<dir>
 gspics/orig/<dir>/<job>/). Compare with tools/find_compare.py.
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/find_capture.py <job> [<job> ...]
-  ../Extermination/.venv/bin/python tools/find_capture.py --list
+  ../extermination-decomp/.venv/bin/python tools/find_capture.py <job> [<job> ...]
+  ../extermination-decomp/.venv/bin/python tools/find_capture.py --list
 """
 import json, os, shutil, sys, tempfile, time
 from pathlib import Path

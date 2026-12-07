@@ -53,7 +53,7 @@ def main(argv=None):
         ap.error("binary must be a private build in this worktree")
     if (ROOT / "assets").is_symlink():
         ap.error("assets must be this worktree's own real directory")
-    decomp = ROOT.parent / "Extermination"
+    decomp = ROOT.parent / "extermination-decomp"
     sys.path.insert(0, str(decomp / "tools/video_compare"))
     import emrec
 

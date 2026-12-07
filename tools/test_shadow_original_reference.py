@@ -2,7 +2,7 @@
 """Player drop shadow (001DA6A0 chain) against the original instructions.
 
 Reads the owner's pinned ELF and the captured EE RAM under
-../Extermination/build/startup-reference; embeds no original bytes. The report
+../extermination-decomp/build/startup-reference; embeds no original bytes. The report
 holds addresses, counts and differences only. Docs: docs/SHADOW_ORIGINAL.md.
 
 A. Original execution. 001CB590(player) then 001DA6A0(player) run as original
@@ -62,7 +62,7 @@ F. GS side (src/gfx/metal/em_shadow_gs.h, the Metal em_gfx_shadow_*). Each
    em_shadow_gs_receiver_pixel's result.
 G. Clip kernels (src/game/em_vu1_shadow_clip.h, the translation). Every
    clip batch of the seven captures and of all 15 AREA11 route beats
-   (../Extermination/build/s87/route; per beat the native 001DA6A0 must
+   (../extermination-decomp/build/s87/route; per beat the native 001DA6A0 must
    draw without a fault and the executed chain must carry the plan's
    boxes, receivers, classes and worker order) runs through the
    translation, which must XGKICK what the executed kernel kicks: dmem
@@ -78,7 +78,7 @@ G. Clip kernels (src/game/em_vu1_shadow_clip.h, the translation). Every
    class-2 receiver and a box with a clipped triangle must draw it; class 0
    must not.
 --capture BEAT (not part of the default run): a headless native frame of a
-   route beat (the EM_REFERENCE route, ../Extermination/build/fork_refs/
+   route beat (the EM_REFERENCE route, ../extermination-decomp/build/fork_refs/
    s87/route/BEAT on the fork) with and without the shadow, written to
    build/captures/shadow/, and the shadow-region metric against the
    original frame: on the fork the beat's 512x224 displayed field
@@ -106,7 +106,7 @@ from test_point_light_reference import signed, bits, number, fp, RETURN
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent/'Extermination'
+DECOMP = ROOT.parent/'extermination-decomp'
 REF = DECOMP/'build/startup-reference'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 PLAYER, CONTEXT_PTR = 0x8102B0, 0x275670

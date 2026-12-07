@@ -80,7 +80,7 @@ import test_player_slide_reference as SR  # noqa: E402
 import test_pose_host_workers_reference as PH  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/b15/face_attach'
 RAM_SIZE = 0x2000000
 SPR = 0x70000000

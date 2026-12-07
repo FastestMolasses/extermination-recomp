@@ -20,7 +20,7 @@ from test_area01_state_reference import Oracle
 from test_player_slide_reference import ELF_SHA256
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/level15/later-state'
 BASE, GLOBALS = 0x823500, 0x275C18
 AREAS = {

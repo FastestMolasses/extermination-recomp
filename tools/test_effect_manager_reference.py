@@ -15,7 +15,7 @@ config/SCUS_971.12):
 
 COP1 and VU0 arithmetic come from tools/ee_float_model.py (docs/EE_FLOAT_MODEL.md);
 VCLIPw is outside that model and runs on finite operands only. Memory is a
-captured route snapshot (../Extermination/build/s87/route/<beat>/eeMemory.bin +
+captured route snapshot (../extermination-decomp/build/s87/route/<beat>/eeMemory.bin +
 scratchpad.bin).
 
 Workers. 0021B9A0 (fog programmer) and 0011E2A8 (sinf) are bound to the

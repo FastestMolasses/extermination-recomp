@@ -4,7 +4,7 @@ Date: 2026-09-23 (session s87); every row re-classified against the port HEAD 9e
 
 This document answers one question: **which original functions execute on the first-level route, and what does the live port do for each of them?** It is the measuring stick for "the first level is ported". It lists addresses, names, statuses, port modules and tests only. It contains no original code, data or disassembly.
 
-The machine-readable table is `../Extermination/build/s87/census/classified.json` (ignored, local; it holds the 2026-09-24 statuses: since then the section 3 rows of this document are the reference). It holds one row per function with every field below, the boundary groups and the gap lanes. The census inputs are in the same folder: `route_functions.json`, `per_beat.json`, `method.md`.
+The machine-readable table is `../extermination-decomp/build/s87/census/classified.json` (ignored, local; it holds the 2026-09-24 statuses: since then the section 3 rows of this document are the reference). It holds one row per function with every field below, the boundary groups and the gap lanes. The census inputs are in the same folder: `route_functions.json`, `per_beat.json`, `method.md`.
 
 ## 1. Method
 
@@ -202,7 +202,7 @@ f230..f304, and `check_fall` the walks' step-offs of routes 10, 11 and 12.
 
 - **The blocker was data.** 0015D4C0 case 0x32 and 00177030 read the grid
   node's +0x34..+0x3F (the ladder's facing axis), which the EMCL did not
-  carry. `../Extermination/tools/export_collision.py --node-class` now
+  carry. `../extermination-decomp/tools/export_collision.py --node-class` now
   appends an axis section (flags bit 3, "EMAX": node +0x34..+0x3F, byte for
   byte the level's own; `--verify-ram` compares node bytes +0x00..+0x3F with
   the route captures' RAM, equal on beats 06 and 10), em_coll_probe_original
@@ -3864,7 +3864,7 @@ Every non-boundary function, grouped by address range. Columns: address, name (w
 | 0x001D8FD0 | — | BM | live | em_packet_chain_original em_packet_chain_001D8FD0 through em_render_context_live (001C1DC0's 001C1E80) — test_packet_chain_reference.py (the whole original, 001D7B30 / 001B0070 / 0021B8E0 unhooked); test_render_context_live_reference (the live composition vs the original over beats 00..14); test_level_smoke.py check_render_context | the manifest's fog line now serves only scenes without the render context | S1_newgame_load |
 | 0x001D9070 | — | NM | live | em_frame_render_heads em_frh_001D9070 through em_frh_001D19D0 (em_area11_roger_001D19D0 over the library model 0x16 in the Roger export's writable region, section 1.53) — test_frame_render_heads_reference; test_level_smoke.py check_fade_weights (equal to the captures byte for byte) | nothing in AREA11 draws the model (the cone 001D9530 is skipped: D_008106C8 has 0x20000000) | S0_title* |
 | 0x001D98A0 | — | NM | live | em_shadow_original through em_shadow_live — test_shadow_original_reference.py; test_level_smoke.py check_shadow (B: the ORIGINAL 001DA6A0 over the port's sampled inputs builds the port's plan) (D_00817F20..D_00817FF0 and ctx+0x24B0) |  | S2_opening |
-| 0x001D9EE0 | — | BM | live | em_shadow_original and em_gfx_shadow_silhouette through em_shadow_live — test_shadow_original_reference.py (the silhouette VP and bone palette; the Metal target texel for texel); test_level_smoke.py check_shadow (B: the ORIGINAL 001DA6A0 over the port's sampled inputs builds the port's plan) (the silhouette VP) | the proxy meshes are assets/player_shadow.emdl (D_0028A490[0x28]) and, for Roger since section 1.40, assets/roger_shadow.emdl (D_0028A490[0x29]) (../Extermination/tools/export_shadow_proxy.py) | S2_opening |
+| 0x001D9EE0 | — | BM | live | em_shadow_original and em_gfx_shadow_silhouette through em_shadow_live — test_shadow_original_reference.py (the silhouette VP and bone palette; the Metal target texel for texel); test_level_smoke.py check_shadow (B: the ORIGINAL 001DA6A0 over the port's sampled inputs builds the port's plan) (the silhouette VP) | the proxy meshes are assets/player_shadow.emdl (D_0028A490[0x28]) and, for Roger since section 1.40, assets/roger_shadow.emdl (D_0028A490[0x29]) (../extermination-decomp/tools/export_shadow_proxy.py) | S2_opening |
 | 0x001DA080 | — | BM | live | em_shadow_original (inline) through em_shadow_live — test_render_verify_rest_reference (both outcomes of every branch asserted); test_shadow_original_reference; test_level_smoke.py check_shadow (B: the ORIGINAL 001DA6A0 over the port's sampled inputs builds the port's plan) (D_00817FA0 / D_00817FB0) |  | S2_opening |
 | 0x001DA1E0 | — | BM | live | em_gfx_shadow_alpha_clear (001DA290's two-triangle strip) through em_shadow_live (the one owner since section 1.28: em_rvr_001DA1E0 / em_rvr_001DA290 removed) — test_shadow_original_reference (F: the draw's GS state against the captured chains); test_render_verify_rest_reference (the original's 001DA290 / 001DA1E0 arguments) |  | S2_opening |
 | 0x001DA290 | — | CL | live | em_shadow_original and em_gfx_shadow_alpha_clear through em_shadow_live — test_shadow_original_reference.py (F) |  | S2_opening |

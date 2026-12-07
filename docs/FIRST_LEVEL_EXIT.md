@@ -4,7 +4,7 @@ Date: 2026-09-23 (session s87, lane "emu-exit-and-io"). The route of FIRST_LEVEL
 stopped when Roger's encounter released control (beat 14), so the level exit was neither
 captured nor in the census (FIRST_LEVEL_CENSUS.md "Not covered: the level exit"). This
 document adds it. Everything below was measured on the ORIGINAL game in the hidden PCSX2
-through `../Extermination/tools/route_capture.py` and `tools/route_census.py`; it names
+through `../extermination-decomp/tools/route_capture.py` and `tools/route_census.py`; it names
 addresses, values and frames only.
 
 ## Beat 15: the level exit
@@ -18,7 +18,7 @@ Same conventions as FIRST_LEVEL_ROUTE.md section 3 (trace frames `f`, main-loop 
 | 15 | `15_level_exit` | 14 | 801 | 15761..16562 | fan r2 00827630 (record [2]): Z < 156 exit-or-bit, D_008107D8 \|= 0x80; Roger r8 departure (runtime 0x823C40 starts script 0x828A10; 0x823C80 calls 001B0C60(1, 0, 4)); script op 0F plays movie selector 1 (`MOVIE/E001.PSS`); 001AD010 → 001ADF50 → 001FF080(1, 0) → 001FFCD0 area load; AREA01 sub 0 spawn entry 4 | live since chain C11 EXIT (section 7): em_fan_original, em_roger, em_area_script (op0F, op01 kind 3), em_frontend (E001.PSS), em_scene_request_area_change_001B0C60, the loader (AREA01 sub 0), the AREA01 arrival's state-0 rebuild (em_scene_bindings, em_area01_arrival); later AREA01 frames are level 2 |
 
 The main line becomes 01 → … → 13 → 14 → 15. The snapshot
-`../Extermination/build/s87/route/15_level_exit/state.p2s` (with `eeMemory.bin`, `gs.bin`,
+`../extermination-decomp/build/s87/route/15_level_exit/state.p2s` (with `eeMemory.bin`, `gs.bin`,
 `scratchpad.bin`, `original.png`) is the first AREA01 state with control, and it resumes
 (`route_capture.py run` verified it).
 
@@ -63,7 +63,7 @@ D_008107D8 = 1 and D_00810758[0] = 1. The fans are pool slots 10 and 11 (0x7A73A
 | f742 | Camera byte word 0x8101E4 = 00000800 from here on. |
 | f801 (16562) | End (60 idle frames). The snapshot's screenshot shows the AREA01 area title card ("UNDERGROUND TUNNEL - AREA B") over the arrival view. |
 
-Return addresses in this table (0x823CA8, 0x1AE31C, 0x1ADFBC, 0x1AAFDC) were read from the return-address register at the callee's entry breakpoint in a separate caller-check run of beat 15; that run's output was not kept. The receipt that is kept is a static check: `../Extermination/build/s87/route/15_level_exit/return_sites.json` (ignored) records that in the RAM of the beat-14 end snapshot (the code resident when beat 15 starts) the word two before each return address is a direct call to the named callee, and that the call site lies inside the named caller (0x823C80 for 0x823CA8; 001AE040 for 0x1AE31C; 001ADF50 for 0x1ADFBC; the main loop 001AAE40 for 0x1AAFDC). The static check proves each site calls that callee; that these sites were the ones taken in beat 15 rests on the caller-check run and on the frame-by-frame state above.
+Return addresses in this table (0x823CA8, 0x1AE31C, 0x1ADFBC, 0x1AAFDC) were read from the return-address register at the callee's entry breakpoint in a separate caller-check run of beat 15; that run's output was not kept. The receipt that is kept is a static check: `../extermination-decomp/build/s87/route/15_level_exit/return_sites.json` (ignored) records that in the RAM of the beat-14 end snapshot (the code resident when beat 15 starts) the word two before each return address is a direct call to the named callee, and that the call site lies inside the named caller (0x823C80 for 0x823CA8; 001AE040 for 0x1AE31C; 001ADF50 for 0x1ADFBC; the main loop 001AAE40 for 0x1AAFDC). The static check proves each site calls that callee; that these sites were the ones taken in beat 15 rests on the caller-check run and on the frame-by-frame state above.
 
 From the fan crossing to control in AREA01: 397 frames (f344 → f741), plus the movie inside
 f442. From the area request to control: 296 frames, all under black.
@@ -140,7 +140,7 @@ byte-for-byte). Beat 15's functions are reported only by `exit-delta`, below.
 `route_census.py run --segments 15 --pass A` replayed the beat with the one-shot breakpoint
 on all 2991 candidates (2957 boot, 34 AREA11 overlay), from the beat-14 snapshot, then
 `route_census.py exit-delta --passes A,B` compared it with every earlier label (S0..S3 and
-00..14, passes A and B). Output: `../Extermination/build/s87/census/exit_delta.json` and
+00..14, passes A and B). Output: `../extermination-decomp/build/s87/census/exit_delta.json` and
 `runs/A/15_level_exit.json` (ignored).
 
 - The replay completed: 802 frames against 801 recorded, started one frame earlier (row-0

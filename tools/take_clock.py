@@ -11,7 +11,7 @@ it follows rand().
 Usage (native arm64 macOS; the fork app runs x86_64 under Rosetta, hidden, through the
 run lock; use the decomp's .venv python; about a third of the take's length):
 
-  ../Extermination/.venv/bin/python tools/take_clock.py run1
+  ../extermination-decomp/.venv/bin/python tools/take_clock.py run1
 
 Output: build/takes/<take>/clock.txt, "counter clock" per tick, derived from the disc:
 never committed.
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 import record_original_play as play  # noqa: E402
 

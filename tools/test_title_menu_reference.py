@@ -233,7 +233,7 @@ def state0(elf, native):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     with tempfile.TemporaryDirectory(prefix='em_title_menu_') as tmp:
         harness = Path(tmp) / 'harness.c'

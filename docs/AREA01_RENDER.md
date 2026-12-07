@@ -1,7 +1,7 @@
 # AREA01 render lane
 
 Lane RENDER of the level-2 (AREA01) side track. The census delta
-(`../Extermination/build/s87/census/a01_delta.json`) lists 21 main-line new
+(`../extermination-decomp/build/s87/census/a01_delta.json`) lists 21 main-line new
 boot functions in the subsystems frame_update, render_vif, fx_render,
 gs_upload and hud_objects (12,536 bytes). Main line means not side-beat-only
 and not exit-or-AREA00-only. The census subsystem names are labels only.
@@ -228,7 +228,7 @@ versions of these points.
   (RouteEE: every COP1 and VU0 op from `tools/ee_float_model.py`). It adds
   the clip test, the CLIP register read and three MMI word ops.
 - It runs over the recorded AREA01 captures,
-  `../Extermination/build/s87/route_a01/<beat>/{eeMemory,scratchpad}.bin`,
+  `../extermination-decomp/build/s87/route_a01/<beat>/{eeMemory,scratchpad}.bin`,
   12 beats. Their code bytes are checked against the pinned ELF.
 - Every worker also runs as original code:
   - On the oracle side, nested inside the run, with its arguments logged.

@@ -52,7 +52,7 @@ import test_shadow_original_reference as SO  # noqa: E402
 from test_chain_page_reference import GsPrim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/load_veil_gpu'
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 GS = 0x814220

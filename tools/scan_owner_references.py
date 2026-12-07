@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 BOOT_LO, BOOT_OFF, BOOT_SIZE = 0x100000, 0x300, 0x175B00
 OVERLAY_TEXT = 0x823540          # file offset 0x40 (runtime = link vram + 0x40)
 AREAS = (0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)

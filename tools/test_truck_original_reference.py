@@ -20,14 +20,14 @@ div.s rounds to nearest.
 
 Original PCSX2 validation (docs/TRUCK_ORIGINAL.md):
   --capture truck|trigger   drive the original game from the first-control
-                            state with ../Extermination/tools/pcsx2_session.py
+                            state with ../extermination-decomp/tools/pcsx2_session.py
                             (run with the decomp .venv python; needs
                             zstandard) and record into the reference's
                             s87/truck/ (EM_REFERENCE, tools/reference_root.py:
                             the fork, from phase/slot04_first_control, into
-                            ../Extermination/build/fork_refs/s87/truck/ by
+                            ../extermination-decomp/build/fork_refs/s87/truck/ by
                             default; v263: the 2.6.3 app from slot 04 into
-                            ../Extermination/build/s87/truck/)
+                            ../extermination-decomp/build/s87/truck/)
   --compare-capture [DIR]   replay those recordings through the native module
                             and require every recorded field and call
 """

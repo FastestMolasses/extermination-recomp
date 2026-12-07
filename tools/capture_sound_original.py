@@ -29,7 +29,7 @@ Every loop-top row is checked against take.rec (counter, position): a replay
 that leaves the take is reported and is not a reference.
 
 Output (ignored, disc-derived; a kept capture is a recording: never deleted):
-  ../Extermination/build/sndpics/orig/<take>/r<R0>_<R1>/snd.tbl(.json), xchg.tbl(.json), run.json
+  ../extermination-decomp/build/sndpics/orig/<take>/r<R0>_<R1>/snd.tbl(.json), xchg.tbl(.json), run.json
 
 Usage (port root; native arm64 macOS, the fork x86_64 under Rosetta; the
 decomp's .venv is used automatically):
@@ -45,7 +45,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 GP = __import__('reference_root').tree('guided_play')
 OUT = DECOMP / 'build/sndpics/orig'
 EXCHANGE_PC = 0x001157B4      # 001152D8's call of 001191F0(0x64, ...)

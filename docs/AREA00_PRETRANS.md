@@ -234,7 +234,7 @@ the translation follows the instructions).
 # grep-checks src/game (no emulator, no build)
 python3 - <<'PY'
 import json
-d = json.load(open('../Extermination/build/s87/census/a00_delta.json'))
+d = json.load(open('../extermination-decomp/build/s87/census/a00_delta.json'))
 beats = {'a00_04_cage_terminal', 'a00_05_ferry_deck', 'a00_06_cab_roof',
          'a00_07_duct_to_ne_room', 'a00_08_switch', 'a00_09_ne_room_out',
          'a00_10_progression_exit', 'a00_s0_shaft_door_back'}

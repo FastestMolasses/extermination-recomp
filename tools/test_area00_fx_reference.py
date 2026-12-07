@@ -3,7 +3,7 @@
 em_area00_fx_* translations byte for byte.
 
 docs/AREA00_FX.md. The user's pinned ELF and the recorded AREA00 route
-captures (../Extermination/build/s87/route_a00/<beat>/{eeMemory,scratchpad}.bin)
+captures (../extermination-decomp/build/s87/route_a00/<beat>/{eeMemory,scratchpad}.bin)
 supply every instruction and every table; none are embedded here.
 
 Translated routines (each run as ORIGINAL code on the oracle side):
@@ -64,7 +64,7 @@ from test_player_slide_reference import EE, read_elf, sx32, RETURN, STACK_TOP  #
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a00')
 OUT = ROOT / 'build' / 'area00' / os.environ.get('EM_A00FX_OUT', 'fx')
 R.OUT = OUT                      # the dirty-page tracker library builds here

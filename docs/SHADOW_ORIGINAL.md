@@ -9,7 +9,7 @@ the native module that reproduces its EE side
 kernels (`src/game/em_vu1_shadow_clip.h`), the receiver data exporter, the
 live binding (`src/game/em_shadow_live.{h,c}`), and how each was verified. Addresses
 are boot-ELF addresses. RAM/GS values come from the captures in
-`../Extermination/build/startup-reference/`.
+`../extermination-decomp/build/startup-reference/`.
 
 ## What the original draws
 
@@ -383,7 +383,7 @@ model's VU1 vertex list.
   **The original's frame, field to field (since 2026-10-10; decomp
   PCSX2_FORK.md checklist item 6).** On the PCSX2 fork (the default
   reference) it is the beat's 512x224 displayed field
-  (`../Extermination/build/fork_refs/pixels/route/BEAT/displayed.bin`,
+  (`../extermination-decomp/build/fork_refs/pixels/route/BEAT/displayed.bin`,
   decoded from the canonical chain's snapshot): at the snapshot's loop top
   C it holds route row C-1, drawn with that row's buffer and OFY by the
   game's rule (frame index -> FBP, field 0 / 1 -> OFY 1936.5 / 1936.0;
@@ -722,9 +722,9 @@ triangles, 21 nodes).
   strip must not clear the later units' alpha, DRAW_LIST_AUDIT.md section 4
   (g)), `em_shadow_live_flush` the player's before its +0x4C. The reported
   no-effect binding UM_001DA6A0 is gone.
-- **Assets.** `../Extermination/tools/export_shadow_proxy.py --kind 0x29
-  --player-emdl ../extermination-port/assets/player.emdl --out
-  ../extermination-port/assets/roger_shadow.emdl --verify-ram
+- **Assets.** `../extermination-decomp/tools/export_shadow_proxy.py --kind 0x29
+  --player-emdl ../extermination-recomp/assets/player.emdl --out
+  ../extermination-recomp/assets/roger_shadow.emdl --verify-ram
   build/s87/route/14_roger_encounter/eeMemory.bin` (the REF check now
   ignores the tag's stale byte +2, as the detector note above says). The
   baked frames only mirror the player's layout; the port skins the proxy
@@ -747,8 +747,8 @@ triangles, 21 nodes).
 
 ## Assets
 
-**Receivers and boxes.** `../Extermination/tools/export_shadow_receivers.py
---out ../extermination-port/assets/scene_snow/shadow_receivers.emsr
+**Receivers and boxes.** `../extermination-decomp/tools/export_shadow_receivers.py
+--out ../extermination-recomp/assets/scene_snow/shadow_receivers.emsr
 [--verify-ram <eeMemory.bin>]...` reads the user's extracted disc:
 
 - the static-object bank *D_0028A5A0 = resource 0x44 (001FF830 state 7:
@@ -773,7 +773,7 @@ The 0x123000 placement is taken from the RAM pointer, as the opening-actor
 exporter takes its 0xD0800: the chunk descriptor's pointer table that
 001FF830 relocates is not in the extracted files.
 
-**Shadow proxy.** `../Extermination/tools/export_shadow_proxy.py` exports
+**Shadow proxy.** `../extermination-decomp/tools/export_shadow_proxy.py` exports
 `D_0028A490[kind]` to an untextured EMDL. The table slot equals the
 chunk03 file id. For the player that is `extract/chunk03/f32_id28.bin`:
 485 vertices, 394 triangles, 21 nodes.

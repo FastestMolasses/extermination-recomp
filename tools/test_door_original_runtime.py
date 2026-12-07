@@ -12,7 +12,7 @@ from test_pose_transition_reference import Original, A, OUT, bits
 from test_interaction_scan_reference import ELF_SHA
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent/'Extermination'
+DECOMP = ROOT.parent/'extermination-decomp'
 SOURCES = ['src/game/em_door_original.c', 'src/game/em_door_original_runtime.c',
            'src/game/em_pose_bank.c', 'src/game/em_pose_transition.c',
            'src/game/em_camera_rotation.c', 'src/game/em_owner_services_original.c', 'src/game/em_effect_original.c', 'src/game/em_interaction_scene.c',

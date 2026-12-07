@@ -23,7 +23,7 @@ from reference_mode import FULL, banner
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/level2/oracles/model_bank'
 CAPS = {11: refs.capture('s87/route/03_panel_power'),
         1: refs.capture('s87/route_a01/a01_00_train_room')}

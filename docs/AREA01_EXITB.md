@@ -8,7 +8,7 @@ AREA01 load and the AREA00 arrival (AREA01_OVERVIEW.md section 11).
 
 ## 1. Scope
 
-The rows of `../Extermination/build/s87/census/a01_delta.json` (`new_functions`) with
+The rows of `../extermination-decomp/build/s87/census/a01_delta.json` (`new_functions`) with
 `exit_change_or_area00_only` set, region boot, in the census subsystems entity_logic,
 math_vector, hud_objects, frame_update, anim_runtime and obj_registry: 16 functions,
 8,920 bytes. All first ran in beat a01_07 after the area change to AREA00 (census frames
@@ -176,7 +176,7 @@ about 6 s of CPU (user + sys) and 4 s wall with the default 2 worker processes.
 **Oracle.** FallEE (the shared interpreter with the measured COP1 / VU0 model), extended in
 the test by the two MMI word interleaves 00102798 needs (the shared core lacks them; a
 transpose property check guards the extension), runs the ORIGINAL instructions over the
-end-of-beat capture `../Extermination/build/s87/route_a01/a01_07_level_exit/` (AREA00
+end-of-beat capture `../extermination-decomp/build/s87/route_a01/a01_07_level_exit/` (AREA00
 resident, the state these functions run in). The native module runs over a copy of the
 same bytes. An address outside the 32 MiB stops the oracle (the shared core would fold it
 onto RAM).

@@ -182,7 +182,7 @@ def build():
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     cancellation = struct.unpack_from('<8I', elf, 0x26c490 - 0x100000 + 0x300)
     assert cancellation[1] == 0x40490f00

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def compile_readable_ammo(output):
-    source = ROOT.parent / 'Extermination/src/func_00209860.c'
+    source = ROOT.parent / 'extermination-decomp/src/func_00209860.c'
     shim = output / 'canonical_ammo.c'
     shim.write_text(r'''#include <stdint.h>
 #include <string.h>

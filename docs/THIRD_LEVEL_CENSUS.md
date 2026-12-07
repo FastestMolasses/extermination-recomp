@@ -6,7 +6,7 @@ Level-3 baseline, 2026-10-13, branch `level3`, port base `d86f73c`. This ledger 
 
 ## 1. Scope and counting
 
-The retained source is `../Extermination/build/s87/census/a00_delta.json`, passes A00 and A01, described in [THIRD_LEVEL_ROUTE.md](THIRD_LEVEL_ROUTE.md) §9. Arrival through the twelve AREA00 beats executed 1,270 census entries: 1,257 boot and 13 AREA00 overlay entries. Of the boot entries, 1,129 were already seen: 1,041 first-level, 58 first-level exit, and 30 AREA01. The delta is **141 entries, 76,048 bytes / 19,012 instructions: 128 boot and 13 overlay**.
+The retained source is `../extermination-decomp/build/s87/census/a00_delta.json`, passes A00 and A01, described in [THIRD_LEVEL_ROUTE.md](THIRD_LEVEL_ROUTE.md) §9. Arrival through the twelve AREA00 beats executed 1,270 census entries: 1,257 boot and 13 AREA00 overlay entries. Of the boot entries, 1,129 were already seen: 1,041 first-level, 58 first-level exit, and 30 AREA01. The delta is **141 entries, 76,048 bytes / 19,012 instructions: 128 boot and 13 overlay**.
 
 | Original route group | Entries | Instructions | Boot | AREA00 overlay |
 |---|---:|---:|---:|---:|
@@ -223,7 +223,7 @@ The preparation lanes supplied 106 translations and reused 35 existing entries. 
 
 ## 5. Captures, limits, and promotion requirements
 
-The function census above is the retained v2.6.3 A00 replay. No full AREA00 fork census is present; decomp PCSX2_FORK's re-recording inventory records only the first-level census smoke. The twelve fork route recordings themselves are present under `../Extermination/build/fork_refs/s87/route_a00/`, with the AREA00 arrival in `route_a01/a01_07_level_exit/`. `tools/reference_root.py::capture` selects these by default; `EM_REFERENCE=v263` explicitly selects `../Extermination/build/s87/route_a00/`. Do not infer a missing fork census or a missing fork fixture from the legacy files, and do not silently fall back.
+The function census above is the retained v2.6.3 A00 replay. No full AREA00 fork census is present; decomp PCSX2_FORK's re-recording inventory records only the first-level census smoke. The twelve fork route recordings themselves are present under `../extermination-decomp/build/fork_refs/s87/route_a00/`, with the AREA00 arrival in `route_a01/a01_07_level_exit/`. `tools/reference_root.py::capture` selects these by default; `EM_REFERENCE=v263` explicitly selects `../extermination-decomp/build/s87/route_a00/`. Do not infer a missing fork census or a missing fork fixture from the legacy files, and do not silently fall back.
 
 The old census replays completed their closed-loop beat checks but did not reproduce every recorded row. THIRD_LEVEL_ROUTE §9 lists those mismatches (including a00_09's 2,280 replay frames against 2,027 recorded frames). Its function set is evidence for the same route shape, not tick-exact native coverage. The fork route has its own load lengths and phase data; compare on each recorded row and original logical load boundary, never by copying a census first-hit number into a fork phase.
 

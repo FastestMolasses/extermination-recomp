@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(DECOMP / 'tools'))
 import export_status_models as esm  # noqa: E402

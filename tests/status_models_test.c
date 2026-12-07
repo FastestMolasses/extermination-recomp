@@ -1,6 +1,6 @@
 /* em_status_models over the status-hub capture (ASan/UBSan).
  *
- * The capture ../Extermination/build/startup-reference/status-hub holds
+ * The capture ../extermination-decomp/build/startup-reference/status-hub holds
  * the hub a few frames after it opened: pool records 0..6 of D_0028B020
  * (the menu player and six equipment letter models) and their bone slots
  * (+0x90: the node world matrices 001C69A0 / 001C6380 wrote). This test

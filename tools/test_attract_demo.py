@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CAPTURE = ROOT.parent / 'Extermination/build/demo_ref/run1/rows.jsonl'
+CAPTURE = ROOT.parent / 'extermination-decomp/build/demo_ref/run1/rows.jsonl'
 BIN = ROOT / 'build/extermination'
 
 

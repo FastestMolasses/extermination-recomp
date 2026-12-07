@@ -284,9 +284,9 @@ Decomp root, native arm64 macOS (the fork runs x86_64 under Rosetta, hidden):
 .venv/bin/python tools/game_census.py static     # ~1 s
 .venv/bin/python tools/game_census.py validate
 .venv/bin/python tools/game_census.py dynamic --takes all   # resumable, one JSON per take; ~100 vsyncs/s
-.venv/bin/python tools/game_census.py port       # reads ../extermination-port
+.venv/bin/python tools/game_census.py port       # reads ../extermination-recomp
 .venv/bin/python tools/game_census.py report
-.venv/bin/python tools/game_census.py doc --out ../extermination-port/docs/WHOLE_GAME_CENSUS.md
+.venv/bin/python tools/game_census.py doc --out ../extermination-recomp/docs/WHOLE_GAME_CENSUS.md
 ```
 
 After a port change only `port`, `report` and `doc` need re-running; `dynamic` only when a new recording is kept (`--takes gNN`).

@@ -2,7 +2,7 @@
 """Compare em_module_loader.c with the ORIGINAL instructions (docs/MODULE_LOADER.md).
 
 The user's pinned boot ELF supplies every instruction; the user's own RAM
-captures (../Extermination/build/s87/route, build/s87/c7cap/h7,
+captures (../extermination-decomp/build/s87/route, build/s87/c7cap/h7,
 build/s87/loadwait, build/startup-reference) and disc image supply the
 state; the oracle's drive reads the disc image itself, not the pack
 under test. Nothing original is embedded here; build/ holds counts only.
@@ -75,7 +75,7 @@ from reference_mode import FULL, banner, select  # noqa: E402
 from test_player_slide_reference import EE, RETURN, ELF_SHA256  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 LANE = os.environ.get('EM_LANE', 'b15/module_loader')
 OUT = ROOT / 'build' / LANE
 ROUTE = refs.capture('s87/route')

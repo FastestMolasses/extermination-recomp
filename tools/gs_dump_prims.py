@@ -18,7 +18,7 @@ ignored build folders and is never committed; this tool prints register
 values and coordinates only.
 
 Usage (port root; native arm64 macOS; needs `zstd` on PATH):
-  python3 tools/gs_dump_prims.py ../Extermination/build/gspics/gsdump/<take>/r<R>/s1.gs.zst --field 0 --big
+  python3 tools/gs_dump_prims.py ../extermination-decomp/build/gspics/gsdump/<take>/r<R>/s1.gs.zst --field 0 --big
 """
 import argparse
 import struct

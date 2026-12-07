@@ -4,7 +4,7 @@ against the recorded ninth-level captures, and load each file through the
 port's own loader.
 
 Two targets (export_area13_common): 'area13' (AREA13 sub 0: the arrival
-../Extermination/build/s87/route_a04b/a04b_04_lift/ and route_a13/a13_00 ..
+../extermination-decomp/build/s87/route_a04b/a04b_04_lift/ and route_a13/a13_00 ..
 a13_04) and 'area19' (AREA19 sub 0: route_a13/a13_05, its only capture).
 Missing inputs print SKIPPED and exit 0.
 

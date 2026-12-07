@@ -9,7 +9,7 @@ environment and its RET. The port's chain page walks every slot-0xFFF CALL
 of a frame in pass mode and the Original profile draws each with the GS
 model (em_chain_page_live, em_gs_world_page_pass).
 
-The capture (DOF_RAMP_CAPTURE_ROOT, default ../Extermination/build/
+The capture (DOF_RAMP_CAPTURE_ROOT, default ../extermination-decomp/build/
 ramp_capture: its capture_ramp.py and analyze_ramp.py; the project's PCSX2
 fork, software renderer; generated locally from the user's own disc, never
 committed, nothing of it embedded here) replays a route beat open loop to a
@@ -63,7 +63,7 @@ import test_dof_pass_reference as D  # noqa: E402
 from reference_mode import FULL, MODE  # noqa: E402
 
 ROOT = D.ROOT
-CAP = Path(os.environ.get('DOF_RAMP_CAPTURE_ROOT', ROOT.parent / 'Extermination/build/ramp_capture'))
+CAP = Path(os.environ.get('DOF_RAMP_CAPTURE_ROOT', ROOT.parent / 'extermination-decomp/build/ramp_capture'))
 MEM = D.MEM
 RESIDUE_MAX = 0.02      # GS_EXACT.md 8.2: 0.2 .. 2.0 % of the pixels of the class
 

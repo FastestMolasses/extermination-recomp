@@ -27,7 +27,7 @@ def main():
         'tests/status_pose69_bridge.c','src/game/em_area01_math_core.c',
         'src/game/em_area01_math_actor.c',*POSE_SOURCES,'-o',str(target)],cwd=ROOT,check=True)
     lib=C.CDLL(str(target));lib.sp69_call.argtypes=[C.c_void_p,C.c_void_p,C.c_uint32,C.c_int]
-    elf=read_elf_bytes();ref=ROOT.parent/'Extermination/build/startup-reference/status-hub'
+    elf=read_elf_bytes();ref=ROOT.parent/'extermination-decomp/build/startup-reference/status-hub'
     ram=(ref/'eeMemory.bin').read_bytes();spr=(ref/'scratchpad.bin').read_bytes();actor=0x28B020
     bones=[word(ram,actor+0x110+4*i) for i in range(ram[actor+12])]
     shapes=['capture','zero','one','scales','saturation','self','forward']

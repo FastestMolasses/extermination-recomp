@@ -103,7 +103,7 @@ def main():
     native.a01rt_bind_area.argtypes = [C.POINTER(R.Host), C.c_uint]
     elf = read_elf()
     shared_leaves(native, elf)
-    overlay = (R.ROOT.parent / 'Extermination/extract/OVERLAY/AREA00.BIN').read_bytes()
+    overlay = (R.ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA00.BIN').read_bytes()
     assert struct.unpack_from('<3I', overlay) == (0x336F574D, 1, 0x823500)
     cases = [(fn, 3, 0) for fn in OWNERS]
     cases += [(0x8253E0, phase, step) for phase, step in ((0, 0), (1, 15), (1, 48), (2, 7))]

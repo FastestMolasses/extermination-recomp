@@ -219,7 +219,7 @@ def configure():
     O.FREE = FREE
     O.FUNCS, O.HOOKS = FUNCS, HOOKS
     O.OVERLAY_OF = {}
-    O.OVERLAY_FILES = {4: ROOT.parent / 'Extermination/extract/OVERLAY/AREA03.BIN'}
+    O.OVERLAY_FILES = {4: ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA03.BIN'}
     O.OUT = ROOT / 'build/levels/area17_creature'
     O.SOURCES = ('em_area17_creature.c', 'em_area17_creature_moves.c', 'em_area17_creature_parts.c',
                  'em_area17_creature_spit.c', 'em_area17_creature_haze.c')

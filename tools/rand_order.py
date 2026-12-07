@@ -36,7 +36,7 @@ from pathlib import Path
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 CAPTURE = refs.v263('s87/c7cap/rng', 'this C7 set is not re-recorded on the fork (PCSX2_FORK.md plan sets 5 and 6)')
 
 # The original callers' return addresses (CAPTURES_C7.md section 3) and the

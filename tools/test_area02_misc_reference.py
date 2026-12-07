@@ -2,7 +2,7 @@
 """Execute the original lane-L4MISC routines and compare em_area02_misc.c.
 
 docs/AREA02_MISC.md. The user's pinned ELF and the captured AREA02 / AREA01
-revisit route RAM (../Extermination/build/s87/route_a02/<beat>/ and
+revisit route RAM (../extermination-decomp/build/s87/route_a02/<beat>/ and
 route_a01r/<beat>/, end-of-beat images) supply every instruction and every
 table; none are embedded here.
 
@@ -86,7 +86,7 @@ import ee_float_model as M  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTES = {'a02': refs.v263('s87/route_a02', "the fork's level chain leaves the v2.6.3 path at a02_02 (disc timing) and is not recorded from a04b_00"), 'a01r': refs.v263('s87/route_a01r', "the fork's level chain leaves the v2.6.3 path at a02_02 (disc timing) and is not recorded from a04b_00")}
 BEAT = 'a02_02_ladder_escape'
 OUT = ROOT / 'build' / 'area02' / 'misc'

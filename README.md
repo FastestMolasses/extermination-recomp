@@ -2,7 +2,7 @@
 
 A clean-room, native source port of the PlayStation 2 game **Extermination**
 (Sony, 2001) to **macOS, Windows, and Linux**. Companion to the matching
-decompilation (sibling `Extermination/` repo): that project recovers the game's
+decompilation (sibling `extermination-decomp/` repo): that project recovers the game's
 logic as portable C; this one builds it into a real native executable and
 **reimplements the PS2 GPU path** (VU1 microcode + GS rasterizer) natively — no
 emulation, no ISO. Today it runs on macOS (and on iPhone with a game
@@ -191,7 +191,7 @@ the New Game run through the first boss fight instead of on to `a13_05`.
 ### Watching your own recorded takes
 
 Record your play on the original with the decomp's
-`tools/record_original_play.py` (see the README in `../Extermination`). Then
+`tools/record_original_play.py` (see the README in `../extermination-decomp`). Then
 `tools/watch_takes.py` plays those takes here, from your exact pad input, and compares
 every tick with what the original did. Native arm64 macOS; run `make` first.
 
@@ -227,7 +227,7 @@ and the next segment starts on the port's own first tick of that phase. rand()'s
 follows the original's tick by tick, because a load's length would otherwise change
 every later random outcome. So does the world clock: a take carries it from 2026-11-01 on,
 and an older one needs it read once from a hidden replay
-(`../Extermination/.venv/bin/python tools/take_clock.py run1`, about a third of the take's
+(`../extermination-decomp/.venv/bin/python tools/take_clock.py run1`, about a third of the take's
 length; without it the run says so and the clock runs free). A cutscene that ends a tick
 early would otherwise leave every bug's timer a tick late for good. So a difference comes
 from the logic. Your saves are not

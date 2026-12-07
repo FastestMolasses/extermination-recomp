@@ -189,7 +189,7 @@ entry:
 ## 3. The fail-stop workers the walkers could reach
 
 Every worker slot of the move, segment, probe and list walkers, with the
-census evidence (`../Extermination/build/s87/census/route_functions.json`:
+census evidence (`../extermination-decomp/build/s87/census/route_functions.json`:
 one-shot breakpoints on all 2,991 candidate entries over S0..S3 and beats
 00..14):
 

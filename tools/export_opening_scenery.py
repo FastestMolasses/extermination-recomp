@@ -68,7 +68,7 @@ def update_manifest(path: Path, record: dict) -> None:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--overlay',type=Path,default=ROOT.parent/'Extermination/extract/OVERLAY/AREA11.BIN')
+    parser.add_argument('--overlay',type=Path,default=ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA11.BIN')
     parser.add_argument('--manifest',type=Path,default=ROOT/'assets/scene_snow/scene.txt')
     args=parser.parse_args()
     record=canopy_placement(args.overlay.read_bytes())

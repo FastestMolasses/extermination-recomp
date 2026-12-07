@@ -185,7 +185,7 @@ The existing SFX runtime test only gains the new source filenames in its
 compile command. Its expected samples and assertions are unchanged.
 
 An opt-in original capture uses the decomp's `ForkSession`, a fresh ignored
-output folder and `../Extermination/build/.pcsx2.lock`:
+output folder and `../extermination-decomp/build/.pcsx2.lock`:
 
 ```sh
 python3 tools/capture_spu2_output.py --help

@@ -55,7 +55,7 @@ def main():
     a, b = pcm(baseline), pcm(args.reconstruction)
     assert origin >= 0 and a[origin:].shape == b.shape
     b = np.concatenate((np.zeros((origin, 2), dtype=np.int32), b))
-    sys.path.insert(0, str(ROOT.parent / "Extermination/tools/video_compare"))
+    sys.path.insert(0, str(ROOT.parent / "extermination-decomp/tools/video_compare"))
     import emrec
     ticks = emrec.read(recording).ticks()
     segments = []

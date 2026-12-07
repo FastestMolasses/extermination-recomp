@@ -28,7 +28,7 @@ from test_weather_reference import bits,number,truncate
 import ee_cop1
 
 ROOT=Path(__file__).resolve().parents[1]
-ELF=ROOT.parent/'Extermination/config/SCUS_971.12'
+ELF=ROOT.parent/'extermination-decomp/config/SCUS_971.12'
 ELF_HASH='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 LIB=C.CDLL(None)
 LIB.sqrtf.argtypes=[C.c_float];LIB.sqrtf.restype=C.c_float
@@ -144,7 +144,7 @@ def main():
         actual=tuple(bits(value) for value in (*eye,*target))
         assert expected==actual,(index,position[:],offset[:],distance,preset,
                                  [number(v) for v in expected],[number(v) for v in actual])
-    capture=ROOT.parent/'Extermination/build/startup-reference/panel/animation_ee.bin'
+    capture=ROOT.parent/'extermination-decomp/build/startup-reference/panel/animation_ee.bin'
     captured=False
     if capture.is_file():
         ram=capture.read_bytes()

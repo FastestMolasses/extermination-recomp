@@ -3,7 +3,7 @@
  * translation's decision order.
  * The exhaustive original comparison is tools/test_scene_classify_reference.py;
  * the classifier cases here restate the byte-matched order of
- * Extermination/src/func_001AE7E0.c.
+ * extermination-decomp/src/func_001AE7E0.c.
  * Build: cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc
  *        tests/scene_classify_test.c src/game/em_scene_classify.c */
 #include "game/em_scene_classify.h"

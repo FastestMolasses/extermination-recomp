@@ -7,7 +7,7 @@ see git history only if you need an old note, and treat it as unreliable.)
 ## What this is
 
 The **native source-port** companion to the Extermination (PS2, SCUS-97112)
-matching decompilation (sibling repo `../Extermination/`). The decomp recovers
+matching decompilation (sibling repo `../extermination-decomp/`). The decomp recovers
 the game's logic as C; this repo turns it into a real native executable for
 **macOS, Windows, and Linux** — no PS2 emulation, no ISO. The PS2 GPU path
 (VU1 microcode + GS rasterizer) is **reimplemented** on modern APIs.
@@ -89,7 +89,7 @@ built from one codebase (full rules: `docs/PORT_PROFILES.md`).
   every commit.
 - **Stay isolated from the user's other code/repos** (esp. the separate
   commercial game). The only permitted cross-repo relationship is the sibling
-  `Extermination/` decomp.
+  `extermination-decomp/` decomp.
 - **Sources (user, 2026-12-05).** Sony's SDK manuals (GS, VU, SPU2, library
   references) are permitted sources of hardware and library facts: "it's ok if it
   references Sony manuals, that means it's basing it off hard facts". Cite the
@@ -150,7 +150,7 @@ built from one codebase (full rules: `docs/PORT_PROFILES.md`).
   captures that prove each row. Strike rows as lanes land them.
 - The decomp's `docs/HANDOFF.md` is the cross-repo entry point; its `docs/INDEX.md`
   says which doc answers what. Coordination: the decomp's project skill
-  `orchestrator` (`../Extermination/.claude/skills/orchestrator/SKILL.md`).
+  `orchestrator` (`../extermination-decomp/.claude/skills/orchestrator/SKILL.md`).
 Keep these current in the same session as the work.
 
 ## Architecture
@@ -187,11 +187,11 @@ touches a GPU API. Each native stage names the original address it stands in for
 
 - **Original-instruction reference tests** (`tools/test_*_reference.py`, run via
   `make test-*`): a Python MIPS oracle executes the ORIGINAL ELF/overlay code over
-  captured original RAM (`../Extermination/build/startup-reference/`) and compares
+  captured original RAM (`../extermination-decomp/build/startup-reference/`) and compares
   every written field and worker call with the native module. This is the primary
   evidence.
 - **Sanitizer fixtures** (`tests/*.c`, ASan/UBSan) with real exported assets.
-- **Original runtime**: `../Extermination/tools/pcsx2_session.py` — exact
+- **Original runtime**: `../extermination-decomp/tools/pcsx2_session.py` — exact
   one-frame stepping, pad input, memory reads, snapshots with screenshots.
 - **Live run**: `EM_STARTUP_TEST=newgame-control build/extermination` (New Game
   → opening → first control; 30 input ticks must travel 9.599849) and the level
@@ -256,7 +256,7 @@ user wants to watch. Launch PCSX2 only through `pcsx2_session.py` (hidden by
 default); never leave an emulator running. The emulator is the general fork
 `pcsx2-agent` (`~/Developer/pcsx2-agent`, since 2026-12-06); its location is a
 setting of the decomp's `tools/pcsx2_session.py`, and the port's recorders find the
-decomp as the sibling folder `../Extermination` (decomp `docs/PCSX2_FORK.md`).
+decomp as the sibling folder `../extermination-decomp` (decomp `docs/PCSX2_FORK.md`).
 
 **Retiring tests.** Delete a test (its file, make target, and doc mentions) when:
 1. the user asks to remove it;
@@ -280,7 +280,7 @@ message and the relevant doc.
   builds go under ignored `build/<task>/` (or the session scratchpad) — never the
   repo root, `docs/`, or `src/`. Name folders by task so they can be removed as a
   unit.
-- **Never delete:** `../Extermination/build/startup-reference/**` (original
+- **Never delete:** `../extermination-decomp/build/startup-reference/**` (original
   captures and save states = oracle inputs, including the fork states; the old
   v2.6.3 save-state slots were retired with that app on 2026-10-10),
   `assets/` (regenerable but slow), and receipts a committed doc cites (until

@@ -35,7 +35,7 @@ from player_callback_oracle import PlayerCallbackOracle, ELF_SHA256  # noqa: E40
 import reference_mode  # noqa: E402
 from test_point_light_reference import bits, number, signed, fp  # noqa: E402
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
 ACTOR = 0x680000
 NODE = 0x6A0000          # synthetic hit node (0x700031D0 target)

@@ -5,9 +5,9 @@ docs/SDK_SOFT_FLOAT.md. The oracle is the bounded EE interpreter of
 tools/test_sdk_math_original_reference.py (imported, not edited), subclassed
 here to record every store outside the running function's stack. It executes
 the user's own boot-ELF code over the captured first-control RAM
-(../Extermination/build/startup-reference/playable_ee.bin); each function it
-enters is checked byte for byte against ../Extermination/config/SCUS_971.12
-(ranges from ../Extermination/docs/FUNCTIONS.csv). These routines contain no
+(../extermination-decomp/build/startup-reference/playable_ee.bin); each function it
+enters is checked byte for byte against ../extermination-decomp/config/SCUS_971.12
+(ranges from ../extermination-decomp/docs/FUNCTIONS.csv). These routines contain no
 COP1 arithmetic; the float argument and result are register moves.
 
 Parts (quick mode samples the random sweeps; EM_TEST_FULL=1 runs them whole):
@@ -32,7 +32,7 @@ Parts (quick mode samples the random sweeps; EM_TEST_FULL=1 runs them whole):
     to this module (em_sdk_soft_float_bind): result and errno word, for
     D_0026C5D0 = -1, 0, 1, 2, 5, on EE-zero vectors, negative normal and
     denormal square roots, NaNs, infinities and ordinary values.
- 7. Route: every AREA11 route snapshot (../Extermination/build/s87/route)
+ 7. Route: every AREA11 route snapshot (../extermination-decomp/build/s87/route)
     holds D_0024295C = 0x00242670 and D_0026C5D0 = 1; the errno word there
     is reported per beat and must first read 0x21 at the end of beat 03;
     part 6's zero-vector / negative-root cases are replayed over the beat 03
@@ -66,7 +66,7 @@ from reference_mode import FULL, banner, parallel_map, pick
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 BUILD = ROOT / 'build/sdk_soft_float_reference'

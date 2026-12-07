@@ -33,7 +33,7 @@ WEATHER_MASK = 0x0E000070      # the bits 001E67C0 / the weather node test
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent / 'Extermination')
+    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent / 'extermination-decomp')
     parser.add_argument('--gs', type=Path, help='a save state (.p2s) holding the EE state')
     parser.add_argument('--reference-vu', type=Path)
     parser.add_argument('--reference-ee', type=Path,

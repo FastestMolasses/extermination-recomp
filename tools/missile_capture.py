@@ -18,8 +18,8 @@ forever; disc-derived: never committed). Compare with tools/missile_compare.py.
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv; the cards
 built first with `python3 tools/finc_arsenal.py cards --variants missile`):
-  ../Extermination/.venv/bin/python tools/missile_capture.py <job> [<job> ...]
-  ../Extermination/.venv/bin/python tools/missile_capture.py --list
+  ../extermination-decomp/.venv/bin/python tools/missile_capture.py <job> [<job> ...]
+  ../extermination-decomp/.venv/bin/python tools/missile_capture.py --list
 """
 import json, shutil, subprocess, sys, tempfile, time
 from pathlib import Path

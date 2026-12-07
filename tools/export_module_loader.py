@@ -23,12 +23,12 @@ request's module 0x1D (001FF030; AREA00's switch), area 0x0B
 level exit's load) and area 0 rooms 0 and 1 (AREA00's arrival and switch reload).
 
 Inputs (the user's own, read in place, nothing modified):
-  --iso      the user's disc image (default ../Extermination/Extermination-rebuilt.iso).
+  --iso      the user's disc image (default ../extermination-decomp/Extermination-rebuilt.iso).
              This alone is enough: the file descriptors D_0028A480 / D_0028A488
              are the ISO-9660 extents of DATA/INDEX.IDX and DATA/DATA.DAT.
   --capture  optional: an original RAM capture (a folder holding eeMemory.bin)
              for developer checks and for its loader cursors.
-  --elf      the user's pinned boot ELF (default ../Extermination/config/
+  --elf      the user's pinned boot ELF (default ../extermination-decomp/config/
              SCUS_971.12, the file the other exporters read; SHA-256 checked).
 The ELF gives three tables the boot leaves in RAM (addresses and sizes):
   * D_0028A3C0, 0x17 {lsn, size}: the boot's 001FEE60 looks up each name of
@@ -74,7 +74,7 @@ import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 SECTOR = 0x800
 D_00289BC0, D_0028A480, D_0028A488 = 0x289BC0, 0x28A480, 0x28A488
 CURSORS = (0x275C70, 0x275C74, 0x28A5A0, 0x28A738, 0x28A73C, 0x28A744, 0x28A748)

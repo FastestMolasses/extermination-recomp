@@ -15,7 +15,7 @@ parameters in the job) and captured straight; that capture, not this search, is 
 Scratch only: nothing is kept (no tables); the session's folder is under the port's build/laststates/.
 
 Usage (port root; native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/laststates_scout.py <job> '<json list of override dicts>' \
+  ../extermination-decomp/.venv/bin/python tools/laststates_scout.py <job> '<json list of override dicts>' \
       [--goal +5=7] [--play N]
 """
 import json, os, shutil, struct, sys, tempfile, time

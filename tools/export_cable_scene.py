@@ -40,7 +40,7 @@ import struct
 from export_opening_camera import export as export_camera
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 BANK = 0x60000            # bank 0x97 in f12_id44 (bank 0x96 at +0x41000)
 EVENTS = (0x26AB98, 0x26ADB0)
 RAM = DECOMP / 'build/fork_refs/guided-20261117/s87/route_g49/g48_area17_cable/eeMemory.bin'

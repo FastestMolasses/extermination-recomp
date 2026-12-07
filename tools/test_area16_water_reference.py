@@ -100,7 +100,7 @@ def configure():
     O.FREE = FREE
     O.FUNCS, O.HOOKS = FUNCS, HOOKS
     O.OVERLAY_OF = {}
-    O.OVERLAY_FILES = {13: ROOT.parent / 'Extermination/extract/OVERLAY/AREA16.BIN'}
+    O.OVERLAY_FILES = {13: ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA16.BIN'}
     O.OUT = ROOT / 'build/levels/area16_water'
     O.SOURCES = ('em_area16_water.c',)
     O.BEATS = list(BEATS)

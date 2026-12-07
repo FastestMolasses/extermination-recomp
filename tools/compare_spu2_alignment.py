@@ -406,7 +406,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         ref, nat, out = check_path(args.reference), check_path(args.native), check_path(args.out, True)
-        sys.path.insert(0, str(ROOT.parent / "Extermination/tools/video_compare"))
+        sys.path.insert(0, str(ROOT.parent / "extermination-decomp/tools/video_compare"))
         import emrec
 
         rp, npth = ref / "audio.wav", nat / "audio.wav"

@@ -6,7 +6,7 @@ SHA-256 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 `FOURTEENTH_LEVEL_ROUTE.md` left the story in AREA15 sub 1 at entry 0, with
 sub 1's event ([4] / [6], 0x823850) not played. This document derives the
 event and what follows it from the code and the grids (section 2) and
-records it as three opt-in beat groups of `../Extermination/tools/route_capture.py`:
+records it as three opt-in beat groups of `../extermination-decomp/tools/route_capture.py`:
 `a15b` (5 beats: the event, the forced return to AREA15 sub 0, its two
 scripts, the bed, door [14]), `a19e` (8 beats on the main line and 2 side
 beats: AREA19 sub 1's hall, the ceiling, the truck [46] opened with the key
@@ -85,7 +85,7 @@ the a19e beats are lane J1's. docs/AREA15_PORT.md has the table and the rows.
 
 a15b_00 starts from `build/s87/route_a15/a15_01_door51/state.p2s`; each
 later beat from the previous beat's snapshot (the side beat a19e_s0 from
-a15b_04). Outputs: `../Extermination/build/s87/route_a15b/<beat>/`,
+a15b_04). Outputs: `../extermination-decomp/build/s87/route_a15b/<beat>/`,
 `route_a19e/<beat>/` and `route_a03/<beat>/` (ignored): `trace.json`,
 `state.p2s`, `eeMemory.bin`, `gs.bin`, `scratchpad.bin`, `original.png`,
 `snapshot.json`. Every kept snapshot was reloaded after its capture
@@ -328,7 +328,7 @@ shows the charge counting down as the battery powers the panel.
 
 ## 5. Census
 
-**Tool** (`../Extermination/tools/route_census.py`, additive): `run
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive): `run
 --segments a15b --pass A15B` replays each a15b beat from its recorded
 source snapshot with route_capture's own beat function and one-shot
 breakpoints on every boot function and on the AREA15 overlay (id 12; the
@@ -345,7 +345,7 @@ and A06 passes, the eighth- to eleventh-level groups, A13D, a19b (A19B,
 A19BX), A19C, the fourteenth level's A19D and A15, **and the first level's
 C10 capture passes** (AIM, BR / BRB, DMG / DMGB, OPT / OPTB, EXIT / EXITB,
 82 run files), once for each overlay (AREA15, AREA19, AREA03). Output:
-`../Extermination/build/s87/census/a15b_delta.json`, `a19e_delta.json`,
+`../extermination-decomp/build/s87/census/a15b_delta.json`, `a19e_delta.json`,
 `a03_delta.json` (and `runs/A15B/`, `runs/A19E/`, `runs/A03/`).
 
 ```sh
@@ -434,7 +434,7 @@ string. No AREA03 overlay function is translated. Not referenced: 0013D2D0,
 
 ## 6. Tried and not kept (exploration runs, this session)
 
-Scratch snapshots under `../Extermination/build/fifteenthcap/probe/`
+Scratch snapshots under `../extermination-decomp/build/fifteenthcap/probe/`
 (deleted at the session's end); leads, not ground truth.
 
 - **The panel before the truck.** From the tower's pocket down the ladder
@@ -628,7 +628,7 @@ checks. The opt-in target is `make test-area19-partner-reference`.
 ## Fork treatment prerequisite (2026-10-18)
 
 The recovered branch passed the AREA15 event and both script sequences
-in `../Extermination/build/fork_refs/levels-recordings-20261018-19/`.
+in `../extermination-decomp/build/fork_refs/levels-recordings-20261018-19/`.
 Its bed attempt correctly failed the treatment-prompt check: the AREA02
 recovery had consumed item 0x20, which the legacy route retained until
 this bed. The assertion requiring full health and zero infection is

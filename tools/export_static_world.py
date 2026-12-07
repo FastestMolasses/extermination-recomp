@@ -49,7 +49,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 BANK_WORD = 0x0028A5A0
 BANK_ADDRESS = 0x01516F40
@@ -165,7 +165,7 @@ def main(argv=None) -> int:
     ap.add_argument('--out', type=Path, default=ROOT / 'assets/scene_snow/static_world.emsw')
     ap.add_argument('--verify-ram', type=Path, action='append', default=None)
     ap.add_argument('--no-verify', action='store_true')
-    ap.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     ap.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     args = ap.parse_args(argv)
     elf = args.elf.read_bytes()

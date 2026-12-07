@@ -20,7 +20,7 @@ from test_player_slide_reference import ELF_SHA256
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/level2/area-state'
 BASE, DATA, BSS, SIZE, GLOBALS = 0x823500, 0x828A00, 0x82CD00, 0x14AC80, 0x275C18
 ENTRY, INIT = 0x1E7780, 0x823A50

@@ -55,7 +55,7 @@ import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK = 0xFFFFFFFF
 MASK64 = (1 << 64) - 1
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build' / 'security_gun_rest'
 RAND_CAPTURE = refs.v263('s87/c7cap/rng/newgame/rand.jsonl', 'this C7 set is not re-recorded on the fork (PCSX2_FORK.md plan sets 5 and 6)')
 

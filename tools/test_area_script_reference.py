@@ -3,7 +3,7 @@
 
 The user's own ELF interpreter 001BA1A0/001BA1F0 and the ftab_0024D880
 command handlers run as original instructions over the captured first-control
-RAM (../Extermination/build/startup-reference/playable_ee.bin, which holds the
+RAM (../extermination-decomp/build/startup-reference/playable_ee.bin, which holds the
 loaded AREA11 overlay and the ELF script arenas). The native host executes the
 same scripts from the same bytes. Every tick compares the result, the ordered
 worker calls with their arguments, the script block (+0x1F0..+0x21F), every
@@ -23,7 +23,7 @@ camera track cursor, animation-done bit, skip promotion) are one scripted
 environment applied identically to both sides between ticks.
 
 A second part replays the native host over the ORIGINAL route captures
-(../Extermination/build/s87/route, docs/FIRST_LEVEL_ROUTE.md): from the frame
+(../extermination-decomp/build/s87/route, docs/FIRST_LEVEL_ROUTE.md): from the frame
 each captured owner starts its script, the host ticks once per captured frame
 and every script-owned field is compared with the next captured row (see
 capture_case). A third part sweeps em_area_script_sin_0011E2A8 against the
@@ -47,7 +47,7 @@ from test_truck_original_reference import TruckOracle
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent/'Extermination'
+DECOMP = ROOT.parent/'extermination-decomp'
 REF = DECOMP/'build/startup-reference'
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 BUILD = ROOT/'build/area_script_reference'

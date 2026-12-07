@@ -40,7 +40,7 @@ from test_player_slide_reference import read_elf  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/static_world_gpu'
 BEATS = ('05_boxes', '08_truck_crossing', '14_roger_encounter')   # the default run: 05 only
 

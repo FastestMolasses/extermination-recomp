@@ -34,9 +34,9 @@ forever; disc-derived: never committed); FLYER_SCOUT=<dir> writes a scouting run
 tables kept; scratch).
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/flyer_capture.py <job> [<job> ...]
-  ../Extermination/.venv/bin/python tools/flyer_capture.py --list
-  ../Extermination/.venv/bin/python tools/find_compare.py <job> [--capture-rands 1]
+  ../extermination-decomp/.venv/bin/python tools/flyer_capture.py <job> [<job> ...]
+  ../extermination-decomp/.venv/bin/python tools/flyer_capture.py --list
+  ../extermination-decomp/.venv/bin/python tools/find_compare.py <job> [--capture-rands 1]
 """
 import json, math, os, shutil, struct, sys, tempfile, time
 from pathlib import Path

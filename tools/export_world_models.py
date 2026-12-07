@@ -57,7 +57,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 TABLE_OFFSET = 0x123000            # the table inside the chunk15 concatenation
 TABLE_ADDRESS = 0x01335F40         # *D_0028A59C = D_0028A490[0x43]: checked against the disc ResourceTable
 D_0028A59C, ACTOR_HEAD = 0x28A59C, 0x275BC0
@@ -182,7 +182,7 @@ def main(argv=None) -> int:
     ap.add_argument('--verify-ram', type=Path, action='append', default=None,
                     help='captured EE RAM image (repeatable); default: every AREA11 route capture')
     ap.add_argument('--no-verify', action='store_true')
-    ap.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     ap.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     args = ap.parse_args(argv)
     x = build(args.extract)

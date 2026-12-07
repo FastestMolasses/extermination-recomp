@@ -60,7 +60,7 @@ D. Controls, each of which must be caught: the resource table without the
 
 The ELF, the disc image and the captures are the user's own local files;
 nothing original is embedded. Needs the disc image (default
-../Extermination/Extermination-rebuilt.iso) and the route captures.
+../extermination-decomp/Extermination-rebuilt.iso) and the route captures.
 """
 from __future__ import annotations
 

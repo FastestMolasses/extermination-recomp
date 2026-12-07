@@ -12,7 +12,7 @@ from --gs FILE (a GS freeze blob); every texture must read only GS blocks
 a disc upload writes. No PCSX2 capture is needed.
 
 With --verify-ram FILE (optional; default the first-control capture
-../Extermination/build/startup-reference/playable_ee.bin when it exists,
+../extermination-decomp/build/startup-reference/playable_ee.bin when it exists,
 --no-verify skips it) the captured original's door actor is checked
 against the exported model, bank, placement and .data. Disc-derived
 assets and evidence remain in ignored directories.
@@ -81,9 +81,9 @@ def verify_ram(ram: bytes, record: bytes, raw_model: bytes, bank: bytes, elf_wor
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--decomp', type=Path, default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp', type=Path, default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--scene', type=Path, default=ROOT/'assets/scene_snow')
-    parser.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    parser.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     parser.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     parser.add_argument('--gs', type=Path, help='a GS freeze blob to take the texels from instead of the disc')
     parser.add_argument('--verify-ram', type=Path, help='optional: a captured EE RAM image with the door actor')

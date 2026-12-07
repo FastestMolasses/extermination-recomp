@@ -47,7 +47,7 @@ import test_script_host_workers_reference as S  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK = 0xFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 LANE = os.environ.get('EM_LANE', 'player_heading_record_reference')

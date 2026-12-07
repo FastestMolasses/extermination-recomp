@@ -57,7 +57,7 @@ import ee_float_model as M  # noqa: E402
 import reference_mode  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 LANE = ROOT / 'build/b5-player-stage-workers'

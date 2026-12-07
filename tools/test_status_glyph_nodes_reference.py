@@ -14,7 +14,7 @@ draw. Glyph 0x35 (code 3) has three nodes whose binds move its parts;
 The oracle executes the original 0020E1E0, 001CB590 and 0020E460 (every
 instruction and callee, the draw packet 001D2040 and the draw method
 001CB580 recorded and skipped) over the status-hub capture
-(../Extermination/build/startup-reference/status-hub: its RAM holds
+(../extermination-decomp/build/startup-reference/status-hub: its RAM holds
 D_0028A56C, the bone-slot stack and D_00810610). The port spawns the same
 letters through em_status_models (tests/status_glyph_nodes_bridge.c, the
 exported assets/status_models) and walks twice. Compared, bit for bit:
@@ -38,7 +38,7 @@ from test_coll_move_reference import FloatEE
 from test_module_loader_reference import read_elf_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference/status-hub'
 OUT = ROOT / 'build/status_glyph_nodes'
 POOL, STRIDE, RECORDS = 0x28B020, 0x2F0, 24

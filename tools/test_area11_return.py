@@ -2,7 +2,7 @@
 """A ~30 s guard on state the port carries through an area it re-enters: the AREA11
 return of Claude's guided run (chain g11 from card g49, through g50's area change).
 
-The title chain (watch_takes.py --check --root ../Extermination/build/guided_play
+The title chain (watch_takes.py --check --root ../extermination-decomp/build/guided_play
 g01_title_newgame) takes ~50 minutes, and a port-only latch set on the AREA11 return
 showed there only 11 takes later (2026-11-20, lane TITLEFIX, FINISH_LINE.md section 27:
 the opening runtime re-requested at every AREA11 visit after the opening held

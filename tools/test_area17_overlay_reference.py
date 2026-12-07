@@ -45,7 +45,7 @@ from pathlib import Path
 import gen_area17_overlay as G
 import test_level14_port_reference as O
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 U, I, F, Q, S = O.U, O.I, O.F, O.Q, O.S
 FUNCS = {
     0x823580: ('em_area17_overlay_00823580', 0x58, [U], None),

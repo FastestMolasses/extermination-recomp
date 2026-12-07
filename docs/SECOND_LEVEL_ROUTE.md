@@ -11,7 +11,7 @@ Original executable SHA-256
 This is the second level as the original plays it: AREA01, the underground
 tunnel area that the first level's exit leads into (FIRST_LEVEL_EXIT.md, beat 15),
 from that arrival to its exit into AREA00. Every beat was played in the original
-game (hidden PCSX2, exact one-frame steps) by `../Extermination/tools/route_capture.py`,
+game (hidden PCSX2, exact one-frame steps) by `../extermination-decomp/tools/route_capture.py`,
 with pad input only: no teleports and no memory writes. Each beat has a
 per-frame trace and a snapshot that later sessions can resume from. Nothing here
 is port behaviour. Since 2026-09-26 the port's AREA01 phase-2 modules (standalone
@@ -44,7 +44,7 @@ the twelve earlier beats and their code are unchanged.
 - **Session, snapshots, resuming, navigation**: exactly as FIRST_LEVEL_ROUTE.md
   section 1 (closed-loop stick toward world targets, Use = Cross, the status
   screen closes with Triangle, every snapshot reloaded once to prove it resumes).
-- **Outputs**: `../Extermination/build/s87/route_a01/<beat>/` (ignored):
+- **Outputs**: `../extermination-decomp/build/s87/route_a01/<beat>/` (ignored):
   `trace.json`, `state.p2s`, `eeMemory.bin`, `gs.bin`, `scratchpad.bin`,
   `original.png`, `snapshot.json`.
 - **Row format**: the first-level row (FIRST_LEVEL_ROUTE.md section 1) without
@@ -393,7 +393,7 @@ into 0x825670, at a01_05). It then compared the result with the first-level
 census (`build/s87/census/route_functions.json`: startup S0..S3 and beats
 00..14, passes A and B; 1184 functions) and flagged the functions beat 15
 already saw (`runs/A/15_level_exit.json`). Output:
-`../Extermination/build/s87/census/a01_delta.json` and `runs/A01/<beat>.json`
+`../extermination-decomp/build/s87/census/a01_delta.json` and `runs/A01/<beat>.json`
 (ignored). Neither command reads or changes the first-level outputs:
 `report` and `exit-delta` never read the `a01_*` labels.
 

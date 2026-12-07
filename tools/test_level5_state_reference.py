@@ -25,7 +25,7 @@ RECORD=FREE+0x1000
 
 def configure():
     O.FREE=FREE; O.FUNCS=FUNCS; O.HOOKS=HOOKS
-    O.OVERLAY_OF={}; O.OVERLAY_FILES={4:ROOT.parent/'Extermination/extract/OVERLAY/AREA03.BIN'}
+    O.OVERLAY_OF={}; O.OVERLAY_FILES={4:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA03.BIN'}
     O.OUT=ROOT/'build/level-oracle-audit/level5-state'
     O.SOURCES=('em_level5_state.c',)
     O.BEATS=(BEAT,); O.BEAT_DIRS={BEAT:refs.v263('s87/route_a03/'+BEAT,

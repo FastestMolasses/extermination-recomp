@@ -185,7 +185,7 @@ def report(run_text):
 # EM_DRIVE_REPLAY_GUIDED_DIR / EM_DRIVE_REPLAY_TAKES_DIR read another table tree (a
 # regeneration on another emulator build, record_drive_replay_guided.py --out-root /
 # --human-out); table_dir_for picks the tree that belongs to a take folder.
-DECOMP_BUILD = ROOT.parent / 'Extermination/build'
+DECOMP_BUILD = ROOT.parent / 'extermination-decomp/build'
 GUIDED_DIR = Path(os.environ.get('EM_DRIVE_REPLAY_GUIDED_DIR') or __import__('reference_root').tree('drive_replay_guided'))
 # The user's own takes (build/human_play), recorded the same way.
 TAKES_DIR = Path(os.environ.get('EM_DRIVE_REPLAY_TAKES_DIR') or DECOMP_BUILD / 'drive_replay_takes')

@@ -59,7 +59,7 @@ from test_message_draw_reference import DrawEE, Style, Config, bank_extent, bank
 from reference_mode import MODE, banner, select  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 

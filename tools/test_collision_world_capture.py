@@ -10,7 +10,7 @@ EM_LEVEL_SMOKE_UNTIL=elevator) with EM_COLL_WORLD_DUMP, which writes the
 cell directory (*0x70003250) and the published class-4 list after the first
 001AAD00 of the area and after the last one, and compares them with the
 directories the original holds in the route captures
-(../Extermination/build/s87/route/<beat>/eeMemory.bin, the table named by the
+(../extermination-decomp/build/s87/route/<beat>/eeMemory.bin, the table named by the
 scratchpad word 0x70003250):
 
   * first dump (after every owner's state 0) vs beat 00_panel_no_battery:

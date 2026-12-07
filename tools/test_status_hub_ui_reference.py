@@ -361,9 +361,9 @@ def mutated_loads(native, math, out):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
-    ram = (ROOT.parent / 'Extermination/build/startup-reference/status-hub/eeMemory.bin').read_bytes()
+    ram = (ROOT.parent / 'extermination-decomp/build/startup-reference/status-hub/eeMemory.bin').read_bytes()
     native, out = library()
     math = Math(None, Unary(lambda _, x: HOST.sinf(x)), Unary(lambda _, x: HOST.cosf(x)),
                 Atan(lambda _, y, x: HOST.atan2f(y, x)), Unary(lambda _, x: HOST.sqrtf(x)))

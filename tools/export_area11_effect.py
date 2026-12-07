@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp-root',type=Path,default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp-root',type=Path,default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--ee',type=Path,help='optional check: an AREA11 EE RAM capture')
     parser.add_argument('--vu',type=Path,help='optional check: the matching VU1 memory dump')
     parser.add_argument('--out',type=Path,default=ROOT/'assets/scene_snow')

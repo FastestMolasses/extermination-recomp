@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import test_second_half_state_reference as S  # noqa: E402
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 FILE = DECOMP / 'extract/OVERLAY/AREA18.BIN'
 GUIDED = __import__('reference_root').tree('guided_play')
 STATES = ROOT / 'build/area18_overlay/states'

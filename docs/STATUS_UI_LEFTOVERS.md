@@ -67,7 +67,7 @@ them in its own subclass (`StringEE`, architectural definitions).
 
 ### 1.1 The BATTERY page against the original's own packets
 
-`../Extermination/build/startup-reference/panel/` is the original BATTERY
+`../extermination-decomp/build/startup-reference/panel/` is the original BATTERY
 confirmation page (002149F0 state 4). Its RAM still holds the two slot-1
 packet buffers the original built for its last two frames. For each buffer:
 

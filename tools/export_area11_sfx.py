@@ -19,7 +19,7 @@ import sys
 import wave
 
 ROOT=Path(__file__).resolve().parents[1]
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 ELF_SHA='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 
 def u16(data,offset):return struct.unpack_from('<H',data,offset)[0]

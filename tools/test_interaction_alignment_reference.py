@@ -15,7 +15,7 @@ import subprocess
 from test_interaction_scan_reference import ScanOracle, ELF_SHA, bits
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OWNER, POINT = 0x900000, 0x910000
 
 

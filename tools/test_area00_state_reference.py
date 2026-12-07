@@ -16,7 +16,7 @@ from test_area01_state_reference import Oracle
 from test_player_slide_reference import ELF_SHA256
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/level3/area-state'
 BASE, DATA, BSS, SIZE, GLOBALS = 0x823500, 0x826F80, 0x82D480, 0x295900, 0x275C18
 INIT = 0x824E00

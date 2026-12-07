@@ -51,7 +51,7 @@
 
 typedef struct {
     const char *name;
-    const char *beat;     /* route capture (../Extermination/build/s87/route/<beat>) */
+    const char *beat;     /* route capture (../extermination-decomp/build/s87/route/<beat>) */
     uint32_t owner;       /* original owner callback (0: the player's own states) */
     const char *original; /* original owners and scripts (FIRST_LEVEL_ROUTE.md section 3) */
     const char *lands;    /* the step that makes the phase live */

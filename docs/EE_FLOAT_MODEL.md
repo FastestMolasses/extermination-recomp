@@ -9,8 +9,8 @@ every oracle and native helper that reproduces EE FPU (COP1) or VU0 macro
 
 > **Open (recorded 2026-12-05):** everything in this section was recorded on PCSX2 v2.6.3 (retired 2026-10-10). The vectors were not re-recorded on the debugging fork: the decomp's `docs/PCSX2_FORK.md` lists the EE float vectors under "Fork runs not made yet".
 
-- **Emulator and settings.** The user's PCSX2 (`../Extermination/build/startup-reference/PCSX2.app`)
-  launched hidden by `../Extermination/tools/pcsx2_session.py` with save state 04. It
+- **Emulator and settings.** The user's PCSX2 (`../extermination-decomp/build/startup-reference/PCSX2.app`)
+  launched hidden by `../extermination-decomp/tools/pcsx2_session.py` with save state 04. It
   loads `build/startup-reference/inis/PCSX2.ini`. Every EE/VU round, DAZ, clamp,
   recompiler and speedhack key is identical to `portable-data/inis/PCSX2.ini`; the
   two files differ only in UI, OSD and PINE settings. The GameDB
@@ -28,7 +28,7 @@ every oracle and native helper that reproduces EE FPU (COP1) or VU0 macro
   | `FpuMulHack`, `VuAddSubHack` | false | no special cases |
 
 - **Instruction instances.** For each op I used one real instance in the original
-  boot ELF. The instance sits inside a function listed in `../Extermination/docs/FUNCTIONS.csv`,
+  boot ELF. The instance sits inside a function listed in `../extermination-decomp/docs/FUNCTIONS.csv`,
   and only its address was used. At a frame boundary the DebugServer did
   `write_register` on the operand FPRs/VFs/ACC/Q, `set_pc` to the instance, `step`,
   then `read_registers`. Every step was checked to land on pc+4. The EE ACC
@@ -42,7 +42,7 @@ every oracle and native helper that reproduces EE FPU (COP1) or VU0 macro
 - **VU0 forms.** In the recompiler, VU0 clamping depends on the destination
   mask and the broadcast lane. I therefore recorded **every** (op, dest, bc)
   form that occurs in the ELF's code: 78 forms, one real instance each.
-  `../Extermination/tools/ee_float/vusig.py` records the list with the addresses.
+  `../extermination-decomp/tools/ee_float/vusig.py` records the list with the addresses.
 - **Block execution cross-check.** Single-stepping compiles one-instruction
   blocks. To rule out block-level differences, two original routines were run
   free, with the breakpoint only at the exit, over random and special inputs:
@@ -54,7 +54,7 @@ every oracle and native helper that reproduces EE FPU (COP1) or VU0 macro
   battery, and `pcsx2_session` verified the source state's SHA-256 was unchanged.
   No emulator is left running.
 - **Recordings.** They are machine-derived and live in ignored files under
-  `../Extermination/build/startup-reference/ee_float/` (oracle input; never delete):
+  `../extermination-decomp/build/startup-reference/ee_float/` (oracle input; never delete):
   - `vectors/*.jsonl`: 33,800 recorded results. SHA-256 prefixes: fpu_arith
     c9d17a40, fpu_acc b0f58b16, fpu_misc 05edd831, vu 1429aad5,
     vu_signatures 37170114.
@@ -62,7 +62,7 @@ every oracle and native helper that reproduces EE FPU (COP1) or VU0 macro
   - `blockcheck.json`: e6cb6b2c.
 
   The recorders are `battery.py`, `vusig.py` and `blockcheck.py` in
-  `../Extermination/tools/ee_float/` (with `harness.py`, `scan.py`, the VU form
+  `../extermination-decomp/tools/ee_float/` (with `harness.py`, `scan.py`, the VU form
   fitters under `fit/`, and the differential `audit.py`).
   Re-record with the project venv: `../../../.venv/bin/python battery.py; …/python vusig.py; …/python blockcheck.py 400`.
 
@@ -147,7 +147,7 @@ its oracle after the move was fixed through `em_ee_float.h` (chain C8,
 instruction is COP1; "VU" means a VU0 macro (COP2) instruction.
 
 **Why the old host formulas were wrong.** A differential run over 20,000
-random pairs (`../Extermination/tools/ee_float/audit.py`) measured:
+random pairs (`../extermination-decomp/tools/ee_float/audit.py`) measured:
 - truncated add/sub vs EE: 27% wrong (5,486 and 5,342 of 20,000);
 - RN add/sub/mul vs EE: 22% / 21% / 52% wrong;
 - truncated div vs EE div.s: 50% wrong.

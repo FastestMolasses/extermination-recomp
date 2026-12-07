@@ -107,7 +107,7 @@ node_start / node_prims / node_draws) records each draw (the counts below came f
   is not exact from row 14). Their lists are the same kind (six 001CFFE0
   tiles of the snow program, in the original's g12 / g41 end states); a
   residency fault there would fail-stop. Next: run `watch_takes.py --root
-  ../Extermination/build/guided_play g01_title_newgame --from
+  ../extermination-decomp/build/guided_play g01_title_newgame --from
   g41_area14_area18 --then 2600 --hidden --env EM_HEADLESS_RASTER=1` (and
   --from g12_area19_area15) and check no fault.
 - The snow program is the one AREA11's page draws (em_vu1_snow_program_mscal,

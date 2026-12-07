@@ -37,7 +37,7 @@ from test_player_slide_reference import read_elf  # noqa: E402
 import test_player_recovery_reference as recovery  # noqa: E402
 
 OUT = ROOT / 'build' / 'pad_record_reference'
-SNAP = ROOT.parent / 'Extermination/build/demo_ref/run1/snap_0_sub1/eeMemory.bin'
+SNAP = ROOT.parent / 'extermination-decomp/build/demo_ref/run1/snap_0_sub1/eeMemory.bin'
 STEP = 0x1B5BC0
 D_BD4, D_TABLE = 0x275BD4, 0x28A6AC
 PAD = 0x810E50                      # the pad block D_00810E50..D_00810E7F

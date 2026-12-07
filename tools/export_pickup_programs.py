@@ -10,7 +10,7 @@ ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 
 
 def main():
-    elf = (ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     rows = []
     for callback, base in ((0x15AFA0, 0x2482C0), (0x219550, 0x266620)):

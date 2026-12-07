@@ -6,7 +6,7 @@ own loader.
 Inputs (all local, all the user's): the assets written by
 tools/export_area01_level.py, export_area01_tables.py and export_area01_sfx.py,
 the extracted disc files, the pinned boot ELF and the AREA01 captures
-(../Extermination/build/s87/route_a01/<beat>/ and route/15_level_exit/).
+(../extermination-decomp/build/s87/route_a01/<beat>/ and route/15_level_exit/).
 Missing inputs print SKIPPED and exit 0.
 
 Checks (every comparison is exact):

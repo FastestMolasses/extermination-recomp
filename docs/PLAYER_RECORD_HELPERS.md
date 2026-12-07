@@ -207,7 +207,7 @@ sounds and the skeleton, need a one-line wrapper each.
   address: 00174FD0's two sign tests on a zero-extended stick byte, and
   0019A180's arg0 != 0 exit (all three callers pass 0).
 - **Route captures.** The end snapshot of each PCSX2 route beat
-  (`../Extermination/build/s87/route/<beat>/`) gives a real world. On it,
+  (`../extermination-decomp/build/s87/route/<beat>/`) gives a real world. On it,
   each routine runs as original code with every callee original: the
   sweeps are 0019AFE0 over the captured geometry, and the SDK math is
   0011E620 and 0011DE90. The record entry runs on a second copy with its

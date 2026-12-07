@@ -195,7 +195,7 @@ def export(decomp, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    parser.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     parser.add_argument('--out', type=Path, default=ROOT / 'assets/message/message_data.emmd')
     parser.add_argument('--presenters-out', type=Path, default=ROOT / 'assets/message/message_presenters.emmp')
     args = parser.parse_args()

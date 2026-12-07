@@ -41,7 +41,7 @@ def vector(values):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     folder = ROOT / 'build/player_foot_stop'
     folder.mkdir(parents=True, exist_ok=True)
     library = folder / 'foot_stop.dylib'

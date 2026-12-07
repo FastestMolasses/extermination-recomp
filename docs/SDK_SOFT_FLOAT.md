@@ -28,7 +28,7 @@ Files:
 ## 1. What was translated
 
 Every function was translated from its instructions in
-`../Extermination/build/asm/matchings/main/code/func_*.s`. Most of the decomp C
+`../extermination-decomp/build/asm/matchings/main/code/func_*.s`. Most of the decomp C
 files here are `.word` bodies; the readable ones (00127728, 0011DB90, 001274B0,
 0011FD78, 00128320) are ee-gcc code that the decomp byte-matches, and they agree
 with the listing. The library is the EE toolchain's soft-float support (the
@@ -209,7 +209,7 @@ em_sdk_soft_float_bind(&w.math.workers, &s_soft.context);
 
 ## 5. Route measurement: the domain-error path is reached in beat 03
 
-Each route snapshot `../Extermination/build/s87/route/<beat>/eeMemory.bin` is the whole EE RAM at the end of the beat.
+Each route snapshot `../extermination-decomp/build/s87/route/<beat>/eeMemory.bin` is the whole EE RAM at the end of the beat.
 In every one of them, D_0024295C = 0x00242670 and D_0026C5D0 = 1. The errno word at 0x242670 reads:
 
 | Beats | errno word |
@@ -227,7 +227,7 @@ In every one of them, D_0024295C = 0x00242670 and D_0026C5D0 = 1. The errno word
 - **Conclusion.** During beat 03 (Cross at the power panel with the battery, the BATTERY prompt, Yes, power on), the
   original ran one of those four error tails at least once. The tail runs the four workers of this module.
   **Option 2 of the SDK_MATH_ORIGINAL gate is refuted.** These workers are required, not optional.
-- **Narrowed by the route census** (decomp `tools/route_census.py`; `../Extermination/build/s87/census/per_beat.json`).
+- **Narrowed by the route census** (decomp `tools/route_census.py`; `../extermination-decomp/build/s87/census/per_beat.json`).
   It armed a one-shot breakpoint on every boot function, per label.
   - 0011E420 and 0011E520 were armed and **never hit** on the route. So the tail was 0011E620's or 0011E748's,
     the two wrappers this module completes.

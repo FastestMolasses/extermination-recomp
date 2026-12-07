@@ -721,7 +721,7 @@ def markdown(report):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    p.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     p.add_argument('--json', type=Path, help='optional local metadata report (use ignored build/)')
     p.add_argument('--level', type=int, choices=GROUPS, help='list the original functions associated with this level')
     p.add_argument('--area', help='restrict the level query to an observed AREAxx/subN (beat candidates)')

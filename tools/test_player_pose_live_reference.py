@@ -59,7 +59,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native", type=Path, default=ROOT / "build/player_pose_channels/live_reentry.log")
     parser.add_argument("--original", type=Path,
-                        default=ROOT.parent / "Extermination/build/startup-reference/collision_run_poll.json")
+                        default=ROOT.parent / "extermination-decomp/build/startup-reference/collision_run_poll.json")
     parser.add_argument("--output", type=Path,
                         default=ROOT / "build/player_pose_channels/live_source_proof.json")
     args = parser.parse_args()

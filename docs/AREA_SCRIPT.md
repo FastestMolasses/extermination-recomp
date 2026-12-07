@@ -202,7 +202,7 @@ The two manager callbacks are tiny: 0x825900 calls 001DFE10() and returns 1;
   level durations clamped to 5 ticks in both images. `EM_TEST_FULL=1`:
   captured durations (6,068 ticks; the 0x8294C0 beat alone is 2,421).
 - **Route captures** (same test, every mode). The host is replayed over the
-  original pad-only route traces in `../Extermination/build/s87/route/`
+  original pad-only route traces in `../extermination-decomp/build/s87/route/`
   (FIRST_LEVEL_ROUTE.md). Each case is seeded from the snapshot its beat was
   played from, plus the recorded fields of the start row. The host then ticks
   once per captured frame from the frame the owner started the script.
@@ -290,7 +290,7 @@ only the START press; `EM_STARTUP_TEST=newgame-skip` for the opening,
 `EM_SKIP_DELAY` for the press's distance from the first accepting frame)
 compares every frame from two before the promotion to eight after control
 with the original's skip captures
-(`../Extermination/build/startup-reference/cutscene_skip/`, PCSX2 from the
+(`../extermination-decomp/build/startup-reference/cutscene_skip/`, PCSX2 from the
 user's disc): 3B91, 3B8D, the player's +4, +5, +1F0, +20C, +2F3, +34, +204
 and D_008101E4 agree on every row; control returns on the same frame after
 the promotion (opening +34, beat 0 +36, beats 1 and 2 and Roger +35), with

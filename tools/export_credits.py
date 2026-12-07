@@ -14,7 +14,7 @@ Output (disc-derived: git-ignored assets/ only):
                                 and its bytes (all little-endian words)
 
 Usage (port root; native arm64 macOS, Python stdlib):
-  python3 tools/export_credits.py [--elf ../Extermination/config/SCUS_971.12]
+  python3 tools/export_credits.py [--elf ../extermination-decomp/config/SCUS_971.12]
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ OUT = ROOT / 'assets/credits/credits.emcr'
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--elf', type=Path, default=ROOT.parent / 'Extermination/config/SCUS_971.12')
+    ap.add_argument('--elf', type=Path, default=ROOT.parent / 'extermination-decomp/config/SCUS_971.12')
     ap.add_argument('--out', type=Path, default=OUT)
     a = ap.parse_args()
     elf = a.elf.read_bytes()

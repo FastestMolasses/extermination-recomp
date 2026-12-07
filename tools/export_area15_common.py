@@ -7,7 +7,7 @@ AREA15 (area 0x0F, OVERLAY/AREA15.BIN = MWo3 id 0x0C at 0x823500) has two
 subs: INDEX.IDX sector 19 holds a top block (no sections, resident offset
 0) and two nested blocks (chunk19.n0 / chunk19.n1). The fourteenth level
 entered it twice (FOURTEENTH_LEVEL_ROUTE.md); one capture ends in each sub
-(../Extermination/build/s87/, ignored):
+(../extermination-decomp/build/s87/, ignored):
 
   sub 0  route_a19d/a19d_20_door50  area bytes 0F 00 01  after [0]'s scene
   sub 1  route_a15/a15_01_door51    area bytes 0F 01 00  sub 1 entry 0

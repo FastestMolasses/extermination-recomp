@@ -31,7 +31,7 @@ def main():
     lib.pv_memory.argtypes=[C.c_void_p,C.c_uint32,C.c_uint32,C.c_int];lib.pv_memory.restype=C.c_void_p
     lib.sv_bytes.argtypes=[C.c_uint32,C.c_uint32];lib.sv_bytes.restype=C.c_void_p
     lib.pv_reset.argtypes=[C.c_void_p]
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes();assert hashlib.sha256(elf).hexdigest()==ELF_SHA256
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes();assert hashlib.sha256(elf).hexdigest()==ELF_SHA256
     native=S.build_native();callback=AV.VIEW(lib.pv_memory)
     helper=FallEE(elf);calls=[]
     def worker(ctx,ptr):

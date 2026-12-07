@@ -11,7 +11,7 @@ the count halfwords; em_area11_script_host.c walk_clips).
 Roger's departure script 0x828A10 walks the player with kind 3 (route beat
 15, docs/FIRST_LEVEL_EXIT.md).
 
-Input: the user's pinned boot ELF (../Extermination/config/SCUS_971.12,
+Input: the user's pinned boot ELF (../extermination-decomp/config/SCUS_971.12,
 SHA-256 checked). Output (ignored, disc-derived): assets/script_walk_clips.emwc.
 Only the output's size and SHA-256 are printed.
 """
@@ -25,7 +25,7 @@ BASE, COUNT = 0x24D8F0, 9      # D_0024D8F0[0..8] (the extent the interpreter ad
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     if hashlib.sha256(elf).hexdigest() != ELF_SHA256:
         raise SystemExit('export_script_walk_clips: not the pinned boot ELF')
     offset = BASE - 0x100000 + 0x300

@@ -176,19 +176,19 @@ static int load(void)
     if (S.load_tried) return -1;
     S.load_tried = 1;
     if (!S.receiver_selected && em_shadow_live_select_area(11, 0) < 0) {
-        fprintf(stderr, "shadow: %s is missing or invalid (run ../Extermination/tools/"
+        fprintf(stderr, "shadow: %s is missing or invalid (run ../extermination-decomp/tools/"
                         "export_shadow_receivers.py)\n", EM_SHADOW_LIVE_RECEIVERS_PATH);
         return fail(0x001D5C80u, "no static-object receivers");
     }
     if (em_model_load(&S.proxy, EM_SHADOW_LIVE_PROXY_PATH) != 0 || !S.proxy.verts || !S.proxy.indices ||
         S.proxy.index_count % 3) {
-        fprintf(stderr, "shadow: %s is missing or invalid (run ../Extermination/tools/"
+        fprintf(stderr, "shadow: %s is missing or invalid (run ../extermination-decomp/tools/"
                         "export_shadow_proxy.py)\n", EM_SHADOW_LIVE_PROXY_PATH);
         return fail(0x001D9EE0u, "no shadow proxy mesh D_0028A490[0x28]");
     }
     if (em_model_load(&S.proxy_29, EM_SHADOW_LIVE_PROXY_29_PATH) != 0 || !S.proxy_29.verts ||
         !S.proxy_29.indices || S.proxy_29.index_count % 3) {
-        fprintf(stderr, "shadow: %s is missing or invalid (run ../Extermination/tools/"
+        fprintf(stderr, "shadow: %s is missing or invalid (run ../extermination-decomp/tools/"
                         "export_shadow_proxy.py --kind 0x29)\n", EM_SHADOW_LIVE_PROXY_29_PATH);
         return fail(0x001D9EE0u, "no shadow proxy mesh D_0028A490[0x29]");
     }
@@ -386,7 +386,7 @@ static const EmModel *proxy_of(int32_t kind)
     if (kind >= EM_SHADOW_LIVE_KIND_NPC_FIRST && kind <= EM_SHADOW_LIVE_KIND_NPC_LAST) {
         /* The NPCs' and script actors' kinds (AREA04's NPC [2] 0x2A, its event
          * [3] script actor 0x34, AREA15's 0x2A .. 0x2F): the chunk03 file id
-         * of the kind (../Extermination/tools/export_shadow_proxy.py --kind;
+         * of the kind (../extermination-decomp/tools/export_shadow_proxy.py --kind;
          * the area's RAM holds that file at D_0028A490[kind]), loaded the
          * first time an actor of that kind draws its silhouette. */
         const unsigned k = (unsigned)kind - EM_SHADOW_LIVE_KIND_NPC_FIRST;
@@ -396,7 +396,7 @@ static const EmModel *proxy_of(int32_t kind)
             S.proxy_npc_tried[k] = 1;
             if (em_model_load(&S.proxy_npc[k], path) != 0 || !S.proxy_npc[k].verts ||
                 !S.proxy_npc[k].indices || S.proxy_npc[k].index_count % 3) {
-                fprintf(stderr, "shadow: %s is missing or invalid (run ../Extermination/tools/"
+                fprintf(stderr, "shadow: %s is missing or invalid (run ../extermination-decomp/tools/"
                                 "export_shadow_proxy.py --kind 0x%X)\n", path, (unsigned)kind);
                 memset(&S.proxy_npc[k], 0, sizeof S.proxy_npc[k]);
             }

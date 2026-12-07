@@ -1,6 +1,6 @@
 /* Area-load veil state machine (WP-3 step S12a): the three functions
  * 001ADF50 calls around the area load, translated by hand from
- * (Extermination/src, splat .s checked):
+ * (extermination-decomp/src, splat .s checked):
  *   0021B180  arm: bytes +0..+3 = 0, +4 = 0, +0x18 = 0x8000, then
  *             001D2830(0x20, 0)
  *   0021B550  per-tick step; returns 1 once the veil has finished (state 3)

@@ -5,7 +5,7 @@ Checks src/game/em_vu1_object_kernel.h, the CPU translation of the 62
 instruction program the kernel packet uploads (ELF 0x0023C780), kick for
 kick against a VU1 interpreter that executes those original instructions.
 Docs: docs/VU1_OBJECT_KERNEL.md. Reads the owner's pinned ELF and the
-captured EE RAM under ../Extermination/build/; embeds no original bytes; the
+captured EE RAM under ../extermination-decomp/build/; embeds no original bytes; the
 report holds addresses, counts and hashes only.
 
 The oracle is the shadow test's VU1 interpreter (in-order issue, VF operand
@@ -83,7 +83,7 @@ from reference_mode import FULL, banner, part, pick, select, parallel_map, in_sc
 import reference_root as refs
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build/vu1_object_kernel_reference'

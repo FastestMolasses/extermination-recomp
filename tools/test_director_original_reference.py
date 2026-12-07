@@ -27,7 +27,7 @@ EM_TEST_FULL=1 runs the exhaustive sweep, about 45 s):
 3. Fail-stop. Each missing or failing worker/storage on a reached path faults
    at its address.
 4. Route. The native module replayed over every frame of the original
-   pad-only route traces (../Extermination/build/s87/route, 15 beats,
+   pad-only route traces (../extermination-decomp/build/s87/route, 15 beats,
    FIRST_LEVEL_ROUTE.md): the director node's +0/+4/+5, D_00810813 and every
    script start (frame, block and entry) against the next captured row, and
    001C4760's effect against the route snapshots (D_00810CC4 0 -> 1 across
@@ -59,7 +59,7 @@ import reference_mode as rm
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ROUTE = refs.capture('s87/route')
 ARENA, SIZE = 0x823500, 0x7800

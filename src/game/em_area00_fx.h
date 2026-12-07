@@ -1,5 +1,5 @@
 /* AREA00 side track, lane A00FX: the AREA00 new functions of the census a00
- * delta (../Extermination/build/s87/census/a00_delta.json) whose subsystem
+ * delta (../extermination-decomp/build/s87/census/a00_delta.json) whose subsystem
  * labels are fx_render, gs_upload, render_vif, frame_update and frame_main.
  * The labels are the census's; the roles below come from the code and the
  * captures. Docs: docs/AREA00_FX.md. Nothing here is wired.

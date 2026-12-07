@@ -2,7 +2,7 @@
 """001DDE10's depth-of-field pass against the original's GS memory.
 
 docs/CHAIN_PAGE.md section 6.2, docs/GS_EXACT.md sections 3.4 and 7. The
-decomp's fork capture (../Extermination/build/dof_capture, its manifest.json;
+decomp's fork capture (../extermination-decomp/build/dof_capture, its manifest.json;
 the project's PCSX2 fork, software renderer; generated locally from the
 user's own disc, never committed, nothing of it embedded here) cut the
 original's DMA chain at the pass's two boundaries in 7 frames (5 of the
@@ -73,7 +73,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from reference_mode import FULL, MODE  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-CAP = Path(os.environ.get('DOF_CAPTURE_ROOT', ROOT.parent / 'Extermination/build/dof_capture'))
+CAP = Path(os.environ.get('DOF_CAPTURE_ROOT', ROOT.parent / 'extermination-decomp/build/dof_capture'))
 OUT = ROOT / 'build/dof_pass_reference'
 QUICK = ['open_w0300', 'open_wide_t0720', 'play_first_control']
 REPEAT = ('open_w0300', 'open_w0300_run1')

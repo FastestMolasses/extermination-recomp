@@ -3,7 +3,7 @@
 L29b and the L20 missing row, and compare em_render_verify_rest.c (and, for
 L29b, em_shadow_original.c). docs/RENDER_VERIFY_REST.md.
 
-The user's pinned ELF and the captured EE RAM (../Extermination/build/
+The user's pinned ELF and the captured EE RAM (../extermination-decomp/build/
 startup-reference and the s87 route beats) supply every instruction, table
 and record; none are embedded here. The report holds addresses, counts and
 differences only.
@@ -60,7 +60,7 @@ from test_player_slide_reference import read_elf, flt, sx32, s32, RETURN  # noqa
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK32, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build' / 'render_verify_rest_reference'

@@ -9,7 +9,7 @@ at z 974 (a19b_02: [7]'s first sequence and [6]'s first stage had run), with
 (0x825420) not reached, and a census blind spot in a19b_00. This document
 closes the blind spot (section 5.1), derives the way into [7]'s room from the
 code and the level's collision (section 2) and records the story from there
-as one opt-in beat group of `../Extermination/tools/route_capture.py`, `a19c`
+as one opt-in beat group of `../extermination-decomp/tools/route_capture.py`, `a19c`
 (8 beats, AREA19), from a19b_02's end. Hidden PCSX2, exact one-frame steps,
 pad input only, no teleports and no memory writes, one trace and one
 resumable snapshot per beat. Nothing here is port behaviour.
@@ -64,7 +64,7 @@ came from the NEARMISS C).
 
 `--beats all` and every earlier group are unchanged. a19c_00 starts from
 `build/s87/route_a19b/a19b_02_ladder1023/state.p2s`; each later beat from the
-previous beat's snapshot. Outputs: `../Extermination/build/s87/route_a19c/<beat>/`
+previous beat's snapshot. Outputs: `../extermination-decomp/build/s87/route_a19c/<beat>/`
 (ignored): `trace.json`, `state.p2s`, `eeMemory.bin`, `gs.bin`,
 `scratchpad.bin`, `original.png`, `snapshot.json`. Every kept snapshot was
 reloaded after its capture (`run_beat`'s check) and resumed on the first
@@ -252,7 +252,7 @@ together).
 
 ### 5.2 The thirteenth level
 
-**Tool** (`../Extermination/tools/route_census.py`, additive):
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive):
 `run --segments a19c --pass A19C` replays each beat from its recorded source
 snapshot with route_capture's own beat function and one-shot breakpoints on
 every boot function and on the AREA19 overlay (id 16; sub 1 is the same
@@ -260,7 +260,7 @@ overlay, so the sub change needs no swap). `thirteenth-delta` runs
 `chain_delta` against the first-level census, beat 15, the A01, A00, A01R,
 A02, A04, A22, A01U and A06 passes, the eighth- to eleventh-level groups,
 A13D, and a19b with both passes (A19B, A19BX). Output:
-`../Extermination/build/s87/census/a19c_delta.json` (and `runs/A19C/`).
+`../extermination-decomp/build/s87/census/a19c_delta.json` (and `runs/A19C/`).
 
 ```sh
 # decomp repo, .venv python, repo root (hidden PCSX2; hold build/.pcsx2.lock for `run`)
@@ -344,7 +344,7 @@ AREA19 overlay functions run in no level so far (`already_ran` null in
 
 ## 6. Tried and not kept (exploration runs, this session)
 
-Scratch snapshots under `../Extermination/build/thirteenthcap/probe/`
+Scratch snapshots under `../extermination-decomp/build/thirteenthcap/probe/`
 (deleted at the session's end); leads, not ground truth.
 
 - **The slope from below.** Walks up the slope from the y-172 floor (x
@@ -447,7 +447,7 @@ Scratch snapshots under `../Extermination/build/thirteenthcap/probe/`
 The recovered fork branch reached AREA19 with all 16 A19B sampler owners
 matching their expected slots. The first bar crossing passed, but
 `a19c_01_bar841` stopped before the event room in
-`../Extermination/build/fork_refs/levels-recordings-20261018-14/`. A read-only
+`../extermination-decomp/build/fork_refs/levels-recordings-20261018-14/`. A read-only
 per-frame probe in `levels-recordings-20261018-15/` reproduced every failed
 trace row and input. It found the player in a hit reaction while the action
 byte still said hanging. The traversal helper treated the stationary

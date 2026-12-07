@@ -6,7 +6,7 @@ Lane L1 (capture), 2026-10-30 / 31. Original executable SHA-256
 `FIFTEENTH_LEVEL_ROUTE.md` ended at a03_00 (AREA03 sub 0, the lift's foot): the
 walk to door [13] had died at the top of the stair 32, and AREA03 had no recorded
 exit. This document derives what lay beyond from the code and the grids and records
-it as opt-in beat groups of `../Extermination/tools/route_capture.py`. Hidden
+it as opt-in beat groups of `../extermination-decomp/tools/route_capture.py`. Hidden
 PCSX2 fork, exact one-frame steps, pad input only, no teleports and no memory
 writes (the recorder rejects a write), one trace and one resumable snapshot per
 beat. Nothing here is port behaviour.
@@ -39,7 +39,7 @@ counter 0x70003B64.
   chain. The fork chain the port uses arrives at a03_00 with 21 rounds in the gun
   and 21 held (D_00810C62 = D_00810CB4 = 21), item 0x10 = 2. No branch back for
   ammunition was needed; one magazine was taken in AREA08 (rounds 21 -> 51).
-- Output: `../Extermination/build/fork_refs/levels-recordings-20261030-1/`
+- Output: `../extermination-decomp/build/fork_refs/levels-recordings-20261030-1/`
   (`s87/route_a03b/`, `route_a08/`, `route_a03c/`, `route_a04c/`, `route_a07/`, each with `manifest.json`;
   the run log per beat and `progress.json` at the top; `_state_links/` holds the
   state links). Existing recordings and `build/startup-reference/` were not touched.

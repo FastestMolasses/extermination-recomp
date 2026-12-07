@@ -10,7 +10,7 @@ starts) against tools/chain_page_model.py, which walks the same pages and
 executes the ORIGINAL microcode the page's MPG codes upload from the pinned
 boot ELF (VuOracle: the shadow test's VU1 machine with the VU0 lane rules of
 tools/ee_float_model.py). Reads the owner's ELF and the captured EE RAM under
-../Extermination/build/; embeds no original bytes; prints counts only.
+../extermination-decomp/build/; embeds no original bytes; prints counts only.
 
 A. Captured pages. The page the last kick of every route capture 00..14
    spliced (its start tag at the render context's +0, where 001CB800
@@ -100,7 +100,7 @@ from reference_mode import FULL, banner, in_scope_beat, part, pick, select  # no
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build/chain_page_reference'
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'

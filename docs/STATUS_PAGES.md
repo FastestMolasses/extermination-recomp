@@ -250,7 +250,7 @@ Three things were added:
    checked and logged on both sides, but it is not run.
 
 **Captured images** (every instruction and table comes from them):
-- `../Extermination/build/startup-reference/status-hub` (the hub open);
+- `../extermination-decomp/build/startup-reference/status-hub` (the hub open);
 - route beats `01_battery`, `03_panel_power` and `14_roger_encounter`.
 
 No capture shows any of these pages open, so every case is a designed

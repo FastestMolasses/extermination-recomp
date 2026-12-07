@@ -7,7 +7,7 @@ of the draw methods of 0x26E310's kinds 10, 9 and 8) and the walk of their
 object units as passes (src/game/em_chain_page.c) against
 tools/chain_page_model.py, which executes the ORIGINAL microcode the units'
 MPG codes upload from the pinned boot ELF. Reads the owner's ELF and captured
-EE RAM under ../Extermination/build/; embeds no original bytes; prints counts
+EE RAM under ../extermination-decomp/build/; embeds no original bytes; prints counts
 only.
 
 A. Captured units. The method units a capture's RAM holds (001CB140's bytes
@@ -46,7 +46,7 @@ import test_chain_page_reference as T  # noqa: E402
 from reference_mode import FULL, banner, part, pick, select  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/object_method_reference'
 ELF_SHA = T.ELF_SHA
 

@@ -19,7 +19,7 @@ import sys
 import ee_cop1
 
 ROOT=Path(__file__).resolve().parents[1]
-ELF=ROOT.parent/'Extermination/config/SCUS_971.12'
+ELF=ROOT.parent/'extermination-decomp/config/SCUS_971.12'
 ELF_SHA256='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 START,END=0x174B7C,0x174C68
 ACTOR=0x800000

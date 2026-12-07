@@ -23,7 +23,7 @@ Files:
 ## 1. What was translated
 
 Each function was translated from its instructions in
-`../Extermination/build/asm/matchings/main/code/func_*.s`, not from the decomp C.
+`../extermination-decomp/build/asm/matchings/main/code/func_*.s`, not from the decomp C.
 Several of those C files are NEARMISS (0011C7B0, 0011DBB8, 0011E748), and others are
 asm or `.word` bodies. The library is the EE toolchain's fdlibm-derived float library.
 The fdlibm names below only help with recognition. What the code does comes from

@@ -2,7 +2,7 @@
  * first (the hub 0020CDC0, the ITEM root 0020F2A0 and the BATTERY page
  * 002149F0 call it with their own tile TEX0).
  *
- * Hand translation of Extermination/src/func_0020A7A0.c (NEARMISS,
+ * Hand translation of extermination-decomp/src/func_0020A7A0.c (NEARMISS,
  * body-correct) checked against its .s. Its state is the three 0x20-byte
  * blocks at D_002655A0, initialised once from the ELF's .data and never
  * reset by any screen, so one EmStatusBackground is shared by every page

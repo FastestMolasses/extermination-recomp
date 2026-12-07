@@ -2,7 +2,7 @@
 """Execute the originals behind the census stand-ins and compare
 src/game/em_census_standins.c. docs/CENSUS_STANDINS.md.
 
-The user's pinned ELF and the captured EE RAM (../Extermination/build/
+The user's pinned ELF and the captured EE RAM (../extermination-decomp/build/
 startup-reference and the s87 route beats 00..14) supply every instruction,
 table, bank and record; none are embedded here. The report in build/ holds
 addresses, counts and differences only.
@@ -57,7 +57,7 @@ from test_player_fall_reference import FallEE, nested_bits  # noqa: E402
 from test_player_slide_reference import EE, read_elf, s32, STACK_TOP  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build' / 'census_standins_reference'

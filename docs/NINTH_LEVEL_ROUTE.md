@@ -9,7 +9,7 @@ player in control at **AREA13 entry 0** (a04b_04_lift). The decomp's
 back and the falls into AREA19 (00193EB0), reached through the room moves
 and the holes [5] / [6], which need item 0x27. This document records the
 original from a04b_04's end along that order as the opt-in beat group `a13`
-of `../Extermination/tools/route_capture.py`. Hidden PCSX2, exact one-frame
+of `../extermination-decomp/tools/route_capture.py`. Hidden PCSX2, exact one-frame
 steps, pad input only, no teleports and no memory writes, one trace and one
 resumable snapshot per beat. Nothing here is port behaviour; the port's
 status is in LEVEL3_BINDING.md, "2026-10-30, lane H1", and at this document's
@@ -49,7 +49,7 @@ Positions are world units; yaw is the player's +0xC4 (X = sin, Z = cos).
 
 `--beats all` and every earlier group are unchanged. a13_00 starts from
 `build/s87/route_a04b/a04b_04_lift/state.p2s`; each later beat from the
-previous beat's snapshot. Outputs: `../Extermination/build/s87/route_a13/<beat>/`
+previous beat's snapshot. Outputs: `../extermination-decomp/build/s87/route_a13/<beat>/`
 (ignored): `trace.json`, `state.p2s`, `eeMemory.bin`, `gs.bin`,
 `scratchpad.bin`, `original.png`, `snapshot.json`. Every snapshot was
 reloaded after its capture (`run_beat`'s check); no beat needed a tail.
@@ -202,7 +202,7 @@ kept), item 0x20 at g[7] (655.9, 162.1, 773.7, the south field) and item
 
 ## 5. Census: what the ninth level executes beyond every earlier level
 
-**Tool** (`../Extermination/tools/route_census.py`, additive):
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive):
 `run --segments a13 --pass A13` replays each a13 beat from its recorded
 source snapshot with route_capture's own beat function and one-shot
 breakpoints on every boot function and on AREA13's overlay functions
@@ -210,7 +210,7 @@ breakpoints on every boot function and on AREA13's overlay functions
 (SEVENTH_LEVEL_ROUTE.md section 9) against the first-level census, beat 15,
 the A01, A00, A01R, A02, A04, A22, A01U and A06 passes and all four
 eighth-level groups (A06B, A01V, A22B, A04B). Output:
-`../Extermination/build/s87/census/a13_delta.json` (and `runs/A13/`).
+`../extermination-decomp/build/s87/census/a13_delta.json` (and `runs/A13/`).
 a13_05 is a change beat: its hits from 001AD010's frame on (census f176)
 are its `a13_exit` segment (the AREA19 load at entry 9).
 
@@ -286,7 +286,7 @@ scripts' op09 records), 0x826610, 0x827C30, 0x827DD0, 0x827E00, 0x827F20,
 
 ## 6. Tried and not kept (exploration runs, this session)
 
-Scratch snapshots under `../Extermination/build/s89_a13/probe/` (deleted
+Scratch snapshots under `../extermination-decomp/build/s89_a13/probe/` (deleted
 at the session's end); leads, not ground truth.
 
 - Leaving the car at z 1273 (blocked at x 640.2, above).

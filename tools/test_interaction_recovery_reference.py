@@ -68,7 +68,7 @@ def frame_order(elf, entry, top, release):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     report = {}
     with tempfile.TemporaryDirectory(prefix='interaction_recovery_') as temporary:

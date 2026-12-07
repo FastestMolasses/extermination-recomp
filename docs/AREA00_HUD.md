@@ -8,7 +8,7 @@ AREA00 load (section 7).
 
 ## 1. Scope
 
-The rows of `../Extermination/build/s87/census/a00_delta.json` (`new_functions`) in the
+The rows of `../extermination-decomp/build/s87/census/a00_delta.json` (`new_functions`) in the
 census subsystems hud_objects and weapon_equip: 21 functions, 11,496 bytes, all boot. The
 subsystem names are census labels, not evidence; the functions are named by address and
 the table says what the code does.
@@ -182,7 +182,7 @@ of CPU, 26 s wall.
 **Oracle.** FallEE (the shared interpreter with the measured COP1 / VU0 model), extended in
 the test by VMAXbc / VMINIbc (the model's vu_max / vu_min), VFTOI4, the clip test and the
 CLIP register read, runs the ORIGINAL instructions over the end-of-beat captures
-`../Extermination/build/s87/route_a00/{a00_02_south_route, a00_06_cab_roof,
+`../extermination-decomp/build/s87/route_a00/{a00_02_south_route, a00_06_cab_roof,
 a00_09_ne_room_out, a00_10_progression_exit}/`. The native module runs over a copy of the
 same bytes and a stack region with the same starting bytes (0xA5). An address outside the
 32 MiB stops the oracle.

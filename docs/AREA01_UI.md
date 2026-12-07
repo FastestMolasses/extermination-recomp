@@ -1,7 +1,7 @@
 # AREA01 lane UI
 
 Lane UI of the level-2 (AREA01) side track, 2026-09-26. The census delta
-(`../Extermination/build/s87/census/a01_delta.json`) lists 17 new boot
+(`../extermination-decomp/build/s87/census/a01_delta.json`) lists 17 new boot
 functions in the subsystems ui_screens, ui_credits and draw2d (18,788
 bytes), all side-beat-only. The subsystem names are labels; nothing below
 relies on them.

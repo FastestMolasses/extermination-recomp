@@ -55,7 +55,7 @@ equal at every paired tick (or with --report-only).
 
 Usage (port root):
   python3 tools/compare_sound_ticks.py build/sndpics/watch_g01_title_newgame/port/sound.jsonl \\
-      ../Extermination/build/sndpics/orig/g42_area18_area14/r0_600
+      ../extermination-decomp/build/sndpics/orig/g42_area18_area14/r0_600
 """
 import argparse
 import json
@@ -64,8 +64,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
-sys.path.insert(0, str(DECOMP.parent / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
+DECOMP = ROOT.parent / 'extermination-decomp'
+sys.path.insert(0, str(DECOMP.parent / 'extermination-decomp/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
 
 VOICE_FIELDS = (0, 2, 6, 8, 0xA, 0xC, 0x1A, 0x1C, 0x1E, 0x20, 0x44, 0x4E, 0x60, 0x62, 0x64, 0x3E, 0x22)
 KEYS = ('lane', 'cue', 'clip', 'ring', 'rh', 'rt', 'b70', 'c30', 'f30', 'cur', 'ser', 'vo', 'envx', 'tlr', 'xsfx',

@@ -10,7 +10,7 @@ written into the ignored `assets/area19/` tree. Nothing was run in PCSX2.
 ## Target and captures
 
 AREA19 (area 0x13) **sub 0** is the only (area, sub) any recorded capture
-loads in AREA19. Its four captures (`../Extermination/build/s87/`, ignored):
+loads in AREA19. Its four captures (`../extermination-decomp/build/s87/`, ignored):
 
 | Capture | Area bytes D_00810700..702 | Where |
 |---|---|---|
@@ -83,7 +83,7 @@ EM_AREA19_ASSETS=<dir> python3 tools/test_area19_assets_reference.py   # check a
 
 Missing exports, ELF, ISO, overlay or captures make the checker print
 SKIPPED; once those exist, the a19 census delta
-(`../Extermination/build/s87/census/a19_delta.json`, written by the decomp's
+(`../extermination-decomp/build/s87/census/a19_delta.json`, written by the decomp's
 `tools/route_census.py` from the a19 captures) is required, and a missing
 census fails.
 
@@ -136,7 +136,7 @@ default run already takes all four captures (inside the ~10 s budget), so
   node; once it is gone, hull 49 is the only orphan and is proved equal, byte
   for byte, to its derivation in a13_05 / a19_00 (the AREA13 lane's orphan
   rule, no written-words fallback).
-- **The census** (`../Extermination/build/s87/census/a19_delta.json`, the
+- **The census** (`../extermination-decomp/build/s87/census/a19_delta.json`, the
   a19 pass over a19_00 .. a19_02; required): no sub-1 owner of the AREA13
   lane's call-site census ran; of the call-site owners, only modelled ones
   ran (0x825C70, 0x827DD0, the pickups, the drums, 0x219870); no hit in

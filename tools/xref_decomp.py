@@ -37,7 +37,7 @@ import sys
 from collections import defaultdict
 
 PORT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DECOMP = os.path.join(os.path.dirname(PORT), "Extermination")
+DECOMP = os.path.join(os.path.dirname(PORT), "extermination-decomp")
 
 REF = re.compile(r'\b(func_[0-9A-Fa-f]{8})\b|\b(0x00[12][0-9A-Fa-f]{5})\b')
 STUBMARK = re.compile(r'placeholder|approximat|invented|guess|TODO|FIXME|\bstub\b', re.I)

@@ -1,7 +1,7 @@
 /* em_door.h — interactive doors: the port's first interactive objects.
  *
  * Native translation of the engine's class-5 double-door actor (decomp
- * repo Extermination/docs/FINDINGS.md "FIRST INTERACTIVE OBJECTS"):
+ * repo extermination-decomp/docs/FINDINGS.md "FIRST INTERACTIVE OBJECTS"):
  *
  *   func_001BC350  door behavior (per-frame state machine on the actor's
  *                  sub-state byte +0x05) -> em_door_update()

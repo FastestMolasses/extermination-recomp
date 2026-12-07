@@ -26,9 +26,9 @@ test(s) or n ticks; ('fn', name, n[, kwargs]): a closed-loop policy of Player fo
 
 Output decomp build/fork_refs/heavy/<job>/ (kept forever; disc-derived: never committed).
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/heavy_capture.py <job>
-  ../Extermination/.venv/bin/python tools/heavy_capture.py --list
-  ../Extermination/.venv/bin/python tools/heavy_capture.py --compare <job>   (after guided_chain --branch)
+  ../extermination-decomp/.venv/bin/python tools/heavy_capture.py <job>
+  ../extermination-decomp/.venv/bin/python tools/heavy_capture.py --list
+  ../extermination-decomp/.venv/bin/python tools/heavy_capture.py --compare <job>   (after guided_chain --branch)
 """
 import json, math, os, shutil, struct, sys, time
 from pathlib import Path
@@ -325,7 +325,7 @@ if __name__ == '__main__':
             print(k_, v)
         sys.exit(0)
     if sys.argv[1] == '--compare':
-        sys.path.insert(0, str(PORT.parent / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
+        sys.path.insert(0, str(PORT.parent / 'extermination-decomp/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
         compare(sys.argv[2])
         sys.exit(0)
     for j_ in sys.argv[1:]:

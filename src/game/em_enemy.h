@@ -1,7 +1,7 @@
 /* em_enemy.h — placed crawler enemies: the port's first hostile actors.
  *
  * Native translation of the engine's most common placed enemy (decomp
- * repo Extermination/docs/FINDINGS.md "ENEMY AI ARCHITECTURE", session
+ * repo extermination-decomp/docs/FINDINGS.md "ENEMY AI ARCHITECTURE", session
  * 22, plus the s62 CONDITION DECODE of the three behavior functions —
  * the wake/burst/damage triggers below are read off the disassembly):
  *

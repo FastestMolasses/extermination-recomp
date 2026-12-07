@@ -17,7 +17,7 @@ FUNCS={
     0x00140F80:('em_level15_motion_00140F80',0x744,[U, U],None),
 }
 OVERLAY_OF={}
-OVERLAY_FILES={4:ROOT.parent/'Extermination/extract/OVERLAY/AREA03.BIN'}
+OVERLAY_FILES={4:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA03.BIN'}
 HOOKS=[
     ('w_001026A0',0x001026A0,[('u', 4), ('u', 5), ('u', 6)],None),
     ('w_001028B8',0x001028B8,[('u', 4), ('u', 5), ('u', 6)],None),

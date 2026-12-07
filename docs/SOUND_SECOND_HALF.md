@@ -35,7 +35,7 @@ commands are equal, which this establishes first.
 | `EM_SOUND_DUMP` / `EM_SOUND_DUMP_AT` | port | per tick whose recorded engine counter is in a range: the tick log's `"snd"` object (now with `"tlr"`, the tracks' volume requests) and the fields' exchanges since the previous tick (`em_scene_bindings_sound_dump`, `em_stream_live_exchange_log`, `em_sfx_keep_exchange`). Comparison only; unset, nothing is read or written. Called from the replay tick (EM_INPUT_PLAY) and from a pad script's head hook (EM_START_AT_COUNTER0) |
 | `tools/watch_takes.py --snd-dump TAKE:R0-R1,...` | port | the whole guided run from the title in one process, dumping the windows (quits after the last) |
 | `tools/guided_chain.py --snd-dump TAKE:R0-R1,...` | port | the same from a chain's card start (only windows after the chain's first area load compare: a LOAD GAME restarts the music and leaves the history's voices and delayed cues behind) |
-| `tools/capture_sound_original.py TAKE R0 R1` | original | replays the kept take on the fork (hidden, the run lock, Metal as the takes), watch tables at every loop top and at 0x001157B4; every loop-top row checked against take.rec (counter, position). Output `../Extermination/build/sndpics/orig/<take>/r<R0>_<R1>/` (a kept recording) |
+| `tools/capture_sound_original.py TAKE R0 R1` | original | replays the kept take on the fork (hidden, the run lock, Metal as the takes), watch tables at every loop top and at 0x001157B4; every loop-top row checked against take.rec (counter, position). Output `../extermination-decomp/build/sndpics/orig/<take>/r<R0>_<R1>/` (a kept recording) |
 | `tools/capture_sound_original.py ... --iop-ticks --out .../iop_r<R0>_<R1>` | original | also three tables: every IOP driver wake (SNDN2DRV.IRX +0x328), every RPC 0x64 (+0x12C) and every vsync, each row with its EE cycle (section 5.1). The eleven windows' are in decomp `build/sndpics/orig/<take>/iop_r<R0>_<R1>/` (kept) |
 | `tools/iop_tick_align.py IOPDIR [COUNTER...]` | original | from an `--iop-ticks` capture: the half-lines from each exchange to the fitted next driver tick, as `EM_IOP_TICK_ALIGN` entries (one every 150 counters by default); `watch_takes.py` / `guided_chain.py --iop-align` use it for the `--snd-dump` windows |
 | `tools/compare_sound_ticks.py PORT ORIG...` | both | pairs by engine counter and compares, per tick: lanes, cues, music clip, voice ring, D_00281B70 / C30, delayed cues, cursor and serial (by difference), every live voice record (17 fields), the reaper's ENVX test, the tracks' volume requests and each exchange (SFX commands through a voice map; stream commands in order) |
@@ -56,10 +56,10 @@ Reproduce (port root; macOS arm64, the fork x86_64 under Rosetta):
 
 ```sh
 python3 tools/capture_sound_original.py g42_area18_area14 0 600     # ~10 s .. 3 min per window
-python3 tools/watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame \
+python3 tools/watch_takes.py --check --root ../extermination-decomp/build/guided_play g01_title_newgame \
     --snd-dump g42:0-600                                            # the port reaches g42 in ~1 h
 python3 tools/compare_sound_ticks.py build/sndpics/watch_g01_title_newgame/port/sound.jsonl \
-    ../Extermination/build/sndpics/orig/g42_area18_area14/r0_600
+    ../extermination-decomp/build/sndpics/orig/g42_area18_area14/r0_600
 ```
 
 ## 3. Results

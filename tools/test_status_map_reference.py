@@ -41,7 +41,7 @@ MODULE, SLOT, D_0028A490, D_0028A748 = 0x1E, 0x38, 0x0028A490, 0x0028A748
 TABLE = 0x002658C0
 CAPTURES = [refs.capture('s87/route') / b for b in (
     '00_panel_no_battery', '01_battery', '03_panel_power', '08_truck_crossing', '14_roger_encounter')]
-CAPTURES.append(ROOT.parent / 'Extermination/build/startup-reference/status-hub')
+CAPTURES.append(ROOT.parent / 'extermination-decomp/build/startup-reference/status-hub')
 
 
 def u32(b, a):

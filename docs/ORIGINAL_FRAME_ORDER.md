@@ -6,7 +6,7 @@ WP-3). It contains addresses, call order and owner mapping only.
 ## How it was measured
 
 - The original game ran in the MCP-enabled PCSX2, driven by
-  `Extermination/tools/pcsx2_session.py` from the owner's save states.
+  `extermination-decomp/tools/pcsx2_session.py` from the owner's save states.
 - A breakpoint was placed on every `jal`/`jalr` site of the functions below,
   plus the entries of 001ACEC0, 0x1AE040 and 001AFD70 and the return point of
   001AE7E0. At each hit the tracer recorded the PC, the callback register and
@@ -17,7 +17,7 @@ WP-3). It contains addresses, call order and owner mapping only.
   001A8970 and 001A8660. The trace also covered every `jalr` in the main-ELF
   bodies of the owner behaviours that were seen.
 - Raw traces are local and gitignored, in
-  `Extermination/build/s87/frame_trace/`:
+  `extermination-decomp/build/s87/frame_trace/`:
   - `idle04`, `walk04`, `st03`, `cut02`, `cut07`, `cut15` and `st14` `.json`
   - `frame_order_summary.json`
   - the tracer `trace.py`
@@ -273,7 +273,7 @@ exec breakpoints on 001AFA90 (entry and its return 0x1AFBB8), 001AFC10,
 0015C160, and every main-ELF store to 0x70003B8C..0x70003B93 (68 sites found by
 scanning resident code for scratchpad (0x7000xxxx) base loads followed by byte stores). Values were also read
 straight from the owner's 12 save states. Raw output (local, gitignored):
-`Extermination/build/s87/frame_trace2/` (`inventory.json`, `spad_boot.json*`,
+`extermination-decomp/build/s87/frame_trace2/` (`inventory.json`, `spad_boot.json*`,
 `boot_hits.jsonl`, `palette_*.json`, `alloc_*.json`, `children_04.json`,
 `status_*.json`) and the scripts that produced them.
 

@@ -2,7 +2,7 @@
 """Execute the original +4 = 2 player states and compare em_player_major2.c.
 
 docs/PLAYER_MAJOR2.md. The captured AREA11 RAM image (state04,
-../Extermination/build/startup-reference/playable_ee.bin) supplies every
+../extermination-decomp/build/startup-reference/playable_ee.bin) supplies every
 instruction; its code bytes for each routine run here are checked against the
 user's pinned ELF first. Nothing original is embedded in this file.
 
@@ -44,7 +44,7 @@ from test_player_floor_reference import (LiveActor, StageScene, StageWorkers, St
                                          STATE_FN, RESULT_FN)
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
 WORLD_RAM = REFERENCE / 'playable_ee.bin'
 ROUTE = refs.capture('s87/route')

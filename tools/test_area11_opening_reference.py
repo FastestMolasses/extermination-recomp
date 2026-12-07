@@ -25,7 +25,7 @@ from test_pickup_owner_reference import OwnerOracle
 import reference_mode
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ARENA, SIZE = 0x823500, 0x7800
 ENTRY, LENGTH = 0x823E80, 0x168

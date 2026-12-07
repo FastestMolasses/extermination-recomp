@@ -4,7 +4,7 @@
 docs/STATUS_FIELD.md section 5 (step 2), src/game/em_ui_packet_original.c.
 Inputs (user-local, never copied here, nothing of them embedded): the
 pinned ELF and the decomp's fork captures of the status pages
-(../Extermination/build/status_field_capture/<beat>/f<T>/, decomp
+(../extermination-decomp/build/status_field_capture/<beat>/f<T>/, decomp
 build/status_field_capture/capture.py; STATUS_FIELD.md section 4).
 
 A. The original instructions. The EE interpreter of
@@ -61,7 +61,7 @@ from test_message_draw_reference import DrawEE  # noqa: E402
 import test_status_field_reference as sf  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 CAP = sf.CAP
 OUT = ROOT / 'build/ui_packet_reference'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'

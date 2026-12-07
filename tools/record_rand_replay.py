@@ -28,7 +28,7 @@ The AREA00 harness passes the table as EM_RAND_REPLAY (comparison only;
 em_level_smoke_test.c rand_replay_anchor).
 
 Usage (native arm64 macOS; the decomp's .venv supplies zstandard):
-  ../Extermination/.venv/bin/python tools/record_rand_replay.py --out build/rand_replay/<new>
+  ../extermination-decomp/.venv/bin/python tools/record_rand_replay.py --out build/rand_replay/<new>
 """
 import argparse
 import json
@@ -37,7 +37,7 @@ import sys
 import time
 from pathlib import Path
 
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'   # the decomp is the port's sibling
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'   # the decomp is the port's sibling
 sys.path.insert(0, str(DECOMP / 'tools'))
 
 A, C, M = 1103515245, 12345, 0xFFFFFFFF

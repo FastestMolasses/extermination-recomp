@@ -1,7 +1,7 @@
 # AREA00 effects and packets lane (A00FX)
 
 Lane A00FX of the level-3/4 side track. The census delta
-(`../Extermination/build/s87/census/a00_delta.json`) lists 33 new boot
+(`../extermination-decomp/build/s87/census/a00_delta.json`) lists 33 new boot
 functions of AREA00 in the subsystems fx_render, gs_upload, render_vif,
 frame_update and frame_main (14,468 bytes). Those names are the census's
 labels only; nothing below relies on them.
@@ -141,7 +141,7 @@ for states 0 and 1 (a parent it cannot map there still faults).
 Evidence: the original on the debugging fork from route state
 `phase/route/a00_03_padlock` (the a00_04 start point) with a kill pad, the
 pool sampled every frame
-(`../Extermination/build/startup-reference/glow_dissolve/a00_04_kill.json`):
+(`../extermination-decomp/build/startup-reference/glow_dissolve/a00_04_kill.json`):
 the nest creature 0012A5D0's glow runs 250 ticks in state 1 (sub-states 0
 for 62, 1 for 63, 2 for 1, 3 for 124), sets both +4 bytes to 3 on tick 250
 (phase 4.016) and both records are freed on tick 251. The native run of the
@@ -194,7 +194,7 @@ lane's callee interface. Its buffers, dirty-page tracker, entry check and EE
 access rules are imported from `tools/test_area01_render_reference.py`.
 
 - **Oracle.** The original routine runs over a captured AREA00 beat
-  (`../Extermination/build/s87/route_a00/<beat>/`, 12 beats), and every callee
+  (`../extermination-decomp/build/s87/route_a00/<beat>/`, 12 beats), and every callee
   outside the lane runs as original code too, nested. Each callee's entry is
   logged: the address, the stack pointer, the 64-bit images of the policy's
   integer registers and the float argument registers.

@@ -1,7 +1,7 @@
 /* AREA11 pool-node bindings (step S10b). See em_area11_bindings.h and
  * docs/SCENE_COORDINATOR_DESIGN.md sections 4.3, 4.4 and 6 (S10b).
  *
- * Evidence for every spawn below (addresses only; Extermination/src):
+ * Evidence for every spawn below (addresses only; extermination-decomp/src):
  *   0018A880  byte-matched: alloc(1); +3 = a0; +0x10 = 0018A6B0; +0xD = a1.
  *   0015C310  byte-matched: (0,0) (stored at player+0x20), (1,0), (1,0x10)
  *             when a1 == 0; then D_00810CA4 == 2: (2,0xC); == 1: (2,0xB),

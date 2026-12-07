@@ -16,7 +16,7 @@ from test_module_loader_reference import read_elf_bytes
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'build/level2/model-draw'
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 def u32(b,a):return struct.unpack_from('<I',b,a)[0]
 def build(fixture='tests/area01_model_draw_bridge.c',prefix='ad',extra=()):
     OUT.mkdir(parents=True,exist_ok=True)

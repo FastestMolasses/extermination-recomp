@@ -8,7 +8,7 @@ AREA13's pipe fence (a13c_06), with door [20]'s north side (AREA13 entry
 10) and the hatch [63] (the fall to AREA19 entry 10) not reached. This
 document derives the way there from the code and the level's collision
 (section 2) and records it as two opt-in beat groups of
-`../Extermination/tools/route_capture.py`: `a13d` (8 beats, AREA13) and
+`../extermination-decomp/tools/route_capture.py`: `a13d` (8 beats, AREA13) and
 `a19b` (3 beats, AREA19 from entry 10), from a13c_06's end. Hidden PCSX2,
 exact one-frame steps, pad input only, no teleports and no memory writes,
 one trace and one resumable snapshot per beat. Nothing here is port
@@ -67,7 +67,7 @@ Positions are world units; yaw is the player's +0xC4 (X = sin, Z = cos).
 `--beats all` and every earlier group are unchanged. a13d_00 starts from
 `build/s87/route_a13c/a13c_06_south/state.p2s`; each later beat from the
 previous beat's snapshot (a19b_00 from a13d_07). Outputs:
-`../Extermination/build/s87/route_a13d/<beat>/` and `route_a19b/<beat>/`
+`../extermination-decomp/build/s87/route_a13d/<beat>/` and `route_a19b/<beat>/`
 (ignored): `trace.json`, `state.p2s`, `eeMemory.bin`, `gs.bin`,
 `scratchpad.bin`, `original.png`, `snapshot.json`. Every kept snapshot was
 reloaded after its capture (`run_beat`'s check) and resumed on the first
@@ -233,7 +233,7 @@ frames, counters 126315..135406.
 
 ## 5. Census: what the twelfth level executes beyond every earlier level
 
-**Tool** (`../Extermination/tools/route_census.py`, additive):
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive):
 `run --segments a13d --pass A13D` and `run --segments a19b --pass A19B`
 replay each beat from its recorded source snapshot with route_capture's
 own beat function and one-shot breakpoints on every boot function and on
@@ -241,7 +241,7 @@ one overlay (AREA13, overlay id 10, for a13d; AREA19, id 16, for a19b;
 `TWELFTH_GROUPS`). `twelfth-delta` runs `chain_delta` against the
 first-level census, beat 15, the A01, A00, A01R, A02, A04, A22, A01U and
 A06 passes, the four eighth-level groups, A13, A19, A13B, A13C and, for
-a19b, A13D. Output: `../Extermination/build/s87/census/a13d_delta.json`,
+a19b, A13D. Output: `../extermination-decomp/build/s87/census/a13d_delta.json`,
 `a19b_delta.json` (and `runs/A13D/`, `runs/A19B/`).
 
 ```sh
@@ -372,7 +372,7 @@ is in that list only because a19b_00's AREA19 frames did not measure it
 
 ## 6. Tried and not kept (exploration runs, this session)
 
-Scratch snapshots and tools under `../Extermination/build/twelfthcap/`
+Scratch snapshots and tools under `../extermination-decomp/build/twelfthcap/`
 (probe/, tools/; deleted at the session's end); leads, not ground truth.
 
 - **Collision maps.** A scratch renderer drew top-down maps of the grid

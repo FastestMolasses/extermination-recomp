@@ -35,7 +35,7 @@ def export_panel_cell(decomp,scene):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp-root',type=Path,default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp-root',type=Path,default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--scene',type=Path,default=ROOT/'assets/scene_snow')
     args=parser.parse_args();export_panel_cell(args.decomp_root,args.scene)
 if __name__=='__main__':main()

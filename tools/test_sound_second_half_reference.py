@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import reference_mode  # noqa: E402
 import compare_sound_ticks as cmp  # noqa: E402
 
-ORIG = ROOT.parent / 'Extermination/build/sndpics/orig'
+ORIG = ROOT.parent / 'extermination-decomp/build/sndpics/orig'
 NAME = 'sound_second_half_test'
 # window -> (paired ticks, {key: ticks that differ}); keys not named must be equal at every tick.
 # Measured 2026-11-19 (lane PORT-SND2; the differences are SOUND_SECOND_HALF.md section 5's open items:

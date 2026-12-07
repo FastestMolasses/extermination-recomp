@@ -10,7 +10,7 @@ beat a15a_00_arrival is the rest of a19d_20's recording: its rows from f526,
 renumbered, with that recording's end snapshot.
 
 Output (ignored, disc-derived):
-  ../Extermination/build/fork_refs/area15_arrival_20261030/s87/route_a15a/
+  ../extermination-decomp/build/fork_refs/area15_arrival_20261030/s87/route_a15a/
 
 Usage (port root; native arm64 macOS, the fork x86_64 under Rosetta):
   python3 tools/capture_area15_arrival.py
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 import route_capture as rc  # noqa: E402
 

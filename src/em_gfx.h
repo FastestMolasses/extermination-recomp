@@ -515,7 +515,7 @@ void em_gfx_spot_light(EmGfx *gfx, const float pos[3], const float dir[3],
  *       light pool itself.
  *   NOT SOURCE-DERIVED. The EQUATIONS below still are not: they are
  *   read out of VU1 MICROCODE at 0x23C780, a separate ISA the decomp
- *   does not target, and there is no Extermination/src/func_*.c for the
+ *   does not target, and there is no extermination-decomp/src/func_*.c for the
  *   kernel. Treat them as MICROCODE-OBSERVED: the
  *   skinning kernel (VU1 0x23C780) lights every CHARACTER vertex as
  *

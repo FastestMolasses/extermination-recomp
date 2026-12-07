@@ -1,7 +1,7 @@
 # AREA02 lane UI (L4UI)
 
 Lane L4UI of the level-4 side track (AREA01 revisit and AREA02), 2026-09-28.
-The census delta (`../Extermination/build/s87/census/a02_delta.json`,
+The census delta (`../extermination-decomp/build/s87/census/a02_delta.json`,
 FOURTH_LEVEL_ROUTE.md section 9) lists 18 new boot functions whose
 subsystem labels are ui_screens, ui_menu_lib and draw2d (18,240 bytes). The
 labels are only labels; the roles below come from the code and the
@@ -182,7 +182,7 @@ becomes 1; v0 is 001D66A0's. 0020AC70 calls it once per trail record with
 
 ## 2. The reused translations, re-checked over the level-4 captures
 
-The level-4 images (`../Extermination/build/s87/`, eeMemory.bin +
+The level-4 images (`../extermination-decomp/build/s87/`, eeMemory.bin +
 scratchpad.bin at the end of each beat):
 
 | name | beat | why |

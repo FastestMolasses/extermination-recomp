@@ -3,10 +3,10 @@
 
 Nothing here is original data: every byte is read from the user's own files
 (the pinned boot ELF config/SCUS_971.12, the AREA01 overlay and the extracted
-disc files under ../Extermination/extract/, the disc image for the GS upload
+disc files under ../extermination-decomp/extract/, the disc image for the GS upload
 replay) and every check compares them with the recorded AREA01 captures
-(../Extermination/build/s87/route_a01/<beat>/ and the AREA01 arrival
-../Extermination/build/s87/route/15_level_exit/).
+(../extermination-decomp/build/s87/route_a01/<beat>/ and the AREA01 arrival
+../extermination-decomp/build/s87/route/15_level_exit/).
 
 The load map is derived from the loader's own descriptors and cursors, not
 from file-role labels:
@@ -28,7 +28,7 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_PATH = DECOMP / 'config/SCUS_971.12'
 OVERLAY_PATH = DECOMP / 'extract/OVERLAY/AREA01.BIN'
 EXTRACT = DECOMP / 'extract'

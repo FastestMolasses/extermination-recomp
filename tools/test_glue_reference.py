@@ -3,7 +3,7 @@
 em_glue_original.c's em_glue_001FC280 (docs/GLUE_ORIGINAL.md).
 
 The user's pinned ELF supplies every instruction and the spawn tables
-D_0024D650; the route captures (../Extermination/build/s87/route) supply
+D_0024D650; the route captures (../extermination-decomp/build/s87/route) supply
 the captured states. Nothing original is embedded here.
 
 The three callees are hooked and recorded on the original side and given

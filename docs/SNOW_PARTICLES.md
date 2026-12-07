@@ -129,8 +129,8 @@ binary32 EE divisions: truncating the random fraction division would change
   001CD370, 001CFFE0, 001CB9B0) over a render context seeded from route
   capture 10; `em_weather_packets_tile` writes the same 108 x 0x260
   channel-3 bytes and leaves the same cursor. With
-  `--reference-ee ../Extermination/build/startup-reference/opening_ee.bin
-  --reference-tiles ../Extermination/build/weather_reference/original_tiles.json`
+  `--reference-ee ../extermination-decomp/build/startup-reference/opening_ee.bin
+  --reference-tiles ../extermination-decomp/build/weather_reference/original_tiles.json`
   it also reproduces the opening snapshot's two captured frames: 216
   parameter qwords, 216 colours, the six phases, and every tile matrix
   exactly (camera sample 134.0 for the latest tiles).

@@ -566,7 +566,7 @@ length.
 - The record bytes of a grid node (+0x00..+0x17 words, +0x1A attribute,
   +0x1B class, +0x24..+0x33 plane, +0x34..+0x3F axis) come from the EMCL:
   the axis from its axis section (flags bit 3, "EMAX", written by
-  `../Extermination/tools/export_collision.py --node-class` and verified
+  `../extermination-decomp/tools/export_collision.py --node-class` and verified
   against captured RAM; STARTUP.md step 13).
 - The cell record D_700030B0's +0x34..+0x3F are the scratchpad words
   0x700030E4..0x700030EF. None of the collision walkers writes them (they

@@ -53,7 +53,7 @@ from pathlib import Path
 import export_world_models as ewm
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 RESOURCE_TABLE, KIND = 0x0028A490, 0x3B     # D_0028A490[+0x2FF], 0015C1F0
 ADDRESS = 0x00D1C1C0                         # D_0028A490[0x3B]: checked against the disc ResourceTable
 PLAYER = 0x008102B0
@@ -98,7 +98,7 @@ def main(argv=None) -> int:
     ap.add_argument('--out', type=Path, default=ROOT / 'assets/scene_snow/player_model.emom')
     ap.add_argument('--address', type=lambda v: int(v, 0), default=ADDRESS)
     ap.add_argument('--no-verify', action='store_true')
-    ap.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     ap.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     ap.add_argument('--verify-ram', type=Path, action='append', default=None,
                     help='captured EE RAM image (repeatable); default: every AREA11 route capture')

@@ -13,11 +13,11 @@ nothing in those files is edited.
 
 Nothing here is original data: every byte is read from the user's own files
 (the pinned boot ELF, the AREA02 overlay and the extracted chunk06 blocks
-under ../Extermination/extract/, the disc image for the descriptors and the
+under ../extermination-decomp/extract/, the disc image for the descriptors and the
 GS upload replay), and every check compares them with the recorded AREA02
 captures (FOURTH_LEVEL_ROUTE.md):
   * the AREA02 arrival: the end of beat a01r_03
-    (../Extermination/build/s87/route_a01r/a01r_03_door16/, area bytes
+    (../extermination-decomp/build/s87/route_a01r/a01r_03_door16/, area bytes
     02 01 01, overlay id 3 resident), sub 1;
   * a02_s0 (the bed, from the arrival), sub 1;
   * a02_00 .. a02_04 (after the duct's sub change), sub 0;

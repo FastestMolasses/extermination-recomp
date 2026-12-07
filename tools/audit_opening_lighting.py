@@ -66,7 +66,7 @@ def shade_formula(normal,normal_matrix,color_matrix):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--decomp-root',type=Path,default=ROOT.parent/'Extermination')
+    p.add_argument('--decomp-root',type=Path,default=ROOT.parent/'extermination-decomp')
     p.add_argument('--reference-ee',type=Path)
     p.add_argument('--report',type=Path)
     args=p.parse_args();sys.path.insert(0,str(args.decomp_root/'tools'))

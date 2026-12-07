@@ -1,5 +1,5 @@
 /* em_examine.h — placed EXAMINE objects: the engine's use-scan examine
- * interaction, first read 2026-06-11 (decomp repo Extermination/docs/
+ * interaction, first read 2026-06-11 (decomp repo extermination-decomp/docs/
  * FINDINGS.md "EXAMINE INTERACTION DECODED", session 66).
  *
  * PROVENANCE (audit, 2026-07). This header's claims split cleanly in two,
@@ -14,7 +14,7 @@
  *     op00/op02/op04/op07/op0C/op0D numbering, the desc tuples, the face
  *     yaws, the elevator/battery flow). Those are AREA OVERLAY code at
  *     0x823500+, which the decompilation has NOT recovered — there is no
- *     Extermination/src/func_*.c for any of them — and the cited
+ *     extermination-decomp/src/func_*.c for any of them — and the cited
  *     INVESTIGATION_area11_elevator.md / INVESTIGATION_examine_walk_face.md
  *     do not exist in the decomp repo's docs/. Read every "decoded" in
  *     that group as ONE SESSION'S DISASSEMBLY READING, not source truth.

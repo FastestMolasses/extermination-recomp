@@ -13,7 +13,7 @@ into the ignored `assets/area13/reload/` (and the ignored scratch
 AREA13 (area 0x0D) **sub 0**, loaded a second time when the tenth level came
 back up AREA19's ladder (TENTH_LEVEL_ROUTE.md, a13b_00) and still resident
 through the eleventh level's south field (ELEVENTH_LEVEL_ROUTE.md). Its 13
-captures (`../Extermination/build/s87/`, ignored), in route order:
+captures (`../extermination-decomp/build/s87/`, ignored), in route order:
 
 | Captures | Area bytes D_00810700..702 |
 |---|---|
@@ -215,7 +215,7 @@ models.
   proofs = the rows the derivation recomputed in this run; knocked-drum
   proofs exactly for 7, 9, 13 in a13c_03 .. a13c_06, each from a13c_02's
   node; [45]'s rule applies exactly in a13c_03 .. a13c_06;
-- census (`../Extermination/build/s87/census/a13b_delta.json`,
+- census (`../extermination-decomp/build/s87/census/a13b_delta.json`,
   `a13c_delta.json`): 001FFCD0 ran in a13b_00 and a13b_05 only and not in
   a13c; 0019C6F0 ran in a13b_00 only (the load) and in a13c only in a13c_03
   (first frame 1731); no other-overlay or unattributed a13c hit; the pass

@@ -441,11 +441,11 @@ def build(elf, ram, decode_token, message_reset):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--decomp',type=Path,default=ROOT.parent/'Extermination')
-    parser.add_argument('--iso',type=Path,help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    parser.add_argument('--decomp',type=Path,default=ROOT.parent/'extermination-decomp')
+    parser.add_argument('--iso',type=Path,help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     parser.add_argument('--disc',type=Path,help='a mounted disc or a copy of its DATA/ directory')
     parser.add_argument('--capture',type=Path,help='optional cross-check: the status-hub capture folder '
-                        '(e.g. ../Extermination/build/startup-reference/status-hub)')
+                        '(e.g. ../extermination-decomp/build/startup-reference/status-hub)')
     parser.add_argument('--out',type=Path,default=ROOT/'assets/scene_snow/panel')
     args = parser.parse_args()
     elf = (args.decomp/'config/SCUS_971.12').read_bytes()

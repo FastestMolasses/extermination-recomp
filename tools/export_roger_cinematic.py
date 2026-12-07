@@ -4,7 +4,7 @@
 The user's disc-derived output stays under ignored assets. This does not
 install the encounter's script, player, audio or camera ownership workers.
 From the user's extract and pinned ELF only; with a captured AREA11 RAM
-image present (../Extermination/build/startup-reference/playable_ee.bin, or
+image present (../extermination-decomp/build/startup-reference/playable_ee.bin, or
 --verify-ram FILE; --no-verify skips it) D_0028A490[0x96] is checked to
 hold the bank's bytes.
 """
@@ -18,7 +18,7 @@ import sys
 from export_opening_camera import export as export_camera
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 BANK = 0x41000
 
 

@@ -144,7 +144,7 @@ void tick(int a,int b,int *result) {
 
 def main():
     assert sys.platform=='darwin','Host harness uses the macOS dead-strip linker'
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest()=='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
     data=ROOT/'assets/message/message_data.emmd'
     assert data.exists(),'run tools/export_message_data.py first'

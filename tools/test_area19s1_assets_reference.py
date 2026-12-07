@@ -4,7 +4,7 @@ against the a19c sub-1 captures, load each file through the port's own
 loader, and run the AREA19X review controls the AREA19X lane left open.
 
 The target is AREA19 sub 1 (export_area19s1_common): the thirteenth level's
-a19c_06_ladder959 and a19c_07_door52 (../Extermination/build/s87/
+a19c_06_ladder959 and a19c_07_door52 (../extermination-decomp/build/s87/
 route_a19c/). The checked tree is a view: sub1/ and the placed side files
 from assets/area19s1/, the side files sub1.json lists as identical from
 assets/area19/. Missing exports, ELF, ISO, overlay, captures or census

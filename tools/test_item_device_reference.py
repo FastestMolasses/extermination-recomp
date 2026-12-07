@@ -63,7 +63,7 @@ def compare(elf, native, math, devices, player, yaw, item=0x1B):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     output = ROOT / 'build/item_device_reference'
     output.mkdir(parents=True, exist_ok=True)

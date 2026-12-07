@@ -40,7 +40,7 @@ def main():
     n.au_loop_state.argtypes=[C.POINTER(C.c_int32),C.POINTER(C.c_int32),C.c_int32,C.c_int32,C.c_int32]
     n.au_requested.restype=C.POINTER(C.c_int32)
     n.au_gain.restype=C.c_int32;n.au_start_gain.restype=C.c_int32
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest()==ELF_SHA256
     buf=C.create_string_buffer(elf);assert n.au_init(buf,len(elf))==0
     ee=MiscEE(elf)

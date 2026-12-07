@@ -939,7 +939,7 @@ python3 tools/check_no_disassembly.py src/game/em_module_loader.c src/game/em_mo
 Inputs, all local and never committed. The exporter needs only the disc
 image; the tests also need:
 - the pinned ELF;
-- `../Extermination/Extermination-rebuilt.iso`;
+- `../extermination-decomp/Extermination-rebuilt.iso`;
 - `build/s87/route/{01_battery,03_panel_power}`;
 - `build/s87/c7cap/{h7,rng/r01}` and `build/s87/loadwait/01_battery`;
 - `build/startup-reference/panel/gs.bin`.

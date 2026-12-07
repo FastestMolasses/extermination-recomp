@@ -8,7 +8,7 @@ health 55, infection 85. The task was the second half's first segment as WORLD_G
 step 7 derives it: AREA00 sub 2, item 0x26, [28] into AREA14, AREA18 (item 0x28), AREA17, and
 AREA17's [38] to AREA11 entry 3. This document records what the code requires before that segment
 can start, the four beats played toward it, and where the recording stops. Beat groups `a04e` and
-`a02c` of `../Extermination/tools/route_capture.py`. Hidden PCSX2 fork, exact one-frame steps, pad
+`a02c` of `../extermination-decomp/tools/route_capture.py`. Hidden PCSX2 fork, exact one-frame steps, pad
 input only, no teleports and no memory writes (the recorder rejects a write), one trace and one
 resumable snapshot per beat. Nothing here is port behaviour.
 
@@ -38,7 +38,7 @@ indices of the area and sub named (`tools/route_census.py graph`).
   into AREA14 (k01_02). Lane CAP3 (section 7d) played on through AREA14: the bench and item 0x19
   (k01_03), the attribute-0x33 face to the top and its script (k01_04), the plateau to (650, 1015)
   (k01_05). **Not entered**: AREA17, AREA18, AREA19 sub 1's tower.
-- Output: `../Extermination/build/fork_refs/levels-recordings-20261102-1/` (`s87/route_a04e/`,
+- Output: `../extermination-decomp/build/fork_refs/levels-recordings-20261102-1/` (`s87/route_a04e/`,
   `route_a02c/`; the run log per beat, `progress.json`, `owner-bindings.json` at the top). Earlier
   sets were not touched; the chain starts from `levels-recordings-20261031-1`'s a07b_07.
 

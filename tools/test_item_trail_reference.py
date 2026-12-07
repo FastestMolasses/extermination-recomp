@@ -203,7 +203,7 @@ def direct_cases(elf, lib, count):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
     out = ROOT / 'build/item_trail_reference'
     out.mkdir(parents=True, exist_ok=True)

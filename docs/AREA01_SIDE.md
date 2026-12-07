@@ -8,7 +8,7 @@ section 11, step 4), as for the wave-1 lanes.
 
 ## 1. Scope
 
-These are the census rows of `../Extermination/build/s87/census/a01_delta.json` (field
+These are the census rows of `../extermination-decomp/build/s87/census/a01_delta.json` (field
 `new_functions`) in the subsystems area_logic, entity_sys, fx_render, audio, frame_update,
 actor_anim, math_vector, anim_runtime, render_vif, weapon_equip, stream_cd and area_state
 that are `side_beat_only`: 20 functions, 3,972 bytes. They run for the first time in one of
@@ -164,7 +164,7 @@ is what the NEARMISS C passes.
 
 **Oracle.** FallEE (the shared EE interpreter with the measured COP1 / VU0 model, as in
 the wave-1 lanes) runs the original code of each routine from the captured AREA01 RAM:
-the end-of-beat images `../Extermination/build/s87/route_a01/<beat>/eeMemory.bin` and
+the end-of-beat images `../extermination-decomp/build/s87/route_a01/<beat>/eeMemory.bin` and
 `scratchpad.bin` of all twelve AREA01 beats (a01_00..a01_07, a01_s0..a01_s3). The native
 module runs over a copy of the same bytes. The harness is lane SYS's, reduced to what these
 seven routines need:

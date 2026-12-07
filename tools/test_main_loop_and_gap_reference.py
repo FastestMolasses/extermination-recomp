@@ -3,7 +3,7 @@
 the gap routine 001050E8, and compare em_main_loop_and_gap.c.
 
 docs/MAIN_LOOP_AND_GAP.md. The user's pinned ELF and the captured route RAM
-(../Extermination/build/s87/route/*/eeMemory.bin + scratchpad.bin, taken at
+(../extermination-decomp/build/s87/route/*/eeMemory.bin + scratchpad.bin, taken at
 the loop top 0x1AAF28) supply every instruction and every input; nothing
 original is embedded here. Executed unmodified:
 
@@ -24,7 +24,7 @@ every byte the original stores outside the stack must be a compared field.
 These routines contain no COP1/VU0 arithmetic; the oracle faults on any.
 
 Also checked against original captures (not the oracle):
-  - the PCSX2 frame traces (../Extermination/build/s87/frame_trace/*.json,
+  - the PCSX2 frame traces (../extermination-decomp/build/s87/frame_trace/*.json,
     ORIGINAL_FRAME_ORDER.md): the native frame's call sites, in order;
   - the 15 route beats: the counter 0x70003B64 advances by exactly one per
     traced frame, the snapshot's counter is 0x70003B64, and D_00810E90 (the
@@ -58,7 +58,7 @@ from test_player_slide_reference import EE, read_elf, s32, sx32, RETURN  # noqa:
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK = 0xFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route')
 FRAME_TRACE = refs.v263('s87/frame_trace', 'the frame traces are not re-recorded on the fork')
 STARTUP = DECOMP / 'build/startup-reference'

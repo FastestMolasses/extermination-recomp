@@ -3,7 +3,7 @@
 em_area01_ui_* translations byte for byte.
 
 docs/AREA01_UI.md. The user's pinned ELF and the recorded AREA01 route
-captures (../Extermination/build/s87/route_a01/<beat>/{eeMemory,scratchpad}.bin)
+captures (../extermination-decomp/build/s87/route_a01/<beat>/{eeMemory,scratchpad}.bin)
 supply every instruction and every table; none are embedded here.
 
 Translated routines (each run as ORIGINAL code on the oracle side):

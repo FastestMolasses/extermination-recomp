@@ -47,7 +47,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import reference_mode  # noqa: E402
 import guided_chain  # noqa: E402
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFS = DECOMP / 'build/fork_refs/far_light_readback'
 NAME = 'far_light_readback'
 OUT = ROOT / 'build/guided_chain' / NAME

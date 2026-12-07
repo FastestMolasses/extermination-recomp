@@ -16,7 +16,7 @@ from test_item_sdk_math_reference import Original
 from test_interaction_scan_reference import ELF_SHA
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 EYE, TARGET = 0x8105D0, 0x8105E0
 
 

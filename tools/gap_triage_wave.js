@@ -28,8 +28,8 @@ const SCHEMA = {
   required: ['findings', 'notes'],
 }
 
-const PORT = '/Users/abe/Documents/Extermination.nosync/extermination-port'
-const DECOMP = '/Users/abe/Documents/Extermination.nosync/Extermination'
+const PORT = '/Users/abe/Developer/Extermination/extermination-recomp'
+const DECOMP = '/Users/abe/Developer/Extermination/extermination-decomp'
 
 const PROMPT = (t) => `Triaging the Extermination native port's BEHAVIOUR GAPS.
 

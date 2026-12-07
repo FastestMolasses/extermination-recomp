@@ -11,7 +11,7 @@ words in a[0] / a[1], the result in v0.
 The oracle is the bounded EE interpreter of
 tools/test_sdk_math_original_reference.py (imported, not edited), executing the
 user's own boot-ELF code over the captured first-control RAM; each function it
-enters is checked byte for byte against ../Extermination/config/SCUS_971.12.
+enters is checked byte for byte against ../extermination-decomp/config/SCUS_971.12.
 
 Parts (quick mode samples the random words; EM_TEST_FULL=1 runs more):
  1. 00128350 through the dispatch: the whole 64-bit v0 equals the original's
@@ -44,7 +44,7 @@ import test_sdk_math_original_reference as SM
 from reference_mode import banner, pick
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 BUILD = ROOT / 'build/aim_fire_soft_float_reference'
 SOURCE = ROOT / 'src/game/em_aim_fire_soft_float.c'

@@ -118,7 +118,7 @@ State 0x1C (0016C6A0):
 `tools/test_player_slide_reference.py` includes `EE`, a bounded EE interpreter
 backed by the full 32 MB RAM image and the 16 KB scratchpad. It runs the
 original player stage 0015BCF0, unmodified, over the captured AREA11 world
-(`../Extermination/build/startup-reference/playable_ee.bin` = state04 RAM, and
+(`../extermination-decomp/build/startup-reference/playable_ee.bin` = state04 RAM, and
 the state04 scratchpad). Only the player placement and pad bytes are seeded;
 sound/effect submissions are recorded. One stage takes about 0.35 s.
 
@@ -220,7 +220,7 @@ Corrections found against the instructions (the readable C is not trusted):
   uid 19/23, prim header 0x1800) cannot be represented by `EmCollCell` and are
   excluded from the comparison; 001A58B0 (their column test) is untranslated.
 - **Real captures** (`EM_TEST_WORLD=1`, route `capture` of each test;
-  inputs: the PCSX2 route beats `../Extermination/build/s87/route/<beat>/`,
+  inputs: the PCSX2 route beats `../extermination-decomp/build/s87/route/<beat>/`,
   FIRST_LEVEL_ROUTE.md). Each beat runs on the RAM and scratchpad snapshot
   its trace resumed from (`trace['source']`), so the world is the one the
   original met. Both compare every trace row (state +5, +1F0 and clip +20C
@@ -287,7 +287,7 @@ Corrections found against the instructions (the readable C is not trusted):
   World checks (the default column sample and `EM_TEST_WORLD=1`) read the
   first-control world: by default (2026-10-10, LEVEL_SMOKE.md "References:
   fork") the fork state
-  `../Extermination/build/startup-reference/fork-states/phase/slot04_first_control/`
+  `../extermination-decomp/build/startup-reference/fork-states/phase/slot04_first_control/`
   (its eeMemory.bin and scratchpad.bin); with `EM_REFERENCE=v263`
   `playable_ee.bin` and the state04 scratchpad, which the tests extract on
   first use from the v2.6.3 save state `SCUS-97112 (0AE679AF).04.p2s` (its
@@ -388,7 +388,7 @@ the hill floor, so these columns are the likely next climb work. Attribute
 
 ## 8. Player states along the captured route to Roger
 
-The PCSX2 route capture (`../Extermination/build/s87/route/*/trace.json`,
+The PCSX2 route capture (`../extermination-decomp/build/s87/route/*/trace.json`,
 another lane's) records the player state +5 and action +1F0 per frame. The
 state/action sequences show which player mechanisms the rest of the level
 needs (only states 2, 3 and 0x1C are translated here):

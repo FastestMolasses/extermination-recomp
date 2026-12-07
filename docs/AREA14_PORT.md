@@ -268,7 +268,7 @@ AREA14 were each loaded twice. Not investigated: the next blocker.
 ## The title chain in AREA14 (lane PORT-A14-PLANE, 2026-11-18)
 
 Two gaps in the guided chain from the title (`watch_takes.py --check --root
-../Extermination/build/guided_play g01_title_newgame`) were traced, and neither is the
+../extermination-decomp/build/guided_play g01_title_newgame`) were traced, and neither is the
 port's logic (AREA19_PORT.md, "Segment 940 and the g41 push"):
 - In g36's arrival cutscene the script 0x826800 waits in op07 sub 0xC (001B82D0) phase 3
   for the message stream to start (D_008106F4 == 1). The original waits 26 ticks, the

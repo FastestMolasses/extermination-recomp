@@ -36,7 +36,7 @@ build/.pcsx2.lock). No game memory is written, nothing is teleported.
 
 Each beat is written like route_capture's (trace.json with the beat's sampler
 rows, inputs and snapshot; state.p2s / eeMemory.bin) under
-../Extermination/build/fork_refs/boss_fight_20261030/s87/route_a04b/<beat>/,
+../extermination-decomp/build/fork_refs/boss_fight_20261030/s87/route_a04b/<beat>/,
 with one neutral lead-in frame after the source state, as a04b_04 has, plus
 boss.json: per row the creature's +0x20..0x70, its +0x1F0..0x270, the four
 spawned bugs' first 16 bytes, D_00810C60..BF, the player's +0x220 / +0x228.
@@ -49,11 +49,11 @@ the creature, the player and the story block, memwatches on counter 0x12,
 flag 0x12 and the creature's +0x34, and the rows checked against the beats'.
 
 Usage (port root, the decomp's venv; macOS arm64, the fork under Rosetta):
-    ../Extermination/.venv/bin/python tools/capture_boss_fight.py fight
-    ../Extermination/.venv/bin/python tools/capture_boss_fight.py drop
-    ../Extermination/.venv/bin/python tools/capture_boss_fight.py lift
-    ../Extermination/.venv/bin/python tools/capture_boss_fight.py replay
-    ../Extermination/.venv/bin/python tools/capture_boss_fight.py rand
+    ../extermination-decomp/.venv/bin/python tools/capture_boss_fight.py fight
+    ../extermination-decomp/.venv/bin/python tools/capture_boss_fight.py drop
+    ../extermination-decomp/.venv/bin/python tools/capture_boss_fight.py lift
+    ../extermination-decomp/.venv/bin/python tools/capture_boss_fight.py replay
+    ../extermination-decomp/.venv/bin/python tools/capture_boss_fight.py rand
 """
 import json
 import math
@@ -62,7 +62,7 @@ import struct
 import sys
 from pathlib import Path
 
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 import route_capture as rc  # noqa: E402
 
@@ -515,7 +515,7 @@ def anchors(chain):
     clock at the lock). A loaded game puts every bug back at its placement, one
     beside the reader, so the first restore keeps them where the recording has
     them; the lock is the first row the native run can hold exactly."""
-    sys.path.insert(0, str(DECOMP.parent / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
+    sys.path.insert(0, str(DECOMP.parent / 'extermination-decomp/tools')); __import__('pcsx2_session').fork_python()   # the fork's client via the decomp's settings (PCSX2_AGENT_REPO)
     from pcsx2dbg import pxfs
     if chain == 'shotgun':
         first_beat, reader_path, store_name, rows_name = (OUT / 'a04b_g0_shotgun', OUT / 'a04b_g2_reader',

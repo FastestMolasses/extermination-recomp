@@ -4,7 +4,7 @@ against every recorded AREA19 capture, and load each file through the
 port's own loader.
 
 The target is AREA19 sub 0 (export_area19_common): the arrival
-../Extermination/build/s87/route_a13/a13_05_shaft/ and the tenth level's
+../extermination-decomp/build/s87/route_a13/a13_05_shaft/ and the tenth level's
 route_a19/a19_00_duct, a19_01_pickup_g2, a19_02_duct_back. Missing exports,
 ELF, ISO, overlay or captures print SKIPPED and exit 0; once they exist the
 a19 census delta is REQUIRED (a missing census fails).
@@ -32,7 +32,7 @@ each). This lane adds, over the four captures:
             proves by 001A2370 from that node while it lives and as an
             orphan (equal to a derivation in another capture) once it is
             gone, and no other hull is an orphan
-  census    the a19 census delta (../Extermination/build/s87/census/
+  census    the a19 census delta (../extermination-decomp/build/s87/census/
             a19_delta.json): no sub-1 owner of the AREA13 lane's call-site
             census ran in the a19 beats, every SITES owner that ran is
             modelled, no other overlay and no unattributed hit, the load

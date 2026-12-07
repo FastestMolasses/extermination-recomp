@@ -121,7 +121,7 @@ from test_player_fall_reference import FallEE  # noqa: E402
 import ee_float_model as M  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a01')
 OVERLAY_FILE = DECOMP / 'extract/OVERLAY/AREA01.BIN'
 OUT = ROOT / 'build/area01/ovl'

@@ -8,7 +8,7 @@ a19_02), through the AREA13 lane's exporters (export_area13_common /
 _level / _tables / _sfx). AREA19 was loaded a second time when the twelfth
 level came down the hatch [63]'s ladder (TWELFTH_LEVEL_ROUTE.md, a19b_00 at
 f176); the a19b group plays in that load. Its three captures are this
-lane's (../Extermination/build/s87/route_a19b/, ignored):
+lane's (../extermination-decomp/build/s87/route_a19b/, ignored):
 
   a19b_00_arrival, a19b_01_ledge, a19b_02_ladder1023   (area bytes 13 00 0A)
 

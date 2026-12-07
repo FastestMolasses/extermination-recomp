@@ -138,7 +138,7 @@ def oracle(elf,initial,phase,skip_phase,skip_request,sub,immediate):
 
 
 def main():
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest()=='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
     out=ROOT/'build/interaction_frame_reference';out.mkdir(parents=True,exist_ok=True)
     library=out/('frame.dylib' if sys.platform=='darwin' else 'frame.so')

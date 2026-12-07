@@ -2,7 +2,7 @@
 """Execute the original equipment routines and compare em_player_equipment*.c.
 
 docs/PLAYER_EQUIPMENT.md. The user's pinned ELF (and the route captures under
-../Extermination/build/s87/route/) supply every instruction, table and
+../extermination-decomp/build/s87/route/) supply every instruction, table and
 record; none are embedded here. Routines executed unmodified:
 
   0018A6B0  node behaviour        0018A8D0  node init
@@ -51,7 +51,7 @@ import reference_mode as RM  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route')
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 LANE = os.environ.get('EM_LANE', 'player_equipment_reference')

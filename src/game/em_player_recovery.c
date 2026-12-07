@@ -2,7 +2,7 @@
  * hang states (see em_player_recovery.h, docs/PLAYER_RECOVERY.md).
  *
  * Read from the original instructions of each routine (the split listing
- * under ../Extermination/build/asm; the decomp C of 00178B90, 002243F0 and
+ * under ../extermination-decomp/build/asm; the decomp C of 00178B90, 002243F0 and
  * the NEARMISS 0017C860 / 0017D080 / 001751A0 / 00162A40 was checked against
  * it, and 00224B80 / 00178EC0 are byte-matched C). Every float operation is
  * the instruction's, in its operand order, through em_ee_float.h. The comment

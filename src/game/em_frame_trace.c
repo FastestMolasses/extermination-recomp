@@ -189,7 +189,7 @@ void em_frame_trace_node(EmFrameTrace *t, uint32_t callback, uint8_t cls, const 
         return;
     event_separator(t);
     /* The walker is 001AFD70; per ticked node it calls 001CB590 and then the
-     * behaviour *(+0x10) (Extermination/src/func_001AFD70.c). One event
+     * behaviour *(+0x10) (extermination-decomp/src/func_001AFD70.c). One event
      * stands for that pair. */
     append(t, "{\"fn\":\"001AFD70\",\"op\":\"jalr\",\"callback\":\"%08X\",\"class\":%u,\"record\":",
            (unsigned)callback, (unsigned)cls);

@@ -79,7 +79,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 GUIDED = __import__('reference_root').tree('guided_play')
 FORK = DECOMP / 'build/fork_refs'
 ENTRIES = (('eeMemory.bin', 'eeMemory.bin'), ('Scratchpad.bin', 'scratchpad.bin'), ('GS.bin', 'gs.bin'))
@@ -246,7 +246,7 @@ def beat(take: str, folder: Path, source_state: str, source_ram: bytes) -> dict:
     rows[0]['m1F0'] = source_ram[PLAYER + 0x1F0]
     rows[0]['row0_from'] = 'fade, m1F0: the source state\'s RAM'
     snap = {'emulator': 'fork', 'derived_from': f'build/guided_play/{take}/end.p2s',
-            'tool': 'extermination-port tools/capture_from_take.py', 'end_p2s_sha256': sha256(p2s.read_bytes()),
+            'tool': 'extermination-recomp tools/capture_from_take.py', 'end_p2s_sha256': sha256(p2s.read_bytes()),
             'vsync': end.get('vsync'), 'tick': end.get('tick'), 'pc': end.get('pc'),
             'reason': end.get('reason'), 'frames_stepped': len(rows) - 1,
             'ee_sha256': sha256(blobs['eeMemory.bin'])}
@@ -297,7 +297,7 @@ def main() -> int:
         beats[take] = beat(take, out / take, source, ram)
         previous[take] = str(out / take / 'state.p2s')
         print(f'{take}: {beats[take]["frames"]} frames, end area {beats[take]["area_end"]}', flush=True)
-    manifest = {'what': 'guided takes as a route set (extermination-port tools/capture_from_take.py); every '
+    manifest = {'what': 'guided takes as a route set (extermination-recomp tools/capture_from_take.py); every '
                         'folder is a take\'s end.p2s entries, every trace the take\'s take.rec / rows.tbl',
                 'set': str(out.relative_to(DECOMP)), 'beats': beats}
     write(out / 'manifest.json', (json.dumps(manifest, indent=1) + '\n').encode())

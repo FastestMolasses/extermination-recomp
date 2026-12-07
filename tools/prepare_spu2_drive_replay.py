@@ -38,7 +38,7 @@ def main():
     if output == receipt:
         raise ValueError("replay and JSON receipt must have different filenames")
     source = args.reference.resolve()
-    sys.path.insert(0, str(ROOT.parent / "Extermination/tools/video_compare"))
+    sys.path.insert(0, str(ROOT.parent / "extermination-decomp/tools/video_compare"))
     import emrec
     recording, reads = source / "ps2.rec", source / "original.reads"
     first = {}

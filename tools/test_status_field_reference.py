@@ -6,7 +6,7 @@ decomp's fork captures (the project's PCSX2 fork, software renderer;
 generated locally from the user's own disc, never committed, nothing of them
 embedded here):
 
-A. The status pages. ../Extermination/build/status_field_capture/<beat>/
+A. The status pages. ../extermination-decomp/build/status_field_capture/<beat>/
    f<T>/ (decomp build/status_field_capture/capture.py, its capture.json):
    route beat 01 (the battery take: the ITEM / BATTERY page with the take
    notice) and 03 (the panel's BATTERY page), and the ITEM root from the
@@ -30,7 +30,7 @@ A. The status pages. ../Extermination/build/status_field_capture/<beat>/
    in both modes, not strict and strict (the Original profile's mode):
    nothing refused, every word of the 4 MiB equals the AFTER memory, and the
    drawn field (list T's FRAME_1) equals the displayed field.
-B. The column probes (GS_EXACT.md 3.4): ../Extermination/build/
+B. The column probes (GS_EXACT.md 3.4): ../extermination-decomp/build/
    status_field_capture/probe_cols/p10_cols (decomp build/
    status_field_capture/probe_cols.py, the gs_conformance harness): 512
    designed UV sprites of height 1 (start inside a scissor at 0 and left of
@@ -67,7 +67,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from reference_mode import FULL, MODE  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-CAP = Path(os.environ.get('STATUS_FIELD_CAPTURE_ROOT', ROOT.parent / 'Extermination/build/status_field_capture'))
+CAP = Path(os.environ.get('STATUS_FIELD_CAPTURE_ROOT', ROOT.parent / 'extermination-decomp/build/status_field_capture'))
 OUT = ROOT / 'build/status_field_reference'
 LIST_BASE = 0x0028F700
 # the ITEM root (STATUS_FIELD.md 3e): the fork state slot12_status_root, its

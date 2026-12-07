@@ -36,7 +36,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 from player_callback_oracle import PlayerCallbackOracle, ELF_SHA256  # noqa: E402
 from test_point_light_reference import bits, number, signed  # noqa: E402
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
 ACTOR = 0x680000
 NODES = 0x690000        # synthetic node pointer array (D_00275B40 target)

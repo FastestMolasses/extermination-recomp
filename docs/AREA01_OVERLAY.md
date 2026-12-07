@@ -138,7 +138,7 @@ It compiles the module into `build/area01/ovl/area01_overlay.dylib` with
 - **Oracle.** FallEE is the shared EE interpreter with the measured float model
   (`tools/test_player_fall_reference.py`, docs/EE_FLOAT_MODEL.md). It runs the
   original overlay code resident in the recorded RAM
-  (`../Extermination/build/s87/route_a01/<beat>/eeMemory.bin` + `scratchpad.bin`)
+  (`../extermination-decomp/build/s87/route_a01/<beat>/eeMemory.bin` + `scratchpad.bin`)
   for the 11 beats where AREA01 is resident (a01_00..a01_06, a01_s0..a01_s3;
   a01_07 ends in AREA00). Before any case runs, the test asserts that the
   overlay text in each image equals the user's `extract/OVERLAY/AREA01.BIN` and

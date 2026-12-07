@@ -22,7 +22,7 @@ unchanged (asserted by memcmp in the shim).
 The lhu extension is validated two ways before it is trusted: directly, on
 synthetic halfwords with the sign bit set (lhu zero-extends, lh sign-extends),
 and by a third witness, the byte-matched decomp C
-(Extermination/src/func_001AE7E0.c) compiled natively, which must agree with
+(extermination-decomp/src/func_001AE7E0.c) compiled natively, which must agree with
 the oracle on every case.
 
 SELECT alone returns 1 (0x1AE040 state 2, the options screen 0022A650): the
@@ -42,7 +42,7 @@ import sys
 from test_point_light_reference import Oracle
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent/'Extermination'
+DECOMP = ROOT.parent/'extermination-decomp'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ENTRY = 0x1AE7E0
 REQ, REQ_SIZE = 0x8106B0, 0x48

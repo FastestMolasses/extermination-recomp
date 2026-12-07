@@ -4,7 +4,7 @@ Chain step DAMAGE (track T1, 2026-10-02). Everything that hurts the player
 in the first level, the death, the game-over screen and what the title
 does after it, on the original code, checked against the decomp capture
 lane DAMAGE (decomp docs/CAPTURES_C10.md "DAMAGE"; recordings
-`../Extermination/build/c10/damage/dmg_00..dmg_08`). Addresses are the
+`../extermination-decomp/build/c10/damage/dmg_00..dmg_08`). Addresses are the
 original's; no instruction of the original is reproduced here.
 
 ## 1. State

@@ -94,7 +94,7 @@ def export(args) -> dict:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--decomp-root', type=Path, default=Path('../Extermination'))
+    p.add_argument('--decomp-root', type=Path, default=Path('../extermination-decomp'))
     p.add_argument('--iso', type=Path)
     p.add_argument('--music', type=Path)
     p.add_argument('--out', type=Path, default=Path('assets/opening'))

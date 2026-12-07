@@ -23,7 +23,7 @@ build/.pcsx2.lock):
 
 Each beat is written like route_capture's (trace.json with the beat's
 sampler rows, inputs and snapshot; state.p2s / eeMemory.bin) to
-../Extermination/build/fork_refs/s87/route_<area>/<beat>/, with one neutral
+../extermination-decomp/build/fork_refs/s87/route_<area>/<beat>/, with one neutral
 lead-in frame after the source state (as the recorded side beats a02_s0 and
 a01_s5 have), plus heal.json: per row D_00810858 / D_0081085C, the player
 record's +0x220 / +0x228, the UI block D_00810130..6F, D_00810C82..86,
@@ -31,7 +31,7 @@ D_008106B0 and the message words D_002821B0 / B4 / B8. Disc-derived output,
 never committed. The fork states in build/startup-reference are not touched.
 
 Usage (port root, the decomp's venv):
-    ../Extermination/.venv/bin/python tools/capture_heal_beats.py a02_s1_menu_cure ...
+    ../extermination-decomp/.venv/bin/python tools/capture_heal_beats.py a02_s1_menu_cure ...
 """
 import json
 import math
@@ -39,7 +39,7 @@ import struct
 import sys
 from pathlib import Path
 
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 import route_capture as rc  # noqa: E402
 

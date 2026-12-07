@@ -163,7 +163,7 @@ translation.
   the first frame's 001C1D00 -> 001E0CF0 -> 001E1E60). The former source,
   a capture's EE RAM, still works and gives the same bytes (decomp root):
   ```
-  python3 tools/export_level.py --background ../extermination-port/assets/scene_snow \
+  python3 tools/export_level.py --background ../extermination-recomp/assets/scene_snow \
       --area 11 --sub 0 --iso Extermination-rebuilt.iso \
       --capture-ee build/startup-reference/roger-encounter/eeMemory.bin \
       --capture-gs build/startup-reference/roger-encounter/gs.bin

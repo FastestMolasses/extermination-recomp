@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'   # the decomp is the port's sibling
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'   # the decomp is the port's sibling
 sys.path.insert(0, str(DECOMP / 'tools'))
 from pcsx2_session import ForkSession, fork_state  # noqa: E402
 

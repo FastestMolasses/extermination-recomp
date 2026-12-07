@@ -22,7 +22,7 @@ FUNCS = {
     0x008243E0: ('em_area15_route_008243E0', 0x124, [U], None),
 }
 OVERLAY_OF = {entry: 12 for entry in FUNCS}
-OVERLAY_FILES = {12: ROOT.parent/'Extermination/extract/OVERLAY/AREA15.BIN'}
+OVERLAY_FILES = {12: ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA15.BIN'}
 HOOKS = [
     ('w_00102948', 0x00102948, [('u', 4), ('u', 5)], None),
     ('w_001AEDE0', 0x001AEDE0, [('i', 4), ('i', 5)], None),

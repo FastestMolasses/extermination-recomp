@@ -271,7 +271,7 @@ class Oracle:
 
 
 def main():
-    decomp = ROOT.parent/'Extermination'
+    decomp = ROOT.parent/'extermination-decomp'
     elf = (decomp/'config/SCUS_971.12').read_bytes()
     out = ROOT/'build/point_light_reference'; out.mkdir(parents=True, exist_ok=True)
     lib = out/'point_light.dylib'

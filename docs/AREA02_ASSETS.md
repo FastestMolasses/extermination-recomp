@@ -10,7 +10,7 @@ checked against the recorded original captures of AREA02
 
 The captures (7 in all, every one with RAM, scratchpad and GS freeze):
 - **sub 1**: the AREA02 arrival, the end of beat a01r_03
-  (`../Extermination/build/s87/route_a01r/a01r_03_door16/`), and a02_s0 (the
+  (`../extermination-decomp/build/s87/route_a01r/a01r_03_door16/`), and a02_s0 (the
   bed, from the arrival);
 - **sub 0**: a02_00 .. a02_04 (`build/s87/route_a02/`), after the duct's sub
   change.

@@ -12,7 +12,7 @@ The exporter compares the whole original model from `chunk15/f18_id94.bin +35000
 
 The pose check decodes 6,258 raw keys through the original channel decoders. At both saved original states, clip 8/frame 28 and clip 8/frame 148, all 525 sampled node floats and all 63 channel cursors compare exactly. The native local hierarchy multiplied by the **captured original owner matrix** differs from the saved world matrices by at most `0.0001220703125`. This does not establish byte-identical native owner placement, matrix multiplication, or hardware arithmetic. All captured static node adjustments in this slice are identity.
 
-Reproduce local exports with `../Extermination/.venv/bin/python tools/export_roger_resources.py`. Original bytes and generated assets remain ignored under `assets/scene_snow/roger`; evidence reports remain under `build/roger_reference`. No binary resources or disassembly belong in source control.
+Reproduce local exports with `../extermination-decomp/.venv/bin/python tools/export_roger_resources.py`. Original bytes and generated assets remain ignored under `assets/scene_snow/roger`; evidence reports remain under `build/roger_reference`. No binary resources or disassembly belong in source control.
 
 ## Controller behavior and host services
 

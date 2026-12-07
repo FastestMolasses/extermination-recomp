@@ -10,7 +10,7 @@ PCSX2.
 
 The captures (11 in all, every one with RAM, scratchpad and GS freeze):
 - the AREA00 arrival, the end of SECOND_LEVEL_ROUTE.md beat a01_07
-  (`../Extermination/build/s87/route_a01/a01_07_level_exit/`);
+  (`../extermination-decomp/build/s87/route_a01/a01_07_level_exit/`);
 - the route beats a00_00..a00_09 (`build/s87/route_a00/`).
 a00_10 and a00_s0 end in AREA01 and are excluded by their area byte.
 

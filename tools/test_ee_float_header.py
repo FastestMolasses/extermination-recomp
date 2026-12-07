@@ -365,7 +365,7 @@ def check_recordings(failures):
     for name in RECORDINGS:
         if not (model.VECTORS / f'{name}.jsonl').exists():
             raise SystemExit(f'FAIL: missing recording {model.VECTORS / name}.jsonl '
-                             '(record with ../Extermination/tools/ee_float/battery.py and vusig.py)')
+                             '(record with ../extermination-decomp/tools/ee_float/battery.py and vusig.py)')
     recs = model.load_vectors()
     ops = {r['op'] for r in recs}
     expected = set(EE_BINARY + EE_UNARY + EE_ACC + EE_MACC + UNARY_VU) | set(VU_CODE) | {
@@ -385,7 +385,7 @@ def check_recordings(failures):
 def check_blocks(failures):
     path = model.VECTORS.parent / 'blockcheck.json'
     if not path.exists():
-        raise SystemExit(f'FAIL: missing {path} (record it with ../Extermination/tools/ee_float/blockcheck.py)')
+        raise SystemExit(f'FAIL: missing {path} (record it with ../extermination-decomp/tools/ee_float/blockcheck.py)')
     runs = json.loads(path.read_text())
     for rec in runs['vu_apply_matrix']:     # 001026A0: M[0]*v.x + M[1]*v.y + M[2]*v.z in ACC, then + M[3]*v.w
         m, v = rec['M'], rec['v']

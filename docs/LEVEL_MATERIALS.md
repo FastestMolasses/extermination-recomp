@@ -148,7 +148,7 @@ The captures also show classes that this work does not port:
 ## What changed
 
 - **Exporter**:
-  `../Extermination/tools/export_level.py --gs-materials assets/scene_snow`.
+  `../extermination-decomp/tools/export_level.py --gs-materials assets/scene_snow`.
   Run it from the decomp root.
   - For each AREA11 zone EMDL, it rebuilds the geometry from its chunk15
     source and requires exact equality of positions, UVs, texture slots and
@@ -280,7 +280,7 @@ at 1920x1440. The metric script is `build/captures/level-materials/metric.py`.
 
 ```sh
 # decomp root (macOS arm64, decomp .venv): tag the zone EMDLs
-.venv/bin/python tools/export_level.py --gs-materials ../extermination-port/assets/scene_snow
+.venv/bin/python tools/export_level.py --gs-materials ../extermination-recomp/assets/scene_snow
 # port root
 python3 tools/test_level_material_reference.py
 # private lane build (CLAUDE.md), then:

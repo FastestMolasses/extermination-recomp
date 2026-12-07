@@ -125,7 +125,7 @@ START, CROSS, SELECT, L1 = 0x08, 0x4000, 0x01, 0x400
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     with tempfile.TemporaryDirectory(prefix='em_input_block_') as tmp:
         library = Path(tmp) / 'input.so'

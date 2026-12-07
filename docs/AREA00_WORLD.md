@@ -9,7 +9,7 @@ AREA00 load (THIRD_LEVEL_ROUTE.md, AREA00_OVERVIEW.md). Original executable SHA-
 
 ## 1. Scope
 
-The rows of `../Extermination/build/s87/census/a00_delta.json` (`new_functions`: the
+The rows of `../extermination-decomp/build/s87/census/a00_delta.json` (`new_functions`: the
 functions AREA00 runs that neither the first level nor AREA01 ran) in the census
 subsystems level_world, entity_logic, entity_update, area_logic, math_vector, actor_anim,
 anim_runtime, area_state, obj_registry and entity_sys: **35 rows, 18,928 bytes**. The
@@ -202,7 +202,7 @@ measured 66 s wall / 97 s CPU under load before it).
 ### 4.1 Oracle
 
 FallEE (the shared interpreter with the measured COP1 / VU0 model) runs the ORIGINAL
-instructions over the end-of-beat captures `../Extermination/build/s87/route_a00/`
+instructions over the end-of-beat captures `../extermination-decomp/build/s87/route_a00/`
 (a00_03, a00_08, a00_09, a00_10: AREA00 resident, or the AREA01 arrival with D_0081075E set
 for a00_10). The native module runs over a copy of the same bytes plus a private stack
 region at the oracle's stack addresses (both filled with 0xA5). An address outside the

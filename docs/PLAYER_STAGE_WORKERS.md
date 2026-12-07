@@ -228,7 +228,7 @@ em_player_floor's `em_player_001837B0` / `em_player_001838B0` /
   after the route scenes') read row -1, the 12 bytes before the table,
   whose rate is the ELF word at 0x248C8C: 0.0 in the boot ELF, in every
   captured image and at run time, so +34 = 0.0 on those frames (the skip
-  captures in `../Extermination/build/startup-reference/cutscene_skip/`
+  captures in `../extermination-decomp/build/startup-reference/cutscene_skip/`
   show it frame by frame, with an exec breakpoint on 0015BA50). The worker
   therefore serves rows -1..458 from the export, and still faults on any
   other index (-2 and below, 459 and above), which no original writer

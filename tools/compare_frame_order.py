@@ -7,7 +7,7 @@ Inputs
   native    EM_FRAME_TRACE JSONL written by src/game/em_frame_trace.c, one line
             per task tick (format in em_frame_trace.h). An original JSON may be
             given instead (the self-test does this).
-  original  the measured traces in Extermination/build/s87/frame_trace/
+  original  the measured traces in extermination-decomp/build/s87/frame_trace/
             (idle04, walk04, st03, cut02, cut07, cut15, st14), written by that
             directory's trace.py: frames[].events[] with pc/fn/op/target,
             callback/current_actor for jalr, entry events, classifier_ret.
@@ -22,7 +22,7 @@ One vocabulary (both sides are normalized to it)
     dropped from both sides and counted. Native events from callers the
     original did not instrument (e.g. 001AD140) are dropped the same way.
   * Walk nodes. Per ticked node 001AFD70 calls 001CB590(node, 0x2F0, +9) and
-    then the behaviour *(+0x10) (Extermination/src/func_001AFD70.c). A
+    then the behaviour *(+0x10) (extermination-decomp/src/func_001AFD70.c). A
     001AFD70->001CB590 call immediately followed by a 001AFD70 jalr is folded
     into that node event. A node is compared on callback + record, never on
     node address (LIFO slot reuse; design risk 8).
@@ -66,7 +66,7 @@ import tempfile
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ORIGINAL_DIR = refs.v263('s87/frame_trace', 'the frame traces are not re-recorded on the fork')
 SYMBOLS = DECOMP / 'config/symbol_addrs.txt'
 ALLOW = ROOT / 'tools/frame_order_allow.json'

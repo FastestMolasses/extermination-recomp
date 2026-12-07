@@ -1,5 +1,5 @@
 /* Scene frame classifier: translation of the byte-matched original 001AE7E0
- * (Extermination/src/func_001AE7E0.c), called by 0x1AE040 state 1
+ * (extermination-decomp/src/func_001AE7E0.c), called by 0x1AE040 state 1
  * (SCENE_COORDINATOR_DESIGN.md sections 2.3 and 3.1).
  *
  * Verified by tools/test_scene_classify_reference.py, which executes the

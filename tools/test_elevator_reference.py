@@ -178,7 +178,7 @@ class Hooks(C.Structure):
 
 
 def main():
-    overlay = (ROOT.parent/'Extermination/extract/OVERLAY/AREA11.BIN').read_bytes()
+    overlay = (ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA11.BIN').read_bytes()
     assert len(overlay) == 0x7800 and overlay[:4] == b'MWo3'
     assert struct.unpack_from('<I', overlay, 8)[0] == 0x823500
     output = ROOT/'build/elevator_reference'; output.mkdir(parents=True, exist_ok=True)

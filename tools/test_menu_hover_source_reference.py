@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    decomp = ROOT.parent / 'Extermination'
+    decomp = ROOT.parent / 'extermination-decomp'
     elf = (decomp / 'config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     output = ROOT / 'build/menu_hover_source_reference'

@@ -1043,7 +1043,7 @@ test-aim-fire-soft-float-reference:
 test-sdk-soft-float:
 	@mkdir -p build/sdk_soft_float
 	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=undefined -Isrc tests/sdk_soft_float_test.c src/game/em_sdk_soft_float.c src/game/em_sdk_math_original.c -lm -o build/sdk_soft_float/sdk_soft_float_test
-	build/sdk_soft_float/sdk_soft_float_test ../Extermination/config/SCUS_971.12
+	build/sdk_soft_float/sdk_soft_float_test ../extermination-decomp/config/SCUS_971.12
 
 .PHONY: test-shadow-actor-route-reference
 test-shadow-actor-route-reference:
@@ -1451,7 +1451,7 @@ test-level-material-reference:
 
 .PHONY: test-area-script
 test-area-script:
-	mkdir -p build && $(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -ffp-contract=off -Isrc tests/area_script_test.c src/game/em_area_script.c src/game/em_script.c src/game/em_message_service.c src/game/em_interaction_frame.c src/game/em_interaction_cinematic.c src/game/em_cinematic_playback.c src/game/em_cinematic_camera.c src/game/em_camera_rotation.c src/game/em_owner_services_original.c src/game/em_effect_original.c src/game/em_item_sdk_math.c src/game/em_interaction_scan.c src/game/em_item_trail.c src/game/em_fan_original.c src/game/em_sdk_math_original.c src/game/em_pickup_motion.c -lm -o build/area_script_test && ./build/area_script_test assets/scene_snow/roger/programs.emsc assets/scene_snow/elevator.emsc assets/scene_snow/panel/scripts.emsc ../Extermination/extract/OVERLAY/AREA11.BIN
+	mkdir -p build && $(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -ffp-contract=off -Isrc tests/area_script_test.c src/game/em_area_script.c src/game/em_script.c src/game/em_message_service.c src/game/em_interaction_frame.c src/game/em_interaction_cinematic.c src/game/em_cinematic_playback.c src/game/em_cinematic_camera.c src/game/em_camera_rotation.c src/game/em_owner_services_original.c src/game/em_effect_original.c src/game/em_item_sdk_math.c src/game/em_interaction_scan.c src/game/em_item_trail.c src/game/em_fan_original.c src/game/em_sdk_math_original.c src/game/em_pickup_motion.c -lm -o build/area_script_test && ./build/area_script_test assets/scene_snow/roger/programs.emsc assets/scene_snow/elevator.emsc assets/scene_snow/panel/scripts.emsc ../extermination-decomp/extract/OVERLAY/AREA11.BIN
 
 .PHONY: test-area-script-reference
 test-area-script-reference:
@@ -1475,7 +1475,7 @@ test-background-reference:
 
 .PHONY: test-director-original
 test-director-original:
-	mkdir -p build && $(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc -ffp-contract=off tests/director_original_test.c src/game/em_director_original.c -lm -o build/director_original_test && ./build/director_original_test ../Extermination/extract/OVERLAY/AREA11.BIN ../Extermination/config/SCUS_971.12
+	mkdir -p build && $(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc -ffp-contract=off tests/director_original_test.c src/game/em_director_original.c -lm -o build/director_original_test && ./build/director_original_test ../extermination-decomp/extract/OVERLAY/AREA11.BIN ../extermination-decomp/config/SCUS_971.12
 	python3 tools/test_director_original_reference.py
 
 .PHONY: test-actor-collision
@@ -1695,7 +1695,7 @@ test-title-load-game: $(BIN)
 # The title's OPTIONS (00200A40; docs/OPTIONS.md section 4.5): boot, Down
 # twice to OPTIONS, every page with the original capture's closed-loop
 # presses, back to the title; the distinct states and their lengths
-# against ../Extermination/build/options_ref (tools/capture_title_options.py;
+# against ../extermination-decomp/build/options_ref (tools/capture_title_options.py;
 # about 2 s).
 .PHONY: test-title-options
 test-title-options: $(BIN)
@@ -1741,7 +1741,7 @@ test-boss-fight: $(BIN)
 # "the glow"): EM_START_AT=a00_04 with a pad that kills two creatures and
 # then stops firing; no fault, every node's 250 ticks and its free on tick
 # 251 with its parent, the 0012A5D0 creature's dissolve tick by tick equal
-# to the original's capture (../Extermination/build/startup-reference/
+# to the original's capture (../extermination-decomp/build/startup-reference/
 # glow_dissolve). Needs start-saves (about 17 s).
 .PHONY: test-glow-dissolve
 test-glow-dissolve: $(BIN)
@@ -1812,7 +1812,7 @@ test-sdk-math-original-reference:
 test-sdk-math-original:
 	@mkdir -p build/sdk_math_original
 	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -ffp-contract=off -fsanitize=address,undefined -Isrc tests/sdk_math_original_test.c src/game/em_sdk_math_original.c -lm -o build/sdk_math_original/sdk_math_original_test
-	build/sdk_math_original/sdk_math_original_test ../Extermination/config/SCUS_971.12
+	build/sdk_math_original/sdk_math_original_test ../extermination-decomp/config/SCUS_971.12
 
 # The status-screen owners (docs/STATUS_SCENE.md): the static pool
 # D_0028B020, the hub's menu player and equipment letter models, and the
@@ -1871,7 +1871,7 @@ test-status-models:
 	@mkdir -p build/status_models
 	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -ffp-contract=off -fsanitize=address,undefined -Isrc tests/status_models_test.c src/game/em_status_models.c src/game/em_status_scene_original.c src/game/em_owner_services_original.c src/game/em_actor_light_001D89D0.c src/game/em_frame_render_heads.c src/game/em_player_pose.c src/game/em_pose_bank.c src/game/em_pose_transition.c src/em_model.c src/game/em_random.c \
 	    src/game/em_area01_math_core.c src/game/em_area01_math_actor.c src/game/em_pose_host_workers.c src/game/em_player_stage_workers.c src/game/em_player_floor.c src/game/em_player_reaction.c src/game/em_player_fall.c src/game/em_stream_lanes_original.c -lm -o build/status_models/status_models_test
-	build/status_models/status_models_test assets/status_models ../Extermination/build/startup-reference/status-hub/eeMemory.bin
+	build/status_models/status_models_test assets/status_models ../extermination-decomp/build/startup-reference/status-hub/eeMemory.bin
 
 .PHONY: test-item-device-reference
 test-item-device-reference:

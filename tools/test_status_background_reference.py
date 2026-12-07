@@ -280,7 +280,7 @@ def check(case):
 
 def main():
     global NATIVE, ELF
-    ELF = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    ELF = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(ELF).hexdigest() == 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
     out = ROOT / 'build/status_background_reference'
     out.mkdir(parents=True, exist_ok=True)
@@ -297,8 +297,8 @@ def main():
     assert NATIVE.shim_load(ELF, len(ELF)) == 0, 'SDK table load'
     # The SDK oracle's globals (set before parallel_map forks its workers).
     SDK.ELF = ELF
-    SDK.RAM = (ROOT.parent / 'Extermination/build/startup-reference/playable_ee.bin').read_bytes()
-    with open(ROOT.parent / 'Extermination/docs/FUNCTIONS.csv') as fh:
+    SDK.RAM = (ROOT.parent / 'extermination-decomp/build/startup-reference/playable_ee.bin').read_bytes()
+    with open(ROOT.parent / 'extermination-decomp/docs/FUNCTIONS.csv') as fh:
         SDK.SIZES = {int(row['vram'], 16): int(row['size_bytes']) for row in csv.DictReader(fh)}
     lo, hi = 0x26C170 - 0x100000 + 0x300, 0x26C658 - 0x100000 + 0x300
     assert SDK.RAM[0x26C170:0x26C658] == ELF[lo:hi], 'captured SDK tables differ from the ELF'
@@ -340,7 +340,7 @@ def main():
     # The original RAM captures (read-only oracle inputs; never copied).
     captures = 0
     for name in ('status-hub/eeMemory.bin', 'panel/eeMemory.bin', 'panel/animation_ee.bin'):
-        path = ROOT.parent / 'Extermination/build/startup-reference' / name
+        path = ROOT.parent / 'extermination-decomp/build/startup-reference' / name
         with open(path, 'rb') as image:
             image.seek(STATE)
             block = image.read(0x60)

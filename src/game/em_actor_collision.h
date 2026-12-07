@@ -1,7 +1,7 @@
 /* em_actor_collision.h - original actor collision cells: publication and query.
  *
  * Lane "actor-collision" (docs/ACTOR_COLLISION.md). Hand translation of the
- * original owner-cell path (Extermination/src + build/asm; the .s is the
+ * original owner-cell path (extermination-decomp/src + build/asm; the .s is the
  * authority where the readable C is a NEARMISS):
  *
  *   publication

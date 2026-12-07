@@ -108,7 +108,7 @@ def configure():
     O.FREE = FREE
     O.FUNCS, O.HOOKS = FUNCS, HOOKS
     O.OVERLAY_OF = {e: OVERLAY_ID for e in FUNCS if e >= O.ARENA}
-    O.OVERLAY_FILES = {OVERLAY_ID: ROOT.parent / 'Extermination/extract/OVERLAY/AREA14.BIN'}
+    O.OVERLAY_FILES = {OVERLAY_ID: ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA14.BIN'}
     O.OUT = ROOT / 'build/area14_overlay'
     O.SOURCES = ('em_area14_overlay.c',)
     O.BEATS = list(BEATS)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Synthetic checks for aligned audio diagnostics; no game captures required.
 
-Run on macOS with ../Extermination/.venv/bin/python. Temporary WAVs and observer
+Run on macOS with ../extermination-decomp/.venv/bin/python. Temporary WAVs and observer
 rows are generated under ignored build/ and removed after the checks.
 """
 from __future__ import annotations
@@ -121,7 +121,7 @@ class AlignmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             aligned.check_path(link / "new-output", True)
         with self.assertRaises(ValueError):
-            capture.fresh_output(link / "new-output", ROOT.parent / "Extermination")
+            capture.fresh_output(link / "new-output", ROOT.parent / "extermination-decomp")
         bad = self.root / "malformed.jsonl"
         bad.write_text("[]\n")
         with self.assertRaises(ValueError):

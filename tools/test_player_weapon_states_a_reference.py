@@ -38,7 +38,7 @@ missing-worker refusals. EM_TEST_FULL=1: every case.
 Captured-state cases: the player record (0x8102B0), the pad configuration
 words (0x70003B74..7E), D_00810C61, D_00810CA4, D_008106E0 and the object
 +20 points to, from each of the 15 route captures
-(../Extermination/build/s87/route/*/eeMemory.bin + scratchpad.bin). No
+(../extermination-decomp/build/s87/route/*/eeMemory.bin + scratchpad.bin). No
 route beat reaches +5 = 0x1D..0x22, so +1F0 / +5 / +6 and the pad words are
 set per case over the captured record; the bone node D_00275B40 slot 4 is
 synthetic there too (the captured D_00275B40 belongs to whichever actor ran

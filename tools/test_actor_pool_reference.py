@@ -511,7 +511,7 @@ def reserve_cases(elf, lib, stats):
 
 
 def main():
-    elf = (ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA256
     lib = load_native()
     stats = dict(cases=0, walks=0, visits=0, fault_cases=0, fault_original_called_freed=0,

@@ -26,7 +26,7 @@ and the worker calls with their arguments. The default run asserts that
 every conditional branch of the twelve routines goes both ways.
 
 Captures: over the end snapshot of every route beat 00..14 (the PCSX2
-captures, ../Extermination/build/s87/route/), each routine runs as original
+captures, ../extermination-decomp/build/s87/route/), each routine runs as original
 code on the captured world (every callee original) and the record entry runs
 with its workers bound to the same original routines on a second copy of the
 world (the record and the scratch synced around each call). Record, scratch,

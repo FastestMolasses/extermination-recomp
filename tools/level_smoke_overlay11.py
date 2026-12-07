@@ -2,7 +2,7 @@
 """The level smoke's check of the AREA11 overlay owners chain step A11FIX
 bound or re-bound (docs/AREA11_EFFECT.md, docs/SECURITY_GUN.md,
 docs/OPENING_ORIGINAL.md), against the route snapshots 00..14
-(../Extermination/build/s87/route/<beat>/eeMemory.bin):
+(../extermination-decomp/build/s87/route/<beat>/eeMemory.bin):
 
   * the flame 008235F0: from its first call on, on every tick of the run,
     its record holds the captures' +0x04, +0x30 (its own +0x1F0), +0x34

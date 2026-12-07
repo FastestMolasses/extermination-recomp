@@ -3,7 +3,7 @@
 
 src/game/em_fade_packets.c (with em_fade.c's state machines), GS_EXACT.md
 section 9 "Slot 1". Input (user-local, nothing of it embedded): the pinned
-boot ELF ../Extermination/config/SCUS_971.12.
+boot ELF ../extermination-decomp/config/SCUS_971.12.
 
 The EE interpreter of test_player_slide_reference.py executes, over the
 ELF's own memory image:
@@ -37,7 +37,7 @@ from reference_mode import MODE, select  # noqa: E402
 from test_player_slide_reference import EE  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF = DECOMP / 'config/SCUS_971.12'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 OUT = ROOT / 'build/fade_packets_reference'

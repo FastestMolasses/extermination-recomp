@@ -6,8 +6,8 @@ the quit prompt, and the same memory-card screen reached from the title
 menu's LOAD GAME entry after a death, on the original code, checked against
 the decomp capture lanes OPTIONS (opt_00..opt_08) and DAMAGE (dmg_05)
 (decomp docs/CAPTURES_C10.md "OPTIONS" and "DAMAGE"; recordings
-`../Extermination/build/c10/options/` and
-`../Extermination/build/c10/damage/dmg_05_load_screen/`). Addresses are the
+`../extermination-decomp/build/c10/options/` and
+`../extermination-decomp/build/c10/damage/dmg_05_load_screen/`). Addresses are the
 original's; no instruction of the original is reproduced here.
 
 ## 1. State
@@ -199,7 +199,7 @@ that tick's draw, as after its load screen.
 Evidence: test-options-reference group `title` (the original instructions
 of 00200A40 and 00201290 over the OPTIONS images, every branch both ways
 under EM_TEST_FULL=1) and test-title-options: the fork capture
-`../Extermination/build/options_ref` (tools/capture_title_options.py, a
+`../extermination-decomp/build/options_ref` (tools/capture_title_options.py, a
 hidden session from the title state, policy "title_options_v1") against the
 port's EM_STARTUP_TEST=options run of the same closed-loop policy: 56
 distinct states (the record's options bytes, the settings, the offset, the

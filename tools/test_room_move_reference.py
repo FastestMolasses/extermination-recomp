@@ -16,7 +16,7 @@ against the executed original and the original route capture.
    at the tick start, the original's main-loop-top sample.
    a. Tick sequence (design row S12b): the rows from the first one with
       B8 = 2 (the door's 001BC150 ran in the tick before) must match the
-      original route capture 09_fence_door (../Extermination/build/s87/route,
+      original route capture 09_fence_door (../extermination-decomp/build/s87/route,
       read-only; nothing from it is copied) row for row from its first B8 = 2
       row (f407) through four rows after the re-place: B5..B9 and the eight
       bytes of the 0x28A9A0 fade block (substate, colour, mode, level, step),
@@ -61,7 +61,7 @@ import test_scene_task_reference as tsr
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ROUTE = refs.capture('s87/route/09_fence_door')
 F_0018AB00 = 0x18AB00

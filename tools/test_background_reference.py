@@ -539,7 +539,7 @@ def main():
     global PROGRAM, SWEEP_NATIVE
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--decomp-root', type=Path, default=ROOT.parent / 'Extermination')
+    ap.add_argument('--decomp-root', type=Path, default=ROOT.parent / 'extermination-decomp')
     ap.add_argument('--asset', type=Path, default=ROOT / 'assets/scene_snow/background.embg')
     ap.add_argument('--scene', type=Path, default=ROOT / 'assets/scene_snow/scene.txt')
     ap.add_argument('--iso', type=Path, help='the user\'s disc image (default: '

@@ -26,7 +26,7 @@ SHA='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ROLES={0x159210:1,0x827b10:2,0x1bc350:3,0x8237e0:4}
 
 
-def owners_of(ram, decomp=ROOT.parent/'Extermination'):
+def owners_of(ram, decomp=ROOT.parent/'extermination-decomp'):
     """The eleven use-owners of an AREA11 first-frame EE image `ram` (32 MB),
     checked against the ELF / overlay tables they were spawned from."""
     sys.path.insert(0,str(decomp/'tools'))
@@ -101,7 +101,7 @@ def encode(elf,owners):
     return struct.pack('<4s4I',b'EMIS',1,0xb00,len(owners),80)+math+records
 
 
-def build(ram,source,decomp=ROOT.parent/'Extermination'):
+def build(ram,source,decomp=ROOT.parent/'extermination-decomp'):
     """(blob, metadata) from a first-frame EE image; `source` names it."""
     elf,overlay,owners=owners_of(ram,decomp)
     blob=encode(elf,owners)
@@ -121,9 +121,9 @@ def write(out,blob,metadata):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp',type=Path,default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp',type=Path,default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--ee',type=Path,help='build from this capture EE RAM instead of the disc')
-    parser.add_argument('--iso',type=Path,help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    parser.add_argument('--iso',type=Path,help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     parser.add_argument('--disc',type=Path,help='a mounted disc or a copy of its DATA/ directory')
     parser.add_argument('--out',type=Path,default=ROOT/'assets/scene_snow/interaction.emis')
     args=parser.parse_args()

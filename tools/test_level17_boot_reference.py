@@ -44,7 +44,7 @@ FUNCS = {
     0x00823A10: ('em_level17_boot_a21_00823A10', 144, [U], None),
     0x00823AB0: ('em_level17_boot_a21_00823AB0', 144, [U], None),
 }
-AREA21 = ROOT.parent / 'Extermination/extract/OVERLAY/AREA21.BIN'
+AREA21 = ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA21.BIN'
 DESIGNED = 'designed-a21/' + 'a03b_03_item2a'   # the capture with AREA21's header and text loaded
 BEAT = 'a03b_03_item2a'
 FREE = 0x1E61000
@@ -75,7 +75,7 @@ def configure():
     O.FREE = FREE
     O.FUNCS, O.HOOKS = FUNCS, HOOKS
     O.OVERLAY_OF = {e: 0x12 for e in FUNCS if e >= O.ARENA}
-    O.OVERLAY_FILES = {4: ROOT.parent / 'Extermination/extract/OVERLAY/AREA03.BIN', 0x12: AREA21}
+    O.OVERLAY_FILES = {4: ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA03.BIN', 0x12: AREA21}
     O.OUT = ROOT / 'build/levels/level17_boot'
     O.SOURCES = ('em_level17_boot.c',)
     O.BEATS = [BEAT]

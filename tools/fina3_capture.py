@@ -28,8 +28,8 @@ Tables and blocks as fina2_capture's. Output decomp build/fork_refs/fina3/<job>/
 disc-derived: never committed).
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/fina3_capture.py <job> [<job> ...]
-  ../Extermination/.venv/bin/python tools/fina3_capture.py --list
+  ../extermination-decomp/.venv/bin/python tools/fina3_capture.py <job> [<job> ...]
+  ../extermination-decomp/.venv/bin/python tools/fina3_capture.py --list
 """
 import json, os, re, shutil, struct, sys, tempfile, time
 from pathlib import Path

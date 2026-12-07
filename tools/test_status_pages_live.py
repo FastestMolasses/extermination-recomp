@@ -8,7 +8,7 @@ MAP node call (002101C0, which the pool walk 001B0000 runs for each of
 MAP's 22 nodes: its own record, a0 = the node's pool record, the pool view
 that record alone), the original routine runs in the EE interpreter over a
 captured image of the first level
-(the status-hub capture, ../Extermination/build/startup-reference/status-hub)
+(the status-hub capture, ../extermination-decomp/build/startup-reference/status-hub)
 with the port's view bytes of that call written over it: the status block,
 the request bytes, the progress block's migrated ranges, the vitals, the
 pads, the message block, the scratchpad work area, the stack below the
@@ -42,7 +42,7 @@ from test_player_slide_reference import EE, RETURN, read_elf  # noqa: E402
 
 M64 = 0xFFFFFFFFFFFFFFFF
 STACK_BASE, STACK_END = 0x01FF0000, 0x02000000   # em_status_pages_live's EE stack view
-IMAGE = ROOT.parent / 'Extermination/build/startup-reference/status-hub'
+IMAGE = ROOT.parent / 'extermination-decomp/build/startup-reference/status-hub'
 
 
 class Reader:

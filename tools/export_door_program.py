@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    elf = (ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
     base, size, entry = 0x24dbc0, 0x3c0, 0x24de40
     offset = base - 0x100000 + 0x300

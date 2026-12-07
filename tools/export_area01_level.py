@@ -5,7 +5,7 @@ background state and the render-context bytes 001D8FD0 writes against the
 captures (docs/AREA01_ASSETS.md).
 
 What the original draws as the level (read from the byte-matched / NEARMISS C
-under ../Extermination/src, not from labels):
+under ../extermination-decomp/src, not from labels):
   * 001D5370 walks the grid at render ctx +0x140 (32 x 32 cells, 4 ids each)
     and, for every id, takes object 001C6120(*D_0028A5A0, id) of the static
     bank; 001D4FB0 -> 001D4F30 REFs the object's units (word +0 of the

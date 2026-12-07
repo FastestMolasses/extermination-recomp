@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The port's GS fog arithmetic against the GS conformance captures.
 
-The decomp's conformance harness (../Extermination/tools/gs_conformance*.py,
+The decomp's conformance harness (../extermination-decomp/tools/gs_conformance*.py,
 decomp docs/GS_CONFORMANCE.md 5.5) drew designed fogged sprites in PCSX2's
 software GS and saved the GS local memory (build/b16/gscap/pixel, ignored,
 generated locally; nothing disc-derived). Two of its tests isolate the fog
@@ -67,7 +67,7 @@ from reference_mode import FULL, MODE  # noqa: E402
 import reference_root as refs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 # The GS conformance captures: GSCAP_ROOT, else the EM_REFERENCE set
 # (tools/reference_root.py): the fork's build/fork_refs/pixels/b16 by
 # default, build/b16 (PCSX2 2.6.3) with EM_REFERENCE=v263.

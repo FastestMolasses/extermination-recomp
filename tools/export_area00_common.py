@@ -13,7 +13,7 @@ face owners restricted to their original area.
 
 Nothing here is original data: every byte is read from the user's own files
 (the pinned boot ELF, the AREA00 overlay and the extracted chunk04 blocks
-under ../Extermination/extract/, the disc image for the GS upload replay),
+under ../extermination-decomp/extract/, the disc image for the GS upload replay),
 and every check compares them with the recorded AREA00 captures:
   * the AREA00 arrival: the end of SECOND_LEVEL_ROUTE.md beat a01_07
     (s87/route_a01/a01_07_level_exit/, area bytes 00 00 00, overlay id 1);

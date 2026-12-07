@@ -74,7 +74,7 @@ class Transition(C.Structure):
 from reference_mode import FULL, banner, part
 
 def main():
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes();rng=random.Random(0x1c8d50);checks=0
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes();rng=random.Random(0x1c8d50);checks=0
     with tempfile.TemporaryDirectory(prefix='em_pose_reference_') as folder:
         lib=Path(folder)/'pose.dylib'
         subprocess.run(['cc','-shared','-fPIC','-std=c11','-O2','-ffp-contract=off','-I'+str(ROOT/'src'),

@@ -13,9 +13,9 @@ is byte-identical to the capture-derived file (tools/
 test_disc_textures_reference.py compares them).
 
 Inputs (all the user's own): the disc image (--iso, default
-../Extermination/Extermination-rebuilt.iso, or --disc DIR for a mounted disc
+../extermination-decomp/Extermination-rebuilt.iso, or --disc DIR for a mounted disc
 or a copy of its DATA/ directory; INDEX.IDX gives the loaders' descriptors),
-the extract (../Extermination/extract/, checked equal to DATA.DAT for every
+the extract (../extermination-decomp/extract/, checked equal to DATA.DAT for every
 uploaded buffer), the pinned boot ELF and the AREA11 overlay.
 
 Outputs (disc-derived: git-ignored assets/ and build/ only), relative to
@@ -365,7 +365,7 @@ def build(disc: G.Disc, extract: Path, assets: Path, scratch: Path, parts=PARTS,
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     ap.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     ap.add_argument('--extract', type=Path, default=G.EXTRACT)
     ap.add_argument('--assets', type=Path, default=ROOT / 'assets')

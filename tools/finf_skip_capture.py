@@ -23,16 +23,16 @@ index; `lead` moves it (the pad reaches the game `lead` ticks after its timeline
 once, docs/FINISH_LINE.md section 13). Compare with tools/finf_skip_compare.py.
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/finf_skip_capture.py scan <take> [<take> ...]
-  ../Extermination/.venv/bin/python tools/finf_skip_capture.py skip <job> [<job> ...]
-  ../Extermination/.venv/bin/python tools/finf_skip_capture.py --list
+  ../extermination-decomp/.venv/bin/python tools/finf_skip_capture.py scan <take> [<take> ...]
+  ../extermination-decomp/.venv/bin/python tools/finf_skip_capture.py skip <job> [<job> ...]
+  ../extermination-decomp/.venv/bin/python tools/finf_skip_capture.py --list
 """
 import json, shutil, struct, sys, time
 from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
-DECOMP = PORT.parent / 'Extermination'
+DECOMP = PORT.parent / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
-sys.path.insert(0, str(PORT.parent / 'Extermination/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
+sys.path.insert(0, str(PORT.parent / 'extermination-decomp/tools')); __import__('pcsx2_session').fork_python()   # the fork's table reader (decomp settings)
 import record_guided_run as rgr  # noqa: E402
 from pcsx2dbg.tables import Table  # noqa: E402
 rop = rgr.rop

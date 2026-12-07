@@ -64,7 +64,7 @@ import test_scene_task_reference as tsr
 import reference_mode
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 VEIL = 0x900000
 VEIL_PTR = 0x275888

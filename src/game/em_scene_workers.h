@@ -3,7 +3,7 @@
  *
  * One typed pointer per original callee the cores (em_scene_frame.c,
  * em_scene_task.c) reach, named by its original address. The parameters are
- * the callee's own parameter list in the decomp C (Extermination/src); a
+ * the callee's own parameter list in the decomp C (extermination-decomp/src); a
  * call-site register value the callee does not declare is not a worker
  * parameter, it is reported through the trace hook only. The known cases:
  *   - 0x1AE040 passes a0 = 0 to 001E0CC0 (declared void);

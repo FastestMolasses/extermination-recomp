@@ -366,7 +366,7 @@ def failstops(ram):
 def main():
     global ELF, N, SEED
     start = time.time()
-    ELF = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    ELF = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert struct.unpack_from('<I', ELF, SURFACE + 0x2C - 0x100000 + 0x300)[0] == MPG_WORD
     N = build()
     paths = sorted(p for p in ROUTE_A00.glob('a00_*') if (p / 'eeMemory.bin').exists()) + [LEVEL_EXIT]

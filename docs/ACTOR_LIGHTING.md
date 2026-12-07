@@ -39,7 +39,7 @@ unit normal with w = 0. That is 4,064 records in total.
 
 ## What changed
 
-- **Exporter** (`../Extermination/tools/export_props.py`):
+- **Exporter** (`../extermination-decomp/tools/export_props.py`):
   - `attr_color` is replaced by `attr_normal`. It returns the authored attr
     xyz unchanged. It faults when a baked transform would have to rotate
     the normal.

@@ -34,7 +34,7 @@ def export(overlay):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--overlay', type=Path,
-        default=ROOT.parent/'Extermination/extract/OVERLAY/AREA11.BIN')
+        default=ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA11.BIN')
     parser.add_argument('--out', type=Path, default=ROOT/'assets/scene_snow/elevator.emsc')
     args = parser.parse_args()
     blob = export(args.overlay.read_bytes())

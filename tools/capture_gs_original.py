@@ -31,9 +31,9 @@ port's FRAME_1 names when both frame indices agree (guided_chain keeps row
 0's bank). compare_gs_frame.py reads it from the R + 2 memory.
 
 Output (ignored, disc-derived; a kept capture is a recording: never deleted):
-  ../Extermination/build/gspics/orig/<take>/r<R>/s<k>.vram   (4 MiB GS memory at loop top R + k)
-  ../Extermination/build/gspics/orig/<take>/r<R>/s<k>.json   (regs, counters, the take.rec check)
-  ../Extermination/build/gspics/orig/<take>/run.json
+  ../extermination-decomp/build/gspics/orig/<take>/r<R>/s<k>.vram   (4 MiB GS memory at loop top R + k)
+  ../extermination-decomp/build/gspics/orig/<take>/r<R>/s<k>.json   (regs, counters, the take.rec check)
+  ../extermination-decomp/build/gspics/orig/<take>/run.json
 
 Usage (port root; native arm64 macOS, the fork x86_64 under Rosetta; the
 decomp's .venv is used automatically):
@@ -49,7 +49,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 GP = __import__('reference_root').tree('guided_play')
 OUT = DECOMP / 'build/gspics/orig'
 STOPS = (1, 2, 3)

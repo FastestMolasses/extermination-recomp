@@ -15,11 +15,11 @@ slot01_title (the title fading in)
   4. wait TITLE; 30 idle steps; end.
 
 Outputs (disc-derived, gitignored, never committed):
-  ../Extermination/build/title_load_ref/trace.json and load_screen/.
+  ../extermination-decomp/build/title_load_ref/trace.json and load_screen/.
 
 Usage (port root; native arm64 macOS, the fork x86_64 under Rosetta; the
 decomp's .venv python):
-  ../Extermination/.venv/bin/python tools/capture_title_load.py
+  ../extermination-decomp/.venv/bin/python tools/capture_title_load.py
 """
 import json
 import sys

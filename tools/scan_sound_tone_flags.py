@@ -4,7 +4,7 @@
 00115850 sets a voice's NON bit (and sends command 0x33) when the tone's
 flags byte (+0x0F) has bit 0x02; the port's SPU2 voice-output path refuses a
 nonzero NON, and the SFX exporter refuses the tone (reason 5).  This reads
-every SShd container under ../Extermination/extract, walks every program of
+every SShd container under ../extermination-decomp/extract, walks every program of
 every bank (music and SFX regions) and counts tones per flag bit, and counts
 SShd magics found anywhere in the extraction that no container walk covers.
 Disc data is read locally; the output names locations and counts only.
@@ -14,7 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 spec = importlib.util.spec_from_file_location('audio_export', DECOMP / 'tools/audio_export.py')
 A = importlib.util.module_from_spec(spec)
 sys.modules['audio_export'] = A

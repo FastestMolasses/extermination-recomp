@@ -21,7 +21,7 @@ from test_interaction_scan_reference import ELF_SHA
 from test_input_block_reference import PadOracle
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 RAND, SRAND = 0x122BB8, 0x122BA8
 TOP_A = (0x1ACA20, 0x1ACE70)
 

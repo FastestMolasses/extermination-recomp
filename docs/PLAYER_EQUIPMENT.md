@@ -410,7 +410,7 @@ translation differs from that C where the C is wrong or incomplete:
   - 001CD520 (0x1CD6E4): fog >> 4 cannot be negative because the fog word
     is clamped at +0 before the conversion.
 - **Route:** the seven live nodes of all 15 captures in
-  `../Extermination/build/s87/route/` are ticked over the captured RAM (the
+  `../extermination-decomp/build/s87/route/` are ticked over the captured RAM (the
   walk's D_00275B40 publication applied), once as captured (lifecycle 1:
   flavours (0,0), (1,0), (1,0x10), (2,0), (2,5), (2,7), (4,0)) and once
   from lifecycle 0 (the 0018A8D0 init over the real records).

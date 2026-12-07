@@ -6,7 +6,7 @@ Library for tools/export_disc_textures.py and
 tools/test_disc_textures_reference.py (docs/DISC_TEXTURES.md). Nothing here
 is original data: every byte is read from the user's disc image (INDEX.IDX /
 DATA.DAT, located in the ISO or a copy of the DATA/ directory) and checked
-against the user's extract (../Extermination/extract/).
+against the user's extract (../extermination-decomp/extract/).
 
 Every texture the first level samples from GS local memory is put there by
 one routine, 00200830: it hands a buffer to 00101F08 on DMA channel 1 (VIF1),
@@ -48,7 +48,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 EXTRACT = DECOMP / 'extract'
 ISO_PATH = DECOMP / 'Extermination-rebuilt.iso'
 ELF_PATH = DECOMP / 'config/SCUS_971.12'

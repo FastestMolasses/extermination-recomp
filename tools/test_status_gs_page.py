@@ -8,7 +8,7 @@ EM_STATUS_GS_DUMP: every frame in which the BATTERY page or a glyph run built
 slot-1 packets leaves the bytes between the frame head's slot-1 cursor and
 step V's. Inputs (user-local, never copied here, nothing of them embedded):
 the decomp's fork captures of the status pages
-(../Extermination/build/status_field_capture, test_status_field_reference's
+(../extermination-decomp/build/status_field_capture, test_status_field_reference's
 FRAMES) and the user's font export.
 
 1. Every dumped frame decodes completely into the builders' packets

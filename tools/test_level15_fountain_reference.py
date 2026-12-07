@@ -18,7 +18,7 @@ FUNCS={
     0x001C1570:('em_level15_fountain_001C1570',0x504,[U, S],'i'),
 }
 OVERLAY_OF={}
-OVERLAY_FILES={4:ROOT.parent/'Extermination/extract/OVERLAY/AREA03.BIN'}
+OVERLAY_FILES={4:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA03.BIN'}
 HOOKS=[
     ('w_001026A0',0x001026A0,[('u', 4), ('u', 5), ('u', 6)],None),
     ('w_001026D0',0x001026D0,[('u', 4), ('u', 5), ('u', 6)],None),

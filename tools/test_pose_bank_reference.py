@@ -17,7 +17,7 @@ class Cursor(C.Structure):_fields_=[('index',C.c_uint),('remaining',C.c_float),(
 class State(C.Structure):_fields_=[('bank',C.POINTER(Bank)),('clip',C.POINTER(Clip)),('remaining',C.c_float),('flags',C.c_uint),('nodes',(Cursor*3)*64)]
 
 def captured_channels(native, bank, relative_path):
-    ram = (ROOT.parent / 'Extermination/build/startup-reference' / relative_path).read_bytes()
+    ram = (ROOT.parent / 'extermination-decomp/build/startup-reference' / relative_path).read_bytes()
     actor = 0x8102B0
     clip = struct.unpack_from('<H', ram, actor + 0x20C)[0]
     remaining = struct.unpack_from('<f', ram, actor + 0x3C)[0]
@@ -70,7 +70,7 @@ def captured_channels(native, bank, relative_path):
     return result
 
 def main():
-    reference=ROOT.parent/'Extermination/build/startup-reference/panel/eeMemory.bin'
+    reference=ROOT.parent/'extermination-decomp/build/startup-reference/panel/eeMemory.bin'
     ram=reference.read_bytes();actor=0x8102b0
     assert struct.unpack_from('<H',ram,actor+0x20c)[0]==0
     assert struct.unpack_from('<f',ram,actor+0x3c)[0]==75
@@ -99,8 +99,8 @@ int captured_palette(const EmPoseBank *bank, unsigned clip, unsigned ticks, floa
         native.captured_palette.argtypes=[C.POINTER(Bank),C.c_uint,C.c_uint,C.POINTER(C.c_float)]
         assert native.em_pose_bank_load(C.byref(bank),str(ROOT/'assets/player_channels.empc').encode())
         assert (bank.bone_count,bank.clip_count)==(21,14)
-        elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
-        source=(ROOT.parent/'Extermination/extract/chunk28/f01_id3c.bin').read_bytes()
+        elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
+        source=(ROOT.parent/'extermination-decomp/extract/chunk28/f01_id3c.bin').read_bytes()
         decoder=Original(elf);decoded=0
         for ci in range(bank.clip_count):
             clip=bank.clips[ci];header=struct.unpack_from('<I',source,4+clip.id*4)[0]
@@ -145,7 +145,7 @@ int captured_palette(const EmPoseBank *bank, unsigned clip, unsigned ticks, floa
         # Channel agreement is exact. Hierarchy/owner composition here uses
         # the established finite host matrix path, so report its measured
         # world-matrix error separately rather than claiming an EE VU oracle.
-        sys.path.insert(0,str(ROOT.parent/'Extermination/tools'))
+        sys.path.insert(0,str(ROOT.parent/'extermination-decomp/tools'))
         from export_opening_actors import matrix_multiply
         from export_native import mat_identity
         native.em_pose_channels_matrix.argtypes=[C.POINTER(C.c_float),C.POINTER(Pose)]

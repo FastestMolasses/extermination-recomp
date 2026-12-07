@@ -339,7 +339,7 @@ because the New Game route stops in AREA00 first.**
   D_0081075E = 0xFF. The port cannot start a beat from a recorded state
   (no snapshot or captured state is imported), so `--run` plays the whole
   path.
-- **The run** (`--run --drive-replay ../extermination-port/build/drive_replay`,
+- **The run** (`--run --drive-replay ../extermination-recomp/build/drive_replay`,
   binary 3d0c17f): a00_00..a00_03 in process, then **a00_04 frame 6540**,
   "owner 0012A5D0 node 007AD490 failed at 001EFFD0", the AREA00 stop
   LEVEL3_BINDING.md names (the AREA00 lane's front). The revisit is not

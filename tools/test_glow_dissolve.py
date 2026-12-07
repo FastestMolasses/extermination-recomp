@@ -26,7 +26,7 @@ dissolve tick by tick equal to the original's (state, sub-state, phase,
 fade and the parent's six fade words, to 1e-4) and freed on the same tick
 offset. The reference is the original's run of the same pad from the same
 point on the debugging fork
-(../Extermination/build/startup-reference/glow_dissolve/a00_04_kill.json,
+(../extermination-decomp/build/startup-reference/glow_dissolve/a00_04_kill.json,
 README.md beside it; nothing original is embedded here). A loaded game is
 not the recording's state (rand(), timers), so the frames of the kills
 differ; the dissolve is aligned on the node's first tick.
@@ -44,7 +44,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / 'build/extermination'
 CARD = ROOT / 'build/start_saves/a00_04/start.json'
-REFERENCE = ROOT.parent / 'Extermination/build/startup-reference/glow_dissolve/a00_04_kill.json'
+REFERENCE = ROOT.parent / 'extermination-decomp/build/startup-reference/glow_dissolve/a00_04_kill.json'
 OUT = ROOT / 'build/glow_dissolve'
 FRAMES = 600
 

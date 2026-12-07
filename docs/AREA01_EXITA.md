@@ -9,7 +9,7 @@ beat a01_07).
 
 ## 1. Scope
 
-The rows of `../Extermination/build/s87/census/a01_delta.json` (`new_functions`) in the census
+The rows of `../extermination-decomp/build/s87/census/a01_delta.json` (`new_functions`) in the census
 subsystems `lowmem` and `unknown_07` whose flag `exit_change_or_area00_only` is set: 12 boot
 functions, 9,272 bytes. Every one ran for the first time in beat a01_07, after the area change
 (AREA00 load at f282, the AREA00 arrival from f531). The subsystem names are census labels, not
@@ -149,7 +149,7 @@ Full descriptions are in the comment above each translation. Short forms:
 
 **Oracle.** FallEE (the measured COP1 / VU0 model) with lane SYS's recording interpreter
 (SysEE) runs the original code of each routine over the captured a01_07 RAM and scratchpad
-(`../Extermination/build/s87/route_a01/a01_07_level_exit/`); the native module runs over a copy
+(`../extermination-decomp/build/s87/route_a01/a01_07_level_exit/`); the native module runs over a copy
 of the same bytes. Calls among the twelve are not intercepted on either side.
 
 **Callees.** Every call leaving the twelve has a policy; the test asserts it for every direct

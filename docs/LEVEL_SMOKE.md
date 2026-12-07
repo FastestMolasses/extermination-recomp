@@ -240,7 +240,7 @@ reads the original's recordings through `tools/reference_root.py`, one
 switch for all of them:
 
 - `EM_REFERENCE=fork` (the default): the fork's re-recordings,
-  `../Extermination/build/fork_refs/<the v2.6.3 path>` (the pixel sets
+  `../extermination-decomp/build/fork_refs/<the v2.6.3 path>` (the pixel sets
   under `fork_refs/pixels/`), and the fork states in
   `build/startup-reference/fork-states/` for the user slots;
 - `EM_REFERENCE=v263`: the PCSX2 2.6.3 recordings, kept on disk and usable
@@ -632,7 +632,7 @@ initialises them). `EM_LEVEL_SMOKE_HUB_CAPTURE=<file.bmp>` (in any run
 that plays the status phase, for example `EM_LEVEL_SMOKE_UNTIL=battery`)
 writes the hub frame whose walk equals the
 capture's (walk 10) for an image compare with
-../Extermination/build/startup-reference/status-hub/hub.png
+../extermination-decomp/build/startup-reference/status-hub/hub.png
 (STATUS_SCENE.md section 7). `EM_LEVEL_SMOKE_MESSAGE_CAPTURE=<file.bmp>`
 (with `EM_LEVEL_SMOKE_UNTIL=elevator_refusal`) writes the frame whose step F
 presents the refusal line 0x8000001A for the fifth time, the state of the
@@ -2260,7 +2260,7 @@ run, its executable hash and `native_parity=false`.
 `a00_s0` branches from the initial arrival; it does not follow `a00_10`.
 The original main return sets the bridge flag. Native bridge motion and
 the subsequent AREA01 revisit still require their own proof. Fork
-recordings in `Extermination/build/fork_refs/s87/route_a00/` are selected
+recordings in `extermination-decomp/build/fork_refs/s87/route_a00/` are selected
 through `reference_root.py`; `EM_REFERENCE=v263` explicitly selects the
 older set, with no missing-file fallback.
 

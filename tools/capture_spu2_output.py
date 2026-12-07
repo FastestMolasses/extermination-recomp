@@ -31,7 +31,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recording", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--decomp", type=Path, default=ROOT.parent / "Extermination")
+    parser.add_argument("--decomp", type=Path, default=ROOT.parent / "extermination-decomp")
     parser.add_argument("--ticks", type=int, default=1800, help="post-New-Game loop ticks")
     parser.add_argument("--lock-wait", type=float, default=30)
     args = parser.parse_args(argv)

@@ -4,7 +4,7 @@ re-run the existing port translations of the other room-beat rows over the
 AREA01 room captures.
 
 docs/AREA01_ROOM.md. The user's pinned ELF and the captured AREA01 route RAM
-(../Extermination/build/s87/route_a01/<beat>/, end-of-beat images of the
+(../extermination-decomp/build/s87/route_a01/<beat>/, end-of-beat images of the
 room beats a01_s4_east_room, a01_s5_duct, a01_s6_bridge_blocked and
 a01_s7_npc_third_talk) supply every instruction and every table; none are
 embedded here.
@@ -97,7 +97,7 @@ from test_player_fall_reference import FallEE  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a01')
 OUT = ROOT / 'build' / 'area01' / 'room'
 STACK_BASE, STACK_SIZE = 0x7F000000, 0x100000

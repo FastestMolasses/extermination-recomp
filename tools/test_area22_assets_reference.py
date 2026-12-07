@@ -6,7 +6,7 @@ own loader.
 Inputs (all local, all the user's): the assets written by
 tools/export_area22_level.py, export_area22_tables.py and export_area22_sfx.py,
 the extracted disc files, the pinned boot ELF and AREA22 overlay, and the
-AREA22 captures (the arrival ../Extermination/build/s87/route_a04/
+AREA22 captures (the arrival ../extermination-decomp/build/s87/route_a04/
 a04_05_progression_exit/ and build/s87/route_a22/a22_00, a22_01,
 a22_s0..a22_s2; a22_02 and a22_s3 end in other areas). Missing inputs print
 SKIPPED and exit 0.

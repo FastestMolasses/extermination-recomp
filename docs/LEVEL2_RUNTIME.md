@@ -862,7 +862,7 @@ against the bone count, while 001D0C80 reserves one additional animation
 record. It is not the same original function and was not substituted.
 
 The original sources are the byte-matched
-`../Extermination/src/func_001D0C80.c` and `func_001D0D40.c`. The caller is
+`../extermination-decomp/src/func_001D0C80.c` and `func_001D0D40.c`. The caller is
 `src/func_001C02E0.c` in that repository; its NEARMISS label is not evidence,
 so the changed native caller is compared with its original instructions.
 No decomp source changes were needed.
@@ -962,7 +962,7 @@ the AREA01 fail-stop gate.
 
 The original placement table at 0x82BD50 uses 0x28-byte records. Record [38]
 is at 0x82C340, and its callback at +0x24 is 0x825740, checked directly in
-`../Extermination/build/s87/route/15_level_exit/eeMemory.bin`. The matched
+`../extermination-decomp/build/s87/route/15_level_exit/eeMemory.bin`. The matched
 decomp source is `func_overlay_AREA01_00825700.c` (link address is runtime
 minus 0x40), 464 bytes. The existing overview records the same owner and
 placement in `AREA01_OVERVIEW.md` sections 7.1 and 8.
@@ -1094,7 +1094,7 @@ Run `python3 tools/test_area01_light_owner_reference.py`, or prefix it with
 `EM_TEST_FULL=1`. The native library is compiled with C11, warnings as
 errors and contraction disabled. The test executes the original ELF
 instructions over the AREA01 arrival capture
-`Extermination/build/c10/exit/exit_01_movie_arrival/`: the callback word
+`extermination-decomp/build/c10/exit/exit_01_movie_arrival/`: the callback word
 remains at 0x7B0F50, but the record has already been freed (status byte 0
 and cleared header). This corrects the initial description of a live
 state-0 actor. The oracle deliberately constructs each lifecycle state;
@@ -1383,7 +1383,7 @@ AREA00 sub 0, where that worker is not called. The worker itself remains
 unbound and still refuses where genuinely needed.
 
 Recorded census files in
-`../Extermination/build/s87/census/runs/A01/` establish the actual additional
+`../extermination-decomp/build/s87/census/runs/A01/` establish the actual additional
 AREA01 calls: `001B0300` first appears in `a01_04_return_north` f1810,
 also in a01_05 f3931, s0 f297, s2 f346, s4 f398, s5 f136, and s7 f950.
 `00198D90` first appears in `a01_s5_duct` f282. The per-frame route traces

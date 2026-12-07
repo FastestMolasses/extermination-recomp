@@ -11,7 +11,7 @@
 #
 #   ./tools/gen_scenes.sh            # default scene (supply room) + office
 #
-# Requires: the sibling decomp at ../Extermination with extract/ populated
+# Requires: the sibling decomp at ../extermination-decomp with extract/ populated
 # (its tools/extract_*.py produce that from your own legally-dumped disc).
 set -e
 

@@ -36,9 +36,9 @@ FUNCS = {
     0x00825F20: ('em_area03_route_00825290',0x198,[U],None),
 }
 OVERLAY_OF = {entry:(0x0B if entry==0x825AA0 else 0x11 if entry==0x825F20 else 4) for entry in FUNCS}
-OVERLAY_FILES = {4:ROOT.parent/'Extermination/extract/OVERLAY/AREA03.BIN',
-                 0x0B:ROOT.parent/'Extermination/extract/OVERLAY/AREA14.BIN',
-                 0x11:ROOT.parent/'Extermination/extract/OVERLAY/AREA20.BIN'}
+OVERLAY_FILES = {4:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA03.BIN',
+                 0x0B:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA14.BIN',
+                 0x11:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA20.BIN'}
 HOOKS = [
     ('w_00102760',0x00102760,[('u', 4), ('u', 5)],None),
     ('w_001028D0',0x001028D0,[('u', 4), ('u', 5), ('u', 6)],None),

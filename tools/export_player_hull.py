@@ -34,7 +34,7 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 TABLE, INDEX, ADDRESS, SIZE = 0x0028A490, 0x3A, 0x00D1B9C0, 0x800
 PLAYER = 0x008102B0
 

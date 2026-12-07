@@ -118,9 +118,9 @@ def hooks(o, log):
 
 
 def main():
-    elf = (ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
-    data = (ROOT.parent/'Extermination/extract/chunk15/f12_id44.bin').read_bytes()
+    data = (ROOT.parent/'extermination-decomp/extract/chunk15/f12_id44.bin').read_bytes()
     roger_at = 0x41000+(struct.unpack_from('<I', data, 0x41004)[0] & ~3)
     opening_at = 0xD0800+(struct.unpack_from('<I', data, 0xD0804)[0] & ~3)
     cable_at = 0x60000+(struct.unpack_from('<I', data, 0x60004)[0] & ~3)   # bank 0x97 (scene 0x1A)
@@ -297,7 +297,7 @@ def main():
         assert result == int(0 <= time < 691), (index, time, result)
         calls += n
         if time == 25 and roll is None:
-            ram = (ROOT.parent/'Extermination/build/startup-reference/roger-encounter/eeMemory.bin').read_bytes()
+            ram = (ROOT.parent/'extermination-decomp/build/startup-reference/roger-encounter/eeMemory.bin').read_bytes()
             world = struct.unpack_from('<I', ram, 0x275670)[0]
             assert bytes(p.up) == ram[0x8105F0:0x810600]
             assert bits(p.zoom) == struct.unpack_from('<I', ram, world+0x2468)[0]

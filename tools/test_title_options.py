@@ -11,7 +11,7 @@ Right, sound Right, screen position Left and Up, brightness, button config
 Right, default kept), the exit row, and back to the title. Every tick
 prints one "options row" line.
 
-The capture: ../Extermination/build/options_ref/trace.json (ignored,
+The capture: ../extermination-decomp/build/options_ref/trace.json (ignored,
 disc-derived; the fork's hidden session from the title save state, one row
 per main-loop top). Compared over the OPTIONS window (001AC070 state 6, the
 record's +8 = 6 in the original, the flow's state 6 in the port), sampled
@@ -44,7 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(os.environ.get('EM_TITLE_OPTIONS_BIN', str(ROOT / 'build/extermination')))
 OUT = ROOT / 'build/title_options'
-CAPTURE = ROOT.parent / 'Extermination/build/options_ref/trace.json'
+CAPTURE = ROOT.parent / 'extermination-decomp/build/options_ref/trace.json'
 LOAD_STATES = (1, 2)
 
 

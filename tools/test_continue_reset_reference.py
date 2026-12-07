@@ -41,7 +41,7 @@ from test_item_sdk_math_reference import Original, ELF_SHA
 from test_point_light_reference import bits, number
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 CAPTURE = DECOMP / 'build/startup-reference/playable_ee.bin'
 ACTOR = 0x960000
 MASK64 = (1 << 64) - 1

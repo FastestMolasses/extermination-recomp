@@ -51,7 +51,7 @@ import reference_root as refs
 ROOT = Path(__file__).resolve().parents[1]
 U, I, F, Q, S = O.U, O.I, O.F, O.Q, O.S
 OVERLAY_ID = 0x0D
-AREA16 = ROOT.parent / 'Extermination/extract/OVERLAY/AREA16.BIN'
+AREA16 = ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA16.BIN'
 BEAT = 'a03b_03_item2a'
 DESIGNED = 'designed-a16/' + BEAT   # the capture with AREA16's file loaded over its arena
 FREE = 0x1E61000                    # zero in the capture
@@ -127,7 +127,7 @@ def configure():
     O.FREE = FREE
     O.FUNCS, O.HOOKS = FUNCS, HOOKS
     O.OVERLAY_OF = {e: OVERLAY_ID for e in FUNCS if e >= O.ARENA}
-    O.OVERLAY_FILES = {4: ROOT.parent / 'Extermination/extract/OVERLAY/AREA03.BIN', OVERLAY_ID: AREA16}
+    O.OVERLAY_FILES = {4: ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA03.BIN', OVERLAY_ID: AREA16}
     # a private library per group selection (lanes may run subsets at once)
     O.OUT = ROOT / 'build/area16_overlay' / '-'.join(m.__name__[-1] for m in MODULES)
     O.SOURCES = tuple(m.SOURCE for m in MODULES)

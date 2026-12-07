@@ -10,7 +10,7 @@ the tick, see em_scene_bindings.c).
 Every phase the run reports as PASS must have a capture check below; a
 phase reported NOT-LIVE is listed and not checked. The phases follow the
 route of docs/FIRST_LEVEL_ROUTE.md section 3, whose captures live in
-../Extermination/build/s87/route/<beat>/trace.json (read-only; nothing from
+../extermination-decomp/build/s87/route/<beat>/trace.json (read-only; nothing from
 them is copied or printed beyond compared values).
 
 first_control
@@ -116,7 +116,7 @@ import field_rule as FR  # the code's field rule (GS_EXACT.md 10.4)
 import test_scene_task_reference as tsr
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route')
 STREAM_CAPTURE = refs.v263('s87/c7cap/stream',   # decomp docs/CAPTURES_C7.md section 1
                            'the C7 stream capture is not re-recorded on the fork (PCSX2_FORK.md plan set 5)')

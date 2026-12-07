@@ -4,7 +4,7 @@ compare the native translations byte for byte, over the recorded AREA01
 revisit and AREA02 captures.
 
 docs/AREA02_UI.md. The user's pinned ELF and the level-4 route captures
-(../Extermination/build/s87/route_a01r/<beat>/ and route_a02/<beat>/,
+(../extermination-decomp/build/s87/route_a01r/<beat>/ and route_a02/<beat>/,
 eeMemory.bin + scratchpad.bin) supply every instruction and every table;
 none are embedded here.
 
@@ -501,7 +501,7 @@ def reuse_draw():
                                               C.c_int, C.POINTER(SD.BatteryData), C.POINTER(SD.Workers)]
     native.em_status_ammo_draw.argtypes = [C.POINTER(SD.AmmoInventory), C.c_int, C.c_int,
                                            C.POINTER(SD.AmmoData), C.POINTER(SD.Workers)]
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     calls = []
 
     def emit(event):
@@ -577,7 +577,7 @@ def reuse_scene():
     """em_status_scene_original's inputs in every level-4 image equal the
     first-level captures' (tools/test_status_scene_reference.py runs its
     oracle over those): the same letters, variant and costume."""
-    ref = (ROOT.parent / 'Extermination/build/startup-reference/status-hub/eeMemory.bin').read_bytes()
+    ref = (ROOT.parent / 'extermination-decomp/build/startup-reference/status-hub/eeMemory.bin').read_bytes()
     checked = 0
     for beat in BEATS:
         ram = R.IMAGES[beat][0]

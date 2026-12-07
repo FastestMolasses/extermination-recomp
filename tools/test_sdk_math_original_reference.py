@@ -3,9 +3,9 @@
 
 The oracle is a bounded EE interpreter written for this test. It executes
 the user's own boot-ELF code (every function it enters is checked byte for
-byte against ../Extermination/config/SCUS_971.12, with the ranges taken from
-../Extermination/docs/FUNCTIONS.csv) over the captured first-control RAM
-(../Extermination/build/startup-reference/playable_ee.bin, which supplies
+byte against ../extermination-decomp/config/SCUS_971.12, with the ranges taken from
+../extermination-decomp/docs/FUNCTIONS.csv) over the captured first-control RAM
+(../extermination-decomp/build/startup-reference/playable_ee.bin, which supplies
 the .data the code reads: D_0026C5D0 = 1 and the errno pointer
 D_0024295C). Every COP1 instruction is computed by tools/ee_float_model.py,
 the EE FPU model measured in PCSX2 (docs/EE_FLOAT_MODEL.md).
@@ -56,7 +56,7 @@ import ee_float_model as M
 from reference_mode import FULL, banner, parallel_map, pick
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REF = DECOMP / 'build/startup-reference'
 BUILD = ROOT / 'build/sdk_math_original_reference'
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'

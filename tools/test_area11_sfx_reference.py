@@ -1158,7 +1158,7 @@ def main():
               f"(route, callees, installed behaviors and tables, forwarders; constant or derived "
               f"from original data) are exported for 11.0 or globally")
     else:
-        print("SKIP census completeness: no local route census (../Extermination/build/s87/census)")
+        print("SKIP census completeness: no local route census (../extermination-decomp/build/s87/census)")
     print(f"PASS registry: {registry['area11_entries']} AREA11-playable entries x {len(REQUESTS)} requests "
           f"({registry['cases']} executed cases, {registry['voices_checked']} A0 voices: pitch/volume/address/ADSR words "
           f"= original 001FB9F0+001152D8+00115850 commands), {registry['spu_samples_checked']} samples = live SPU RAM "

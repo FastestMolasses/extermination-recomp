@@ -71,7 +71,7 @@ display-free operation at run time. No display server or GPU is required.
 
 Export private assets from your own disc using the commands in
 [STARTUP.md](STARTUP.md), including the AREA01 exports and script walk clips
-needed by the departure movie. Keep the sibling `Extermination` checkout
+needed by the departure movie. Keep the sibling `extermination-decomp` checkout
 and its existing local reference captures for oracle tests. Neither exports
 nor captures are part of this branch or its container images. A missing
 export is an error, not a test exemption.
@@ -174,13 +174,13 @@ mkdir -p build/platforms/container-arm64 build/platforms/container-amd64
 container run --rm --name exterm-platforms-proof-arm64 --cpus 4 --memory 4G \
   --mount "type=bind,source=$PWD,target=/work/port,readonly" \
   --mount "type=bind,source=$PWD/build/platforms/container-arm64,target=/work/port/build" \
-  --mount "type=bind,source=$PWD/../Extermination,target=/work/Extermination,readonly" \
+  --mount "type=bind,source=$PWD/../extermination-decomp,target=/work/Extermination,readonly" \
   exterm-platforms-arm64:latest \
   python3 tools/platforms/prove.py --compiler clang --runtime --out build/proof-clang
 container run --rm --arch amd64 --rosetta --name exterm-platforms-proof-amd64 --cpus 4 --memory 4G \
   --mount "type=bind,source=$PWD,target=/work/port,readonly" \
   --mount "type=bind,source=$PWD/build/platforms/container-amd64,target=/work/port/build" \
-  --mount "type=bind,source=$PWD/../Extermination,target=/work/Extermination,readonly" \
+  --mount "type=bind,source=$PWD/../extermination-decomp,target=/work/Extermination,readonly" \
   exterm-platforms-amd64:latest \
   python3 tools/platforms/prove.py --compiler clang --runtime --out build/proof-clang
 ```

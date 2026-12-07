@@ -31,7 +31,7 @@ def state(original, face):
 
 
 def main():
-    decomp = ROOT.parent / 'Extermination'
+    decomp = ROOT.parent / 'extermination-decomp'
     elf = (decomp / 'config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     out = ROOT / 'build/face_allocation_reference'

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export the area spawn table D_0024D650 (WP-3 S12a) from the user's own ELF.
 
-What the originals read (Extermination/src, byte-matched 001B07C0/001B0250,
+What the originals read (extermination-decomp/src, byte-matched 001B07C0/001B0250,
 and 001B0460):
   table   = D_0024D650[D_00810700]     (lw, area byte, no bound)
   entries = table[D_00810701]          (lw, room byte, no bound)
@@ -113,7 +113,7 @@ def build_spawn_table(elf: bytes) -> bytes:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent / 'Extermination')
+    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent / 'extermination-decomp')
     parser.add_argument('--out', type=Path, default=ROOT / 'assets/spawn/spawn_table.emsp')
     args = parser.parse_args()
     elf = (args.decomp_root / 'config/SCUS_971.12').read_bytes()

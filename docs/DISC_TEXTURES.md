@@ -199,7 +199,7 @@ python3 tools/export_disc_textures.py [--iso FILE | --disc DIR] [--extract DIR] 
 
 macOS arm64, pure Python, about 15 s (the first frame of the last two
 parts about 6 s). Defaults: `--iso
-../Extermination/Extermination-rebuilt.iso`, `--assets assets/`, `--scratch
+../extermination-decomp/Extermination-rebuilt.iso`, `--assets assets/`, `--scratch
 build/disc_textures/`. `--disc DIR` (a mounted disc or a copy of DATA/) goes
 to the decomp's `BackgroundDisc` unchanged; only `--iso` was exercised in
 this lane.
@@ -580,7 +580,7 @@ Uses:
 
 ### 9.3 The whole route on disc-only assets
 
-A copy of both trees was made in which `../Extermination` held the
+A copy of both trees was made in which `../extermination-decomp` held the
 extract, the ELF, the disc image and the tools but no `build/` (no
 capture, no RAM dump, no GS dump). The files the full level smoke opens
 (116, logged by an `open()` interposer over the four smoke runs) were
@@ -682,7 +682,7 @@ ticks run but are not compared, and the flame's is not run.
 
 ### 9.6 The whole route on disc-only assets, again (2026-10-02)
 
-A sandbox like 9.3's (`../Extermination` with the config, the tools, the
+A sandbox like 9.3's (`../extermination-decomp` with the config, the tools, the
 disc image and an extract without `gsdump/`, `live/` and
 `textures_colored/`; no `build/`) ran `export_disc_textures.py` (every
 part), steps 6, 7 and 8 and the `--cone` bake into an empty `assets/`.

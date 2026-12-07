@@ -203,7 +203,7 @@ def oracle(elf, initial, flags, area, selector, transition, task, draws):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
     output = ROOT / 'build/weather_reference'
     output.mkdir(parents=True, exist_ok=True)

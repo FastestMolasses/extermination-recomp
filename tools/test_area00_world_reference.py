@@ -2,7 +2,7 @@
 """Execute the original AREA00 lane-A00WORLD routines and compare em_area00_world.c.
 
 docs/AREA00_WORLD.md. The user's pinned ELF and the captured AREA00 RAM
-(../Extermination/build/s87/route_a00/<beat>/, the end-of-beat images of
+(../extermination-decomp/build/s87/route_a00/<beat>/, the end-of-beat images of
 docs/THIRD_LEVEL_ROUTE.md) supply every instruction and every table; none
 are embedded here.
 
@@ -83,7 +83,7 @@ from test_player_fall_reference import FallEE  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a00')
 B03, B08, B09, B10 = 'a00_03_padlock', 'a00_08_switch', 'a00_09_ne_room_out', 'a00_10_progression_exit'
 OUT = ROOT / 'build' / 'area00' / 'world'

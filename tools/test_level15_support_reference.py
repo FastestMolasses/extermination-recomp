@@ -28,7 +28,7 @@ FUNCS={
     0x0020F170:('em_level15_support_0020F170',0x130,[],None),
 }
 OVERLAY_OF={}
-OVERLAY_FILES={4:ROOT.parent/'Extermination/extract/OVERLAY/AREA03.BIN', 12:ROOT.parent/'Extermination/extract/OVERLAY/AREA15.BIN', 16:ROOT.parent/'Extermination/extract/OVERLAY/AREA19.BIN'}
+OVERLAY_FILES={4:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA03.BIN', 12:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA15.BIN', 16:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA19.BIN'}
 HOOKS=[
     ('w_001026A0',0x001026A0,[('u', 4), ('u', 5), ('u', 6)],None),
     ('w_001028B8',0x001028B8,[('u', 4), ('u', 5), ('u', 6)],None),

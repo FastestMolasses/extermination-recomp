@@ -6,7 +6,7 @@ Lane "route-captures", 2026-09-23. Original executable SHA-256
 This document records the original game's first level as a player reaches it,
 from first control (save state 04) to Roger. Every beat was played in the
 original game (hidden PCSX2, exact one-frame steps) by
-`../Extermination/tools/route_capture.py` (beats 00–10 by earlier revisions
+`../extermination-decomp/tools/route_capture.py` (beats 00–10 by earlier revisions
 of it; see section 7), with pad input only: no teleports
 and no memory writes. Each beat has a per-frame trace and a snapshot that
 later sessions can resume from. Nothing here is port behaviour.
@@ -14,7 +14,7 @@ It is the reference the port must match.
 
 ## 1. Tool and outputs
 
-`../Extermination/tools/route_capture.py` (decomp `.venv` python, repo root):
+`../extermination-decomp/tools/route_capture.py` (decomp `.venv` python, repo root):
 
 ```sh
 .venv/bin/python tools/route_capture.py identify            # table of user slots
@@ -45,7 +45,7 @@ It is the reference the port must match.
 - **Use.** Use is Cross. The status screen closes with Triangle. On the
   BATTERY prompt, LEFT moves the cursor to Yes.
 
-Each beat writes `../Extermination/build/s87/route/<nn_beat>/` (ignored):
+Each beat writes `../extermination-decomp/build/s87/route/<nn_beat>/` (ignored):
 `trace.json`, `state.p2s` (resume point), `eeMemory.bin`, `gs.bin`,
 `scratchpad.bin`, `original.png` (the snapshot frame) and `snapshot.json`.
 
@@ -80,7 +80,7 @@ live: the battery pickup after beat 01, the trigger after beat 07.
 ## 2. The user's save-state slots
 
 The table was produced by `route_capture.py identify` and the probe scripts
-kept in `../Extermination/build/startup-reference/`. None of these slots were
+kept in `../extermination-decomp/build/startup-reference/`. None of these slots were
 written by this lane.
 
 | Slot | Counter | What it is | Provenance |
@@ -113,14 +113,14 @@ as oracle inputs: tests cite them, and the startup-reference tree is never
 deleted.
 
 Earlier capture folders:
-- `../Extermination/build/startup-reference/panel/`: confirm.png with its
+- `../extermination-decomp/build/startup-reference/panel/`: confirm.png with its
   EE/GS, the panel animation, completion and interaction traces, and
   `root/back_trace.json`.
 - `.../elevator/`: `clip47_*`, `completed_ee.bin`, and `refusal/`
   (`refusal_trace.json`).
 - `.../roger-encounter/`: the teleported encounter.
 - `.../status-hub/`.
-- `../Extermination/build/s87/truck/`: the teleported truck and trigger
+- `../extermination-decomp/build/s87/truck/`: the teleported truck and trigger
   captures used by TRUCK_ORIGINAL.md.
 
 ## 3. The route

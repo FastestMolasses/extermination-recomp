@@ -47,7 +47,7 @@ import gen_area20_overlay as G
 import test_level14_port_reference as O
 import reference_root as refs
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 U, I, F, Q, S = O.U, O.I, O.F, O.Q, O.S
 FUNCS = {
     0x823580: ('em_area20_overlay_00823580', 0x74, [U], None),

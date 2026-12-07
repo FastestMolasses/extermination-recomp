@@ -13,7 +13,7 @@ the set of bytes the original writes are compared. COP1 arithmetic follows
 tools/ee_float_model.py (docs/EE_FLOAT_MODEL.md).
 
 Capture checks (the user's own RAM images under
-../Extermination/build/startup-reference and build/s87/route) tie the
+../extermination-decomp/build/startup-reference and build/s87/route) tie the
 translation to the running original: the status letter actors and the menu
 player in the static pool D_0028B020, the slot-2 loader record, and the
 route 01/03 ITEM-root load wait. (The status background 0020A7A0 is

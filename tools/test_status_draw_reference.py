@@ -72,9 +72,9 @@ def expected(elf,ram,counter,health,warning,x,y):
 
 
 def main():
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest()==ELF_SHA
-    ram=(ROOT.parent/'Extermination/build/startup-reference/status-hub/eeMemory.bin').read_bytes()
+    ram=(ROOT.parent/'extermination-decomp/build/startup-reference/status-hub/eeMemory.bin').read_bytes()
     out=ROOT/'build/status_draw_reference';out.mkdir(parents=True,exist_ok=True)
     lib=out/('draw.dylib' if sys.platform=='darwin' else 'draw.so')
     subprocess.run(['cc','-std=c11','-O2','-Wall','-Wextra','-Werror','-ffp-contract=off',

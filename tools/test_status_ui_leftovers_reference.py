@@ -56,7 +56,7 @@ from test_player_fall_reference import FallEE, nested_bits  # noqa: E402
 from test_player_slide_reference import EE, read_elf, s32, sx32, bits, RETURN  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build' / os.environ.get('EM_LANE', 'status_ui_leftovers_reference')
@@ -81,7 +81,7 @@ HOOKED = {BLEND, SPRITE, HEALTH, BATTERY, F2I, COPY, FORMAT, TEXT_FIXED, SOUND, 
 
 BATTERY_TABLE, BATTERY_ROWS, BATTERY_GLYPH = 0x265C50, 0x265CD0, 0x20042D05A1322000
 # Every (frame table, row table, glyph, base flag) pair the decomp's page
-# routines pass (their calls, read in ../Extermination/src).
+# routines pass (their calls, read in ../extermination-decomp/src).
 PAGES = [(0x265B80, 0x265BF0, 0x20042605A1321F80, 0x1), (0x265C50, 0x265CD0, 0x20042D05A1322000, 0x2),
          (0x265D20, 0x265D90, 0x20044D05A1321F80, 0x4), (0x265FF0, 0x266060, 0x20042D05A1321F80, 0x8),
          (0x2660E0, 0x266190, 0x20041A05A1321F80, 0x10), (0x2661C0, 0x266270, 0x20042805A1321F80, 0x20),

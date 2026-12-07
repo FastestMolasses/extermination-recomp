@@ -389,7 +389,7 @@ def direct(lib, program, regs, image, top=0, limit=0xFFFFFFFF, where=''):
 
 def part_c(lib, tally):
     import test_background_reference as B
-    reference = ROOT.parent / 'Extermination/build/startup-reference'
+    reference = ROOT.parent / 'extermination-decomp/build/startup-reference'
     template = None
     for name in B.CAPTURES:
         ram = (reference / name).read_bytes()
@@ -542,7 +542,7 @@ def bench(lib):
 
 def main():
     t0 = time.time()
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     lib = build()
     if lib.diff_host_lanes() != 1 and sys.platform == 'darwin':
         fail('EM_VU_HOST_LANES is 0 on this Mac: the host path would be the model itself')

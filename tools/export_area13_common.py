@@ -5,7 +5,7 @@ Two targets, each the area and sub a recorded ninth-level capture loaded
 (NINTH_LEVEL_ROUTE.md):
   * 'area13': AREA13 (area 0x0D) sub 0, OVERLAY/AREA13.BIN = MWo3 id 10 at
     0x823500. Captures: the AREA13 arrival, the end of beat a04b_04
-    (../Extermination/build/s87/route_a04b/a04b_04_lift/, area bytes 0D 00
+    (../extermination-decomp/build/s87/route_a04b/a04b_04_lift/, area bytes 0D 00
     00), and the a13 beats a13_00 .. a13_04 (build/s87/route_a13/); a13_05
     ends in AREA19 and is that target's capture;
   * 'area19': AREA19 (area 0x13) sub 0, OVERLAY/AREA19.BIN = MWo3 id 0x10.
@@ -49,7 +49,7 @@ NEARMISS C src/func_001FFCD0.c):
 
 Nothing here is original data: every byte is read from the user's own files
 (the pinned boot ELF, the pinned overlays, the extracted chunk17 / chunk23
-files under ../Extermination/extract/, the disc image for the descriptors
+files under ../extermination-decomp/extract/, the disc image for the descriptors
 and the GS upload replay), and every check compares them with the recorded
 captures. A process may configure both targets in turn: configure() sets
 every export_area01_common attribute either target reads, and the level /

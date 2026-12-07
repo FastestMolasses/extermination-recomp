@@ -21,7 +21,7 @@ exchange to the fitted next driver tick: EM_IOP_TICK_ALIGN's entries
 there so that a comparison measures the game code, not the capture's timer.
 
 Usage (port root; the decomp's .venv for the fork's table reader):
-  python3 tools/iop_tick_align.py ../Extermination/build/sndpics/orig/g42_area18_area14/iop_r0_600 419733 419883
+  python3 tools/iop_tick_align.py ../extermination-decomp/build/sndpics/orig/g42_area18_area14/iop_r0_600 419733 419883
   -> 419733:100,419883:68
 """
 import bisect
@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ORIG = DECOMP / 'build/sndpics/orig'
 # IOP_TICK_ALIGN_SHIFT=<half-lines>: every entry that much later (a measurement knob: how far the grid can
 # move before a window's events change)

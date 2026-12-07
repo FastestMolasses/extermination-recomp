@@ -5,7 +5,7 @@
  * area_state, obj_registry and entity_sys (docs/AREA00_WORLD.md). Prefix
  * em_area00_world_.
  *
- * The census lists 35 such functions (../Extermination/build/s87/census/
+ * The census lists 35 such functions (../extermination-decomp/build/s87/census/
  * a00_delta.json). 20 of them already have a verified translation in the
  * port and are reused, not translated again (docs/AREA00_WORLD.md section 1
  * names each module and its oracle). The 15 below had none.

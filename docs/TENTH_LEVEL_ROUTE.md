@@ -8,7 +8,7 @@ AREA19's entry-9 ladder (a13_05, (710, 240, 1256.8)). The decomp's
 `docs/WORLD_GRAPH.md` section 7 step 5 inferred that AREA19 leads on to
 AREA03 (door [25], opened by the panel [24] with item 0x1B) or, from its
 sub-state 1, to AREA15. This document records the original from a13_05's
-end as two opt-in beat groups of `../Extermination/tools/route_capture.py`:
+end as two opt-in beat groups of `../extermination-decomp/tools/route_capture.py`:
 `a19` (AREA19's entry-9 rooms) and `a13b` (back up into AREA13 and down its
 lift [10] to AREA04). Hidden PCSX2, exact one-frame steps, pad input only,
 no teleports and no memory writes, one trace and one resumable snapshot per
@@ -66,7 +66,7 @@ Positions are world units; yaw is the player's +0xC4 (X = sin, Z = cos).
 `--beats all` and every earlier group are unchanged. a19_00 starts from
 `build/s87/route_a13/a13_05_shaft/state.p2s`, a13b_00 from a19_02's
 snapshot, a13b_s0 from a13b_01's; each other beat from the previous beat's
-snapshot. Outputs: `../Extermination/build/s87/route_a19/<beat>/` and
+snapshot. Outputs: `../extermination-decomp/build/s87/route_a19/<beat>/` and
 `route_a13b/<beat>/` (ignored): `trace.json`, `state.p2s`, `eeMemory.bin`,
 `gs.bin`, `scratchpad.bin`, `original.png`, `snapshot.json`. Every snapshot
 was reloaded after its capture (`run_beat`'s check); no beat needed a
@@ -255,7 +255,7 @@ answered.
 
 ## 5. Census: what the tenth level executes beyond every earlier level
 
-**Tool** (`../Extermination/tools/route_census.py`, additive):
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive):
 `run --segments a19 --pass A19` and `run --segments a13b,a13b_s0_roof_ladder
 --pass A13B` replay each beat from its recorded source snapshot with
 route_capture's own beat function and one-shot breakpoints on every boot
@@ -264,7 +264,7 @@ overlay id 16; a13b arms AREA13, id 10). `tenth-delta` runs `chain_delta`
 (SEVENTH_LEVEL_ROUTE.md section 9) against the first-level census, beat
 15, the A01, A00, A01R, A02, A04, A22, A01U and A06 passes, the four
 eighth-level groups, the ninth-level group A13 and, for a13b, a19. Output:
-`../Extermination/build/s87/census/a19_delta.json`, `a13b_delta.json` (and
+`../extermination-decomp/build/s87/census/a19_delta.json`, `a13b_delta.json` (and
 `runs/A19/`, `runs/A13B/`). a13b_05 is a change beat: its hits from
 001AD010's frame on (census f1009) are its `a13b_exit` segment (the AREA04
 load at entry 7).
@@ -380,7 +380,7 @@ entry-9 ladder see section 5.1.
 
 ## 6. Tried and not kept (exploration runs, this session)
 
-Scratch snapshots under `../Extermination/build/a19cap/probe/` (deleted at
+Scratch snapshots under `../extermination-decomp/build/a19cap/probe/` (deleted at
 the session's end); leads, not ground truth.
 
 - **AREA13's east side (door [20], hatch [63]).** From the outdoor field

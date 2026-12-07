@@ -83,7 +83,7 @@ static inline void em_mat4_perspective(float *m, float fovy_rad, float aspect,
  * func_001D2D20(m, zoom, w, h, near, far) for the level kernel's variant
  * P. That builder is BYTE-MATCHED, and it independently CONFIRMS (audit)
  * the HALF-extent derivation used below: decomp
- * Extermination/src/func_001D2D20.c writes
+ * extermination-decomp/src/func_001D2D20.c writes
  *   m[0] = focal / (0.5f * width);   m[5] = focal / (0.5f * height);
  * so the divisors really are half the raster window (0.5*640 = 320 and
  * 0.5*448 = 224), matching EM_GS_HALF_W / EM_GS_HALF_H exactly. Its z

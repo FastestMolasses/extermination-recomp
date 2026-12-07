@@ -6,7 +6,7 @@ own loader.
 Inputs (all local, all the user's): the assets written by
 tools/export_area02_level.py, export_area02_tables.py and export_area02_sfx.py,
 the extracted disc files, the pinned boot ELF and AREA02 overlay, and the
-AREA02 captures (the arrival ../Extermination/build/s87/route_a01r/
+AREA02 captures (the arrival ../extermination-decomp/build/s87/route_a01r/
 a01r_03_door16/ and build/s87/route_a02/a02_00..a02_04, a02_s0). Missing
 inputs print SKIPPED and exit 0.
 

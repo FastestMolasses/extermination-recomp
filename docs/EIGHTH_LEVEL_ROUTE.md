@@ -22,7 +22,7 @@ leads on to AREA19 and, through it, AREA15.
 
 This document records the original from a06_03 (outside the keypad room,
 the bit set) along that order, as opt-in beat groups of
-`../Extermination/tools/route_capture.py`: `a06b` (back east over the beam
+`../extermination-decomp/tools/route_capture.py`: `a06b` (back east over the beam
 without its collapse), `a01v` (AREA01's upper floor to door [18]), `a22b`
 (AREA22 to door [6]) and `a04b` (AREA04: door [45], the NPC, the reader,
 the lift to AREA13).
@@ -113,7 +113,7 @@ Positions are world units; yaw is the player's +0xC4 (X = sin, Z = cos).
 
 `--beats all` and every earlier group are unchanged. a06b_00 starts from
 `build/s87/route_a06/a06_03_room_out/state.p2s`; each later beat from the
-previous beat's snapshot. Outputs: `../Extermination/build/s87/route_<group>/<beat>/`
+previous beat's snapshot. Outputs: `../extermination-decomp/build/s87/route_<group>/<beat>/`
 (ignored): `trace.json`, `state.p2s`, `eeMemory.bin`, `gs.bin`,
 `scratchpad.bin`, `original.png`, `snapshot.json`.
 
@@ -254,7 +254,7 @@ idle frames.
 
 ## 5. Census: what the eighth level executes beyond every earlier level
 
-**Tool** (`../Extermination/tools/route_census.py`, additive):
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive):
 `run --segments <group> --pass <PASS>` replays each beat of an eighth-level
 group from its recorded source snapshot with route_capture's own beat
 function and the one-shot breakpoints on every boot function and on the
@@ -263,7 +263,7 @@ AREA04). `eighth-delta` runs `chain_delta` (SEVENTH_LEVEL_ROUTE.md section
 9) for each group against the first-level census, beat 15, the A01, A00,
 A01R, A02, A04, A22, A01U and A06 passes and the eighth-level groups
 before it (in story order). Outputs:
-`../Extermination/build/s87/census/<group>_delta.json`; each summary also
+`../extermination-decomp/build/s87/census/<group>_delta.json`; each summary also
 lists `beats_incomplete` (replays that did not complete their beat's own
 checks; their hits cover only the frames before the failure) and
 `replay_runs` (frames and completion per beat). a04b_04 is a change beat:
@@ -368,7 +368,7 @@ stage), 0x824A40, 0x824A90, 0x824EF0, 0x825040, 0x8251C0 and 0x825280.
 
 ## 6. Tried and not kept (exploration runs, this session)
 
-Scratch snapshots under `../Extermination/build/s88_next/` and the fix
+Scratch snapshots under `../extermination-decomp/build/s88_next/` and the fix
 round's probes under `build/s88_fix/` (both deleted at the session's
 end); leads, not ground truth.
 
@@ -424,7 +424,7 @@ end); leads, not ground truth.
 ## 8. The first boss fight (lane F1, 2026-10-30)
 
 Recorded on the PCSX2 fork with a scripted pad and no memory writes
-(`tools/capture_boss_fight.py`; `../Extermination/build/fork_refs/boss_fight_20261030/`:
+(`tools/capture_boss_fight.py`; `../extermination-decomp/build/fork_refs/boss_fight_20261030/`:
 beats, whole-run stores `store` / `g_store`, per-tick tables, every rand() call).
 The replays run open loop: every row of both chains repeats exactly.
 
@@ -539,7 +539,7 @@ the hub, named.
 
 The missing fork chain was reproducibly stopped at `a04b_00_door45`.
 The isolated retry in
-`../Extermination/build/fork_refs/levels-recordings-20261018-1/`
+`../extermination-decomp/build/fork_refs/levels-recordings-20261018-1/`
 matched the retained failed trace's rows and input timeline exactly. The
 read-only per-frame probe in `levels-recordings-20261018-5/` found that
 all five Use edges failed one of two requirements: the player was still

@@ -1,7 +1,7 @@
 /* AREA11 static roster (WP-3 step S7, SCENE_COORDINATOR_DESIGN.md sections
  * 4.2-4.4).
  *
- * Hand translation of the original state-0 spawners (Extermination/src):
+ * Hand translation of the original state-0 spawners (extermination-decomp/src):
  *   001B6990 placement spawner (byte-matched); calls 001B6910 first
  *   001B6910 deferred-registry walk (byte-matched)
  *   001B65C0 first-visit prime pass (NEARMISS; logic checked against the .s)

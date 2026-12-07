@@ -61,7 +61,7 @@ import json
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 CAPTURE = DECOMP / 'build/startup-reference/opening_ee.bin'
 SAMPLES = (DECOMP / 'build/startup-reference/newgame_samples.jsonl',
            DECOMP / 'build/startup-reference/cinematic_samples.jsonl')

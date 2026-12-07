@@ -38,9 +38,9 @@ writes a scouting run there instead (scratch), CREATURES_PLAY=<n> shortens it, C
 rand() call (a probe on 00122BB8 from control: randlog.bin, the fork's 64-byte call records).
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/creatures_capture.py <job> [<job> ...]
-  ../Extermination/.venv/bin/python tools/creatures_capture.py --list
-  ../Extermination/.venv/bin/python tools/find_compare.py <job>
+  ../extermination-decomp/.venv/bin/python tools/creatures_capture.py <job> [<job> ...]
+  ../extermination-decomp/.venv/bin/python tools/creatures_capture.py --list
+  ../extermination-decomp/.venv/bin/python tools/find_compare.py <job>
 """
 import json, math, os, shutil, struct, sys, tempfile, time
 from pathlib import Path

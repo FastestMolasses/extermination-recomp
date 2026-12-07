@@ -10,8 +10,8 @@ checked against the recorded original captures of AREA06
 
 The captures (8, every one with RAM, scratchpad and GS freeze):
 - the AREA06 arrival, the end of beat a01u_02
-  (`../Extermination/build/s87/route_a01u/a01u_02_progression_exit/`);
-- a06_00 .. a06_05 and the side beat a06_s1 (`../Extermination/build/s87/route_a06/`).
+  (`../extermination-decomp/build/s87/route_a01u/a01u_02_progression_exit/`);
+- a06_00 .. a06_05 and the side beat a06_s1 (`../extermination-decomp/build/s87/route_a06/`).
 
 a06_s0 ends in AREA01 (area bytes 01 00 07) and is excluded by its area byte;
 the checker asserts that it is the only excluded folder. Every AREA06 capture
@@ -427,7 +427,7 @@ capture's RAM and compares `area06_banks.bin` with the disc container.
    (controller bytes 0x07 and 0x60 in area bank row 0's scripts), not by an
    unbound bank.
 
-The census delta (`../Extermination/build/s87/census/a06_delta.json`, 32 new
+The census delta (`../extermination-decomp/build/s87/census/a06_delta.json`, 32 new
 functions) names none of the load-path functions these exports model
 (001FFCD0, 001B6910, 001B6990, 001C6120, 001A2370, 0019C6F0, 0x219F50,
 001D8FD0, 001D1C50). Of its three AREA06 overlay entries, 0x823580 ([9]) and

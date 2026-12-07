@@ -46,7 +46,7 @@ def elf_offset(address):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     ap.add_argument('--elf', type=Path, help='the boot ELF (default: <decomp>/config/SCUS_971.12)')
     ap.add_argument('--out-dir', type=Path, default=ROOT / 'assets')
     args = ap.parse_args()

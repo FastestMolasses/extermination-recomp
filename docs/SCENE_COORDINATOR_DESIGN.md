@@ -4,13 +4,13 @@ Status: design, 2026-09-22. It does not change any code. It implements FIRST_LEV
 backbone that WP-4…WP-12 plug into.
 
 Evidence used, all read for this document:
-- **Decomp C** (Extermination/src): anim_frame_top_b.c (0x1AE040, NEARMISS), 001AE7E0 (byte-matched), 001AE5E0 and
+- **Decomp C** (extermination-decomp/src): anim_frame_top_b.c (0x1AE040, NEARMISS), 001AE7E0 (byte-matched), 001AE5E0 and
   001AE6B0 (NEARMISS; the jal counts 13 and 14 were checked against the splat .s), 001AFD70 (NEARMISS; walk polarity
   and the pre-call load of D_00275B44 were checked in the .s), 001AD010 (NEARMISS; its only callees are 001FABB0,
   001FBC50 and 001FABB0, per the .s), 001AD140, 001ADF50, 001AD250, 001ACEC0, 001AFCF0, 001AFCA0, 001AD360,
   001AD4E0, 001ADF00, 001AD230, 001B6990, 001AFA90, 001AFA50, 001C5C50, 001C5930, 001C1D00, 001F0360, 001D1EA0,
   001AAD00, 0018A6B0, 0015CF90, 0015C160.
-- **Measured order:** docs/ORIGINAL_FRAME_ORDER.md, with the raw JSON in Extermination/build/s87/frame_trace/.
+- **Measured order:** docs/ORIGINAL_FRAME_ORDER.md, with the raw JSON in extermination-decomp/build/s87/frame_trace/.
 - **Placement class bytes:** placement table 0x82A3C0 in build/startup-reference/playable_ee.bin. Only the class
   and callback of records 11–14 were read.
 
@@ -613,7 +613,7 @@ Owners **offer** inside their behaviour (the 001B1B70 position). The player's Us
 - **Census L09 / L10 / L11: the ladders, the crevice jump and the tower
   climb (2026-09-24; live, the director's beats driven).**
   - The ladder actions needed data, not code: the EMCL now carries the grid
-    nodes' +0x34..+0x3F axis (`../Extermination/tools/export_collision.py
+    nodes' +0x34..+0x3F axis (`../extermination-decomp/tools/export_collision.py
     --node-class`, flags bit 3, verified against captured RAM; STARTUP.md
     step 13), em_coll_probe_original reads it and em_player_closure_live.c
     fills the ladder probe state's record bytes from it.

@@ -31,7 +31,7 @@ Positions are world units; yaw is the player's +0xC4 (X = sin, Z = cos).
 ## 1. Tool, outputs and conventions
 
 The AREA00 beats are the opt-in group `a00` of
-`../Extermination/tools/route_capture.py` (a00_00..a00_10 main line, a00_s0
+`../extermination-decomp/tools/route_capture.py` (a00_00..a00_10 main line, a00_s0
 side). `--beats all` is unchanged (beats 00..14); the AREA01 and C7 groups
 are unchanged.
 
@@ -46,7 +46,7 @@ are unchanged.
 
 - **Session, resuming, navigation, Use**: as SECOND_LEVEL_ROUTE.md section 1.
   a00_00 and a00_s0 start from `build/s87/route_a01/a01_07_level_exit/state.p2s`.
-- **Outputs**: `../Extermination/build/s87/route_a00/<beat>/` (ignored):
+- **Outputs**: `../extermination-decomp/build/s87/route_a00/<beat>/` (ignored):
   `trace.json`, `state.p2s`, `eeMemory.bin`, `gs.bin`, `scratchpad.bin`,
   `original.png`, `snapshot.json`.
 - **Row format**: the AREA01 row (SECOND_LEVEL_ROUTE.md section 1: player,
@@ -81,7 +81,7 @@ are unchanged.
 ## 2. The level, from the original's own data
 
 Read from the a01_07 end snapshot (the arrival), the AREA00 overlay and the
-boot data (`../Extermination/tools/area_overview.py --area 0 --ram
+boot data (`../extermination-decomp/tools/area_overview.py --area 0 --ram
 build/s87/route_a01/a01_07_level_exit/eeMemory.bin --out <file>`; the
 output was not kept, the command regenerates it; AREA00_OVERVIEW.md now keeps
 the generated tables), the overlay code (round 1 read the original
@@ -578,7 +578,7 @@ Lane "census" (s88 round 1) built the tool; lane "capture" (round 2) replayed
 every a00 beat with it. Hidden PCSX2, one session per beat, nothing written
 to a save slot.
 
-**Tool.** `../Extermination/tools/route_census.py`:
+**Tool.** `../extermination-decomp/tools/route_census.py`:
 
 - `run --segments a00 --pass A00` replays each a00 beat from its recorded
   source snapshot with route_capture's own closed-loop beat function and the
@@ -597,7 +597,7 @@ to a save slot.
   - **exit**: from the area change on in the two beats that leave AREA00,
     a00_10 (the progression exit) and a00_s0 (the plain door back).
   A function run in several groups counts in the first of main, side, exit.
-  Output: `../Extermination/build/s87/census/a00_delta.json` (and
+  Output: `../extermination-decomp/build/s87/census/a00_delta.json` (and
   `a00_arrival.json`, the arrival's new boot functions).
 
 **Tool changes in round 2** (additive): the exit group now takes both

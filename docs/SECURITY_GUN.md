@@ -636,7 +636,7 @@ record: +0x04, +0x05, +0x2E and +0xC8 are EmActor's (`u04[0]`, `u04[1]`,
 - **Timer arithmetic.** The gun's timers use signed 32-bit words. The
   lockstep runs do not cover counter wrap-around (≥ 2³¹ ticks).
 - **Defect in the decomp's NEARMISS C for 0021A500**
-  (`Extermination/src/func_0021A500.c`, the `e[5] == 1` end-sprite loop).
+  (`extermination-decomp/src/func_0021A500.c`, the `e[5] == 1` end-sprite loop).
   The C uses one variable, `color`, for both the LCG seed (seed·37 + 11) and
   the packed float_to_int sprite colour, so its second sprite would draw
   its fraction from the packed colour. The original keeps them in separate

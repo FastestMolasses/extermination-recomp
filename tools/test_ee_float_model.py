@@ -4,7 +4,7 @@
 The vectors were recorded by single-stepping instruction instances of the
 original boot ELF in PCSX2 under the user's saved configuration
 (docs/EE_FLOAT_MODEL.md). They are machine-derived and live in the ignored
-../Extermination/build/startup-reference/ee_float/vectors/; a missing recording is a hard
+../extermination-decomp/build/startup-reference/ee_float/vectors/; a missing recording is a hard
 failure, never a skip.
 
 It also re-checks free-running (block-compiled, not single-stepped) runs of
@@ -72,7 +72,7 @@ def prefix_00102EA8(f, mem):
 def check_blocks(failures) -> int:
     path = model.VECTORS.parent / 'blockcheck.json'
     if not path.exists():
-        raise SystemExit(f'missing {path} (record it with ../Extermination/tools/ee_float/blockcheck.py)')
+        raise SystemExit(f'missing {path} (record it with ../extermination-decomp/tools/ee_float/blockcheck.py)')
     runs = json.loads(path.read_text())
     count = 0
     for rec in select(runs['vu_apply_matrix'], 60, seed=0x1026A0):

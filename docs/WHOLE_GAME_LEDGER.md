@@ -14,7 +14,7 @@ original-instruction run, `stand-in` a substitute is selected, `boundary` a
 named platform service replaces the original mechanism, `missing` nothing
 ported. Addresses and behaviour only: no original code, data or disassembly.
 
-Every row was read from the byte-matched decomp C (`../Extermination/src/`)
+Every row was read from the byte-matched decomp C (`../extermination-decomp/src/`)
 and the port source named. Lanes add their own section; keep one row per
 function.
 
@@ -27,7 +27,7 @@ the title's OPTIONS, and no game formats a float or calls calloc.
 
 | Runtime | Region | Bytes | Group | Status | Port owner | Evidence |
 |---|---|---:|---|---|---|---|
-| 0x00200A40 | boot | 1472 | save_memcard | live | em_options_original em_options_00200A40, bound by em_frontend options_frame (EM_STARTUP_OPTIONS / EM_STARTUP_OPTIONS_FRAME, em_startup's state 6) through em_options_live on the boot title's own binding (s_card, module 0x2B applied by its loader hook) or, after a death, the AREA11 host's | The title's OPTIONS (001AC070 state 6). `make test-options-reference` group `title` (every state, crafted row tables, every branch both ways under EM_TEST_FULL=1) and `make test-title-options` (lane PORT-OPTIONS, 2026-11-18): the boot title, every page walked by the original capture's closed-loop presses, 56 distinct states equal to the fork capture `../Extermination/build/options_ref` in order, 29 with its exact lengths (the rest end on a press or are module 0x2B's host-speed load). OPTIONS.md section 4.5 |
+| 0x00200A40 | boot | 1472 | save_memcard | live | em_options_original em_options_00200A40, bound by em_frontend options_frame (EM_STARTUP_OPTIONS / EM_STARTUP_OPTIONS_FRAME, em_startup's state 6) through em_options_live on the boot title's own binding (s_card, module 0x2B applied by its loader hook) or, after a death, the AREA11 host's | The title's OPTIONS (001AC070 state 6). `make test-options-reference` group `title` (every state, crafted row tables, every branch both ways under EM_TEST_FULL=1) and `make test-title-options` (lane PORT-OPTIONS, 2026-11-18): the boot title, every page walked by the original capture's closed-loop presses, 56 distinct states equal to the fork capture `../extermination-decomp/build/options_ref` in order, 29 with its exact lengths (the rest end on a press or are module 0x2B's host-speed load). OPTIONS.md section 4.5 |
 | 0x00201290 | boot | 1156 | unknown_04 | live | em_options_original em_options_00201290 (00200A40's list) | `make test-options-reference` group `title`: every row, open or not, every value, both pad modes; drawn on every OPTIONS frame of `make test-title-options` |
 | 0x00229770 | boot | 492 | save_memcard | boundary | em_memcard (the host card) under em_frontend's native_storage_ready | The boot check's GetInfo on port 0 then port 1 (001FECB0). The host card always answers a formatted card (type 2, format 1, free 8000) or, under EM_TEST_CARD_FRESH, an unformatted one (format 0): section 2 |
 | 0x00229960 | boot | 148 | save_memcard | boundary | the same | The boot check's free-space test (00228320, translated as em_card_00228320 and oracle-tested in test-card-screen-reference) on both ports; the host card's 8000 free always passes it: section 2 |

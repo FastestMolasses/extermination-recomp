@@ -55,7 +55,7 @@ from export_area11_roster import (build_area11_roster, walk_roster, encode_roste
 from reference_mode import MODE, banner, part, pick
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent/'Extermination'
+DECOMP = ROOT.parent/'extermination-decomp'
 SPAWN, TITLE = 0x1B6990, 0x1C5C50
 PROGRESS_BASE, PROGRESS_END = 0x810758, 0x810B60
 D_700, D_701, D_702 = 0x810700, 0x810701, 0x810702

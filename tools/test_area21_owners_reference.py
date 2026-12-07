@@ -61,7 +61,7 @@ FUNCS = {
     0x827CD0: ('em_area21_owners_00827CD0', 0x1A0, [U], None),
 }
 OVERLAY_ID = 0x12
-AREA21 = ROOT.parent / 'Extermination/extract/OVERLAY/AREA21.BIN'
+AREA21 = ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA21.BIN'
 BEAT = 'a03b_03_item2a'
 DESIGNED = 'designed-a21-owners/' + BEAT   # the capture with AREA21.BIN loaded over its arena
 FREE = 0x1E61000             # zero in that recording
@@ -105,7 +105,7 @@ def configure():
     O.FREE = FREE
     O.FUNCS, O.HOOKS = FUNCS, HOOKS
     O.OVERLAY_OF = {e: OVERLAY_ID for e in FUNCS if e >= O.ARENA}
-    O.OVERLAY_FILES = {4: ROOT.parent / 'Extermination/extract/OVERLAY/AREA03.BIN', OVERLAY_ID: AREA21}
+    O.OVERLAY_FILES = {4: ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA03.BIN', OVERLAY_ID: AREA21}
     O.OUT = ROOT / 'build/area21_owners'
     O.SOURCES = ('em_area21_owners.c',)
     O.BEATS = [BEAT]

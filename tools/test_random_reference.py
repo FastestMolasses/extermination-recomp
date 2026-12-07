@@ -13,7 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--elf', type=Path,
-                    default=ROOT.parent/'Extermination/elf/SCUS_971.12.elf')
+                    default=ROOT.parent/'extermination-decomp/elf/SCUS_971.12.elf')
 args = parser.parse_args()
 elf = args.elf.read_bytes()
 assert elf[:6] == b'\x7fELF\x01\x01'

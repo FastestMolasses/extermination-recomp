@@ -12,7 +12,7 @@ Nothing was run in PCSX2.
 
 AREA19 (area 0x13) **sub 0**, loaded a second time when the twelfth level
 came down the hatch [63]'s ladder (TWELFTH_LEVEL_ROUTE.md: a19b_00, the
-area change at f176). Its three captures (`../Extermination/build/s87/
+area change at f176). Its three captures (`../extermination-decomp/build/s87/
 route_a19b/`, ignored):
 
 | Capture | Area bytes D_00810700..702 | Where |
@@ -198,7 +198,7 @@ lane's `controls` are not run: they are pinned to its a13_05 capture.
   record) against every capture's RAM and relocation words; the creature
   nodes pinned (a19b_02: 0x7BDCF0 = D_008106C0; none before) and bound as
   above;
-- census (`../Extermination/build/s87/census/a19b_delta.json`): the pass
+- census (`../extermination-decomp/build/s87/census/a19b_delta.json`): the pass
   A19B over the three beats, replays complete; 001FFCD0, 0019C6F0 and
   0x219F50 ran in a19b_00 only; no sub-1 owner
   and not the callback 0x827B20; of the call-site owners only modelled ones

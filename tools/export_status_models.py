@@ -15,7 +15,7 @@ no page module, so its resident textures are the world's; docs/
 DISC_TEXTURES.md). Every texture must read only blocks a disc upload
 writes. No PCSX2 capture is needed.
 
-The status-hub capture (../Extermination/build/startup-reference/status-hub)
+The status-hub capture (../extermination-decomp/build/startup-reference/status-hub)
 ties both to the running original: its RAM holds the same bytes at the
 captured D_0028A57C / D_0028A580 / D_0028A56C, and its pool records 0..6
 bind exactly these models. With --capture DIR (optional, developers) the
@@ -50,7 +50,7 @@ import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 CAPTURE = DECOMP / 'build/startup-reference/status-hub'
 
 PLAYER_FILE = 'extract/chunk28/f00_id3b.bin'   # D_0028A57C
@@ -277,7 +277,7 @@ def verify_capture(capture: Path, extract: Path) -> dict:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     ap.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     ap.add_argument('--extract', type=Path, default=DECOMP / 'extract')
     ap.add_argument('--output', type=Path, default=ROOT / 'assets/status_models')

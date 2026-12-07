@@ -82,7 +82,7 @@ def write_span(path, elf, base, end):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     ap.add_argument('--elf', type=Path, help='the boot ELF (default: <decomp>/config/SCUS_971.12)')
     ap.add_argument('--output', type=Path, default=ROOT / 'assets/camera_tables.emrg')
     ap.add_argument('--eye-output', type=Path, default=ROOT / 'assets/camera_eye_rows.emrg')

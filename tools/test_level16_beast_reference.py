@@ -149,7 +149,7 @@ DEAD={0x14C07C,0x14C084}
 def configure():
     O.FREE=FREE
     O.FUNCS,O.HOOKS=FUNCS,HOOKS
-    O.OVERLAY_OF,O.OVERLAY_FILES={},{5:ROOT.parent/'Extermination/extract/OVERLAY/AREA04.BIN'}
+    O.OVERLAY_OF,O.OVERLAY_FILES={},{5:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA04.BIN'}
     O.OUT=ROOT/'build/levels/level16_beast'
     O.SOURCES=('em_level16_beast.c',)
     O.BEATS=list(BEATS)

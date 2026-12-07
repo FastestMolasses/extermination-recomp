@@ -23,7 +23,7 @@ acquire, idle, script and release helpers.
 ## Original evidence
 
 `tools/export_player_pose_channels.py` reads the original player bank from
-`../Extermination/extract/chunk28/f01_id3c.bin`, runtime bank `0xD689C0`. The
+`../extermination-decomp/extract/chunk28/f01_id3c.bin`, runtime bank `0xD689C0`. The
 ignored `assets/player_channels.empc` contains decoded keys, original key times,
 hold flags, parent indices and clip headers for clips `0x00`, `0x01`, `0x02`,
 `0x03`, `0x04`, `0x05`, `0x40`, `0x41`, `0x42`, `0x43`, `0x45`, `0x47`,

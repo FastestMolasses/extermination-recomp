@@ -4,7 +4,7 @@ the user's own captures (docs/DISC_TEXTURES.md section 5).
 
 Nothing original is embedded here: the pinned boot ELF supplies every
 instruction, the user's disc image the loaded bytes, and the user's PCSX2
-captures (../Extermination/build/s87/route/<beat>/, build/startup-reference/)
+captures (../extermination-decomp/build/s87/route/<beat>/, build/startup-reference/)
 the state and the reference GS memory. build/<lane>/ holds only counts and
 the re-exported files (ignored).
 

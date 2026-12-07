@@ -1,6 +1,6 @@
 # AREA00 static overview (the level after AREA01)
 
-Date: 2026-09-28 (session s88, lane "census"). Static analysis of the pinned boot ELF, the AREA00 overlay (`OVERLAY/AREA00.BIN`), the extracted `chunk04` blocks, the decomp's committed sources and splat trees, and the captured RAM of the AREA00 arrival (`../Extermination/build/s87/route_a01/a01_07_level_exit/eeMemory.bin`, the end snapshot of SECOND_LEVEL_ROUTE.md beat a01_07: area bytes 00 00 00 00, overlay id 1 resident, the player in control after the arrival script). Execution facts are quoted from recorded census outputs (the AREA01 exit replay's AREA00 phase, `a00_delta.json`); no emulator was run for this document. It lists addresses, sizes, counts, statuses and table values only: no original code, no disassembly and no on-screen text.
+Date: 2026-09-28 (session s88, lane "census"). Static analysis of the pinned boot ELF, the AREA00 overlay (`OVERLAY/AREA00.BIN`), the extracted `chunk04` blocks, the decomp's committed sources and splat trees, and the captured RAM of the AREA00 arrival (`../extermination-decomp/build/s87/route_a01/a01_07_level_exit/eeMemory.bin`, the end snapshot of SECOND_LEVEL_ROUTE.md beat a01_07: area bytes 00 00 00 00, overlay id 1 resident, the player in control after the arrival script). Execution facts are quoted from recorded census outputs (the AREA01 exit replay's AREA00 phase, `a00_delta.json`); no emulator was run for this document. It lists addresses, sizes, counts, statuses and table values only: no original code, no disassembly and no on-screen text.
 
 **Scope and isolation.** Preparation for the level after AREA01 (THIRD_LEVEL_ROUTE.md records how the original plays it). Nothing here changes the live port. Per the project rule, a label quoted from FINDINGS.md, a decomp comment or a name is a claim, not evidence, and is marked as such. The companion document for AREA01 is AREA01_OVERVIEW.md; this one uses the same tool and the same block names, so the two read side by side.
 
@@ -15,7 +15,7 @@ Date: 2026-09-28 (session s88, lane "census"). Static analysis of the pinned boo
 .venv/bin/python tools/area_overview.py --area 0 \
     --ram build/s87/route_a01/a01_07_level_exit/eeMemory.bin \
     --exit-delta build/s87/census/a00_arrival.json --arrival-name "a01_07 from 001AD010" \
-    --compile-check --doc ../extermination-port/docs/AREA00_OVERVIEW.md
+    --compile-check --doc ../extermination-recomp/docs/AREA00_OVERVIEW.md
 # the same with --check-doc instead of --doc exits 1 when a block is stale
 ```
 

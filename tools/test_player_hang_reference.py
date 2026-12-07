@@ -2,7 +2,7 @@
 """Execute the original ledge-hang state and compare em_player_hang.c.
 
 docs/PLAYER_HANG.md. The original instructions run from the captured AREA11
-EE RAM (../Extermination/build/startup-reference/playable_ee.bin, state 04),
+EE RAM (../extermination-decomp/build/startup-reference/playable_ee.bin, state 04),
 whose code and table bytes are first checked against the user's pinned ELF;
 none are embedded here. The interpreter is the shared EE of
 tools/test_player_slide_reference.py, subclassed (HangEE) so that every COP1

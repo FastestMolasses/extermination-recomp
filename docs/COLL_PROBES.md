@@ -116,7 +116,7 @@ All EE COP1 and VU0 macro arithmetic goes through `em_ee_float.h`.
 ## 3. Grid data: the EMCL node class and rank section
 
 The grid walkers need data that the EMCL poly records did not carry. The
-decomp exporter `../Extermination/tools/export_collision.py` writes it when
+decomp exporter `../extermination-decomp/tools/export_collision.py` writes it when
 given `--node-class` (off by default, so a default re-export stays
 byte-identical to the installed asset until the coordinator binds the
 original floor service). The change is limited to this data:
@@ -184,10 +184,10 @@ smoke's tick log, are byte-identical with the flags-1 and flags-7 files. The
 install command (it also rewrites the manifest's `collision` line, same value):
 
 ```
-cd ../Extermination && python3 tools/export_collision.py \
+cd ../extermination-decomp && python3 tools/export_collision.py \
   extract/chunk15/f07_id52.bin extract/chunk15/f08_id4d.bin extract/chunk15/f09_id53.bin \
   extract/chunk15/f10_id5b.bin extract/chunk15/f11_id4a.bin extract/chunk15/f12_id44.bin \
-  -o ../extermination-port/assets/scene_snow/snow.emcl --at 218.592,201.789 \
+  -o ../extermination-recomp/assets/scene_snow/snow.emcl --at 218.592,201.789 \
   --node-class --verify-ram build/s87/route/06_hill_slide/eeMemory.bin
 ```
 

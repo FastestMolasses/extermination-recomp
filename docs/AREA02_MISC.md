@@ -8,7 +8,7 @@ where each routine would bind.
 
 ## 1. Scope
 
-The rows of `../Extermination/build/s87/census/a02_delta.json` (`new_functions`) in the boot
+The rows of `../extermination-decomp/build/s87/census/a02_delta.json` (`new_functions`) in the boot
 region whose census subsystem is weapon_equip, hud_objects, lowmem, unknown_01, unknown_03,
 render_vif, input_io, frame_update, init_io, fx_render, frame_main, audio or area_state: 33
 functions, 11,420 bytes. The subsystem names are census labels, not evidence; the routines are
@@ -59,7 +59,7 @@ included) are translated here.
 
 Byte-matched C was translated from the C and the oracle decides. NEARMISS C, word assembly, the
 asm bodies and the C linked from asm were read against the original instructions
-(`../Extermination/build/.asmnorm/`, local only); where they differ from the C, the instructions
+(`../extermination-decomp/build/.asmnorm/`, local only); where they differ from the C, the instructions
 win (section 6).
 
 ## 2. Model
@@ -188,7 +188,7 @@ seed' = 37 seed + 11):
 `python3 tools/test_area02_misc_reference.py` (EM_TEST_FULL=1 for the sweep).
 
 **Oracle.** Lane SYS's recording interpreter SysEE (FallEE: the measured COP1 / VU0 model) runs
-the original code of each routine over captured RAM and scratchpad (`../Extermination/build/s87/
+the original code of each routine over captured RAM and scratchpad (`../extermination-decomp/build/s87/
 route_a02/<beat>/`, default a02_02; the a01r beats for captured records); the native module runs
 over a copy of the same bytes. FallEE has no VMAXbc / VMINIbc; the test adds them through the
 measured `ee_float_model.vu_max` / `vu_min` (lane HUD's mixin; 001E4A00 uses them).

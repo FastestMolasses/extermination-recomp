@@ -8,7 +8,7 @@ says where each routine would bind.
 
 ## 1. Scope
 
-The rows of `../Extermination/build/s87/census/a00_delta.json` (`new_functions`) whose census
+The rows of `../extermination-decomp/build/s87/census/a00_delta.json` (`new_functions`) whose census
 subsystem is lowmem, unknown_07, unknown_02, init_io, input_io, stream_archive, audio or movie:
 39 boot functions, 24,244 bytes. The subsystem names are census labels, not evidence; the
 routines are named by address. First run = the census's first beat and frame (the arrival rows
@@ -64,7 +64,7 @@ translated here.
 
 Byte-matched C was translated from the C and the oracle decides. NEARMISS C, word assembly,
 asm bodies and the C linked from asm were read against the original instructions
-(`../Extermination/build/.asmnorm/`, local only); where they differ from the C, the
+(`../extermination-decomp/build/.asmnorm/`, local only); where they differ from the C, the
 instructions win (section 6).
 
 ## 2. Model
@@ -175,7 +175,7 @@ Full descriptions are in the comment above each translation. Short forms (P = th
 
 **Oracle.** Lane SYS's recording interpreter SysEE (FallEE: the measured COP1 / VU0 model)
 runs the original code of each routine over captured AREA00 RAM and scratchpad
-(`../Extermination/build/s87/route_a00/<beat>/`, default a00_09); the native module runs over a
+(`../extermination-decomp/build/s87/route_a00/<beat>/`, default a00_09); the native module runs over a
 copy of the same bytes. FallEE has no VFTOI; the test adds VFTOI0 / VFTOI4 through the measured
 `ee_float_model.vu_ftoi` (a subclass in the test, used by 00102990 only).
 

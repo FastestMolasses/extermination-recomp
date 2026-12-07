@@ -8,7 +8,7 @@ hatch [63] side, which no walk from AREA13's field reached, and the last
 kept snapshot (a13b_05) at AREA04 entry 7. This document derives the next
 step from the code (section 2: AREA13's [44] is a battery-powered machine
 whose event changes AREA13's collision) and records it as one opt-in beat
-group of `../Extermination/tools/route_capture.py`, `a13c` (7 beats),
+group of `../extermination-decomp/tools/route_capture.py`, `a13c` (7 beats),
 from a13b_01's end (outside door [17], entry 9). Hidden PCSX2, exact
 one-frame steps, pad input only, no teleports and no memory writes, one
 trace and one resumable snapshot per beat. Nothing here is port behaviour.
@@ -62,7 +62,7 @@ Positions are world units; yaw is the player's +0xC4 (X = sin, Z = cos).
 
 `--beats all` and every earlier group are unchanged. a13c_00 starts from
 `build/s87/route_a13b/a13b_01_door17/state.p2s`; each later beat from the
-previous beat's snapshot. Outputs: `../Extermination/build/s87/route_a13c/<beat>/`
+previous beat's snapshot. Outputs: `../extermination-decomp/build/s87/route_a13c/<beat>/`
 (ignored): `trace.json`, `state.p2s`, `eeMemory.bin`, `gs.bin`,
 `scratchpad.bin`, `original.png`, `snapshot.json`. Every kept snapshot was
 reloaded after its capture (`run_beat`'s check) and resumed. Six resumed on
@@ -236,14 +236,14 @@ D_00810854 did not change.
 
 ## 5. Census: what the eleventh level executes beyond every earlier level
 
-**Tool** (`../Extermination/tools/route_census.py`, additive):
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive):
 `run --segments a13c --pass A13C` replays each beat from its recorded
 source snapshot with route_capture's own beat function and one-shot
 breakpoints on every boot function and on AREA13's overlay (overlay id 10;
 `ELEVENTH_GROUPS`). `eleventh-delta` runs `chain_delta` against the
 first-level census, beat 15, the A01, A00, A01R, A02, A04, A22, A01U and A06
 passes, the four eighth-level groups, A13, A19 and A13B. Output:
-`../Extermination/build/s87/census/a13c_delta.json` (and `runs/A13C/`).
+`../extermination-decomp/build/s87/census/a13c_delta.json` (and `runs/A13C/`).
 
 ```sh
 # decomp repo, .venv python, repo root (hidden PCSX2; hold build/.pcsx2.lock for `run`)
@@ -354,7 +354,7 @@ callback: the roof branch), 0x824160 ([44] step 0) and 0x828F30.
 
 ## 6. Tried and not kept (exploration runs, this session)
 
-Scratch snapshots and tools under `../Extermination/build/nextcap/`
+Scratch snapshots and tools under `../extermination-decomp/build/nextcap/`
 (probe/, tools/; deleted at the session's end); leads, not ground truth.
 
 - **AREA04 entry 7 and the lift back (from a13b_05).** Cross at once at the

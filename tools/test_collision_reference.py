@@ -13,7 +13,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--decomp-root", type=Path, default=root.parent / "Extermination")
+parser.add_argument("--decomp-root", type=Path, default=root.parent / "extermination-decomp")
 args = parser.parse_args()
 elf_path = args.decomp_root / "elf/SCUS_971.12.elf"
 elf = elf_path.read_bytes()

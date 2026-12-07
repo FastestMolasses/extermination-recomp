@@ -22,7 +22,7 @@ picture, its subs 2 .. 4) and 0x2006400621322A00, 0x2006408621322A40,
 compose as the game over's: assets/startup/ending_0.emui and ending_1.emui.
 
 This tool composes that screen with the decomp's own composer
-(../Extermination/tools/export_startup.py: upload_module, compose,
+(../extermination-decomp/tools/export_startup.py: upload_module, compose,
 write_emui; imported read-only, nothing there is changed) and writes the
 port's asset. It runs natively on arm64 macOS (Python stdlib).
 
@@ -39,8 +39,8 @@ Output (disc-derived: git-ignored assets/ only):
   assets/startup/ending_0.emui, ending_1.emui (+ .json)   --module 0x37
 
 Usage (port root):
-  python3 tools/export_game_over.py [--module 0x27|0x37] [--extract ../Extermination/extract]
-          [--capture ../Extermination/build/c10/damage/dmg_02_flame_death]
+  python3 tools/export_game_over.py [--module 0x27|0x37] [--extract ../extermination-decomp/extract]
+          [--capture ../extermination-decomp/build/c10/damage/dmg_02_flame_death]
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 
 import export_startup as S  # noqa: E402

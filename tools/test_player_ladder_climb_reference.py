@@ -2,7 +2,7 @@
 """Execute the original ladder-climb state and compare em_player_ladder_climb.c.
 
 docs/PLAYER_LADDER_CLIMB.md. The original instructions run from the captured
-AREA11 EE RAM (../Extermination/build/startup-reference/playable_ee.bin,
+AREA11 EE RAM (../extermination-decomp/build/startup-reference/playable_ee.bin,
 state 04), whose code and table bytes are first checked against the user's
 pinned ELF; none are embedded here. The interpreter is the shared EE of
 tools/test_player_slide_reference.py, subclassed (LadderEE) so that every
@@ -34,7 +34,7 @@ their captured values and the case's node words are written at the
 captured node 0 / node 1 records.
 
 The route part replays the two beat-10 cage climbs
-(../Extermination/build/s87/route/10_cage_roof_roger/trace.json) through
+(../extermination-decomp/build/s87/route/10_cage_roof_roger/trace.json) through
 the native module: see docs/PLAYER_LADDER_CLIMB.md section 5 for what it
 does and does not show.
 

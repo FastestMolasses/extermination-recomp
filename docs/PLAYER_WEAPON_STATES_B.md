@@ -305,7 +305,7 @@ nothing between the two loads can change +18.
 
 No world mode exists, because no route beat reaches these states. The
 census of +5 over the 15 route traces in
-`../Extermination/build/s87/route/*/trace.json` shows only 0, 1, 2, 5, 6,
+`../extermination-decomp/build/s87/route/*/trace.json` shows only 0, 1, 2, 5, 6,
 8, 0xB, 0xC, 0x1C and 0x25. The unit oracle is the only evidence. A capture
 of a melee press and an R2 hold in AREA11 would let a world replay cover
 them (section 5).

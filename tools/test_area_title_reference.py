@@ -98,7 +98,7 @@ int main(void) {
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--decomp",type=Path,default=ROOT.parent/"Extermination")
+    parser.add_argument("--decomp",type=Path,default=ROOT.parent/"extermination-decomp")
     args=parser.parse_args()
     elf=(args.decomp/"config/SCUS_971.12").read_bytes()
     if hashlib.sha256(elf).hexdigest()!=ELF_SHA256:

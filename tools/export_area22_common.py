@@ -26,11 +26,11 @@ not mix AREA22 work with another area's.
 
 Nothing here is original data: every byte is read from the user's own files
 (the pinned boot ELF, the AREA22 overlay and the extracted chunk26 files
-under ../Extermination/extract/, the disc image for the descriptor and the
+under ../extermination-decomp/extract/, the disc image for the descriptor and the
 GS upload replay), and every check compares them with the recorded AREA22
 captures (SIXTH_LEVEL_ROUTE.md):
   * the AREA22 arrival: the end of beat a04_05
-    (../Extermination/build/s87/route_a04/a04_05_progression_exit/, area
+    (../extermination-decomp/build/s87/route_a04/a04_05_progression_exit/, area
     bytes 16 00 00, overlay id 0x13 resident);
   * the a22 beats a22_00, a22_01 and the side beats a22_s0 .. a22_s2
     (build/s87/route_a22/); a22_02 ends in AREA01 and a22_s3 in AREA04, and

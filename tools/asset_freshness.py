@@ -46,7 +46,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 MAP = ROOT / 'tools' / 'asset_exporters.json'
 STAMPS = ROOT / 'assets' / '.freshness.json'
 ELF = DECOMP / 'config' / 'SCUS_971.12'

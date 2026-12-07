@@ -18,7 +18,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp',type=Path,default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp',type=Path,default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--player',type=Path,default=ROOT/'assets/player.emdl')
     args=parser.parse_args()
     data=args.player.read_bytes()

@@ -3,7 +3,7 @@
 em_area01_render_* modules byte for byte.
 
 docs/AREA01_RENDER.md. The user's pinned ELF and the recorded AREA01 route
-captures (../Extermination/build/s87/route_a01/<beat>/{eeMemory,scratchpad}.bin)
+captures (../extermination-decomp/build/s87/route_a01/<beat>/{eeMemory,scratchpad}.bin)
 supply every instruction and every table; none are embedded here.
 
 Translated (native) routines, each run as ORIGINAL code on the oracle side:
@@ -113,7 +113,7 @@ from test_player_slide_reference import EE, read_elf, sx32, s32, RETURN, STACK_T
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a01')
 OUT = ROOT / 'build' / 'area01' / os.environ.get('EM_LANE', 'render')
 VEC = 0x7F0E0000          # the worker interpreter's private stack slot for vector arguments

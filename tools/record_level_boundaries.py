@@ -56,7 +56,7 @@ def install_sampler(rc, fn, route):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     ap.add_argument('--out-root', type=Path, required=True)
     ap.add_argument('--beats', help='optional comma-separated indexed beat names')
     ap.add_argument('--route-set', type=Path,

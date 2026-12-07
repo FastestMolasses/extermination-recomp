@@ -361,7 +361,7 @@ def collect_medical_item(rc, route, points):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     ap.add_argument('--out-root', type=Path, required=True, help='new directory inside build/fork_refs')
     ap.add_argument('--source-root', type=Path, action='append', default=[],
                     help='earlier supplemental root, searched in argument order before canonical captures')

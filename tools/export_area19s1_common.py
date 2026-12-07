@@ -7,7 +7,7 @@ INDEX.IDX sector 23). Every earlier capture loads sub 0 (AREA19_ASSETS.md,
 AREA19X_ASSETS.md). The thirteenth level's ladder at z 859.5 led into sub 1
 (THIRTEENTH_LEVEL_ROUTE.md: request 13 01 07 01 at a19c_06 f1460); its door
 [52] gave sub 1 entry 1. The two a19c captures that end in sub 1 are this
-lane's (../Extermination/build/s87/route_a19c/, ignored):
+lane's (../extermination-decomp/build/s87/route_a19c/, ignored):
 
   a19c_06_ladder959   area bytes 13 01 07   the foot of entry 7 (y 380)
   a19c_07_door52      area bytes 13 01 01   entry 1, after [34]'s script

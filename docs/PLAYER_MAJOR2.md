@@ -139,7 +139,7 @@ addresses.
   00222580, 00222AD0, 002230A0 and 00225570 (all mwcc 2.3.3), and for
   00181D70 and 001823E0. Their built objects equal the expected objects
   word for word, relocations aside. For the rest the original instructions
-  were read (`../Extermination/build/asm/.../func_*.s`):
+  were read (`../extermination-decomp/build/asm/.../func_*.s`):
   - 00221FC0 is NEARMISS (89.97%). Its readable C matches the instructions
     in every store, call and argument, including the two `0x156` sounds of
     the landing and the `0021C200` before the knock-down;

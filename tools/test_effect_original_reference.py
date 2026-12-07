@@ -11,7 +11,7 @@ copy_qw4, 001029E8, 00102A60, 00102BB0, 00102B08, 00102C58, 001B1470,
 from tools/ee_float_model.py (docs/EE_FLOAT_MODEL.md), which reproduces all
 recorded PCSX2 results; VCLIPw is outside that model and runs on finite
 operands only. Memory is a captured route snapshot
-(../Extermination/build/s87/route/<beat>/eeMemory.bin + scratchpad.bin).
+(../extermination-decomp/build/s87/route/<beat>/eeMemory.bin + scratchpad.bin).
 
 Workers (recorded as calls, scripted results): 001AFA90 alloc, 00122BB8
 rand, 001D7FA0 point light, 001FBF50 / 001FB9F0 sound, 0021B9A0 rumble,
@@ -43,7 +43,7 @@ from reference_mode import banner, part, pick, select  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ROUTE = refs.capture('s87/route')
 M32, M64, M128 = (1 << 32) - 1, (1 << 64) - 1, (1 << 128) - 1

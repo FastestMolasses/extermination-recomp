@@ -8,7 +8,7 @@ hall, after [34]'s scene), with AREA15 not reached: the doors to it ([50] /
 [51]) open from the landings of a stair tower whose door from the hall, [49],
 is sealed from the tower side. This document derives the way into the tower
 from the code and the grids (section 2) and records it as two opt-in beat
-groups of `../Extermination/tools/route_capture.py`: `a19d` (21 beats,
+groups of `../extermination-decomp/tools/route_capture.py`: `a19d` (21 beats,
 AREA19 sub 1 -> sub 0 -> sub 1's tower -> AREA15 sub 0, from a19c_07's end)
 and `a15` (2 beats: AREA15 sub 0's exit back to the tower, and the tower's
 other door into AREA15 sub 1). Hidden PCSX2, exact one-frame steps, pad input
@@ -82,7 +82,7 @@ block; a15_00 plays to door [14]. docs/AREA15_PORT.md.
 
 `--beats all` and every earlier group are unchanged. a19d_00 starts from
 `build/s87/route_a19c/a19c_07_door52/state.p2s`; each later beat from the
-previous beat's snapshot. Outputs: `../Extermination/build/s87/route_a19d/<beat>/`
+previous beat's snapshot. Outputs: `../extermination-decomp/build/s87/route_a19d/<beat>/`
 and `route_a15/<beat>/` (ignored): `trace.json`, `state.p2s`, `eeMemory.bin`,
 `gs.bin`, `scratchpad.bin`, `original.png`, `snapshot.json`. Every kept
 snapshot was reloaded after its capture (`run_beat`'s check) and resumed on
@@ -327,7 +327,7 @@ medical room; at its end the status overlay shows the infection level.
 
 ## 5. Census
 
-**Tool** (`../Extermination/tools/route_census.py`, additive):
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive):
 `run --segments a19d --pass A19D` replays each a19d beat from its recorded
 source snapshot with route_capture's own beat function and one-shot
 breakpoints on every boot function and on the AREA19 overlay (id 16; the
@@ -340,7 +340,7 @@ AREA19, AREA15 armed first) and a15_01 (AREA19 -> AREA15) the same way.
 first-level census, beat 15, the A01, A00, A01R, A02, A04, A22, A01U and A06
 passes, the eighth- to eleventh-level groups, A13D, a19b (A19B, A19BX) and
 A19C, once for the AREA19 overlay and once for AREA15. Output:
-`../Extermination/build/s87/census/a19d_delta.json`, `a15_delta.json` (and
+`../extermination-decomp/build/s87/census/a19d_delta.json`, `a15_delta.json` (and
 `runs/A19D/`, `runs/A15/`). **The baseline leaves out the first level's C10
 capture passes** (AIM, BR / BRB, DMG / DMGB, OPT / OPTB, EXIT / EXITB under
 `census/runs/`); the overlap with them was measured afterwards by reading
@@ -466,7 +466,7 @@ em_level13_port_area19.c. Not referenced: 00131740, 00131B10, 00153950,
 
 ## 6. Tried and not kept (exploration runs, this session)
 
-Scratch snapshots under `../Extermination/build/fourteenthcap/probe/`
+Scratch snapshots under `../extermination-decomp/build/fourteenthcap/probe/`
 (deleted at the session's end); leads, not ground truth.
 
 - **The heal detour.** Going back through door [52] to the y-380 platform
@@ -549,7 +549,7 @@ Scratch snapshots under `../Extermination/build/fourteenthcap/probe/`
 ## Fork sampler audit (2026-10-18)
 
 The recovered fork branch arrives from
-`../Extermination/build/fork_refs/levels-recordings-20261018-17/` at
+`../extermination-decomp/build/fork_refs/levels-recordings-20261018-17/` at
 `a19c_07_door52`. All 14 live A19D owners match the original anchor's
 class/model, param/UID, kind/link, table index and callback at the same
 addresses. The remaining key, `r34_8279E0`, already names a freed slot in

@@ -35,7 +35,7 @@ def original_arc(elf, descriptor):
     return vertices
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     out = ROOT / 'build/item_geometry_reference'
     out.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 /* Native actor pool (WP-3 step S4, SCENE_COORDINATOR_DESIGN.md sections 2.5 and 4.1).
  *
  * Hand translation of the original pool over the 0x100 x 0x2F0 arena at
- * D_007A5640 (Extermination/src):
+ * D_007A5640 (extermination-decomp/src):
  *   001AF8E0 reset   (NEARMISS; checked against the splat .s)
  *   001AFA90 alloc   (byte-matched)
  *   001AFA50 link    (byte-matched)

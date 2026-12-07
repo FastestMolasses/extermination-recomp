@@ -71,7 +71,7 @@ and texture; the unlit effect path ignores its normal attributes.
 Regenerate with the decomp environment's existing Python dependencies:
 
 ```sh
-../Extermination/.venv/bin/python tools/export_pickup_lights.py
+../extermination-decomp/.venv/bin/python tools/export_pickup_lights.py
 ```
 
 The default texture source is the first level's GS memory rebuilt from the
@@ -186,7 +186,7 @@ be installed as an actor, not as a static console prop.
 Regenerate these scene corrections with:
 
 ```sh
-../Extermination/.venv/bin/python tools/export_area11_props.py
+../extermination-decomp/.venv/bin/python tools/export_area11_props.py
 ```
 
 The exporter preserves exact original normal attributes instead of baking

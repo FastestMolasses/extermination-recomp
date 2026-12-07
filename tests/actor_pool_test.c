@@ -1,6 +1,6 @@
 /* WP-3 S4 unit test: the native actor pool (em_actor_pool.c). Restates the
  * original behaviour of 001AF8E0, 001AFA90, 001AFA50, 001AFBC0, 001AFC10 and
- * 001AFD70 (Extermination/src; the .s for the NEARMISS reset and walk) and
+ * 001AFD70 (extermination-decomp/src; the .s for the NEARMISS reset and walk) and
  * checks the fail-stop policies the header lists. The executed-original
  * comparison is tools/test_actor_pool_reference.py.
  * Build: cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc

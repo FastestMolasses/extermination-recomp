@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    capture = ROOT.parent / 'Extermination/build/startup-reference/roger-encounter/eeMemory.bin'
+    capture = ROOT.parent / 'extermination-decomp/build/startup-reference/roger-encounter/eeMemory.bin'
     ram = capture.read_bytes()
     folder = ROOT / 'build/roger_cinematic'
     folder.mkdir(parents=True, exist_ok=True)

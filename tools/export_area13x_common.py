@@ -8,7 +8,7 @@ arrival a04b_04 and a13_00 .. a13_04). AREA13 was loaded a second time when
 the tenth level came back up AREA19's ladder (a13b_00, from AREA19); the
 a13b group and the eleventh level's a13c group (the south field) run in
 that second load. Every capture of both groups that ends in AREA13 is this
-lane's (13, ../Extermination/build/s87/, ignored):
+lane's (13, ../extermination-decomp/build/s87/, ignored):
 
   route_a13b/a13b_00_ladder_up .. a13b_04_lift_call, a13b_s0_roof_ladder
   route_a13c/a13c_00_recharger .. a13c_06_south

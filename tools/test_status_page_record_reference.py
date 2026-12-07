@@ -56,7 +56,7 @@ from test_player_slide_reference import read_elf, s32, RETURN  # noqa: E402
 import test_status_ui_leftovers_reference as sul  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build' / os.environ.get('EM_LANE', 'status_page_record_reference')

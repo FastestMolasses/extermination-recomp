@@ -25,7 +25,7 @@ Emit = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_int, C.c_int32)
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA
     folder = ROOT / 'build/interaction_cinematic_reference'
     folder.mkdir(parents=True, exist_ok=True)

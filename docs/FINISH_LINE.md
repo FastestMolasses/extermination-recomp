@@ -468,7 +468,7 @@ chain (the exporters' SCRIPT_ENTRIES and the decomp C's 001BA1A0 entries; addres
 finds **87 skippable chains**: AREA00 6, AREA01 8, AREA03 1, AREA04 11, AREA06 1, AREA07 2, AREA08 3,
 AREA11 8, AREA13 7, AREA14 5, AREA15 15, AREA16 2, AREA17 6, AREA19 5, AREA20 2, AREA21 5 (AREA02,
 AREA18, AREA22 none); each ends in one op18 landing. The guided run played in the port
-(`watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame` with a private
+(`watch_takes.py --check --root ../extermination-decomp/build/guided_play g01_title_newgame` with a private
 log of every 3B91 change) meets **51 distinct skippable scenes** through AREA06 (the replay leaves the
 recording there); the g16 / g18 / g20 chains and the start cards cover the later ones (AREA16, AREA20,
 AREA21). The original's scans of the guided takes (`tools/finf_skip_capture.py scan`, decomp
@@ -1314,7 +1314,7 @@ row; g18 `--steer g41` g42..g58 all on the row; `test_sweep.py` 406 PASS.
 **Left:** the card screen's save at g80's end (+A 5 still at the take's row 28266; card hardware
 time, SAVE_GAME.md 6.2); card module 0x2A's reads (busy 1 and 8 in g80's table) are not in the
 measured table (the switch loads it at host speed; the replay serves them). **The title chain is not
-exact on main:** `watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame`
+exact on main:** `watch_takes.py --check --root ../extermination-decomp/build/guided_play g01_title_newgame`
 leaves the recording at segment 1197 (AREA06 sub 1, guided take g60 row 340: heading 0.393 off,
 then 22.25 away after the next load) and stops there, 522,459 of 522,522 compared ticks; segments
 1..1196 exact. The same run of a binary built from main 7df1fb6f without this lane's changes
@@ -1428,7 +1428,7 @@ test-norender-equal, test-fast-from, test-unfilled-slots and the new test-area11
 `watch_takes.py --check test1` 17212 / 17212; g20: g73 4191 / 4192, g74 3736, g75 3864, g76 6383,
 g77 12864, g78 15530, g79 6603, g80 28169 / 28169; g16: g59..g68 all on the row; g18 `--steer
 g41`: g42..g58 all on the row; `test_sweep.py` 407 PASS (406 + area11_return). **The title chain**
-(`watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame`): exact on
+(`watch_takes.py --check --root ../extermination-decomp/build/guided_play g01_title_newgame`): exact on
 all 1464 segments, **674,917 / 674,917 ticks** (the 2026-11-19 count; ENDING's label change does
 not touch watch_takes' comparison), one opening request (New Game's) in the whole run.
 

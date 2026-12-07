@@ -31,8 +31,8 @@ const SCHEMA = {
   required: ['subsystem', 'verdicts', 'claims_seen', 'claims_total', 'builds', 'notes'],
 }
 
-const PORT = '/Users/abe/Documents/Extermination.nosync/extermination-port'
-const DECOMP = '/Users/abe/Documents/Extermination.nosync/Extermination'
+const PORT = '/Users/abe/Developer/Extermination/extermination-recomp'
+const DECOMP = '/Users/abe/Developer/Extermination/extermination-decomp'
 
 const PROMPT = (t) => `You are auditing the Extermination NATIVE PORT for FAITHFULNESS to the original game.
 

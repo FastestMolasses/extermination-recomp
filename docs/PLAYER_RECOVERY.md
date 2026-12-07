@@ -16,7 +16,7 @@ live player yet. Section 3 is the binding for the coordinator.
 All offsets are in the player record (EmPlayerLiveActor, 0x320 bytes).
 "Read from" names the source the translation was written from. Where a
 NEARMISS or asm-word file exists, that was the split listing
-(`../Extermination/build/asm/matchings/main/code/func_*.s`). The decomp C was
+(`../extermination-decomp/build/asm/matchings/main/code/func_*.s`). The decomp C was
 checked against it.
 
 | Routine | Size | Read from | What it does |
@@ -247,7 +247,7 @@ about 15 minutes.
   - a local updated before or after a call that cannot see it;
   - the soft-float compare vs `c.lt.s` on the non-negative `fabs` result.
 - **Route mode** (`EM_TEST_ROUTE=1`, `EM_ROUTE_BEATS`). The original player
-  stage replays PCSX2 route beats (`../Extermination/build/s87/route`) twice,
+  stage replays PCSX2 route beats (`../extermination-decomp/build/s87/route`) twice,
   once as is and once with the eight native routines hooked in at their
   original addresses. In the second run their workers run the original
   callees in the same EE, with vectors at the original scratchpad addresses.

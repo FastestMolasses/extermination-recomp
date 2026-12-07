@@ -21,7 +21,7 @@ import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'build/level2/model-live'
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 NODE=0x7B0390
 SIZE=0x2F0
 

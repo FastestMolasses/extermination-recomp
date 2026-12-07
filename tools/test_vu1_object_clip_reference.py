@@ -3,7 +3,7 @@
 packet 0x002354A0 uploads) against its original microcode.
 
 Reads the owner's pinned ELF and the captured EE RAM under
-../Extermination/build/s87/route and ../Extermination/build/startup-reference;
+../extermination-decomp/build/s87/route and ../extermination-decomp/build/startup-reference;
 embeds no original bytes. The report holds addresses, counts and hashes only.
 Docs: docs/VU1_OBJECT_CLIP.md. Translation: src/game/em_vu1_object_clip.h.
 
@@ -95,7 +95,7 @@ from test_shadow_original_reference import VU1, signed
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route')
 STARTUP = DECOMP / 'build/startup-reference'
 OUT = ROOT / 'build/vu1_object_clip_reference'

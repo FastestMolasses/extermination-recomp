@@ -19,7 +19,7 @@ import subprocess
 from test_point_light_reference import Oracle, bits, number, signed, fp
 
 ROOT=Path(__file__).resolve().parents[1]
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 ELF_SHA='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 PLAYER,ACTORS,LIST,DESC=0x900000,0x910000,0x930000,0x940000
 

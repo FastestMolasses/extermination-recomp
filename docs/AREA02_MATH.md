@@ -9,7 +9,7 @@ SHA-256 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
 ## 1. Scope
 
-The rows of `../Extermination/build/s87/census/a02_delta.json` (`new_functions`: what the
+The rows of `../extermination-decomp/build/s87/census/a02_delta.json` (`new_functions`: what the
 revisit and AREA02 run that neither the first level, AREA01 nor AREA00 ran;
 FOURTH_LEVEL_ROUTE.md section 9) with region `boot` and census subsystem math_vector,
 entity_logic, actor_anim or anim_runtime: **28 rows, 12,988 bytes**. The subsystem names are
@@ -191,7 +191,7 @@ same load (66 to 79 s wall at lower load).
 ### 4.1 Oracle and captures
 
 FallEE (the shared interpreter with the measured COP1 / VU0 model) runs the ORIGINAL
-instructions over the end-of-beat captures `../Extermination/build/s87/route_a01r/`
+instructions over the end-of-beat captures `../extermination-decomp/build/s87/route_a01r/`
 (a01r_00, a01r_01, a01r_03) and `route_a02/` (a02_00, a02_02, a02_04, a02_05, a02_s0). The
 native module runs over a copy of the same bytes. The design is lane A00WORLD's
 (docs/AREA00_WORLD.md section 4, itself lane EXITB's and SYS's), reused as a copy of its

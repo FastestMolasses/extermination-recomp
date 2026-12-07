@@ -19,8 +19,8 @@ config/SCUS_971.12) for
 
 COP1 and VU0 arithmetic come from tools/ee_float_model.py (the imported EE
 routes every float op through it). Memory is the ELF image (vram 0x100000..)
-or a captured route snapshot (../Extermination/build/s87/route/<beat>/) or
-the captured opening (../Extermination/build/startup-reference/opening_ee.bin).
+or a captured route snapshot (../extermination-decomp/build/s87/route/<beat>/) or
+the captured opening (../extermination-decomp/build/startup-reference/opening_ee.bin).
 
 Workers (recorded as calls, scripted results; the native module gets the
 same script): 001D7FA0, 001D80B0, 001F4D40, 0011DF78, float_to_int
@@ -76,7 +76,7 @@ from test_effect_original_reference import Decals, Work  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ROUTE = refs.capture('s87/route')
 OPENING = DECOMP / 'build/startup-reference/opening_ee.bin'

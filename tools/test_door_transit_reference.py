@@ -28,7 +28,7 @@ from test_player_slide_reference import bits, number
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent/'Extermination'
+DECOMP = ROOT.parent/'extermination-decomp'
 ACTOR, PLAYER, TABLE = 0x920000, 0x8102b0, 0x960000
 SCRATCH = 0x940000
 

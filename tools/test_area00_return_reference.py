@@ -25,7 +25,7 @@ FUNCS = {
     0x826010: ('em_area00_return_00826010', 0x190, [U, S], None),
 }
 OVERLAY_OF = {entry: 2 for entry in FUNCS}
-OVERLAY_FILES = {2: ROOT.parent / 'Extermination/extract/OVERLAY/AREA01.BIN'}
+OVERLAY_FILES = {2: ROOT.parent / 'extermination-decomp/extract/OVERLAY/AREA01.BIN'}
 HOOKS = [
     ('w_001026A0', 1058464, [('u', 4), ('u', 5), ('u', 6)], None),
     ('w_00102718', 1058584, [('u', 4), ('u', 5), ('u', 6)], None),

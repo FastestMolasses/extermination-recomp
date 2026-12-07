@@ -6,7 +6,7 @@ docs/AREA00_FX.md section 4. Five of the lane's 33 census functions have a
 verified port translation; this file does not edit or duplicate them. It
 reuses each one's own original-instruction harness (imported, unmodified)
 and feeds it AREA00 inputs from the recorded route captures
-(../Extermination/build/s87/route_a00/<beat>/), building every native
+(../extermination-decomp/build/s87/route_a00/<beat>/), building every native
 library under build/area00/fx/existing/:
 
   0015B030  em_area01_exitb.c (tools/test_area01_exitb_reference.py): the
@@ -59,7 +59,7 @@ import test_static_world_reference as SW  # noqa: E402
 from test_player_slide_reference import read_elf  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a00')
 OUT = ROOT / 'build' / 'area00' / 'fx' / 'existing'
 RE.OUT = OUT

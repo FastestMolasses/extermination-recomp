@@ -6,7 +6,7 @@
     "python3",
     "tools/export_startup_audio.py",
     "--decomp-root",
-    "../Extermination"
+    "../extermination-decomp"
    ],
    "outputs": [
     "assets/startup_audio/provenance.json",
@@ -186,7 +186,7 @@
     "python3",
     "tools/export_opening_camera.py",
     "--source",
-    "../Extermination/extract/chunk15/f12_id44.bin",
+    "../extermination-decomp/extract/chunk15/f12_id44.bin",
     "--bank-offset",
     "0xD0800",
     "--out",
@@ -202,7 +202,7 @@
     "python3",
     "tools/export_opening_media.py",
     "--decomp-root",
-    "../Extermination",
+    "../extermination-decomp",
     "--out",
     "assets/scene_snow"
    ],

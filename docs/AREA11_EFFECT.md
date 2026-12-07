@@ -122,10 +122,10 @@ ordinal comes from the live walk, not from the ordinal 17 of one capture.
 Run on native macOS Python with the decomp environment's dependencies:
 
 ```sh
-../Extermination/.venv/bin/python tools/export_area11_effect.py
+../extermination-decomp/.venv/bin/python tools/export_area11_effect.py
 # optional developer checks against the opening capture and its VU1 dump:
-#   --ee ../Extermination/build/startup-reference/opening_ee.bin
-#   --vu ../Extermination/build/weather_reference/original_vu1.bin
+#   --ee ../extermination-decomp/build/startup-reference/opening_ee.bin
+#   --vu ../extermination-decomp/build/weather_reference/original_vu1.bin
 make test-area11-effect-reference
 ```
 

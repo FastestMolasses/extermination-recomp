@@ -2,7 +2,7 @@
 """Generate the checklist tables of docs/SECOND_HALF_AREAS.md.
 
 Inputs: the decomp's static area census (`tools/area_overview.py --area N`,
-run in ../Extermination; it reads the user's ELF and overlays and writes the
+run in ../extermination-decomp; it reads the user's ELF and overlays and writes the
 ignored build/s87/areaNN/overview.json, or the folder --overviews names),
 the static export's receipts (assets/areaNN/static.json, from
 tools/export_second_half_assets.py --kind static) and this repo's src/.
@@ -34,7 +34,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 AREAS = (14, 16, 17, 18, 20, 21)
 ARENA_LO, ARENA_HI = 0x823500, 0x980000
 

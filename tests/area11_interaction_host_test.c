@@ -711,7 +711,7 @@ static void setup(int reset_inventory)
     em_scene_state()->d810858 = 100;
     g.loco_rate = 1;
     unsigned char *ram = malloc(0x2000000); assert(ram);
-    FILE *file = fopen("../Extermination/build/startup-reference/playable_ee.bin", "rb");
+    FILE *file = fopen("../extermination-decomp/build/startup-reference/playable_ee.bin", "rb");
     assert(file && fread(ram, 1, 0x2000000, file) == 0x2000000); fclose(file);
     for (unsigned axis = 0; axis < 3; ++axis) {
         g.pos[axis] = word(ram, 0x810350 + 4 * axis);
@@ -751,7 +751,7 @@ static void setup(int reset_inventory)
     memcpy(em_camera_live_bytes(0x008105D0u, 0xD4), ram + 0x8105D0, 0xD4);
     em_camera_live_view_publish();
     free(ram);
-    file = fopen("../Extermination/build/startup-reference/panel/animation_ee.bin", "rb");
+    file = fopen("../extermination-decomp/build/startup-reference/panel/animation_ee.bin", "rb");
     assert(file && !fseek(file, 0x810350, SEEK_SET));
     assert(fread(panel_target, sizeof(float), 3, file) == 3);
     assert(!fseek(file, 0x810374, SEEK_SET) && fread(&panel_yaw, sizeof(float), 1, file) == 1);

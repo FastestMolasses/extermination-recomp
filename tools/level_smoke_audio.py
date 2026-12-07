@@ -7,7 +7,7 @@ top ("snd", em_scene_bindings.c log_sound): the stream cues D_00282178, the
 lanes' bytes, the voice ring D_00281CF0, the looped-service tables
 D_00281B70 / D_00281C30, the delayed cues D_00281F30, the voice records
 D_0027CCC0 and the reaper's feedback D_002817C0. The decomp's audio captures
-(../Extermination/build/s87/audio/<beat>/, docs/CAPTURES_AUDIO.md) hold the
+(../extermination-decomp/build/s87/audio/<beat>/, docs/CAPTURES_AUDIO.md) hold the
 same tables at every main-loop top of ten first-level beats of the original.
 Nothing from them is copied or printed beyond compared values.
 
@@ -45,7 +45,7 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 AUDIO = refs.v263('s87/audio', 'the audio captures are not re-recorded on the fork')
 

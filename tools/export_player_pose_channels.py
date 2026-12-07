@@ -15,7 +15,7 @@ CLIPS=(0,1,2,3,4,5,0x40,0x41,0x42,0x43,0x45,0x47,0x15c,0x15d)
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--decomp',type=Path,default=ROOT.parent/'Extermination')
+    ap.add_argument('--decomp',type=Path,default=ROOT.parent/'extermination-decomp')
     ap.add_argument('--output',type=Path,default=ROOT/'assets/player_channels.empc')
     args=ap.parse_args();sys.path.insert(0,str(args.decomp/'tools'))
     from export_opening_actors import OpeningClip

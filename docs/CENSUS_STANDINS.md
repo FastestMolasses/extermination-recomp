@@ -110,7 +110,7 @@ oracle fail:
     `*D_0028A4EC`. The captures hold them at 0xB05000, 0xB0B800 and
     0x11739C0. **Their disc files (found 2026-09-25, render + UI step):** each
     is the leading bytes of one extracted file, byte for byte (route beat 03's
-    RAM against every file under `../Extermination/extract/`):
+    RAM against every file under `../extermination-decomp/extract/`):
     `chunk00/f02_id02.bin` (0x62A0 of its 0x6800 bytes: header word 0 + word
     2), `chunk00/f03_id03.bin` (0xF500 of 0xF800) and `chunk03/f15_id17.bin`
     (0xD10 of 0x1000); the rest of each file is sector padding. The exporter

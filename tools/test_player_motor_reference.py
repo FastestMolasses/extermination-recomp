@@ -112,7 +112,7 @@ def comparable(m):
 
 
 def main():
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest()=='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
     out=ROOT/'build/player_motor_reference';out.mkdir(parents=True,exist_ok=True)
     lib=out/'motor.so'
@@ -149,7 +149,7 @@ def main():
         if tick==25:assert stop.phase==0
         native.em_player_stop_tick(C.byref(stop))
     result={'raw_EE_comparisons':checks+30,'run_speed_first_30':sequence,'stop_phases':stop_phases}
-    live=ROOT.parent/'Extermination/build/startup-reference/first_control_poll.json'
+    live=ROOT.parent/'extermination-decomp/build/startup-reference/first_control_poll.json'
     if live.exists():
         capture=json.loads(live.read_text());rows={r['frame']:r for r in capture['rows']}
         first=next(f for f,r in rows.items() if r['speed']>0)

@@ -3,7 +3,7 @@
 and compare em_player_hang.c's em_player_hang_up_state.
 
 The original instructions run from the captured AREA11 EE RAM
-(../Extermination/build/startup-reference/playable_ee.bin, state 04), whose
+(../extermination-decomp/build/startup-reference/playable_ee.bin, state 04), whose
 code bytes for 001645D0 are first checked against the user's pinned ELF; none
 are embedded here. The interpreter is tools/test_player_hang_reference.py's
 HangEE (COP1 through tools/ee_float_model.py, the measured EE rules), with

@@ -22,7 +22,7 @@ import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'build/level2/light-live'
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 ARRIVAL=refs.capture('c10/exit/exit_01_movie_arrival')
 NODE=0x7B0F50
 CTX=0x811CC0

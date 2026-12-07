@@ -69,7 +69,7 @@ def export_opening(overlay: bytes) -> bytes:
 def main() -> None:
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--overlay",type=Path,
-                        default=ROOT.parent/"Extermination/extract/OVERLAY/AREA11.BIN")
+                        default=ROOT.parent/"extermination-decomp/extract/OVERLAY/AREA11.BIN")
     parser.add_argument("--out",type=Path,
                         default=ROOT/"assets/scene_snow/opening.emsc")
     parser.add_argument("--cable-out",type=Path,

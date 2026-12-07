@@ -67,7 +67,7 @@ from reference_mode import FULL, banner, part, pick  # noqa: E402
 from test_player_slide_reference import EE, read_elf  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build' / os.environ.get('EM_LANE', 'sound_bank_reference')
 TITLE_STATE = refs.slot_state(1)   # fork: fork-states/slot01_title; v263: user slot 01
 ROUTE00 = refs.capture('s87/route/00_panel_no_battery') / 'state.p2s'

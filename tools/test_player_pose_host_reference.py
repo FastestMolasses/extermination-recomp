@@ -187,7 +187,7 @@ def vector(values):
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     random_source = random.Random(0x182F90)
     report = {}
     with tempfile.TemporaryDirectory(prefix='player_pose_host_reference_') as folder:
@@ -221,7 +221,7 @@ def main():
             target = vector([feet[i] + random_source.uniform(-40, 40) for i in range(3)])
             cases.append((feet, hip, target, vector([0, random_source.uniform(-3.14, 3.14), 0])))
         for name in ('elevator/clip47_ee.bin', 'elevator/refusal/eeMemory.bin', 'playable_ee.bin'):
-            data = (ROOT.parent / 'Extermination/build/startup-reference' / name).read_bytes()
+            data = (ROOT.parent / 'extermination-decomp/build/startup-reference' / name).read_bytes()
             cases.append((vector(struct.unpack_from('<3f', data, 0x810350)),
                           vector(struct.unpack_from('<3f', data, 0x810360)),
                           vector([222, 230, 250]),

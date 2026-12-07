@@ -40,7 +40,7 @@ def main():
     a11 = os.fsencode(ROOT / 'assets/message/message_data.emmd')
     a01 = os.fsencode(ROOT / 'assets/area01/message_data.emmd')
     assert lib.area_test_install(a11) == 1
-    decomp = ROOT.parent / 'Extermination'
+    decomp = ROOT.parent / 'extermination-decomp'
     elf = (decomp / 'config/SCUS_971.12').read_bytes()
     cap = refs.capture('s87/route_a01/a01_05_npc_bridge_talk')
     ram = (cap / 'eeMemory.bin').read_bytes()

@@ -9,7 +9,7 @@ section 11, step 4).
 
 ## 1. Scope
 
-These are the census rows of `../Extermination/build/s87/census/a01_delta.json` (field
+These are the census rows of `../extermination-decomp/build/s87/census/a01_delta.json` (field
 `new_functions`) in the subsystems entity_logic, entity_sys, level_world, lowmem,
 stream_archive, stream_music, weapon_equip, input_io, init_io, frame_main, unknown_01 and
 unknown_02. A row qualifies when it is neither side-beat-only nor exit/AREA00-only. There
@@ -192,7 +192,7 @@ are short forms, by address:
 
 **Oracle.** FallEE is the shared EE interpreter with the measured COP1/VU0 model. It runs
 the original code of each routine from the captured AREA01 RAM. The captures are the
-end-of-beat images `../Extermination/build/s87/route_a01/<beat>/eeMemory.bin` and
+end-of-beat images `../extermination-decomp/build/s87/route_a01/<beat>/eeMemory.bin` and
 `scratchpad.bin` for a01_00..a01_07. The native module runs over a copy of the same bytes.
 
 **Callees.** Every call leaving the translated set is caught on both sides and handled by

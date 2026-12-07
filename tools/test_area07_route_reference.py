@@ -21,7 +21,7 @@ FUNCS = {
 }
 FUNCS_MUZZLE = {0x00825940: ('em_area07_route_00825940',0x84,[U, S],None)}
 OVERLAY_OF = {entry:7 for entry in (*FUNCS, *FUNCS_MUZZLE)}
-OVERLAY_FILES = {7:ROOT.parent/'Extermination/extract/OVERLAY/AREA07.BIN'}
+OVERLAY_FILES = {7:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA07.BIN'}
 HOOKS = [
     ('w_001026A0',0x001026A0,[('u', 4), ('u', 5), ('u', 6)],None),
     ('w_00102760',0x00102760,[('u', 4), ('u', 5)],None),
@@ -52,7 +52,7 @@ HOOKS = [
  ]
 BEATS = ('a07b_01_sub2','a07b_02_duct')
 BEAT = BEATS[0]
-SET2 = ROOT.parent/'Extermination/build/fork_refs/levels-recordings-20261031-1/s87/route_a07b'
+SET2 = ROOT.parent/'extermination-decomp/build/fork_refs/levels-recordings-20261031-1/s87/route_a07b'
 # This 256 KiB window is zero in both AREA07 inputs; the loader asserts it.
 FREE = 0x1F00000
 A = FREE+0x1000

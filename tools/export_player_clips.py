@@ -2,7 +2,7 @@
 """Export the player's full animation bank, chained clips included.
 
 docs/PLAYER_CLIPS.md. Source: the player's clip bank on the user's own disc
-(../Extermination/extract/chunk28/f01_id3c.bin, generated locally by the
+(../extermination-decomp/extract/chunk28/f01_id3c.bin, generated locally by the
 decomp's extractor). Nothing here embeds original data.
 
 Outputs (ignored, never committed):
@@ -214,7 +214,7 @@ def empc_payloads(path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'Extermination')
+    ap.add_argument('--decomp', type=Path, default=ROOT.parent / 'extermination-decomp')
     ap.add_argument('--output', type=Path, default=ROOT / 'assets/player_clips_full.empx')
     ap.add_argument('--raw-output', type=Path, default=ROOT / 'assets/player_clips_full.bank')
     ap.add_argument('--first-level', action='store_true', help='export only the first-level clips')

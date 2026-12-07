@@ -12,9 +12,9 @@ chain trace's position (0.01), facing, health and rand() word against the captur
 distance from the promotion (both sides go on with the take's pad after the press).
 
 Usage (port root, native arm64 macOS):
-  ../Extermination/.venv/bin/python tools/finf_skip_compare.py <job> --chain <chain> --scene N --delay D
+  ../extermination-decomp/.venv/bin/python tools/finf_skip_compare.py <job> --chain <chain> --scene N --delay D
       [--until TAKE] [--steer TAKE] [--run R] [--no-run] [--capture-rands]
-  ../Extermination/.venv/bin/python tools/finf_skip_compare.py <job> --card <start card> --scene N --delay D [--run R]
+  ../extermination-decomp/.venv/bin/python tools/finf_skip_compare.py <job> --card <start card> --scene N --delay D [--run R]
       (a LOAD GAME of the card with a neutral pad: the capture's `reload` jobs)
   (--delay is the port fixture's EM_SKIP_DELAY: for a `skip` job with lead 3 the capture's delay - 1,
    measured on k6_g73_a20_arrival_10; --capture-rands needs a first run's chain.rands in the same folder)
@@ -22,7 +22,7 @@ Usage (port root, native arm64 macOS):
 import json, re, struct, subprocess, sys
 from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
-CAP = PORT.parent / 'Extermination/build/fork_refs/finf'
+CAP = PORT.parent / 'extermination-decomp/build/fork_refs/finf'
 
 
 def opt(name, default=None, cast=str):

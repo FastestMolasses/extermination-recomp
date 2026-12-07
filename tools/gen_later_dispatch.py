@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'src/game/em_area01_runtime_later.inc'
-ELF = ROOT.parent / 'Extermination/config/SCUS_971.12'
+ELF = ROOT.parent / 'extermination-decomp/config/SCUS_971.12'
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 # header, hook-table prefix (em_mid_route_bridge.inc), hooks type, fault type
 SOURCES = (('em_area04_port.h', 'm04', 'EmArea04PortHooks', 'EmArea04PortFault'),

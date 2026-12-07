@@ -184,7 +184,7 @@ def call_order(elf, ram):
 
 
 def main():
-    decomp = ROOT.parent / 'Extermination'
+    decomp = ROOT.parent / 'extermination-decomp'
     elf = (decomp / 'config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA, 'not the pinned SCUS-97112 ELF'
     ram = (decomp / 'build/startup-reference/playable_ee.bin').read_bytes()

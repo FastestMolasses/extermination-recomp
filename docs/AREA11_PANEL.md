@@ -144,7 +144,7 @@ discharge, animation and the final power callback. New isolated slots08,
 07 and06 preserve confirmation, animation and completion; state04 was not
 overwritten. The emulator exited after capture.
 
-Ignored `Extermination/build/startup-reference/panel/` holds `confirm.png`,
+Ignored `extermination-decomp/build/startup-reference/panel/` holds `confirm.png`,
 the matching `eeMemory.bin`/`gs.bin`, `panel_animation.png`,
 `animation_ee.bin`/`animation_scratchpad.bin`, `completed.png` and sampled
 interaction/completion traces. The final original flag at0081084C is80.

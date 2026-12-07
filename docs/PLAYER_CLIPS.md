@@ -23,7 +23,7 @@ clips below.
 
 **How the list was made.**
 
-- **Route.** Every row of the route traces (`../Extermination/build/s87/route/NN_*/trace.json`,
+- **Route.** Every row of the route traces (`../extermination-decomp/build/s87/route/NN_*/trace.json`,
   beats 00..14, FIRST_LEVEL_ROUTE.md) records the player record's +20C, the
   requested clip id. The recorder is `route_capture.py`, where the field is
   `clip`. Each beat's final RAM image adds its +2C.
@@ -155,7 +155,7 @@ transition lasts one tick:
 ## 3. The exporter: `tools/export_player_clips.py`
 
 Run `python3 tools/export_player_clips.py` (about 1 s). It reads the user's
-extracted bank `../Extermination/extract/chunk28/f01_id3c.bin` and writes
+extracted bank `../extermination-decomp/extract/chunk28/f01_id3c.bin` and writes
 three files, all ignored:
 
 - `assets/player_clips_full.bank`: the raw bank, 2,455,552 bytes. This is the

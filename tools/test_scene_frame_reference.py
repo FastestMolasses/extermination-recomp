@@ -51,7 +51,7 @@ Products:
      original's snapshot at that call), readers NULL, a worker returning -1,
      a latched fault (no call, no store), user == NULL.
   D. The measured traces (docs/ORIGINAL_FRAME_ORDER.md; raw JSON in
-     Extermination/build/s87/frame_trace/): for every traced frame the native
+     extermination-decomp/build/s87/frame_trace/): for every traced frame the native
      0x1AE040 (variants bound to the native cores) must make exactly the
      original's jal sequence of 0x1AE040 / 001AE5E0 / 001AE6B0.
   E. Oracle extension validation: lb/sltiu on synthetic words, and this
@@ -76,7 +76,7 @@ import test_status_frame_reference as status_ref
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent/'Extermination'
+DECOMP = ROOT.parent/'extermination-decomp'
 TRACE_DIR = refs.v263('s87/frame_trace', 'the frame traces are not re-recorded on the fork')
 ELF_SHA256 = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 TASK = 0x900000

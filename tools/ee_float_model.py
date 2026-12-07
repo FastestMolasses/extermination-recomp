@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Bit-exact reference model of the EE FPU (COP1) and VU0 macro (COP2)
 arithmetic that the ORIGINAL executes under the user's saved PCSX2
-configuration (../Extermination/build/startup-reference/portable-data/inis/
+configuration (../extermination-decomp/build/startup-reference/portable-data/inis/
 PCSX2.ini). docs/EE_FLOAT_MODEL.md states each rule with its evidence.
 
 Every rule was fitted to, and is checked against, results recorded by
 single-stepping instruction instances of the original boot ELF inside PCSX2
 through the DebugServer (write operands, step one instruction, read the
 result). The recordings are machine-derived and stay in the ignored
-../Extermination/build/startup-reference/ee_float/vectors/. This file is our own model of
+../extermination-decomp/build/startup-reference/ee_float/vectors/. This file is our own model of
 those measurements; it is not derived from emulator source.
 
 All values are raw binary32 bit patterns (ints 0..2**32-1).
@@ -542,7 +542,7 @@ def vu_abs(a: int) -> int:
 # -------------------------------------------------------------- self-test ---
 
 ROOT = Path(__file__).resolve().parents[1]
-VECTORS = ROOT.parent / 'Extermination/build/startup-reference/ee_float/vectors'
+VECTORS = ROOT.parent / 'extermination-decomp/build/startup-reference/ee_float/vectors'
 
 EE_BINARY = {'add.s': ee_add, 'sub.s': ee_sub, 'mul.s': ee_mul, 'div.s': ee_div}
 EE_UNARY = {'cvt.w.s': ee_cvt_w_s, 'cvt.s.w': ee_cvt_s_w, 'neg.s': ee_neg, 'mov.s': ee_mov}
@@ -610,7 +610,7 @@ def _vu_record(rec: dict):
 
 def predict(rec: dict):
     """Model prediction for one recorded emulator vector, in the record's
-    own output shape (see ../Extermination/tools/ee_float/*.py)."""
+    own output shape (see ../extermination-decomp/tools/ee_float/*.py)."""
     op = rec['op']
     if op in EE_BINARY:
         return EE_BINARY[op](rec['fs'], rec['ft'])
@@ -641,7 +641,7 @@ def load_vectors() -> list[dict]:
     files = sorted(VECTORS.glob('*.jsonl'))
     if not files:
         raise SystemExit(f'ee_float_model: no recorded emulator vectors under {VECTORS} '
-                         '(record them with ../Extermination/tools/ee_float/battery.py '
+                         '(record them with ../extermination-decomp/tools/ee_float/battery.py '
                          'and vusig.py)')
     out = []
     for path in files:

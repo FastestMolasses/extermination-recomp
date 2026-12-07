@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 from reference_root import recorded_path  # noqa: E402
 
-DECOMP = Path(__file__).resolve().parents[2] / 'Extermination'   # the decomp is the port's sibling
+DECOMP = Path(__file__).resolve().parents[2] / 'extermination-decomp'   # the decomp is the port's sibling
 sys.path.insert(0, str(DECOMP / 'tools'))
 
 LANES, LANE_STRIDE, SEQ = 0x281FD0, 0x60, 0x282150

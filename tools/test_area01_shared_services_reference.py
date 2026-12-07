@@ -28,7 +28,7 @@ def main():
     n.ss_bytes.argtypes=[C.c_uint32,C.c_uint32];n.ss_bytes.restype=C.c_void_p
     n.ss_result.restype=C.c_uint64;n.ss_call.argtypes=[C.c_uint32]*5
     n.ss_list_entry.restype=C.c_uint32;n.ss_stores.restype=C.POINTER(C.c_uint32)
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest()==ELF_SHA256
     buf=C.create_string_buffer(elf);assert n.ss_init(buf,len(elf))==0
     ee=MiscEE(elf);rng=random.Random(0x182BF0)

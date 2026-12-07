@@ -43,7 +43,7 @@ class ContactWorkers(C.Structure):
 
 
 def main():
-    decomp = ROOT.parent/'Extermination'
+    decomp = ROOT.parent/'extermination-decomp'
     elf = (decomp/'config/SCUS_971.12').read_bytes()
     overlay = (decomp/'extract/OVERLAY/AREA11.BIN').read_bytes()
     ram = (decomp/'build/startup-reference/opening_ee.bin').read_bytes()

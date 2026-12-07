@@ -2,7 +2,7 @@
 """Execute the original AREA01 lane-EXITA routines and compare em_area01_exita.c.
 
 docs/AREA01_EXITA.md. The user's pinned ELF and the captured AREA01 exit RAM
-(../Extermination/build/s87/route_a01/a01_07_level_exit/, the end-of-beat
+(../extermination-decomp/build/s87/route_a01/a01_07_level_exit/, the end-of-beat
 image with AREA00 resident: the beat in which every one of these routines
 ran for the first time) supply every instruction and every table; none are
 embedded here.
@@ -78,7 +78,7 @@ import test_area01_sys_reference as SR  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a01')
 BEAT = 'a01_07_level_exit'
 OUT = ROOT / 'build' / 'area01' / 'exita'

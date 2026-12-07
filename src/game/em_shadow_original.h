@@ -237,7 +237,7 @@ static inline uint32_t em_shadow_original_receiver_rgba(uint32_t alpha)
 
 /* --- the receivers' original data (asset) -------------------------------
  * `assets/scene_snow/shadow_receivers.emsr`, written from the user's disc
- * by ../Extermination/tools/export_shadow_receivers.py (checked there
+ * by ../extermination-decomp/tools/export_shadow_receivers.py (checked there
  * against captured RAM): the level cell grid 001D52E0 publishes (object 0
  * of the bank *D_0028A5A0: ctx+0x144 rows, +0x148 stride, +0x150..+0x164,
  * ctx+0x140 = the ids), every bank object's AABB (obj+0x14 / +0x24) and the

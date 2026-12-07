@@ -92,7 +92,7 @@ from test_shadow_original_reference import VU1
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OUT = ROOT / 'build/object_unit_reference'
 ELF_SHA = 'ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 KERNEL, CLIP_KERNEL, FACE_KERNEL = 0x23C750, 0x2354A0, 0x23C480

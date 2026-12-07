@@ -322,7 +322,7 @@ def compare_packets(elf,api,before,strength,eye,descriptor,native_tiles):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--decomp-root',type=Path,default=ROOT.parent/'Extermination')
+    p.add_argument('--decomp-root',type=Path,default=ROOT.parent/'extermination-decomp')
     p.add_argument('--reference-ee',type=Path)
     p.add_argument('--reference-tiles',type=Path)
     args=p.parse_args();elf=(args.decomp_root/'config/SCUS_971.12').read_bytes()

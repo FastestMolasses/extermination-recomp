@@ -86,7 +86,7 @@ from test_player_slide_reference import RETURN, read_elf, sx32  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK = 0xFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route')
 OUT = ROOT / 'build' / 'render_context_live_reference'
 EXPORT = ROOT / 'assets/render_context.emrc'

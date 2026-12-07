@@ -56,7 +56,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import reference_mode as RM  # noqa: E402
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 ROUTE = refs.capture('s87/route')
 PLAYER = 0x8102B0

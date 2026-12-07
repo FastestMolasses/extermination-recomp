@@ -58,7 +58,7 @@ import test_player_slide_reference as SR  # noqa: E402
 import test_pose_host_workers_reference as PH  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 REFERENCE = DECOMP / 'build/startup-reference'
 ROUTE = refs.capture('s87/route')
 LANE = ROOT / 'build/b7-anim-runtime-rest'

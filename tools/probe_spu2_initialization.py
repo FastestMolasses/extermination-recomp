@@ -19,7 +19,7 @@ import export_spu2_effects as effects
 import test_iop_stream_reference as oracle_module
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / "Extermination"
+DECOMP = ROOT.parent / "extermination-decomp"
 # These boundaries manage threads, interrupts, timers and RPC, not SPU2 data.
 OS_BOUNDARIES = {
     "intrman": {4, 5, 6, 8, 9},

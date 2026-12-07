@@ -30,17 +30,17 @@ whole block D_00810700 at each control (block_<n>.bin). Output decomp build/fork
 (kept forever; disc-derived: never committed).
 
 Usage (port root, native arm64 macOS; the fork x86_64 under Rosetta; the decomp's venv):
-  ../Extermination/.venv/bin/python tools/fina2_capture.py <job> [<job> ...]
-  ../Extermination/.venv/bin/python tools/fina2_capture.py --list
+  ../extermination-decomp/.venv/bin/python tools/fina2_capture.py <job> [<job> ...]
+  ../extermination-decomp/.venv/bin/python tools/fina2_capture.py --list
 """
 import json, shutil, struct, subprocess, sys, tempfile, time
 from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
-DECOMP = PORT.parent / 'Extermination'
+DECOMP = PORT.parent / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 import record_guided_run as rgr  # noqa: E402
 rop = rgr.rop
-MAIN_PORT = PORT.parent / 'extermination-port'
+MAIN_PORT = PORT.parent / 'extermination-recomp'
 import os
 OUT = Path(os.environ['FINA2_OUT']) if os.environ.get('FINA2_OUT') else DECOMP / 'build/fork_refs/fina2'   # FINA2_OUT: a diagnostic run's scratch
 P = 0x8102B0

@@ -326,7 +326,7 @@ def failstops(ram):
 
 def main():
     global ELF,N
-    start=time.time(); ELF=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    start=time.time(); ELF=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     check_programs(); N=build()
     paths=[ARRIVAL]+sorted(p for p in ROUTE.glob('a01_*') if (p/'eeMemory.bin').exists())
     chosen=RM.select(paths,5,0x237450,keep=lambda i,p:p==ARRIVAL or p.name in ('a01_04_return_north','a01_05_npc_bridge_talk'))

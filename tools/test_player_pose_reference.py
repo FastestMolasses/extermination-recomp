@@ -132,7 +132,7 @@ void state(unsigned *out) {
 
 
 def main():
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     randomizer = random.Random(0x174A50)
     checks = 0
     with tempfile.TemporaryDirectory(prefix='player_pose_wrapper_') as folder:
@@ -166,7 +166,7 @@ def main():
             assert bool(original.calls) == bool(force or old != requested)
             assert bool(output[1]) == bool(original.calls and blend)
             checks += 1
-        source_bank = (ROOT.parent / 'Extermination/extract/chunk28/f01_id3c.bin').read_bytes()
+        source_bank = (ROOT.parent / 'extermination-decomp/extract/chunk28/f01_id3c.bin').read_bytes()
         for clip in CLIPS:
             for blend in (0, 1, 8, 16):
                 original = Clock(elf, source_bank)

@@ -13,7 +13,7 @@ ROOT=Path(__file__).resolve().parents[1]
 U,I,F,Q,S=O.U,O.I,O.F,O.Q,O.S
 FUNCS={0x0015A750:('em_level15_particles_0015A750',0x3A0,[U,S,I],None)}
 OVERLAY_OF={}
-OVERLAY_FILES={4:ROOT.parent/'Extermination/extract/OVERLAY/AREA03.BIN',16:ROOT.parent/'Extermination/extract/OVERLAY/AREA19.BIN'}
+OVERLAY_FILES={4:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA03.BIN',16:ROOT.parent/'extermination-decomp/extract/OVERLAY/AREA19.BIN'}
 HOOKS=[
     ('w_00102918',0x00102918,[('u', 4), ('u', 5), ('u', 6)],None),
     ('w_001029C0',0x001029C0,[('u', 4)],None),

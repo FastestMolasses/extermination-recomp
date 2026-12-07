@@ -2,7 +2,7 @@
 """Execute the original AREA00 lane-A00HUD routines and compare em_area00_hud.c.
 
 docs/AREA00_HUD.md. The user's pinned ELF and the captured AREA00 RAM
-(../Extermination/build/s87/route_a00/<beat>/, end-of-beat images) supply
+(../extermination-decomp/build/s87/route_a00/<beat>/, end-of-beat images) supply
 every instruction and every table; none are embedded here.
 
 The oracle is FallEE (the measured COP1 / VU0 model) extended here with the
@@ -69,7 +69,7 @@ from test_player_fall_reference import FallEE  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a00')
 B02, B06, B09, B10 = 'a00_02_south_route', 'a00_06_cab_roof', 'a00_09_ne_room_out', 'a00_10_progression_exit'
 OUT = ROOT / 'build' / 'area00' / 'hud'

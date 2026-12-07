@@ -3,7 +3,7 @@
 compare em_player_closure_10_12_19.c.
 
 docs/PLAYER_CLOSURE_10_12_19.md. The original instructions run from the
-captured AREA11 EE RAM (../Extermination/build/startup-reference/
+captured AREA11 EE RAM (../extermination-decomp/build/startup-reference/
 playable_ee.bin, state 04), whose code and table bytes are first checked
 against the user's pinned ELF; none are embedded here. The interpreter is
 the shared EE of tools/test_player_slide_reference.py, subclassed here

@@ -271,7 +271,7 @@ def level_color_rgbaq(color):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--assets', type=Path, default=ROOT/'assets')
     parser.add_argument('--report', type=Path, default=ROOT/'build/actor_lighting_reference/report.json')
     args = parser.parse_args()

@@ -146,7 +146,7 @@ def main():
         '-dynamiclib' if sys.platform=='darwin' else '-shared','-Isrc',str(source),
         'src/game/em_script.c','-o',str(library)],cwd=ROOT,check=True)
     native=C.CDLL(str(library));native.probe.argtypes=[C.c_void_p,C.c_uint,C.c_uint,C.c_void_p]
-    elf=(ROOT.parent/'Extermination/config/SCUS_971.12').read_bytes()
+    elf=(ROOT.parent/'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest()=='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
     image=(ROOT/'assets/scene_snow/elevator.emsc').read_bytes()[20:]
     entries={1:0x1b94f0,2:0x1b9c10,3:0x1b8fc0,4:0x1b9a00,5:0x1b9a00}

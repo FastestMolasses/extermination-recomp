@@ -74,7 +74,7 @@ from test_player_fall_reference import FallEE  # noqa: E402
 import ee_float_model as M  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 OVERLAY_FILES = {5: DECOMP / 'extract/OVERLAY/AREA04.BIN', 10: DECOMP / 'extract/OVERLAY/AREA13.BIN',
                  16: DECOMP / 'extract/OVERLAY/AREA19.BIN'}
 # AREA14's probe 0x825530 (the twin of 0x829370 but for its tint record):

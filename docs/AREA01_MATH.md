@@ -5,7 +5,7 @@ s87). Original executable SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
 Scope: the main-line boot functions of the AREA01 route census
-(`../Extermination/build/s87/census/a01_delta.json`, rows not
+(`../extermination-decomp/build/s87/census/a01_delta.json`, rows not
 `side_beat_only` and not `exit_change_or_area00_only`) in the subsystems
 `math_vector`, `actor_anim` and `anim_runtime`: 30 functions, 16,536 bytes.
 Nine already had verified port translations (section 4). The other 21 are
@@ -169,7 +169,7 @@ and 001C25E0 by 00128C10 / 0012A5D0 (on the route only at a01_07, nodes
 routine in the shared EE interpreter with the measured float model
 (`test_player_fall_reference.FallEE`, every COP1 and VU0 op through
 `tools/ee_float_model.py`). It works over the AREA01 route captures
-(`../Extermination/build/s87/route_a01/<beat>/eeMemory.bin` +
+(`../extermination-decomp/build/s87/route_a01/<beat>/eeMemory.bin` +
 `scratchpad.bin`). Nothing original is embedded in the test; the pinned ELF
 and the captures supply it all.
 
@@ -778,7 +778,7 @@ reproduce.
 | R01 (001C2770 floor `< −0.8` to `<= −0.8`) | equivalent. The two differ only when +0xF0 already holds −0.8 (0xBF4CCCCD, the only encoding of that value), where the mutant stores the same bits again. |
 | R20 (001BF630 `mula` + `madd` to `mul` + `add`), N02 (001B13F0 `madd` to `add` of `mul`) | equivalent. In `em_ee_float.h`, MADD.S is the EE sum of the ACC and the raw product, and ADD.S of MUL.S is the EE sum of the ACC and the DAZ'd, saturated product (MULA.S is MUL.S by definition). A product of two finite operands is a `pack` result, which is never denormal (it flushes to a signed zero) and never has exponent 255 (it saturates to ±MAX), so DAZ and saturation leave it unchanged: the two forms differ only when a factor has exponent 255. R20: the factor dz is a SUB.S result, and the EE sum never returns exponent 255 (±MAX instead; its one pass-through returns the finite other operand), so the forms agree for every input. N02: z is the raw word at 0x70003608, any pattern. For exponent-255 z, MADD.S gives the EE sum of the ACC with +Inf or a NaN, which is +MAX; the MUL.S form gives the EE sum of the ACC with +MAX. The ACC is the ADDA.S of two MUL.S squares, each +0, positive finite or +MAX, so it is ≥ +0 and finite, and a truncated sum of it with +MAX is +MAX. Measured as well: 0 differences for ACC ∈ {+0, MAX, 1.0} over every finite y. |
 | R22 (001B9CF0 commuted add) | equivalent. `em_ee_add_bits` is commutative for all inputs: DAZ is applied to each operand alike; the exponent-255 branch is symmetric (both NaN / both Inf / the Inf one's sign); the pre-trim trims whichever operand has the smaller exponent; `em_eei_exact_sum` orders the operands by exponent before adding and its zero cases are symmetric. |
-| X60 (001BB560 `1 − x` to `x ^ 1` on half +0x2E) | equivalent. The routine itself stores +0x2E just before the read: half 0 on one side of the `fabs ≤ π/2` test and half 1 on the other. Between that store and the read there is no other store and no call, only the load of the kind byte +3 (the byte-matched decomp C, `../Extermination/src/func_001BB560.c`, and the translation have the same order). So the value read is 0 or 1, and for those two values 1 − x and x ^ 1 are equal. |
+| X60 (001BB560 `1 − x` to `x ^ 1` on half +0x2E) | equivalent. The routine itself stores +0x2E just before the read: half 0 on one side of the `fabs ≤ π/2` test and half 1 on the other. Between that store and the read there is no other store and no call, only the load of the kind byte +3 (the byte-matched decomp C, `../extermination-decomp/src/func_001BB560.c`, and the translation have the same order). So the value read is 0 or 1, and for those two values 1 − x and x ^ 1 are equal. |
 | S02 (001B13F0 `adda` to `add`) | equivalent: `em_ee_adda_bits` is defined as `em_ee_add_bits`. |
 | S08 (001C39F0 mode `>> 8` logical instead of arithmetic) | equivalent. The mode is used only in `== 0` and `== 4` tests. Both shifts give 0 exactly for words 0..0xFF and 4 exactly for 0x400..0x4FF; for a word with bit 31 set the arithmetic shift gives a negative value and the logical one a value ≥ 0x800000, neither 0 nor 4. |
 | S10, S11 (001C39F0 `x / 2` as `x · 0.5`, both sites) | equivalent. DIV.S by 2: the dividend's significand shifted left by 39 divides by 2^23 exactly (no remainder), so `pack` returns x · 2^−1 exactly, or a signed zero below the smallest normal. MUL.S by 0.5: the product of the significands is exact and `pack` truncates nothing, with the same exponent and the same flush. Zeros and denormals (DAZ) give the signed zero in both, NaN gives +MAX and ±Inf gives ±MAX in both. Measured: 0 differences over all 2^32 x. |

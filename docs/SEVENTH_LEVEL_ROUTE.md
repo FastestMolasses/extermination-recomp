@@ -66,7 +66,7 @@ frame count: `python3 tools/test_level_smoke_area01r.py --run --until a06_05`
 ## 1. Tool, outputs and conventions
 
 The beats are the opt-in groups `a01u` and `a06` of
-`../Extermination/tools/route_capture.py`. `--beats all` is unchanged
+`../extermination-decomp/tools/route_capture.py`. `--beats all` is unchanged
 (beats 00..14); the AREA01, AREA00, C7, revisit, AREA02, AREA04 and AREA22
 groups are unchanged.
 
@@ -101,8 +101,8 @@ groups are unchanged.
   cursor (+0x28) and character count (+0xA); then OK (cell 10). The
   traces hold the cursor path, so they carry the string; they stay in the
   ignored build tree.
-- **Outputs**: `../Extermination/build/s87/route_a01u/<beat>/` and
-  `../Extermination/build/s87/route_a06/<beat>/` (ignored): `trace.json`,
+- **Outputs**: `../extermination-decomp/build/s87/route_a01u/<beat>/` and
+  `../extermination-decomp/build/s87/route_a06/<beat>/` (ignored): `trace.json`,
   `state.p2s`, `eeMemory.bin`, `gs.bin`, `scratchpad.bin`, `original.png`,
   `snapshot.json`.
 - **Row format**: the AREA22 row (SIXTH_LEVEL_ROUTE.md section 1) with the
@@ -654,7 +654,7 @@ Lane NEXT replayed every a01u and a06 beat with the census tool's one-shot
 breakpoints (hidden PCSX2, one session per beat, nothing written to a save
 slot) and computed two deltas.
 
-**Tool** (`../Extermination/tools/route_census.py`, additive; the default
+**Tool** (`../extermination-decomp/tools/route_census.py`, additive; the default
 segments, `report`, `exit-delta` and the `a01-` .. `a22-delta` commands are
 unchanged):
 
@@ -675,7 +675,7 @@ unchanged):
   function counting in the first that ran it: `<g>` (the main line, a beat
   that leaves the area up to its area-change consumer 001AD010),
   `<g>_side`, `<g>_exit` and `<g>_side_exit` (from 001AD010 on). Outputs:
-  `../Extermination/build/s87/census/a01u_delta.json` and `a06_delta.json`
+  `../extermination-decomp/build/s87/census/a01u_delta.json` and `a06_delta.json`
   (`new_functions`, `functions`, `per_beat`, `overlay_<AREA>_not_run`,
   `overlay_hits_other_overlay`).
 

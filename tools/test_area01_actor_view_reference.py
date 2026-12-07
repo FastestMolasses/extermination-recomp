@@ -33,7 +33,7 @@ def main():
     lib.av_bytes.argtypes = [C.c_uint32, C.c_uint32, C.c_int]; lib.av_bytes.restype = C.c_void_p
     lib.av_image.restype = lib.av_matrix.restype = C.c_void_p
     lib.av_native_word.argtypes = lib.av_math_alias.argtypes = [C.c_uint32, C.c_uint32]
-    elf = (ROOT.parent / 'Extermination/config/SCUS_971.12').read_bytes()
+    elf = (ROOT.parent / 'extermination-decomp/config/SCUS_971.12').read_bytes()
     assert hashlib.sha256(elf).hexdigest() == ELF_SHA256
     o = Original(elf)
 

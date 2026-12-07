@@ -54,7 +54,7 @@ import export_player_clips as EX  # noqa: E402
 from test_coll_move_reference import watch_writes  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 LANE = ROOT / 'build/player-clips'
 ASSET = ROOT / 'assets/player_clips_full.empx'
 PLAYER = 0x8102B0

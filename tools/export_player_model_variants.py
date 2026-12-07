@@ -46,7 +46,7 @@ import export_player_model as epm
 import reference_root as refs
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 KINDS = {0x3D: 'chunk28/f02_id3d.bin', 0x3E: 'chunk28/f03_id3e.bin', 0x3F: 'chunk28/f04_id3f.bin', 0x40: 'chunk28/f05_id40.bin'}
 ROUTES = ('s87/route_a22', 's87/route_a01u', 's87/route_a06', 's87/route_a06b', 's87/route_a01v', 's87/route_a22b')
 
@@ -63,7 +63,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--extract', type=Path, default=DECOMP / 'extract')
     ap.add_argument('--out', type=Path, default=ROOT / 'assets/scene_snow')
-    ap.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     args = ap.parse_args(argv)
     sys.path.insert(0, str(ROOT / 'tools'))
     import export_disc_textures_gs as G

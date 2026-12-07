@@ -14,7 +14,7 @@ Output, disc-derived and ignored: build/beat_rands/<beat>.txt, one line per row
 (EM_START_AT_RANDS, as tools/capture_boss_fight.py's anchors).
 
 Usage (native arm64 macOS; the decomp's .venv supplies zstandard):
-  ../Extermination/.venv/bin/python tools/record_beat_rands.py a08_01 a08_02
+  ../extermination-decomp/.venv/bin/python tools/record_beat_rands.py a08_01 a08_02
 """
 import json
 import struct
@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 sys.path.insert(0, str(DECOMP / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools'))
 import mid_route_beats as m  # noqa: E402

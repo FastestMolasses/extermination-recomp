@@ -10,9 +10,9 @@ checked against the recorded original captures of AREA22
 
 The captures (6, every one with RAM, scratchpad and GS freeze):
 - the AREA22 arrival, the end of beat a04_05
-  (`../Extermination/build/s87/route_a04/a04_05_progression_exit/`);
+  (`../extermination-decomp/build/s87/route_a04/a04_05_progression_exit/`);
 - a22_00, a22_01 and the side beats a22_s0, a22_s1, a22_s2
-  (`../Extermination/build/s87/route_a22/`).
+  (`../extermination-decomp/build/s87/route_a22/`).
 
 a22_02 ends in AREA01 and a22_s3 in AREA04; both are excluded by their area
 byte (the checker asserts exactly these two are excluded).
@@ -546,7 +546,7 @@ static bank's last 4 bytes are already zero).
    lane edits none of them; relabelling them, and giving `extract_data.py`
    the resident offset, is for the lead.
 
-The census delta (`../Extermination/build/s87/census/a22_delta.json`, 11 new
+The census delta (`../extermination-decomp/build/s87/census/a22_delta.json`, 11 new
 boot functions) names none of the load-path functions these exports model
 (001FFCD0, 001B6910, 001B6990, 001C6120, 001A2370, 001D8FD0, 001D1C50).
 

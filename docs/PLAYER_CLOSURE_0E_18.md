@@ -263,7 +263,7 @@ between the two reads.
 
 ### 4.3 Route captures
 
-The 15 route beats (`../Extermination/build/s87/route/*/trace.json`, field
+The 15 route beats (`../extermination-decomp/build/s87/route/*/trace.json`, field
 `p5`) never enter +5 0xE, 0x13, 0x14 or 0x18: their sequences use only 0, 1,
 2, 5, 6, 8, 0xB, 0xC, 0x1C and 0x25. There is no route replay for these
 states; the unit oracle is the only evidence. AREA11 reachability is

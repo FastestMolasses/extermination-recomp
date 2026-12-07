@@ -2,7 +2,7 @@
 """Export the original bank96/Roger2 raw channels without root stripping.
 
 From the user's extract only (chunk15/f12_id44.bin, bank 0x96 at +0x41000).
-With a captured opening RAM image present (../Extermination/build/
+With a captured opening RAM image present (../extermination-decomp/build/
 startup-reference/opening_ee.bin, or --verify-ram FILE; --no-verify skips
 it) D_0028A490[0x96] is checked to hold the bank's bytes.
 """
@@ -14,7 +14,7 @@ import struct
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 
 def main():
     sys.path.insert(0,str(DECOMP/'tools'))

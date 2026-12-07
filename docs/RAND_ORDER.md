@@ -8,7 +8,7 @@ records how the port's order was compared with the original's, what matches, wha
 was fixed and what still differs.
 
 Evidence:
-- the decomp's C7 per-call capture (`../Extermination/docs/CAPTURES_C7.md` section 3,
+- the decomp's C7 per-call capture (`../extermination-decomp/docs/CAPTURES_C7.md` section 3,
   `build/s87/c7cap/rng/<newgame|r01|r10>/rand.jsonl`);
 - the port's trace;
 - `tools/rand_order.py`, `make test-rand-order` and the level smoke's `check_rand_order`.

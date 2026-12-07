@@ -15,7 +15,7 @@ from test_pose_transition_reference import Original as Decoder, A, OUT
 from test_point_light_reference import bits
 
 ROOT = Path(__file__).resolve().parents[1]
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 TABLE, OUTPUT = 0x1400000, 0x1300000
 
 

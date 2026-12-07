@@ -279,8 +279,8 @@ def check_mutants(capture, world, output):
 
 def main():
     assert sys.platform == 'darwin', 'This captured-scene host harness uses the macOS linker'
-    capture = ROOT.parent / 'Extermination/build/startup-reference/panel/animation_ee.bin'
-    refusal = ROOT.parent / 'Extermination/build/startup-reference/elevator/refusal/eeMemory.bin'
+    capture = ROOT.parent / 'extermination-decomp/build/startup-reference/panel/animation_ee.bin'
+    refusal = ROOT.parent / 'extermination-decomp/build/startup-reference/elevator/refusal/eeMemory.bin'
     world = ROOT / 'assets/scene_snow/snow.emcl'
     assert capture.is_file() and world.is_file(), 'Generate the local reference assets first'
     assert refusal.is_file(), 'Capture original refusal in fresh slot13 first'

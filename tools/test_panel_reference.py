@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
-ELF=ROOT.parent/'Extermination/config/SCUS_971.12'
+ELF=ROOT.parent/'extermination-decomp/config/SCUS_971.12'
 SHA='ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a'
 ACTOR,CHILD=0x900000,0x901000
 RETURN,VIRTUAL=0xbadf00d,0xbad0000

@@ -17,7 +17,7 @@ import reference_mode as mode
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'build/level2/interaction'
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 PLAYER=0x900000
 
 def u32(b,a):return struct.unpack_from('<I',b,a)[0]

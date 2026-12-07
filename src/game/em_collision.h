@@ -1,7 +1,7 @@
 /* em_collision.h — the engine's collision-world query API, native.
  *
  * Faithful translation of the level_world query cluster (decomp repo
- * Extermination/docs/FINDINGS.md "COLLISION WORLD"; PS2 functions
+ * extermination-decomp/docs/FINDINGS.md "COLLISION WORLD"; PS2 functions
  * 0x19A570..0x1A7xxx). The PS2 engine stages a query segment in
  * scratchpad (0x70003190 start / 0x700031A0 end) and dispatches over a
  * set mask, clamping the segment end to each nearer hit so the final
@@ -63,7 +63,7 @@ extern "C" {
 #define EM_COLL_ID_NONE (-1)
 
 /* Surface classification halfword (SPR 0x700030CA). CONFIRMED (audit)
- * against decomp Extermination/src/func_001A4030.c: ny^2/(nx^2+nz^2)
+ * against decomp extermination-decomp/src/func_001A4030.c: ny^2/(nx^2+nz^2)
  * tested `< 0.49029058f` then `<= 3.0f`, sign of ny picks the family.
  * All five constants below are the recovered ones verbatim. */
 #define EM_SURF_WALL    0x2000
@@ -290,7 +290,7 @@ int em_collision_column_box_face(const EmCollBoxFace *face, float x, float z,
  * --- Moving walkable surfaces (footprint-AABB + velocity carry) -------
  *
  * The "player rides a moving surface" primitive (decomp repo
- * Extermination/docs/INVESTIGATION_first_level_area11.md §11.4, the
+ * extermination-decomp/docs/INVESTIGATION_first_level_area11.md §11.4, the
  * truck's convergence block 0x00825014). The PS2 engine keeps the moving
  * surface in the per-frame zone/collision table D_70003250[(uid>>8)&0xFF]
  * and, in the truck's update, tests the player FOOTPRINT (player X
@@ -355,7 +355,7 @@ int em_collision_moving_selftest(void);
 /* --- Static blocking AABBs (the gated path-blocker primitive) ----------
  *
  * The "solid prop blocks the path while locked" primitive (decomp repo
- * Extermination/docs/INVESTIGATION_area11_grate.md §5 — the AREA-11 gated
+ * extermination-decomp/docs/INVESTIGATION_area11_grate.md §5 — the AREA-11 gated
  * GRATE, placement record 18). The PS2 grate (func_00159210) is a solid
  * path blocker while closed: it carries a collision hull from its bars
  * model (per-area id 0x04) and removes it on the open clip. Until the

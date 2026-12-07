@@ -10,7 +10,7 @@ blob); every texture must read only GS blocks a disc upload writes. No
 PCSX2 capture is needed.
 
 With --verify-ram FILE (optional; default the first-control capture
-../Extermination/build/startup-reference/playable_ee.bin when it exists,
+../extermination-decomp/build/startup-reference/playable_ee.bin when it exists,
 --no-verify skips it) the captured Roger record 0x7A8830 is checked: its
 +0x40 bank is D_0028A490[0x4A] and holds the bank's bytes, its +0x44 model
 holds the model's bytes.
@@ -27,7 +27,7 @@ import struct
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
-DECOMP=ROOT.parent/'Extermination'
+DECOMP=ROOT.parent/'extermination-decomp'
 ACTOR, BANK, MODEL_AT = 0x7A8830, 0x10E000, 0x35000
 
 
@@ -43,7 +43,7 @@ def verify_ram(ram, data, raw):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--iso',type=Path,help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    ap.add_argument('--iso',type=Path,help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     ap.add_argument('--disc',type=Path,help='a mounted disc or a copy of its DATA/ directory')
     ap.add_argument('--gs',type=Path,help='a GS freeze blob to take the texels from instead of the disc')
     ap.add_argument('--verify-ram',type=Path,help='optional: a captured AREA11 EE RAM image')

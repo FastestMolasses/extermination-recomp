@@ -135,10 +135,10 @@ def write_bindings(path: Path, records: list[dict], model: str,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'Extermination')
+    parser.add_argument('--decomp-root', type=Path, default=ROOT.parent/'extermination-decomp')
     parser.add_argument('--gs', type=Path, help='a GS freeze blob to take the texels from; default: the '
                         'first level\'s GS memory rebuilt from the disc (docs/DISC_TEXTURES.md)')
-    parser.add_argument('--iso', type=Path, help='the disc image (default ../Extermination/Extermination-rebuilt.iso)')
+    parser.add_argument('--iso', type=Path, help='the disc image (default ../extermination-decomp/Extermination-rebuilt.iso)')
     parser.add_argument('--disc', type=Path, help='a mounted disc or a copy of its DATA/ directory')
     parser.add_argument('--scene', type=Path, default=ROOT/'assets/scene_snow')
     args = parser.parse_args()

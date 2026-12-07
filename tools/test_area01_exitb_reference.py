@@ -2,7 +2,7 @@
 """Execute the original AREA01 lane-EXITB routines and compare em_area01_exitb.c.
 
 docs/AREA01_EXITB.md. The user's pinned ELF and the captured AREA01 exit
-RAM (../Extermination/build/s87/route_a01/a01_07_level_exit/, the end-of-beat
+RAM (../extermination-decomp/build/s87/route_a01/a01_07_level_exit/, the end-of-beat
 image with AREA00 resident) supply every instruction and every table; none
 are embedded here.
 
@@ -83,7 +83,7 @@ from test_player_fall_reference import FallEE  # noqa: E402
 import reference_root as refs  # noqa: E402  (EM_REFERENCE: fork by default)
 
 MASK, MASK64 = 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF
-DECOMP = ROOT.parent / 'Extermination'
+DECOMP = ROOT.parent / 'extermination-decomp'
 ROUTE = refs.capture('s87/route_a01')
 EXIT = 'a01_07_level_exit'
 OUT = ROOT / 'build' / 'area01' / 'exitb'

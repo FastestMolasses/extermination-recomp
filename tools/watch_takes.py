@@ -25,15 +25,15 @@ Usage (native arm64 macOS; build/extermination first, native):
   python3 tools/watch_takes.py test1           # another chain
   python3 tools/watch_takes.py --check test1   # no window, full speed, comparison only (EM_NO_RENDER=1;
                                                # --render draws the picture as well)
-  python3 tools/watch_takes.py --root ../Extermination/build/guided_play g01_title_newgame
+  python3 tools/watch_takes.py --root ../extermination-decomp/build/guided_play g01_title_newgame
                                                # Claude's guided chain (docs FULL_RUN_PLAN 8.3)
-  python3 tools/watch_takes.py --check --ticks 64000 --root ../Extermination/build/guided_play g01_title_newgame
+  python3 tools/watch_takes.py --check --ticks 64000 --root ../extermination-decomp/build/guided_play g01_title_newgame
                                                # a stop point: the chain's first 64000 game ticks
 
-  python3 tools/watch_takes.py --root ../Extermination/build/guided_play g01_title_newgame --chapters
+  python3 tools/watch_takes.py --root ../extermination-decomp/build/guided_play g01_title_newgame --chapters
                                                # the guided chain's chapters, with their times
-  python3 tools/watch_takes.py --root ../Extermination/build/guided_play g01_title_newgame --from g16_area08
-  python3 tools/watch_takes.py --root ../Extermination/build/guided_play g01_title_newgame --at 2:41:37
+  python3 tools/watch_takes.py --root ../extermination-decomp/build/guided_play g01_title_newgame --from g16_area08
+  python3 tools/watch_takes.py --root ../extermination-decomp/build/guided_play g01_title_newgame --at 2:41:37
                                                # fast-forward (no window, no sound, no pacing) to that take or
                                                # chapter, then the normal window, pace and sound, one process
                                                # (EM_FAST_UNTIL, docs/STARTUP.md); the point's (segment:offset)
@@ -74,7 +74,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TAKES = ROOT.parent / 'Extermination/build/human_play'
+TAKES = ROOT.parent / 'extermination-decomp/build/human_play'
 USER_TAKES = TAKES
 OUT = ROOT / 'build/takes'
 BIN = ROOT / 'build/extermination'
@@ -320,7 +320,7 @@ def parse_clock(text):
 def chapter_list():
     """The decomp's chapters over the guided chain: [(seconds, label, derived)]
     (tools/guided_run/timeline.py, read as that script's `chapters` prints them)."""
-    sys.path.insert(0, str(ROOT.parent / 'Extermination/tools'))
+    sys.path.insert(0, str(ROOT.parent / 'extermination-decomp/tools'))
     from guided_run import timeline
     return timeline.chapters(), timeline.clock
 
@@ -425,13 +425,13 @@ def user_root():
 def refuse_mixing(names):
     """Under --root, every take of the chain starts inside that folder: from the
     title state (no 'after') or from the end of a take in the same folder."""
-    user = (ROOT.parent / 'Extermination/build/human_play').resolve()
+    user = (ROOT.parent / 'extermination-decomp/build/human_play').resolve()
     for name in names:
         start = json.loads((TAKES / name / 'start.json').read_text())
         for key in ('state', 'state_abs'):
             if user_root():
                 break                   # a regenerated copy of the user's takes: its own chain
-            if key in start and user in Path(ROOT.parent / 'Extermination' / start[key]).resolve().parents:
+            if key in start and user in Path(ROOT.parent / 'extermination-decomp' / start[key]).resolve().parents:
                 sys.exit(f'{name}: starts from the user\'s own takes; a chain never mixes them')
         if start.get('after') and not (TAKES / start['after'] / 'end.json').exists():
             sys.exit(f'{name}: its previous take {start["after"]} is not in {TAKES}')
