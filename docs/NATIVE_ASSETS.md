@@ -154,7 +154,7 @@ same as the disc-only Python path.
 
 ## Progress
 
-149 of the 244 steps are native and proven; the other 95 still run in Python.
+153 of the 244 steps are native and proven; the other 91 still run in Python.
 
 | # | step | native in | proof |
 |---|------|-----------|-------|
@@ -192,12 +192,14 @@ same as the disc-only Python path.
 | 45 | world_models | `steps/model_banks.c` | fresh (disc path, `--no-verify`): 2/2; against main's tree the `.emwm` is identical, the JSON differs in its capture fields (above) |
 | 48 | roger_banks | `steps/model_banks.c` | fresh: 1/1 |
 | 49-56 | coat_face, cable_scene, area00_library, area02_library, area04_library, mid_library, boss_library, later_library | `steps/library_cascade.c` | fresh, each prefix of the chain (`roger_banks` through each step) against the Python's own output, which ran its capture checks here: `resources.emrs` identical at every step, `cable_scene/camera.emcc` / `events.emfx` identical (`camera.json`: `source`, above); the chain's final `resources.emrs` is also identical to main's tree |
+| 59 | area00_runtime_tables | `steps/effect_tables.c` | ref and fresh: 1/1 (`effect_tables.emet`, the 164 ELF windows in the exporter's order) |
+| 65, 85, 228 | module_loader, module_loader_final, level_module_pack_final | `steps/module_loader.c`, `ab_restab.c` | ref and fresh: 6/6 (the two EMML packs, 238 MB and 222 MB, written straight from the image, and their receipts) |
 | 42, 43, 236-244 | player_shadow, roger_shadow, npc2a_shadow .. npc34_shadow | `steps/model_banks.c`, `ab_anim.c` | ref and fresh: 11/11 |
 | 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
 
 ## What remains, by class
 
-The remaining 95 steps fall into a few classes. Each needs one shared model ported once; the
+The remaining 91 steps fall into a few classes. Each needs one shared model ported once; the
 steps on top are then small. `tools/assetbuild/trace_step.py <step>` measures the Python lines a
 step actually executes (its static import closure is far larger).
 
@@ -206,9 +208,10 @@ step actually executes (its static import closure is far larger).
 | **disc first frame** | done: the EE interpreter and float model, the first frame, step 4, step 40, the IOP path of `spu2_effects` | - | - |
 | **textures** | done: all 73 per-profile steps (`level_world_textures@*`, `level_shadow_receivers@*`, `player_texture_variants@*`) | - | - |
 | **model export** | done: the player chain (6-14), `world_models`, `roger_banks`, the 11 shadow proxies; `check:model`, `check:anim` | - | - |
-| **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, `module_loader`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
+| **first-level and screen leftovers** | `collision`, `scene_manifest`, `area11_props`, `pickup_lights`, `door_original`, `area11_effect`, `snow`, `interaction_scan`, `panel`, `status_models`, `roger_resources`, `shadow_receivers`, `actor_collision_export`, `object_textures`, `page_textures`, `player_model`, `status_pages`, `status_map`, `static_world`, the four `area01_*` first-level steps, `item_root`, `player_model_variants`, `status_coat`, `status_hub`, `roger_cinematic`, `area11_player_variants`, `area21_ending_background` | mostly `export_level.py`'s model / texture writers (`ab_model.c` holds the mesh and texel parts already) | small steps; executed Python lines measured with `trace_step.py`: `snow` 624, `status_coat` 875, `area11_effect` 931, `scene_manifest` 1396, `status_map` 1781, `door_original` 1893, `item_root` 1965, `pickup_lights` 2035, `area21_ending_background` 2620 |
+| **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
 
-Total estimate for the rest: 3-4 sessions of this size; the per-area steps next (the library cascade, 49-56, is done).
+Total estimate for the rest: 3-4 sessions of this size. Done from (4) so far: the library cascade (49-56), `area00_runtime_tables` and the three module-loader packs; next the small leftovers above, then `export_area` and the level writer.
 The texture steps read `build/disc_textures/first_level_gs.bin`, a scratch file the Python writes;
 the native steps rebuild the same memory with `ab_fl_world()` instead of reading it.
 
@@ -259,12 +262,12 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
 
 ## Timing
 
-All 149 native steps run in 21 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
+All 153 native steps run in 24 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
 a second; `streams` reads the music and voice archives in about 3 s), writing 620 MB. Step 4
 takes 0.4 s natively, its 23 status models included (the Python's other parts about 30 s, its
 `status_models` part 3.7 s); `spu2_effects` 0.1 s; every foundation self-check together 14 s
 (`check:model` 0.3 s native). The 25 `level_world_textures` steps take 2.4 s natively against
 about 2 minutes of CPU in Python (23 s on 8 cores); the 25 shadow-receiver steps 0.6 s; the 23
 `player_texture_variants` steps 12 s (seven GS worlds per sub). The model export steps take
-0.4 s together (the player chain 0.2 s; the Python takes about 20 s for the same steps); the library cascade 0.1 s. The full
+0.4 s together (the player chain 0.2 s; the Python takes about 20 s for the same steps); the library cascade 0.1 s; the three module-loader packs 2.6 s (460 MB). The full
 Python recipe takes 18 minutes; the native steps replace the Python steps for the same files.
