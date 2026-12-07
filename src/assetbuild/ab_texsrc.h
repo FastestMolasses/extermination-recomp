@@ -23,4 +23,8 @@ void ab_player_tex0(ab_ctx *c, ab_texset *s);
 /* tex0_set(elf, AREA11 overlay): the chain page's producers */
 void ab_page_tex0(ab_ctx *c, ab_texset *s, ab_view ov);
 
+/* the chunk15 files f00..fNN concatenated (export_props' "chunk15 concat view": the AREA11 model
+   table at +0x123000, the static-object bank at +0x304000) */
+ab_view ab_chunk15(ab_ctx *c);
+
 #endif

@@ -543,36 +543,9 @@ static void part_font(ab_ctx *c)
 
 static uint32_t vu32(ab_ctx *c, ab_view v, size_t at) { return ab_u32(c, v, at); }
 
-/* the chunk15 files f00..fNN concatenated (export_world_models / export_static_world) */
-static ab_view chunk15(ab_ctx *c)
-{
-    const char **names;
-    int n = ab_extract_region_files(c, "chunk15", &names);
-    if (n <= 0)
-        ab_fail(c, "chunk15: no extracted files");
-    size_t total = 0;
-    ab_view *v = ab_alloc(c, sizeof(ab_view) * (size_t)n);
-    for (int i = 0; i < n; i++) {
-        const char *base = strrchr(names[i], '/') ? strrchr(names[i], '/') + 1 : names[i];
-        char want[8];
-        snprintf(want, sizeof want, "f%02d_id", i);
-        if (strncmp(base, want, strlen(want)))
-            ab_fail(c, "chunk15: the chunk files are not f00..f%02d", n - 1);
-        v[i] = ab_extract(c, names[i]);
-        total += v[i].n;
-    }
-    uint8_t *p = ab_alloc(c, total);
-    size_t at = 0;
-    for (int i = 0; i < n; i++) {
-        memcpy(p + at, v[i].p, v[i].n);
-        at += v[i].n;
-    }
-    return (ab_view){p, total};
-}
-
 static void object_tex0(ab_ctx *c, ab_texset *s, int *static_label)
 {
-    ab_view cat = chunk15(c);
+    ab_view cat = ab_chunk15(c);
     /* export_world_models.build: the AREA11 model bank */
     uint32_t count = vu32(c, cat, MODEL_TABLE);
     if (!(count > 0 && count < 64))

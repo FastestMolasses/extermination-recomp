@@ -51,9 +51,18 @@ fallback.
 - `src/assetbuild/ab_model.c`: model export: the VU1 block streams of skinned and library models
   decoded to welded triangle meshes (`export_native.load_mesh_sections`,
   `export_props.build_placed_mesh` / `build_office0_door_mesh`, with Python's `round()` weld keys),
-  first-use texture ids, the texture blob from GS memory (`build_texture_blob`), the EMD3 file of
-  one identity frame (`write_emdl`), skeleton records and an id-0x74 clip's key streams
-  (`export_opening_actors.channel_keys`).
+  first-use texture ids, the texture blob from GS memory (`build_texture_blob`, and
+  `export_level`'s variant that reads PSM 0 as PSMCT32), the equipment merge of
+  `export_props.build_attached_player`, the EMD3 writer (`write_emdl`), skeleton records and an
+  id-0x74 clip's key streams (`export_opening_actors.channel_keys`).
+- `src/assetbuild/ab_anim.c`: the player's clip bank baked three ways, each with the arithmetic
+  of the tool it ports: `export_native.bake_id74_clips` (`extract_models.parse_id74_prefix` keys,
+  `anim_decoder.sample_bone`'s NLERP in host doubles, recentred, travelling clips made in-place;
+  Python's `sum()` is ported as CPython computes it, compensated, and `** 0.5` as libm's `pow`);
+  `export_opening_actors.OpeningClip` (the stateful cursors and unnormalized blend, every
+  operation rounded to a float); and an EMPC clip played under the EE float model
+  (`ee/ee_float.c`), as the door and pickup exporters play theirs; plus the EMPC writer and the
+  EMD3 header walk the `player.emdl` edits share.
 - `src/assetbuild/ab_texsrc.c`: the TEX0 sources the texture steps share (block / face models,
   `export_world_models.model_record`, the player's models, the chain page's producers).
 - `src/assetbuild/ab_level.c`: one area export profile over the disc-built load image
@@ -103,7 +112,7 @@ Two kinds of proof appear below:
   checkout (its `assets/` is an APFS copy-on-write clone of main's, `cp -cR`) and compares with
   that fresh output; every file is byte-identical to it.
 
-Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [restab gsworld firstframe iop model level]`
+Shared models get their own proof: `python3 tools/assetbuild/check_foundations.py [restab gsworld firstframe iop model level anim]`
 runs the native `check:` self-checks and compares them with the Python models over many cases:
 
 | model | native | Python | cases | result |
@@ -115,6 +124,7 @@ runs the native `check:` self-checks and compares them with the Python models ov
 | EE interpreter | `ee_cpu.c` | `export_disc_state.DiscEE` | 7,000 random programs of 80 instructions (`tools/assetbuild/check_eecpu.py`; a planted mutation is caught) | 0 differ |
 | model decoders | `ab_model.c` | `export_native.load_mesh_sections` / `build_texture_blob`, `export_props.build_placed_mesh` / `build_office0_door_mesh`, `export_status_models.skeleton`, `export_opening_actors.channel_keys` | every raw skinned blob in the extract (42), every equipment-library model placed, node-local and its skeleton (3 x 126), every clip of the player bank (459); textures over the first level's GS memory (879; the Python enumerates its own cases too) | 879/879 identical (vertices, triangles, TEX0 keys, texture blob; skeleton records; each node's three key streams) |
 | area load images | `ab_level.c`, `ab_restab.c` | each profile's `disc_capture.DiscCapture` + its installed `build_load_map` (one Python process per profile) | every profile/sub of `level_asset_profiles.SUBS` (36) | 36/36 identical (pinned cursor, SHA-256 of the 32 MB RAM, every load-map row: address, extract file, offset, size, label) |
+| clip bakes | `ab_anim.c` | `export_native.bake_id74_clips`, `export_opening_actors.OpeningClip` at rate 1, and the EMPC playback as `export_door_player_clips.py` compiles and runs it | every clip of the player bank through both bakes (459 + 459), and every clip an EMPC bank can hold that plays once (314, in banks of 64; 107 refuse on both sides: root motion or a cursor past its last key) | 1232/1232 identical (SHA-256 of the float32 palettes) |
 | IOP image + interpreter | `ab_iop.c` | `iop_disc_image.sound_image` + `test_iop_stream_reference.Cpu` (`export_spu2_effects.execute`) | 400 effect command sequences of 1-6 commands on both cores, at the capture's module bases and moved (365 distinct results) | 400/400 identical (SHA-256 of the SPU2 register page and its written mask) |
 
 ### JSON reports: what may differ, per file class
@@ -133,6 +143,8 @@ fields (nothing in `src/` reads them):
 | `levels/07/sub0`, `levels/14/sub0` `world_textures_mode1_*.emot` | (binary, main's tree only) | `player_texture_variants@*` rewrites these variant files later in the recipe; proved "fresh" against the step's own Python output |
 | `levels/*/shadow_receivers.json` | `captures`, `compared_bytes`, `capture_paths` (main's tree only) | main's tree was made with the recorded captures present (each compared with the bank); the disc-only path, Python or native, has none: 0, 0, [] |
 | `levels/*/player_texture_variants.json` | `variants[].cross_checked` (main's tree only) | the same: the fork-recording cross-check runs only where recordings exist |
+| `scene_snow/world_models.json` | `models[].placed_behaviours`, `models[].captured_behaviours`, `verified` (main's tree only) | with the developers' AREA11 captures present the Python verifies the bank against each and lists the behaviours it saw bound; the disc path (no captures; `--no-verify` in a fresh run) lists none and takes the placed behaviours from the seven REQUIRED owners, as the native step does |
+| `scene_snow/roger/resources.emrs` | (binary, main's tree only) | the library cascade (`coat_face`, `cable_scene`, `area00_library` .. `later_library`) rewrites it later in the recipe; proved "fresh" against the step's own Python output |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -143,7 +155,7 @@ same as the disc-only Python path.
 
 ## Progress
 
-119 of the 244 steps are native and proven; the other 125 still run in Python.
+141 of the 244 steps are native and proven; the other 103 still run in Python.
 
 | # | step | native in | proof |
 |---|------|-----------|-------|
@@ -175,11 +187,17 @@ same as the disc-only Python path.
 | 25 steps | level_world_textures@00 .. @18 (all 25 profiles) | `steps/level_textures.c`, `ab_level.c`, `ab_texsrc.c` | fresh (`EM_DISC_ONLY=1`): 70/70; against main's tree 62/70, the rest above |
 | 25 steps | level_shadow_receivers@00 .. @18 | `steps/level_shadows.c`, `ab_level.c` | fresh (`EM_DISC_ONLY=1`): 66/66 |
 | 23 steps | player_texture_variants@00 .. @18 | `steps/level_textures.c` | fresh (`EM_DISC_ONLY=1`): 217/217 (reads the step's base EMOT from the output tree, as the Python reads `assets/`) |
+| 6 | player_native | `steps/player_model.c`, `ab_model.c`, `ab_anim.c` | fresh: 1/1 (`player.emdl`: the skinned mesh, the seven equipment models, 54 clips baked, textures over the first level's GS memory) |
+| 7, 8 | player_clips, player_pose_channels | `steps/player_model.c`, `ab_anim.c` | fresh: 3/3 (`player_clips_full.empx` / `.bank`, `player_channels.empc`) |
+| 9-14 | player_stop_clips, elevator_clip, interaction_idle, panel_clip, door_player_clips, pickup_player_clips | `steps/player_model.c`, `ab_anim.c` | fresh, each step alone on the tree the step before it left (the two appending steps refuse a tree that already holds their clips, as the Python does: proved native-first); the chain's final `player.emdl` is also identical to main's tree |
+| 45 | world_models | `steps/model_banks.c` | fresh (disc path, `--no-verify`): 2/2; against main's tree the `.emwm` is identical, the JSON differs in its capture fields (above) |
+| 48 | roger_banks | `steps/model_banks.c` | fresh: 1/1 |
+| 42, 43, 236-244 | player_shadow, roger_shadow, npc2a_shadow .. npc34_shadow | `steps/model_banks.c`, `ab_anim.c` | ref and fresh: 11/11 |
 | 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
 
 ## What remains, by class
 
-The remaining 199 steps fall into a few classes. Each needs one shared model ported once; the
+The remaining 103 steps fall into a few classes. Each needs one shared model ported once; the
 steps on top are then small. `tools/assetbuild/trace_step.py <step>` measures the Python lines a
 step actually executes (its static import closure is far larger).
 
@@ -187,10 +205,10 @@ step actually executes (its static import closure is far larger).
 |-------|-------|---------------------------|--------------------|
 | **disc first frame** | done: the EE interpreter and float model, the first frame, step 4, step 40, the IOP path of `spu2_effects` | - | - |
 | **textures** | done: all 73 per-profile steps (`level_world_textures@*`, `level_shadow_receivers@*`, `player_texture_variants@*`) | - | - |
-| **model export** | the decoders are done (`ab_model.c`, `check:model`); left: the player chain (6-14: `player_native` and the clip steps that edit `player.emdl` in place), `world_models`, `roger_banks`, the shadow proxies (41-43, 236-244, via `export_native.py`) | the decomp's `export_native.py` / `export_gltf.py` / `anim_decoder.py` / `extract_models.py` (~460 lines executed for the player) | 2 sessions; `door_player_clips` compiles the port's `src/game/em_player_pose.c`, which the builder can link directly |
+| **model export** | done: the player chain (6-14), `world_models`, `roger_banks`, the 11 shadow proxies; `check:model`, `check:anim` | - | - |
 | **areas** | the per-area `area*_level` / `_tables` / `_sfx` / `_split` / `_assets`, `second_half_*`, the libraries (51-56), `module_loader`, `sfx_registry` | `export_area.py` + DiscCapture (`tools/disc_capture.py`: `first_level_memory` per area/cursor, done here as `ab_first_level_memory`) + `export_level.py`'s level/collision/background writers + `sfx_disc_rule.py` (`tools/sfx_disc_facts.json` embeds via `gen_data.py`) | 3-4 sessions: the largest class by line count, but repetitive once `export_area` and the level writer are native |
 
-Total estimate for the rest: 6-7 sessions of this size; the per-profile texture steps next.
+Total estimate for the rest: 3-4 sessions of this size; the per-area steps next (the library cascade on `resources.emrs`, 49-56, first).
 The texture steps read `build/disc_textures/first_level_gs.bin`, a scratch file the Python writes;
 the native steps rebuild the same memory with `ab_fl_world()` instead of reading it.
 
@@ -221,15 +239,27 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
   and draws no texture, so the native hook checks its argument and returns.
 - **Oracle self-checks are kept** where cheap: the IOP run's footprint (only the two modules and
   the pinned stack residue read; no unlinked import reached) and the moved-bases rerun.
+- **The door and pickup clips are played by the builder's own code, not the port's.** Their Python
+  exporters compile the port's `src/game/em_player_pose.c` / `em_pose_bank.c` /
+  `em_pose_transition.c` and run them; the builder does not link the port's game code. `ab_anim.c`
+  re-expresses that playback (the cursor seed and advance, the blend, the matrix, the host-float
+  hierarchy) on `ee/ee_float.c`, which is proven against `ee_float_model.py`; the bytes are proven
+  against the Python step and `check:anim` plays 207 more clips against the port's compiled code.
+- **Python's float arithmetic is ported as CPython does it.** `sum()` over floats is compensated
+  (Neumaier, CPython 3.12+), and `x ** 0.5` is the C library's `pow`, which differs from `sqrt` in
+  about 0.1% of inputs (the compiler would turn `pow(x, 0.5)` into `sqrt`; the builder calls it
+  through a volatile pointer). The recipe's 54 player clips happened to hit neither; `check:anim`
+  over the whole bank found both.
 - **The emulator is not needed** for any step so far, and no planned route needs one.
 
 ## Timing
 
-All 119 native steps run in 21 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
+All 141 native steps run in 21 s on an M-series Mac (the nine movies remux 650 MB of PSS in about
 a second; `streams` reads the music and voice archives in about 3 s), writing 620 MB. Step 4
 takes 0.4 s natively, its 23 status models included (the Python's other parts about 30 s, its
 `status_models` part 3.7 s); `spu2_effects` 0.1 s; every foundation self-check together 14 s
 (`check:model` 0.3 s native). The 25 `level_world_textures` steps take 2.4 s natively against
 about 2 minutes of CPU in Python (23 s on 8 cores); the 25 shadow-receiver steps 0.6 s; the 23
-`player_texture_variants` steps 12 s (seven GS worlds per sub). The full
+`player_texture_variants` steps 12 s (seven GS worlds per sub). The model export steps take
+0.4 s together (the player chain 0.2 s; the Python takes about 20 s for the same steps). The full
 Python recipe takes 18 minutes; the native steps replace the Python steps for the same files.
