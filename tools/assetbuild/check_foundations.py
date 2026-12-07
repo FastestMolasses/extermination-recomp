@@ -9,6 +9,8 @@ writes checks/<name>.json, and compares it with the same model computed by the P
   restab   the resource table D_0028A490 (export_disc_textures_gs.ResourceTable) for the New Game
            load of every area/sub and for every pinned cursor in tools/disc_cursors.json: words,
            the New Game D_0028A73C and the (sector, base, size) of every load.
+  firstframe  AREA11's first world frame on the EE interpreter (export_disc_state.first_frame):
+           SHA-256 of the EE RAM and scratchpad, the actor list, freed nodes, every DMA kick.
   gsworld  GS local memory from the disc uploads (export_disc_textures_gs.FirstLevel): the New Game
            world of nine area/sub/mode/costume cases, three status pages open and closed.
 """
@@ -68,7 +70,19 @@ def python_gsworld(native: dict) -> dict:
     return out
 
 
-CHECKS = {'restab': python_restab, 'gsworld': python_gsworld}
+def python_firstframe(native: dict) -> dict:
+    import hashlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import export_disc_textures_gs as G
+    import export_disc_state as D
+    st = D.first_frame(G.Disc(ISO, None), ELF.read_bytes())
+    return {'mem_sha256': hashlib.sha256(st.mem).hexdigest(), 'spad_sha256': hashlib.sha256(st.spad).hexdigest(),
+            'nodes': st.first_tick_nodes, 'freed': st.freed,
+            'kicks': [[k['channel'], k['chcr'], k['madr'], k['qwc'], k['tadr']] for k in st.kicks],
+            'flame_held': sum(1 for b in st.boundaries if b.startswith('008235F0'))}
+
+
+CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe}
 
 
 def main(argv: list[str]) -> int:
@@ -88,7 +102,7 @@ def main(argv: list[str]) -> int:
     for n in names:
         native = json.loads((SCRATCH / 'checks' / f'{n}.json').read_text())
         ref = CHECKS[n](native)
-        diff = [k for k in native if native[k] != ref[k]]
+        diff = [k for k in set(native) | set(ref) if native.get(k) != ref.get(k)]
         print(f'{n}: {len(native) - len(diff)}/{len(native)} cases identical' +
               (f'; differ: {", ".join(diff[:8])}' if diff else ''))
         bad += len(diff)
