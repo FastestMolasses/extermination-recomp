@@ -542,7 +542,7 @@ byte-identical to the capture-path outputs, the JSON reports included. The other
 area's `captures()` (no disc fallback yet: lanes disc-areas-a/b). With a three-line fallback in
 `export_area00/02/04_common.captures(sub)` (returning `DiscCapture(AREA, sub, pinned_cursor(AREA, sub,
 '<profile>'))`, sandbox only, not committed) `area00/02/04_world_textures`, `level_world_textures@00/02/04`
-and `player_texture_variants@00/02/04` ran rc 0 with all 51 outputs byte-identical, JSON included.
+and `player_texture_variants@00/02/04` ran rc 0 with all 55 outputs byte-identical, JSON included.
 
 **For the area lanes.** A profile's fallback must give the DiscCapture of that profile's cursor
 (`pinned_cursor(area, sub, profile)`: 13 and 13x, 19 and 19x load at different D_0028A73C); `check`
