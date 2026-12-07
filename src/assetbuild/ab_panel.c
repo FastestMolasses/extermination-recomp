@@ -404,3 +404,168 @@ void ab_item_root_emir(ab_ctx *c, const ab_residency *res, ab_buf *out)
         ab_put_u32(out, head[i]);
     ab_put(out, p.p, p.n);
 }
+
+/* ---- the status hub atlas: the textures 00209DF0 draws (tools/export_status_hub.py) ---- */
+
+#define HUB_UI 0x810130u
+
+typedef struct {
+    ab_ctx *c;
+    uint64_t *tok;
+    int n, cap;
+} hub_run;
+
+static void hub_token(hub_run *h, uint64_t t)
+{
+    for (int i = 0; i < h->n; i++)
+        if (h->tok[i] == t)
+            return;
+    if (h->n == h->cap) {
+        h->cap = h->cap ? h->cap * 2 : 64;
+        h->tok = ab_realloc(h->c, h->tok, sizeof(uint64_t) * (size_t)h->cap);
+    }
+    h->tok[h->n++] = t;
+}
+
+static void hub_check(ee_cpu *e, hub_run *h, int ok, const char *what)
+{
+    (void)e;
+    if (!ok)
+        ab_fail(h->c, "status hub: %s arguments", what);
+}
+
+static uint32_t hub_strlen(ee_cpu *e, hub_run *h, uint64_t p)
+{
+    uint32_t n = 0;
+    while (ee_load(e, (uint32_t)p + n, 1)) {
+        if (++n >= 1024)
+            ab_fail(h->c, "status hub: a string of 1024 bytes");
+    }
+    return n;
+}
+
+static int hub_blend(ee_cpu *e, void *ud) { hub_check(e, ud, e->r[4] == 1 && e->r[5] < 4, "00207D00"); return 0; }
+static int hub_sprite(ee_cpu *e, void *ud)
+{
+    hub_check(e, ud, e->r[4] == 1, "00207E40");
+    hub_token(ud, e->r[10]);
+    return 0;
+}
+static int hub_rect(ee_cpu *e, void *ud) { hub_check(e, ud, e->r[4] == 1, "00207F80"); return 0; }
+static int hub_arc(ee_cpu *e, void *ud) { hub_check(e, ud, e->r[4] == 1, "002082B0"); return 0; }
+/* 00208750 draws the glow marker's line strips (no texture; the oracle runs it on its own
+   interpreter instance, which leaves this one's state alone) */
+static int hub_marker(ee_cpu *e, void *ud) { hub_check(e, ud, e->r[4] == 16, "00208750"); return 0; }
+static int hub_trail(ee_cpu *e, void *ud) { hub_check(e, ud, e->r[4] == HUB_UI && e->r[6] == 0, "0020AC70"); return 0; }
+static int hub_health(ee_cpu *e, void *ud)
+{
+    hub_check(e, ud, e->r[4] == HUB_UI && e->r[5] == 208 && e->r[6] == 196, "00208AD0");
+    return 0;
+}
+static int hub_battery(ee_cpu *e, void *ud)
+{
+    hub_check(e, ud, e->r[4] == HUB_UI && e->r[5] == 16 && e->r[6] == 118, "00209280");
+    hub_token(ud, e->r[7]);
+    return 0;
+}
+static int hub_ammo(ee_cpu *e, void *ud)
+{
+    hub_check(e, ud, e->r[4] == HUB_UI && e->r[5] == 16 && e->r[6] == 190, "00209860");
+    return 0;
+}
+static int hub_text(ee_cpu *e, void *ud)
+{
+    hub_check(e, ud, e->r[4] == 1, "text");
+    hub_strlen(e, ud, e->r[9]);
+    return 0;
+}
+static int hub_copy(ee_cpu *e, void *ud)
+{
+    uint32_t d = (uint32_t)e->r[4], s = (uint32_t)e->r[5], n = hub_strlen(e, ud, s);
+    for (uint32_t i = 0; i < n; i++)
+        ee_save(e, d + i, ee_load(e, s + i, 1), 1);
+    ee_save(e, d + n, 0, 1);
+    e->r[2] = e->r[4];
+    return 0;
+}
+static int hub_append(ee_cpu *e, void *ud)
+{
+    uint32_t d = (uint32_t)e->r[4], s = (uint32_t)e->r[5], dn = hub_strlen(e, ud, d), n = hub_strlen(e, ud, s);
+    uint8_t tmp[1024];
+    for (uint32_t i = 0; i < n; i++)
+        tmp[i] = (uint8_t)ee_load(e, s + i, 1);
+    for (uint32_t i = 0; i < n; i++)
+        ee_save(e, d + dn + i, tmp[i], 1);
+    ee_save(e, d + dn + n, 0, 1);
+    e->r[2] = e->r[4];
+    return 0;
+}
+static int hub_length(ee_cpu *e, void *ud)
+{
+    e->r[2] = hub_strlen(e, ud, e->r[4]);
+    return 0;
+}
+
+static void hub_layout(ab_ctx *c, hub_run *h, const uint8_t *image, int hover, uint32_t infection, int dynamic)
+{
+    uint8_t *mem = ab_alloc(c, EE_RAM);
+    memcpy(mem, image, EE_RAM);
+    ee_cpu *e = ab_alloc(c, sizeof *e);
+    ab_ee_init(c, e, mem);
+    e->r[29] = 0x700000;            /* the oracle's stack and context (test_point_light_reference) */
+    ee_save(e, 0x275670, 0x600000, 4);
+    ee_save(e, HUB_UI + 0x11, (uint64_t)hover, 1);
+    ee_save(e, 0x81085C, infection, 4);
+    static const struct { uint32_t pc; ee_hook_fn fn; } hooks[] = {
+        {0x207D00, hub_blend}, {0x207E40, hub_sprite}, {0x207F80, hub_rect}, {0x2082B0, hub_arc},
+        {0x208750, hub_marker}, {0x20AC70, hub_trail}, {0x208AD0, hub_health}, {0x209280, hub_battery},
+        {0x209860, hub_ammo}, {0x1CBA50, hub_text}, {0x1CC1E0, hub_text}, {0x123168, hub_copy},
+        {0x122EF0, hub_append}, {0x1232E0, hub_length},
+    };
+    for (size_t k = 0; k < sizeof hooks / sizeof hooks[0]; k++) {
+        uint32_t pc = hooks[k].pc;
+        if (dynamic && (pc == 0x208AD0 || pc == 0x209280 || pc == 0x209860))
+            continue;   /* the fixture pass runs the health / battery / ammo drawers themselves */
+        ee_hook_set(e, pc, hooks[k].fn, h);
+    }
+    e->limit = 4000000;
+    uint32_t ui = HUB_UI;
+    if (ee_call(e, 0x209DF0, &ui, 1))
+        ab_fail(c, "status hub: 00209DF0 stopped");
+    ee_free(e);
+}
+
+void ab_status_hub_emha(ab_ctx *c, const ab_residency *res, ab_buf *out)
+{
+    static const uint64_t SECONDARY[5] = {0x20045ee59d421e40ull, 0x20045385554221c2ull, 0x20045305554221a6ull,
+                                          0x200451a5554221a2ull, 0x20045325554221b2ull};
+    uint8_t *image = ab_alloc(c, EE_RAM);
+    memcpy(image + 0x100000, ab_sub(c, ab_elf(c), 0x300, 0x175B00).p, 0x175B00);
+    hub_run h = {c, NULL, 0, 0};
+    for (int k = 0; k < 5; k++)
+        hub_token(&h, SECONDARY[k]);
+    for (int hover = 0; hover < 6; hover++) {
+        hub_layout(c, &h, image, hover, 0, 0);
+        hub_layout(c, &h, image, hover, 0x42C80000u, 0);    /* infection 100.0 */
+    }
+    /* the fixture: the image's own hover byte and infection word, the dynamic drawers executed */
+    hub_layout(c, &h, image, image[HUB_UI + 0x11], ab_rd_u32(image + 0x81085C), 1);
+    sheet_item *it = ab_alloc(c, sizeof(sheet_item) * (size_t)(h.n + 1));
+    for (int k = 0; k < h.n; k++)
+        decode_item(c, res, &it[k], h.tok[k]);
+    white_item(c, &it[h.n]);
+    int n = h.n + 1, height;
+    uint8_t *atlas = atlas_of(c, it, n, &height);
+    ab_put(out, "EMHA", 4);
+    uint32_t head[6] = {1, 1024, (uint32_t)height, (uint32_t)n, (uint32_t)h.n, (uint32_t)(1024 * height * 4)};
+    for (int i = 0; i < 6; i++)
+        ab_put_u32(out, head[i]);
+    for (int i = 0; i < n; i++) {
+        ab_put_u64(out, it[i].token);
+        ab_put_u32(out, (uint32_t)it[i].u);
+        ab_put_u32(out, (uint32_t)it[i].v);
+        ab_put_u32(out, (uint32_t)it[i].w);
+        ab_put_u32(out, (uint32_t)it[i].h);
+    }
+    ab_put(out, atlas, (size_t)1024 * height * 4);
+}

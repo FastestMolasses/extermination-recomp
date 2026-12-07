@@ -9,5 +9,7 @@
 /* res: GS memory with the page's module uploaded (the residency probes of it) */
 void ab_battery_emba(ab_ctx *c, const ab_residency *res, ab_buf *out);
 void ab_item_root_emir(ab_ctx *c, const ab_residency *res, ab_buf *out);
+/* status_hub_atlas.emha: res is the first level's world (no page open) */
+void ab_status_hub_emha(ab_ctx *c, const ab_residency *res, ab_buf *out);
 
 #endif

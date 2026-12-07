@@ -871,6 +871,12 @@ void step_disc_textures(ab_ctx *c)
     part_objects(c, &res);
     part_page(c, &res, ov);
     {
+        ab_buf hub;
+        ab_buf_init(&hub, c);
+        ab_status_hub_emha(c, &res, &hub);
+        ab_write_buf(c, "scene_snow/panel/status_hub_atlas.emha", &hub);
+    }
+    {
         ab_gsimg page = ab_fl_page(c, &world, 0x1F);   /* ITEM root page module */
         ab_residency pres;
         ab_buf b;
