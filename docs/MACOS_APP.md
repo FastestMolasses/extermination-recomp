@@ -23,6 +23,12 @@ messages beyond one hint when there is no `assets/` at all. In a USER or EXPLICI
   `assets/.em_assets_stamp` (`format <EM_ASSETS_FORMAT>`, when, which builder, the disc
   image's path);
 - `data/memcard/slot1`, `slot2` are the memory cards (the saves), as in a checkout;
+- `.em_lock` keeps it to one running copy: the app holds an exclusive lock on it for its
+  whole run (the kernel drops it when the process ends, however it ends; the rebuild's
+  relaunch takes it again). A second copy started on the same folder (`open -n`, the
+  executable run twice, the same `EM_DATA_DIR`) does not start: it brings the running copy
+  to the front, or says the folder is in use, and exits 1. Two copies would otherwise write
+  the same memory cards and build into the same staging folder;
 - `extermination.log` is the run's output when the app was started from Finder (the
   previous run's is `extermination.prev.log`); started from a terminal it prints there.
 
@@ -136,7 +142,8 @@ None of this changes what the game computes; it is host presentation and input h
 bundle with `HOME` in `build/test_app/`, checks the missing-data report, installs the data
 through the stub's dry run, passes the New Game control test from the data folder (30 input
 ticks travel 9.599849), then the second launch, the rebuild (the relaunch and the setup over
-good data, around the title's OPTIONS test), an outdated stamp and a missing file.
+good data, around the title's OPTIONS test), an outdated stamp, a missing file, and a second
+copy refused while the folder's lock is held.
 
 The app is built with `-mmacosx-version-min=11.0` (GameController's `GCController.current`
 is macOS 11) into its own objects (`build/app-obj-<archs>/`). Info.plist comes from

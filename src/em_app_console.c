@@ -37,6 +37,10 @@ int em_app_relaunch_for_rebuild(void)
     return 1;
 }
 
+void em_app_report_running(void)
+{
+}
+
 void em_app_report_stop(const char *reason)
 {
     (void)reason;

@@ -18,13 +18,17 @@ app's data folder is <scratch>/Library/Application Support/Extermination.
      game runs (the title's OPTIONS test) and quits, the app starts itself again with
      EM_SETUP_REBUILD=1, the setup runs over the good data and the game runs again;
      the rebuild form of the setup window is drawn offscreen;
-  5. an outdated stamp and a missing required file are each reported, exit 1.
+  5. an outdated stamp and a missing required file are each reported, exit 1;
+  6. while another process holds the data folder's lock (.em_lock), a launch is
+     refused (exit 1, the holder's pid named, the log untouched); the step-4 relaunch
+     shows the lock is released across exec.
 Needs the decomp's disc image and pinned ELF (../extermination-decomp); skips 2-5
 without them. About 25 s.
 """
 from __future__ import annotations
 
 import argparse
+import fcntl
 import os
 import shutil
 import subprocess
@@ -136,6 +140,19 @@ def main() -> int:
     r = run(exe, home, {})
     text = log.read_text(errors='replace')
     check(r.returncode == 1 and 'incomplete' in text and req[0] in text, '5. missing required file reported', text)
+
+    # 6. one copy per data folder: while another process holds the folder's
+    # lock, a launch says so and exits 1 without touching the data or the log.
+    with open(data / '.em_lock', 'r+') as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        held.seek(0); held.truncate(); held.write('424242\n'); held.flush()
+        before = log.read_text(errors='replace')
+        r = run(exe, home, {})
+        check(r.returncode == 1 and 'in use by another copy' in r.stderr and 'pid 424242' in r.stderr
+              and log.read_text(errors='replace') == before,
+              '6. a second copy on the same data folder is refused (the log untouched)', r.stdout + r.stderr)
+    r = run(exe, home, {'EM_SETUP_SNAPSHOT': str(scratch / 'after_lock.png')})
+    check(r.returncode == 0, '6. the lock is gone with its holder: the next launch runs', r.stderr)
 
     if not a.keep:
         remove_scratch(scratch)
