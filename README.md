@@ -63,23 +63,22 @@ the original:
 
 ## Building it (macOS)
 
-You need a Mac with Apple silicon (M1 or later), Xcode's command line tools (`xcode-select --install`) and
-Python 3.10 or newer.
+You need a Mac with Apple silicon (M1 or later) and Xcode's command line tools
+(`xcode-select --install`).
 
-1. Clone this repository and the decomp **side by side** in one folder:
+1. Clone this repository:
    ```bash
    git clone https://github.com/FastestMolasses/extermination-recomp.git
-   git clone https://github.com/FastestMolasses/extermination-decomp.git
+   cd extermination-recomp
    ```
 2. Make the game's files from a disc image (`.iso`) of your own copy of the game
-   (USA release, SCUS-97112). This takes about 20 minutes and needs the internet
-   once, to install Python packages:
+   (USA release, SCUS-97112). This takes about a minute:
    ```bash
-   cd extermination-recomp
-   python3 tools/setup_assets.py --disc /path/to/Extermination.iso
+   make assets DISC=/path/to/Extermination.iso
    ```
-   Everything it makes stays on your machine, in `assets/` and a few folders of
-   the decomp, none of which is ever committed.
+   Everything it makes stays on your machine, in `assets/`, which is never committed.
+   (The macOS app, `make app`, does the same on its first launch: it asks for the
+   disc image.)
 3. Build and play:
    ```bash
    make run
