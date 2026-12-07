@@ -1801,7 +1801,8 @@ test-load-reference:
 # The memory-card screen past the slot choice (docs/SAVE_GAME.md section 6):
 # em_card_original against the original instructions over the opt_07 and
 # dmg_05 recordings' RAM, single calls and whole card screens (loads, saves,
-# the error screens), every reachable branch outcome (about 20 s; EM_TEST_FULL=1 the
+# the error screens), the boot's card check 0022A460 frame by frame (section
+# 6.9), every reachable branch outcome (about 20 s; EM_TEST_FULL=1 the
 # exhaustive sweep, about 19 min).
 .PHONY: test-card-screen-reference
 test-card-screen-reference:

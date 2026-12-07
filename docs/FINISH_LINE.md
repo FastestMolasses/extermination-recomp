@@ -113,7 +113,7 @@ capture to make, section 7) and the port beyond reading its source.
 | R05 | The area script's sine for large angles | 0011C7B0's branches beyond 0x4016CBE3 | op01 kind 8 (the boot door program 0x24D900's record 0x24DA00) passes the player's facing (-pi..pi) to 0011E2A8 | **closed (FIN-F)**: the live script host binds w_0011E2A8 to the full SDK sine em_sdk_math_original (every branch of 0011C7B0 and 0011CE20, equal to the original instructions on 202,891 arguments: SDK_MATH_ORIGINAL.md); `em_area_script_sin_0011E2A8`'s -1 beyond 3pi/4 is the oracle's cross-check only, on no live path. The script ease stays in range: all 39 op00 kind 1 / op01 kind 6 / 7 records have integral durations 40..480 (decomp static walk of every chain) | - | the SDK math oracle | FIN-F |
 | R06 | Fail-stops kept on purpose | 0019DB50's no-span path (AREA03X_PORT.md); a clip lane with exponent 255 (AREA06_PORT.md); ERLENG of zero in the grid / floor / ripple VU1 programs (AREA19_PORT.md 1) | degenerate geometry | fail-stop, never met | S each | only if met | FIN-G **closed (FIN-G 2026-11-20, section 24): none reachable by a player.** 0019DB50 needs a segment from one corner of the area's collision box to the opposite one on all three axes (157 to 1,760 units); the clip lane needs a non-finite word that no game arithmetic produces; the floor / ripple ERLENG operands never came nearer than 18.8 / 44.3 units to zero over 74,000 vertices of the captures, the grid's is a view matrix times a nonzero zoom |
 | R07 | Owners with no static reference | AREA17 0x8235E0, 0x823860 and the group 0x823580 / 0x8236F0 / 0x823800; AREA08 0x8235E0 (no static ref) | unknown | reachability open (AREA17_PORT.md) | S | decomp static search | FIN-G **closed (FIN-G 2026-11-20, section 24):** AREA17's five owners are **unreachable** (no record, script, table or code names them; leftover code, CURIOSITIES candidate); AREA08 0x8235E0 is **reachable and already ported** (script 0x825880 op09, started by door 0x823630; oracle-tested, bound) |
-| R08 | The boot card check's screens | 0022A460 tree: no card 00229C90, full card 0022A020, unformatted | a real card missing or full | boundary by design: the host card is always present and roomy (WHOLE_GAME_LEDGER section 1) | - | - | none |
+| R08 | The boot card check's screens | no card 00229C90, full card 0022A020 (the check 0022A460 and its five routines: translated and live since 2026-12-07, SAVE_GAME.md 6.9) | a real card missing or full | boundary by design: the host cards are always present and formatted; 0022A020 needs a host volume with under about 88 KiB free and no save, where the boot stops with a message (WHOLE_GAME_LEDGER section 2) | - | - | none |
 | R09 | Vibration on a real controller | 001B61C0 (proven), the host actuator (`em_gamepad_mac.m`) | vibration on in OPTIONS | game side proven (DAMAGE dmg runs); the host rumble never checked on a pad | S | by hand on macOS | platform (out of scope) |
 | R10 | GPU renderer gaps | AREA21's sea grid list +0x1E8, the DOF pass 001DDE10 | `EM_GPU_RENDERER=1` (Enhanced) | the Original profile draws both in the GS model; the GPU path skips them | M | n/a (Enhanced, after the runs) | PORT-GPU-GS / later |
 | R11 | The streak / kind-2 zero-operand primitive | AREA19's VU1 programs (AREA19_PORT.md 1) | AREA19's streak rooms (common, but already handled) | dropped by the orchestrator's choice; user may veto | - | user decision | none |
@@ -327,11 +327,17 @@ named them these rows were hooks or workers, a scripted stand-in on both sides. 
   It found three frames where em_startup's screen differed from the original's draw
   (the card screen one frame early after the module load, not on the frame its
   check ends, and logo C one frame late at step 5); em_startup now follows the
-  original. A residual it does not cover: the card check screen's picture (module
-  0x28's draws 001D1C50 / 001D1EA0 / 001D1EF0 while 0022A460 runs) is not drawn by
-  the port's frontend (it draws the logos and the title; 0022A460 is the boundary
-  em_memcard_boot_check); whether the original shows anything in those few frames
-  under its fade was not checked.
+  original. **The card check screen (lane macos-complete-6, 2026-12-07):** its
+  picture is black on the original: fork captures from power-on
+  (`tools/boot_card_capture.py`, decomp `build/fork_refs/boot_card/one` and `two`)
+  show every displayed field through 001AB9D0 state 3 as the same opaque black
+  field, with one card and with two, so the port's black frame is the original's
+  (the render heads 001D1C50 / 001D1EA0 / 001D1EF0 draw nothing visible there).
+  The check itself, 0022A460 and its five routines, is translated and live, once a
+  frame as the original (SAVE_GAME.md 6.9; `make test-card-screen-reference`, boot
+  group): the screen now lasts the code's 13 or 14 calls at host speed instead of
+  one, and the record D_00810040 keeps the check's last state. Its no-card and
+  cards-full screens stay untranslated (row R08).
 - **001AB650** (the task table's reset): the same test runs the original over random
   records and compares every byte of the three records with em_task_init's (and
   nothing else in RAM is written).

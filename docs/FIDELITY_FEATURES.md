@@ -343,10 +343,15 @@ title follow the original boot task frame for frame.
   answer): the calls and their arguments, the screen drawn and the
   countdowns equal on every frame to the hand-off (EM_TEST_FULL=1: 18 input
   scripts, 17,166 frames); the task table reset byte for byte.
-- Status: **PARTIAL**. The card check screen's own picture (module 0x28's
-  draws) is not drawn (the screen stays black there), and the title flow's
-  teardown before the intro movie (001AC3B0) is not compared yet
-  (`FINISH_LINE.md` 8.1).
+- The card check itself (0022A460 and its five routines) is translated and
+  runs once a frame as on the original, over the host memory cards
+  (`SAVE_GAME.md` 6.9; `make test-card-screen-reference`, its boot group);
+  its screen is black on the original in every field (fork captures from
+  power-on, one and two cards), as in the port.
+- Status: **PARTIAL**. The title flow's teardown before the intro movie
+  (001AC3B0) is not compared yet (`FINISH_LINE.md` 8.1); the card check's
+  no-card and cards-full screens are not translated (the host cards never
+  reach them but for a nearly full disk, where the boot stops).
 
 **Movies play on the game's own field clock**
 

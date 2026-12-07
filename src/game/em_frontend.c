@@ -86,6 +86,8 @@ static struct {
     int load_drawn;        /* this tick's 00225AC0 call left a draw stream */
     int card_close;        /* the boot title's card binding closes after this tick's draw */
     uint32_t options_serial; /* the title's OPTIONS (001AC070 state 6) */
+    uint32_t card_check_serial; /* the boot's card check (001AB9D0 state 3) */
+    unsigned card_check_calls;
     int load_test;         /* EM_STARTUP_TEST=loadgame: the boot title's LOAD GAME */
     int start_at;          /* EM_START_AT=<name> (em_start_at.h): the same LOAD GAME on a start-point card */
     int reload;            /* EM_START_AT_RELOAD=<tick> (test aid): a death, the game over, LOAD GAME again */
@@ -501,11 +503,10 @@ static int movie_pump(void *unused)
 
 static int native_storage_ready(void)
 {
-    /* The boot's card check (001AB9D0 state 3's 0022A460, not translated):
-     * the host memory cards data/memcard/slot1 and slot2 (em_memcard, the
-     * platform boundary of the card I/O) are made and both ports asked, as
-     * the original's check leaves the card server. No fabricated PS2 card
-     * record is written into the game state. */
+    /* The host memory cards data/memcard/slot1 and slot2 (em_memcard, the
+     * platform boundary of the card I/O) are made; the boot's own check
+     * 0022A460 then asks both ports (card_check_frame). EM_NEW_GAME's
+     * start, which has no boot, makes them only. */
     return em_memcard_boot_check();
 }
 
@@ -723,12 +724,12 @@ static void card_close(void)
     s_card.gs = NULL;
 }
 
-static int card_open(void)
+/* The boot title's card binding (s_card), made once; card_open hooks the
+ * screen modules for the load screen. */
+static int card_binding(void)
 {
     static const EmOptionsHost host = {NULL, card_sound, card_module_load, card_restore, card_fade,
                                        card_stop_sounds, card_stop_streams, card_draw_context, card_rumble};
-    EmModuleLoader *ml = em_module_loader_live();
-    if (!ml) return 0;
     if (!s_card.options) {
         s_card.gs = em_gs_texture_load("assets/status_pages/status_pages.emsp");
         if (!s_card.gs) {
@@ -744,6 +745,13 @@ static int card_open(void)
             return 0;
         }
     }
+    return 1;
+}
+
+static int card_open(void)
+{
+    EmModuleLoader *ml = em_module_loader_live();
+    if (!ml || !card_binding()) return 0;
     em_module_loader_set_chain_hook(ml, card_chain, NULL);
     s_card.hooked = 1;
     return 1;
@@ -908,6 +916,60 @@ static void options_frame(void)
     }
 }
 
+/* 001AB9D0 state 3 sub 0: the boot's card check 0022A460(0), once a frame
+ * from the request's tick until it returns 1 (docs/SAVE_GAME.md section
+ * 6.9), em_card_0022A460 on the boot title's card binding over the record
+ * D_00810040 and the host cards: with their immediate answers 13 calls
+ * when a card holds the game's directory, 14 when neither does (the
+ * original's code over em_memcard counts the same). Its no-card and
+ * cards-full screens (00229C90 / 0022A020) are not translated: the binding
+ * faults there and the game stops. */
+static void card_check_frame(void)
+{
+    EmSceneState *scene = em_scene_state();
+    EmTask *task = em_task_current();      /* 001AB7E0 */
+    int slot = -1;
+    for (int i = 0; i < EM_TASK_SLOTS; ++i)
+        if (task && em_task_slot(i) == task) slot = i;
+    if (!f.card_check_serial || !s_card.options || slot < 0) {
+        fail("001AB9D0 state 3 without its card check");
+        return;
+    }
+    EmOptionsFrame frame = {
+        .settings = scene->d810118,
+        .task_address = 0x0028A750u + 0x20u * (uint32_t)slot,
+        .task = task->user,
+        .mc = scene->d810040,
+        .progress = scene->progress.bytes,
+        .message = em_message_live_block(),
+        .busy = &scene->d275BD8,
+        .masks = scene->spad3B74,
+        .offset = &scene->spad3B94,
+        .read_phase = em_stream_live_read_phase(),
+        .fade = em_frame_transition()->substate,
+        .held = scene->d810E70,
+        .pressed = scene->d810E74,
+        .repeat = em_frame_pad_block()->repeat,
+        .pad_mode = em_frame_d810E6A(),
+        .pad_phase = scene->d810E50,
+        .spad3B90 = scene->spad3B90,
+        .spad3B93 = scene->spad3B93,
+    };
+    uint32_t r = 0;
+    if (em_options_live_0022A460(s_card.options, &frame, 0, &r) < 0) {
+        fail("0022A460 (the boot's card check) faulted");
+        return;
+    }
+    ++f.card_check_calls;
+    if (r == 1) {
+        const uint32_t serial = f.card_check_serial;
+        f.card_check_serial = 0;
+        printf("startup: the boot's card check 0022A460 done after %u calls, engine frame %u\n", f.card_check_calls,
+               em_frame_counter());
+        em_startup_complete(&f.flow, serial, 1);
+    }
+}
+
 static void notify(void *unused, const EmStartupEvent *event)
 {
     (void)unused;
@@ -924,9 +986,17 @@ static void notify(void *unused, const EmStartupEvent *event)
         ready = f.screens[0] != NULL && f.screens[5] != NULL;
         break;
     case EM_STARTUP_CARD_CHECK:
-        ready = native_storage_ready();
-        if (!ready) fail("the host memory cards data/memcard/slot1, slot2 are unavailable");
-        break;
+        if (!native_storage_ready()) {
+            fail("the host memory cards data/memcard/slot1, slot2 are unavailable");
+            break;
+        }
+        if (!card_binding()) {
+            fail("the boot's card check 0022A460 could not be bound");
+            break;
+        }
+        f.card_check_serial = event->serial;
+        card_check_frame();
+        return;
     case EM_STARTUP_MOVIE:
         begin_movie(event->serial, 0, 0);
         return;
@@ -2197,6 +2267,7 @@ static void startup_task(void)
      * load screen reads them), as at the start of every game-task tick. */
     em_frame_scene_input(em_scene_state());
     f.load_drawn = 0;
+    if (f.card_check_serial) card_check_frame();
     if (options_test()) {
         const uint8_t *mode = em_stream_live_output_mode();
         ot.pre_fade = em_frame_transition()->substate;
