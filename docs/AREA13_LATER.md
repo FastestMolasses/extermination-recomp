@@ -10,7 +10,7 @@ lane's, and no walk here is row-exact.
 
 `python3 tools/mid_route_beats.py --single <beat>`, or a chain by name (a13b_lift,
 a13b_arrival, a13c, a13d, a13d_hatch). `python3 tools/test_area13_rows.py` compares
-the scripted stretches. The start points are in README's table and STARTUP.md.
+the scripted stretches. The start points are in DEVELOPING.md's table and STARTUP.md.
 These runs set EM_START_AT_FINE=1 (STARTUP.md): the default steering stands 0.6
 from a recorded press, too far for AREA13's ladders and door edges; other lanes'
 beats keep the default, so their results do not move.
