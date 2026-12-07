@@ -11,6 +11,8 @@ writes checks/<name>.json, and compares it with the same model computed by the P
            the New Game D_0028A73C and the (sector, base, size) of every load.
   firstframe  AREA11's first world frame on the EE interpreter (export_disc_state.first_frame):
            SHA-256 of the EE RAM and scratchpad, the actor list, freed nodes, every DMA kick.
+  iop      the sound driver's effect dispatcher on the IOP interpreter (export_spu2_effects.execute):
+           400 command sequences, the SPU2 register page and its written mask.
   gsworld  GS local memory from the disc uploads (export_disc_textures_gs.FirstLevel): the New Game
            world of nine area/sub/mode/costume cases, three status pages open and closed.
 """
@@ -82,7 +84,32 @@ def python_firstframe(native: dict) -> dict:
             'flame_held': sum(1 for b in st.boundaries if b.startswith('008235F0'))}
 
 
-CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe}
+def python_iop(native: dict) -> dict:
+    import hashlib
+    import importlib.util
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import export_spu2_effects as S
+    import iop_disc_image
+    spec = importlib.util.spec_from_file_location('spu2_effect_oracle', ROOT / 'tools/test_iop_stream_reference.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _, irx = module.iso_file(ISO, '/IRX/SNDN2DRV.IRX')
+    _, libsd = module.iso_file(ISO, '/IRX/LIBSD.IRX')
+    oracles = []
+    for bases in (None, S.ALTERNATE_BASES):
+        image = iop_disc_image.sound_image(libsd, irx, bases)
+        image.ram[S.STACK_RESIDUE_ADDRESS:S.STACK_RESIDUE_ADDRESS + 8] = bytes(8)
+        image.ram[S.STACK_RESIDUE_ADDRESS + 4:S.STACK_RESIDUE_ADDRESS + 8] = S.STACK_RESIDUE[1].to_bytes(4, 'little')
+        oracles.append(module.DriverOracle(irx, bytes(image.ram)))
+    out = {}
+    for key, case in native.items():
+        regs, written = S.execute(oracles[case['moved']], case['commands'])
+        mask = bytes(1 if x in written else 0 for x in range(0x800))
+        out[key] = dict(case, sha256=hashlib.sha256(regs + mask).hexdigest())
+    return out
+
+
+CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop}
 
 
 def main(argv: list[str]) -> int:
