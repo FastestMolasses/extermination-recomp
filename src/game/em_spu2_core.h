@@ -23,6 +23,11 @@
  * MMIX's MIN bits (the sound data input) carry nothing: the game streams through voices and
  * writes BVOL 0. Owned by one thread; no allocation after init.
  */
+/* The default decode of core 1's DIFF source pair: 0 = as the game writes it, like core 0 (b,
+ * the Original default pending the user's review, LAUNCHER_OPTIONS.md "Core 1's reverb DIFF
+ * source pair"); 1 = exchanged as the fork decodes it (a, the comparisons). One line. */
+#define EM_SPU2_CORE1_DIFF_EXCHANGED 0
+
 typedef struct {
     EmSpu2Reverb effect[2];
     int16_t *ram;                  /* 2 MiB SPU2 local memory image: the effect work areas */
@@ -30,6 +35,8 @@ typedef struct {
     int effect_write[2];           /* ATTR bit 7 (effect area write enable) per core */
     EmSpu2Volume master[2][2];     /* MVOLL / MVOLR per core */
     int16_t avol[2];               /* core 1's external input volume (AVOLL / AVOLR), Q15 */
+    int core1_diff_exchanged;      /* 1: core 1's DIFF source pair as the fork decodes it (a);
+                                    * 0: as written, like core 0 (b). Read by effect_mode. */
     int16_t pending[2][2];         /* each core's effect return before EVOL (upsampled), mixed with
                                     * the next sample at that sample's EVOL */
 } EmSpu2Core;

@@ -332,7 +332,9 @@ the title voice never reached, each with a mutation the test must catch:
   Overview v6.0 does not settle it (lane SOUND-5): of the effect registers its register list
   (chapter 3, pp. 39-67) documents only ESAH/L (p. 59), EEAH (p. 60) and EVOLL/R (p. 64), and
   section 2.5 (p. 33) leaves the effect's procedures to the sound library document. The choice
-  is the user's (LAUNCHER_OPTIONS.md "Core 1's reverb DIFF source pair").
+  is the user's (LAUNCHER_OPTIONS.md "Core 1's reverb DIFF source pair"). Until they answer both
+  decodes are built behind one switch (`EM_SPU2_CORE1_DIFF_EXCHANGED`, `EmSpu2Core.
+  core1_diff_exchanged`): Original decodes as written (b); the fork comparisons select (a).
 The title tests (`make test-spu2-effect-output`, `test-spu2-reverb-memory`) still pass with all
 three rules (their levels never reach them). Still not proven: saturation of the reflections'
 and combs' words (never reached), modes other than 4, register writes at their event-log sample

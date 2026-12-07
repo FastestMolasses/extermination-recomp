@@ -13,6 +13,7 @@ int em_spu2_core_init(EmSpu2Core *core, int16_t *ram)
     if (!core || !ram) return -1;
     memset(core, 0, sizeof *core);
     core->ram = ram;
+    core->core1_diff_exchanged = EM_SPU2_CORE1_DIFF_EXCHANGED;
     for (unsigned c = 0; c < 2; ++c)
         if (em_spu2_reverb_init(&core->effect[c], ram, 0x100000, 0, 0)) return -1;
     return 0;
@@ -23,19 +24,18 @@ int em_spu2_core_effect_mode(EmSpu2Core *core, const EmSpu2Effects *effects, uns
 {
     if (!core || c >= 2) return -1;
     if (em_spu2_effects_apply(effects, c, mode, &core->effect[c])) return -1;
-#ifndef EM_SPU2_MUTATE_CORE1_DIFF   /* test-only: core 1 decoded as core 0 */
-    /* Core 1 applies its two DIFF source registers (0x724, 0x728) to the opposite channels
-     * from core 0's (0x324, 0x328): the game's LIBSD writes the same words to both cores (a
-     * cold boot's event log), yet core 1's effect memory in gameplay matches only with the pair
-     * exchanged, and the fork reads them back exchanged (docs/SPU2_OUTPUT.md "Step 4").
-     * Measured on the fork; the console's own decode is not known. */
-    if (c == 1) {
+    /* Core 1's DIFF source pair (0x724, 0x728): the game writes the same words as core 0's (a
+     * cold boot's event log). The fork applies core 1's pair to the opposite channels from core 0
+     * (its effect memory matches only so; docs/SPU2_OUTPUT.md "Step 4 on gameplay"); Sony's SPU2
+     * Overview does not document these registers. Original decodes as written (b) pending the
+     * user's review (LAUNCHER_OPTIONS.md "Core 1's reverb DIFF source pair"); the fork
+     * comparisons set core1_diff_exchanged (a). */
+    if (c == 1 && core->core1_diff_exchanged) {
         EmSpu2ReverbParams *p = &core->effect[1].params;
         const int32_t left = p->diff_read[0];
         p->diff_read[0] = p->diff_read[1];
         p->diff_read[1] = left;
     }
-#endif
     return 0;
 }
 
