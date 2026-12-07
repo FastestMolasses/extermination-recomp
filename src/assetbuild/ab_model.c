@@ -1,5 +1,6 @@
 /* ab_model.c - see ab_model.h. */
 #include "ab_model.h"
+#include "ab_gs.h"
 #include "ab_gsworld.h"
 #include "ab_tex.h"
 #include <math.h>
@@ -251,8 +252,14 @@ static int same_pos(const corner *a, const corner *b)
     return a->pos[0] == b->pos[0] && a->pos[1] == b->pos[1] && a->pos[2] == b->pos[2];
 }
 
-static void library_mesh(ab_ctx *c, ab_mesh *m, ab_view lib, size_t off, int placed)
+/* mode: LM_NODES (node-local, bone = the record's slot, exact attr key), LM_PLACED (identity
+   placement, bone 0), LM_ATTACH (export_props.build_attached_player: bone = `node`, the attr
+   rounded to 3 places in the key as load_mesh_sections' normals are) */
+enum { LM_NODES, LM_PLACED, LM_ATTACH };
+
+static void library_mesh(ab_ctx *c, ab_mesh *m, ab_view lib, size_t off, int mode, uint32_t node)
 {
+    int placed = mode == LM_PLACED;
     payload *pl;
     int np = walk_blocks(c, lib, off, &pl, NULL);
     int nan_serial = 0;
@@ -296,8 +303,9 @@ static void library_mesh(ab_ctx *c, ab_mesh *m, ab_view lib, size_t off, int pla
                 for (int i = 0; i < 3; i++)
                     n += key_round(key + n, sizeof key - (size_t)n, p[i], 4, &nan_serial);
                 for (int i = 0; i < 3; i++)
-                    n += key_exact(key + n, sizeof key - (size_t)n, run[j].attr[i], &nan_serial);
-                uint32_t bone = placed ? 0 : run[j].slot;
+                    n += mode == LM_ATTACH ? key_round(key + n, sizeof key - (size_t)n, run[j].attr[i], 3, &nan_serial)
+                                           : key_exact(key + n, sizeof key - (size_t)n, run[j].attr[i], &nan_serial);
+                uint32_t bone = mode == LM_ATTACH ? node : placed ? 0 : run[j].slot;
                 if (!placed)
                     n += snprintf(key + n, sizeof key - (size_t)n, "%u|", bone);
                 for (int i = 0; i < 2; i++)
@@ -319,13 +327,37 @@ void ab_mesh_placed(ab_ctx *c, ab_mesh *m, ab_view lib, uint32_t id)
     uint32_t n = ab_u32(c, lib, 0);
     if (id >= n)
         return;     /* the Python prints "out of range" and skips the model */
-    library_mesh(c, m, lib, ab_u32(c, lib, 4 + 4 * (size_t)id), 1);
+    library_mesh(c, m, lib, ab_u32(c, lib, 4 + 4 * (size_t)id), LM_PLACED, 0);
 }
 
 void ab_mesh_nodes(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset)
 {
     mesh_init(c, m);
-    library_mesh(c, m, lib, offset, 0);
+    library_mesh(c, m, lib, offset, LM_NODES, 0);
+}
+
+void ab_mesh_attach_begin(ab_mesh *m)
+{
+    memset(m->wkeys, 0, sizeof(char *) * (size_t)m->nw);
+    memset(m->wvals, 0, sizeof(int) * (size_t)m->nw);
+    if (m->captk < m->ntex + 1) {
+        m->captk = m->ntex + 1;
+        m->tkeys = ab_realloc(m->c, m->tkeys, sizeof(uint64_t) * (size_t)m->captk);
+        m->tvals = ab_realloc(m->c, m->tvals, sizeof(uint32_t) * (size_t)m->captk);
+    }
+    for (int i = 0; i < m->ntex; i++) {
+        m->tkeys[i] = m->texes[i].key;
+        m->tvals[i] = (uint32_t)i;
+    }
+    m->ntk = m->ntex;
+}
+
+void ab_mesh_attach(ab_ctx *c, ab_mesh *m, ab_view lib, uint32_t model, uint32_t node)
+{
+    uint32_t n = ab_u32(c, lib, 0);
+    if (model >= n)
+        ab_fail(c, "attachment model %u: the library has %u", model, n);
+    library_mesh(c, m, lib, ab_u32(c, lib, 4 + 4 * (size_t)model), LM_ATTACH, node);
 }
 
 /* ---- textures and the EMD3 file ---- */
@@ -340,6 +372,35 @@ void ab_mesh_texels(ab_ctx *c, const ab_mesh *m, const uint8_t *lm, ab_mtexel *e
     }
 }
 
+void ab_mesh_texels_lvl(ab_ctx *c, const ab_mesh *m, const uint8_t *lm, ab_mtexel *ent, ab_buf *blob)
+{
+    for (int i = 0; i < m->ntex; i++) {
+        const ab_mtex *t = &m->texes[i];
+        uint32_t w = 1u << t->tw, h = 1u << t->th;
+        ent[i] = (ab_mtexel){w, h, (uint32_t)blob->n};
+        if (t->psm != 0) {
+            size_t n;
+            uint8_t *px = ab_tex_decode_as(c, lm, t->key, AB_TEXF_ALPHA2 | AB_TEXF_T8_ELSE, &n);
+            ab_put(blob, px, n);
+            continue;
+        }
+        /* export_level.read_psmct32_rgba: its third psmct32_word argument is the width in pixels
+           (max(tbw, 1) * 64), passed where a page count belongs; kept */
+        int ppr = (t->tbw > 1 ? t->tbw : 1) * 64;
+        for (uint32_t y = 0; y < h; y++)
+            for (uint32_t x = 0; x < w; x++) {
+                size_t a = (size_t)t->tbp * 256 + (size_t)ab_gs_psmct32_word((int)x, (int)y, ppr) * 4;
+                if (a + 4 <= AB_GS_LOCALMEM) {
+                    uint8_t px[4] = {lm[a], lm[a + 1], lm[a + 2], (uint8_t)(lm[a + 3] >= 0x80 ? 255 : lm[a + 3] * 2)};
+                    ab_put(blob, px, 4);
+                } else {
+                    static const uint8_t black[4] = {0, 0, 0, 0xFF};
+                    ab_put(blob, black, 4);
+                }
+            }
+    }
+}
+
 static void put_identity(ab_buf *b)
 {
     for (int col = 0; col < 4; col++)
@@ -347,24 +408,24 @@ static void put_identity(ab_buf *b)
             ab_put_f32(b, col == r ? 1.0f : 0.0f);
 }
 
-void ab_emdl_static(ab_ctx *c, ab_buf *out, const ab_mesh *m, const int32_t *parents, int bones,
-                    const uint8_t *lm, uint32_t flags)
+void ab_emdl_write(ab_ctx *c, ab_buf *out, const ab_mesh *m, const int32_t *parents, int nparents, int bones,
+                   const float *pal, int nframes, float fps, const ab_emdl_clip_t *clips, int nclips,
+                   const ab_mtexel *ent, const ab_buf *blob, uint32_t flags)
 {
-    ab_mtexel *ent = ab_alloc(c, sizeof(ab_mtexel) * ((size_t)m->ntex + 1));
-    ab_buf blob;
-    ab_buf_init(&blob, c);
-    ab_mesh_texels(c, m, lm, ent, &blob);
+    (void)c;
     ab_put(out, "EMD3", 4);
     ab_put_u32(out, (uint32_t)bones + 1);
     ab_put_u32(out, (uint32_t)m->nv);
     ab_put_u32(out, (uint32_t)m->ntri);
-    ab_put_u32(out, 1);
-    ab_put_f32(out, 30.0f);
+    ab_put_u32(out, (uint32_t)nframes);
+    ab_put_f32(out, fps);
     ab_put_u32(out, (uint32_t)m->ntex);
     ab_put_u32(out, flags);
-    ab_put_u32(out, 1);
-    for (int b = 0; b < bones; b++)
-        ab_put_i32(out, parents[b] >= 0 && parents[b] < bones ? parents[b] : -1);
+    ab_put_u32(out, (uint32_t)nclips);
+    for (int b = 0; b < bones; b++) {
+        int32_t p = b < nparents ? parents[b] : -1;
+        ab_put_i32(out, p >= 0 && p < bones ? p : -1);
+    }
     ab_put_i32(out, -1);
     for (int i = 0; i < m->ntex; i++) {
         ab_put_u32(out, ent[i].w);
@@ -372,10 +433,12 @@ void ab_emdl_static(ab_ctx *c, ab_buf *out, const ab_mesh *m, const int32_t *par
         ab_put_u32(out, ent[i].off);
         ab_put_u32(out, 0);
     }
-    ab_put_u32(out, 0);
-    ab_put_u32(out, 0);
-    ab_put_u32(out, 1);
-    ab_put_f32(out, 30.0f);
+    for (int i = 0; i < nclips; i++) {
+        ab_put_u32(out, clips[i].id);
+        ab_put_u32(out, clips[i].first);
+        ab_put_u32(out, clips[i].count);
+        ab_put_f32(out, clips[i].fps);
+    }
     for (int v = 0; v < m->nv; v++) {
         for (int i = 0; i < 3; i++)
             ab_put_f32(out, (float)m->pos[3 * v + i]);
@@ -389,9 +452,28 @@ void ab_emdl_static(ab_ctx *c, ab_buf *out, const ab_mesh *m, const int32_t *par
     }
     for (int i = 0; i < m->ntri; i++)
         ab_put_u32(out, m->tri[i]);
-    for (int b = 0; b <= bones; b++)
+    for (int f = 0; f < nframes; f++) {
+        for (int b = 0; b < bones; b++)
+            for (int k = 0; k < 16; k++)
+                ab_put_f32(out, pal[((size_t)f * bones + b) * 16 + k]);
         put_identity(out);
-    ab_put(out, blob.p, blob.n);
+    }
+    ab_put(out, blob->p, blob->n);
+}
+
+void ab_emdl_static(ab_ctx *c, ab_buf *out, const ab_mesh *m, const int32_t *parents, int bones,
+                    const uint8_t *lm, uint32_t flags)
+{
+    ab_mtexel *ent = ab_alloc(c, sizeof(ab_mtexel) * ((size_t)m->ntex + 1));
+    ab_buf blob;
+    ab_buf_init(&blob, c);
+    ab_mesh_texels(c, m, lm, ent, &blob);
+    float *pal = ab_alloc(c, sizeof(float) * 16 * ((size_t)bones + 1));
+    for (int b = 0; b < bones; b++)
+        for (int k = 0; k < 4; k++)
+            pal[(size_t)b * 16 + 5 * k] = 1.0f;
+    ab_emdl_clip_t clip = {0, 0, 1, 30.0f};
+    ab_emdl_write(c, out, m, parents, bones, bones, pal, 1, 30.0f, &clip, 1, ent, &blob, flags);
 }
 
 int ab_skeleton(ab_ctx *c, ab_view model, int32_t *parents, const uint8_t **bind, int cap)

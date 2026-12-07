@@ -18,6 +18,7 @@ OUT = ROOT / 'src/assetbuild/ab_data.c'
 FILES = [
     'tools/boot_constants_runs.json',
     'tools/disc_cursors.json',
+    'tools/texture_census.json',
 ]
 
 

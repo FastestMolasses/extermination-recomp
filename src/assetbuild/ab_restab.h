@@ -21,6 +21,11 @@ typedef struct {
     uint32_t base, size;
     int has_block;
     ab_block block;
+    /* an area sound bank 001FF590(0xAB / 0xAC, 0) read before the load: entry 0 at bank_at, up to
+       bank_end, from DATA.DAT offset bank_src */
+    int has_bank;
+    uint32_t bank_at, bank_end;
+    uint64_t bank_src;
 } ab_load;
 
 typedef struct {
@@ -42,5 +47,9 @@ void ab_restab_build(ab_ctx *c, ab_restab *t, int area, int sub, int64_t cursor7
 ab_view ab_restab_resident(ab_ctx *c, const ab_restab *t, uint32_t address, size_t n);
 /* 32 MB EE RAM: the ELF's LOAD segment, each load's resident region in load order, the words */
 uint8_t *ab_first_level_memory(ab_ctx *c, const ab_restab *t);
+/* tools/disc_capture.DiscCapture's RAM: the ELF's LOAD segment; per load its bank header, then its
+   resident region; the words; D_00810700..04 (area, sub latched when nested, entry); the INDEX.IDX
+   sector at D_00289BC0; the area overlay at the arena and its zeroed bss */
+uint8_t *ab_disc_capture_memory(ab_ctx *c, const ab_restab *t, int entry);
 
 #endif

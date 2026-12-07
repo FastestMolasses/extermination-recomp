@@ -184,11 +184,183 @@ def python_model(native: dict) -> dict:
     return out
 
 
+ANIM_BRIDGE = r'''
+#include "game/em_player_pose.h"
+static EmPoseBank bank;
+static EmPlayerPose pose;
+int load(const char *path) { return em_pose_bank_load(&bank, path); }
+int start(unsigned clip) { return em_player_pose_init(&pose, &bank, clip, 0); }
+int next_frame(float *out) {
+    for (unsigned axis = 0; axis < 3; ++axis)
+        if (pose.channels[0].translation[axis] != 0) return 0;
+    if (!em_player_pose_palette(&pose, out, 22)) return 0;
+    return em_player_pose_advance(&pose, 1, 0);
+}
+'''
+
+
+def _anim_bake(clip: int) -> str:
+    """One process per chunk of clips (pure-Python matrix math): bake_id74_clips([clip])."""
+    import contextlib
+    import hashlib
+    import io
+    import struct
+    sys.path.insert(0, str(DECOMP / 'tools'))
+    import export_native as en
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            _parents, frames, _clips, _fps = en.bake_id74_clips(DECOMP / 'extract/chunk28/f01_id3c.bin', [clip])
+        b = b''.join(struct.pack('<16f', *[v for col in m for v in col]) for fr in frames for m in fr)
+        return f'{len(frames)} {len(frames[0])} {hashlib.sha256(b).hexdigest()}'
+    except (Exception, SystemExit):
+        return 'error'
+
+
+def _anim_oclip(clip: int) -> str:
+    import hashlib
+    import struct
+    sys.path.insert(0, str(DECOMP / 'tools'))
+    import export_opening_actors as oa
+    bank = (DECOMP / 'extract/chunk28/f01_id3c.bin').read_bytes()
+    try:
+        o = oa.OpeningClip(bank, struct.unpack_from('<I', bank, 4 + 4 * clip)[0] & ~3)
+        b = bytearray()
+        for _ in range(o.length):
+            for m in o.palette():
+                b += struct.pack('<16f', *[v for col in m for v in col])
+            hold = False
+            for r, t, s in zip(o.rotation, o.translation, o.scale):
+                r.advance(1.0)
+                t.advance(1.0)
+                flag = s.advance(1.0)
+                if flag is not None:
+                    hold = flag
+            if hold:
+                for r, t, s in zip(o.rotation, o.translation, o.scale):
+                    r.reciprocal = 0.0
+                    t.velocity = s.velocity = (0.0, 0.0, 0.0)
+        return f'{o.length} {o.bones} {hashlib.sha256(b).hexdigest()}'
+    except (Exception, SystemExit):
+        return 'error'
+
+
+def python_anim(native: dict) -> dict:
+    """bake / oclip per clip in a process pool; the EMPC banks through the port's pose code, as
+    export_door_player_clips.py runs it (compiled here into a scratch library)."""
+    import contextlib
+    import ctypes
+    import hashlib
+    import io
+    import struct
+    import subprocess
+    from multiprocessing import Pool
+    sys.path.insert(0, str(DECOMP / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import export_opening_actors as oa
+    import export_player_pose_channels as ppc
+    bank = (DECOMP / 'extract/chunk28/f01_id3c.bin').read_bytes()
+    count = struct.unpack_from('<I', bank, 0)[0]
+    out = {}
+    with Pool(8) as pool:
+        for i, r in enumerate(pool.map(_anim_bake, range(count))):
+            out[f'bake {i}'] = r
+        for i, r in enumerate(pool.map(_anim_oclip, range(count))):
+            out[f'oclip {i}'] = r
+    eligible = []
+    for clip in range(count):
+        try:
+            at = struct.unpack_from('<I', bank, 4 + 4 * clip)[0]
+            bones, _length, nxt, blend = struct.unpack_from('<HHhH', bank, at)
+            if bones == 21 and nxt == -2 and blend == 0 and struct.unpack_from('<I', bank, at + 20)[0] == 0:
+                oa.OpeningClip(bank, at)
+                eligible.append(clip)
+        except Exception:
+            pass
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    src, lib = SCRATCH / 'anim_bridge.c', SCRATCH / 'anim_bridge.dylib'
+    src.write_text(ANIM_BRIDGE)
+    subprocess.run(['cc', '-std=c11', '-O2', '-ffp-contract=off', '-shared', '-fPIC', '-I' + str(ROOT / 'src'),
+                    str(src), str(ROOT / 'src/game/em_player_pose.c'), str(ROOT / 'src/game/em_pose_bank.c'),
+                    str(ROOT / 'src/game/em_pose_transition.c'), '-lm', '-o', str(lib)], check=True)
+    native_lib = ctypes.CDLL(str(lib))      # load() replaces the bridge's bank, start() its pose
+    native_lib.load.argtypes = [ctypes.c_char_p]
+    native_lib.next_frame.argtypes = [ctypes.POINTER(ctypes.c_float)]
+    for start in range(0, len(eligible), 64):
+        chunk = eligible[start:start + 64]
+        path = SCRATCH / f'anim_{start}.empc'
+        saved = sys.argv, ppc.CLIPS
+        try:
+            ppc.CLIPS = tuple(chunk)
+            sys.argv = ['export_player_pose_channels.py', '--output', str(path)]
+            with contextlib.redirect_stdout(io.StringIO()):
+                ppc.main()
+            loaded = native_lib.load(str(path).encode())
+        except (Exception, SystemExit):
+            loaded = 0
+        finally:
+            sys.argv, ppc.CLIPS = saved
+        for clip in chunk:
+            if not loaded or not native_lib.start(clip):
+                out[f'empc {clip}'] = 'error'
+                continue
+            duration = struct.unpack_from('<H', bank, struct.unpack_from('<I', bank, 4 + 4 * clip)[0] + 2)[0]
+            pal = (ctypes.c_float * (22 * 16))()
+            b = bytearray()
+            ok = True
+            for _ in range(duration):
+                if not native_lib.next_frame(pal):
+                    ok = False
+                    break
+                b += bytes(pal)
+            out[f'empc {clip}'] = f'{duration} 22 {hashlib.sha256(b).hexdigest()}' if ok else 'error'
+    return out
+
+
+def level_spec(profile: str) -> dict:
+    """One profile's disc-built image and load map (one profile per process: level_asset_profiles)."""
+    import hashlib
+    import os
+    os.environ['EM_DISC_ONLY'] = '1'
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import contextlib
+    import io
+    import level_asset_profiles as P
+    out = {}
+    for sub in P.SUBS[profile]:
+        with contextlib.redirect_stdout(io.StringIO()):
+            C = P.configure(profile, sub)
+            cap = C.captures()[0]
+            rows = sorted(C.build_load_map(cap)[0])
+        extract = str(C.EXTRACT) + '/'
+        out[f'{profile}.{sub}'] = {'cursor': f'{cap.cursor73c:#x}', 'ram': hashlib.sha256(bytes(cap.ram)).hexdigest(),
+                                   'rows': [[a, str(p).replace(extract, ''), o, n, l] for a, p, o, n, l in rows]}
+    return out
+
+
+def python_level(native: dict) -> dict:
+    from concurrent.futures import ThreadPoolExecutor
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import level_asset_profiles as P
+
+    def one(profile):
+        r = subprocess.run([sys.executable, __file__, '--level-spec', profile], capture_output=True, text=True)
+        return json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else {f'{profile}.?': r.stderr[-300:]}
+    out = {}
+    with ThreadPoolExecutor(8) as ex:
+        for part in ex.map(one, list(P.SUBS)):
+            out.update(part)
+    return out
+
+
 CHECKS = {'restab': python_restab, 'gsworld': python_gsworld, 'firstframe': python_firstframe, 'iop': python_iop,
-          'model': python_model}
+          'model': python_model, 'level': python_level,
+          'anim': python_anim}
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ['--level-spec']:
+        print(json.dumps(level_spec(argv[1])))
+        return 0
     names = argv or list(CHECKS)
     if subprocess.run(['make', '-s', 'em-assets'], cwd=ROOT).returncode:
         return 1

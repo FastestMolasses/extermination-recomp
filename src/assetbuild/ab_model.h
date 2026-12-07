@@ -41,6 +41,22 @@ void ab_mesh_nodes(ab_ctx *c, ab_mesh *m, ab_view lib, size_t offset);
 typedef struct { uint32_t w, h, off; } ab_mtexel;
 void ab_mesh_texels(ab_ctx *c, const ab_mesh *m, const uint8_t *lm, ab_mtexel *ent, ab_buf *blob);
 
+/* the equipment merge of export_props.build_attached_player: ab_mesh_attach_begin starts its own
+   weld map (the skinned vertices are never welded to) and texture index (the accepted textures
+   only); each ab_mesh_attach adds library model `model` on skeleton node `node` */
+void ab_mesh_attach_begin(ab_mesh *m);
+void ab_mesh_attach(ab_ctx *c, ab_mesh *m, ab_view lib, uint32_t model, uint32_t node);
+
+/* export_level.build_texture_blob over GS memory: as ab_mesh_texels, PSM 0 read as PSMCT32 */
+void ab_mesh_texels_lvl(ab_ctx *c, const ab_mesh *m, const uint8_t *lm, ab_mtexel *ent, ab_buf *blob);
+
+/* export_native.write_emdl: `bones` palette nodes (+ the identity slot), `nframes` frames of
+   `bones` column-major matrices in `pal`, the clip table, the texture entries and texels */
+typedef struct { uint32_t id, first, count; float fps; } ab_emdl_clip_t;
+void ab_emdl_write(ab_ctx *c, ab_buf *out, const ab_mesh *m, const int32_t *parents, int nparents, int bones,
+                   const float *pal, int nframes, float fps, const ab_emdl_clip_t *clips, int nclips,
+                   const ab_mtexel *ent, const ab_buf *blob, uint32_t flags);
+
 /* write_emdl with one identity frame of `bones` nodes, one clip, fps 30 */
 void ab_emdl_static(ab_ctx *c, ab_buf *out, const ab_mesh *m, const int32_t *parents, int bones,
                     const uint8_t *lm, uint32_t flags);
