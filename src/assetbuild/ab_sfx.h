@@ -100,4 +100,8 @@ void ab_sfx_export(ab_ctx *c, const char *dir, const ab_sfx_scope *scopes, int n
                    const ab_sfx_scene *scenes, int nscenes, const ab_sfx_census *census,
                    const char *census_note, ab_sfx_result *res);
 
+/* the sound part of a _split step's scratch tree ("area03x", "area13x", "area15", "area19x",
+   "area19s1"), written to the memory folder mem:<tree>/assets/tree/... (steps/sfx.c) */
+void ab_sfx_tree(ab_ctx *c, const char *tree);
+
 #endif

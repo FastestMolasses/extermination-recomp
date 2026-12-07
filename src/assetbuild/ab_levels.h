@@ -33,4 +33,8 @@ typedef struct {
 } ab_bg_info;
 void ab_background_embg(ab_ctx *c, const uint8_t *ram, int area, int sub, ab_buf *b, ab_bg_info *info);
 
+/* the level part of a _split step's scratch tree ("area03x", "area13x", "area15", "area19x",
+   "area19s1"): export_area03x_level / 13x / 15 / 19x / 19s1 into mem:<tree>/assets/tree/ */
+void ab_level_tree(ab_ctx *c, const char *tree);
+
 #endif

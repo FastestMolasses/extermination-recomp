@@ -77,6 +77,7 @@ void ab_arena_free(ab_ctx *c)
         h = n;
     }
     c->arena = NULL;
+    c->mem = NULL;              /* the memory folder lived in the arena */
 }
 
 char *ab_strdup(ab_ctx *c, const char *s)
@@ -631,17 +632,77 @@ static void out_path(ab_ctx *c, const char *rel, char *path, size_t n)
 {
     if (strncmp(rel, "assets/", 7) == 0)
         rel += 7;
-    /* "../build/...": the port's build/ beside the output folder, where the Python steps keep their
-       scratch trees (a later _split step reads them) */
-    const char *tail = strncmp(rel, "../build/", 9) == 0 ? rel + 9 : rel;
-    if (rel[0] == '/' || strstr(tail, ".."))
+    if (rel[0] == '/' || strstr(rel, ".."))
         ab_fail(c, "bad output path %s", rel);
     if ((size_t)snprintf(path, n, "%s/%s", c->out, rel) >= n)
         ab_fail(c, "output path too long: %s", rel);
 }
 
+/* ---- the memory folder: "mem:" paths stay in the step's arena, never on disk ---- */
+
+typedef struct ab_memfile { struct ab_memfile *next; const char *rel; ab_view v; } ab_memfile;
+
+int ab_is_mem(const char *rel) { return strncmp(rel, AB_MEM, sizeof AB_MEM - 1) == 0; }
+
+static ab_memfile *mem_find(ab_ctx *c, const char *rel)
+{
+    for (ab_memfile *m = c->mem; m; m = m->next)
+        if (!strcmp(m->rel, rel))
+            return m;
+    return NULL;
+}
+
+int ab_mem_list(ab_ctx *c, const char *prefix, const char ***names)
+{
+    size_t pl = strlen(prefix);
+    int n = 0;
+    for (ab_memfile *m = c->mem; m; m = m->next)
+        n += strncmp(m->rel, prefix, pl) == 0;
+    const char **out = ab_alloc(c, sizeof *out * (size_t)(n + 1));
+    n = 0;
+    for (ab_memfile *m = c->mem; m; m = m->next)
+        if (strncmp(m->rel, prefix, pl) == 0)
+            out[n++] = m->rel;
+    for (int i = 1; i < n; i++)             /* name order (byte-wise, as sorted() orders str) */
+        for (int j = i; j > 0 && strcmp(out[j - 1], out[j]) > 0; j--) {
+            const char *t = out[j];
+            out[j] = out[j - 1];
+            out[j - 1] = t;
+        }
+    *names = out;
+    return n;
+}
+
+static void mem_write(ab_ctx *c, const char *rel, const ab_view *parts, int nparts)
+{
+    if (strstr(rel, ".."))
+        ab_fail(c, "bad memory path %s", rel);
+    size_t total = 0;
+    for (int i = 0; i < nparts; i++)
+        total += parts[i].n;
+    uint8_t *p = ab_alloc(c, total + 1);
+    size_t at = 0;
+    for (int i = 0; i < nparts; i++) {
+        if (parts[i].n)
+            memcpy(p + at, parts[i].p, parts[i].n);
+        at += parts[i].n;
+    }
+    ab_memfile *m = mem_find(c, rel);
+    if (!m) {
+        m = ab_alloc(c, sizeof *m);
+        m->rel = ab_strdup(c, rel);
+        m->next = c->mem;
+        c->mem = m;
+    }
+    m->v = (ab_view){p, total};
+}
+
 void ab_writev(ab_ctx *c, const char *rel, const ab_view *parts, int nparts)
 {
+    if (ab_is_mem(rel)) {
+        mem_write(c, rel, parts, nparts);
+        return;
+    }
     char path[4096], tmp[4200];
     out_path(c, rel, path, sizeof path);
     char *slash = strrchr(path, '/');
@@ -702,12 +763,20 @@ static int in_path(ab_ctx *c, const char *rel, char *path, size_t n)
 
 int ab_out_exists(ab_ctx *c, const char *rel)
 {
+    if (ab_is_mem(rel))
+        return mem_find(c, rel) != NULL;
     char path[4096];
     return in_path(c, rel, path, sizeof path);
 }
 
 ab_view ab_read_out(ab_ctx *c, const char *rel)
 {
+    if (ab_is_mem(rel)) {
+        ab_memfile *m = mem_find(c, rel);
+        if (!m)
+            ab_fail(c, "%s is missing (an earlier part of the step makes it)", rel);
+        return m->v;
+    }
     char path[4096];
     FILE *f = in_path(c, rel, path, sizeof path) ? fopen(path, "rb") : NULL;
     if (!f)

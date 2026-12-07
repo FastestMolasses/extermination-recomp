@@ -424,6 +424,11 @@ const char *ab_area_abs(ab_ctx *c, const char *rel)
 {
     char buf[PATH_MAX];
     const char *root = realpath(ab_out_dir(c), buf) ? buf : ab_out_dir(c);
+    if (ab_is_mem(rel)) {        /* "mem:X" stands for the port's build/X, beside the output folder */
+        const char *slash = strrchr(root, '/');
+        return ab_fmt(c, "%.*s/build/%s", slash ? (int)(slash - root) : (int)strlen(root), root,
+                      rel + sizeof AB_MEM - 1);
+    }
     return ab_fmt(c, "%s/%s", root, rel);
 }
 
