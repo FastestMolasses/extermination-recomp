@@ -1207,11 +1207,14 @@ def captured_state(elf, native, name):
     m = (C.c_uint16 * 8).from_buffer_copy(bytes(16))
     native.em_slg_001AF470(m, ram[0x810708])
     assert bytes(m) == spad[0x3B74:0x3B84], ('pad assignment against the capture', name)
-    # 008237C0 ran at the AREA11 overlay load; D_00275C1C/24/28/2C persist.
-    g = OverlayInit()
-    native.em_slg_008237C0(C.byref(g))
-    assert struct.unpack_from('<I', ram, 0x275C1C)[0] == g.d275C1C and \
-        struct.unpack_from('<III', ram, 0x275C24) == (g.d275C24, g.d275C28, g.d275C2C), ('overlay init', name)
+    # 008237C0 ran at the AREA11 overlay load; D_00275C1C/24/28/2C persist
+    # while AREA11 (D_00810700 0x0B) is resident (15_level_exit is captured
+    # after the exit, with AREA01's overlay init in its place).
+    if ram[0x810700] == 0x0B:
+        g = OverlayInit()
+        native.em_slg_008237C0(C.byref(g))
+        assert struct.unpack_from('<I', ram, 0x275C1C)[0] == g.d275C1C and \
+            struct.unpack_from('<III', ram, 0x275C24) == (g.d275C24, g.d275C28, g.d275C2C), ('overlay init', name)
     results.append(f'button config {ram[0x810708]}')
     actors = 0
     for i in range(0x100):
