@@ -4967,6 +4967,11 @@ static int area01_contact(void *ctx, uint32_t function, uint32_t entry, uint32_t
                          * a13c_03 touches it 482 frames after control, as the original
                          * (decomp build/fork_refs/find/h_a13c_idle; lane FIN-H) */
                         (s_state.d810700 == 0x0D && function == 0x00828F30u) ||
+                        /* AREA19's [39] fire (0x823D10 stores +0x34 = 0x823CA0, the
+                         * player set burning) and 0x823780's record (+0x34 = 0x823770,
+                         * an empty function): em_level13_port, test_level13_port_reference;
+                         * no recording touched either (lane macos-complete-4) */
+                        (s_state.d810700 == 0x13 && (function == 0x00823CA0u || function == 0x00823770u)) ||
                         (s_state.d810700 == 0 && function == 0x008247C0u);
     if (!contact || player != EM_AREA01_PLAYER_BASE || player_b0 != player + 0xB0u) {
         fprintf(stderr, "em_area01: 001A8660: a +0x34 contact %08X (entry %08X, player %08X) with no binding\n",

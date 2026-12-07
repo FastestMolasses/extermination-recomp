@@ -706,6 +706,13 @@ static inline int l13_c_001EFD90(L13 *o, int32_t n0, uint32_t a1, uint32_t a2)
     return o->h->w_001EFD90(o->h->ctx, n0, a1, a2) < 0 ? l13_latch(o, 0x001EFD90u, EM_LEVEL13_PORT_FAULT_WORKER_FAILED) : 0;
 }
 
+static inline int l13_c_001EFE00(L13 *o, int32_t n0, uint32_t a1)
+{
+    if (l13_failed(o)) return -1;
+    if (!o->h->w_001EFE00) return l13_latch(o, 0x001EFE00u, EM_LEVEL13_PORT_FAULT_NULL_WORKER);
+    return o->h->w_001EFE00(o->h->ctx, n0, a1) < 0 ? l13_latch(o, 0x001EFE00u, EM_LEVEL13_PORT_FAULT_WORKER_FAILED) : 0;
+}
+
 static inline int l13_c_001EFEB0(L13 *o, int32_t n0, uint32_t a1)
 {
     if (l13_failed(o)) return -1;
@@ -809,6 +816,13 @@ static inline int l13_c_0021B9A0(L13 *o, int32_t n0, uint32_t f1, uint32_t f2)
     if (l13_failed(o)) return -1;
     if (!o->h->w_0021B9A0) return l13_latch(o, 0x0021B9A0u, EM_LEVEL13_PORT_FAULT_NULL_WORKER);
     return o->h->w_0021B9A0(o->h->ctx, n0, l13_float(f1), l13_float(f2)) < 0 ? l13_latch(o, 0x0021B9A0u, EM_LEVEL13_PORT_FAULT_WORKER_FAILED) : 0;
+}
+
+static inline int l13_c_0021BB00(L13 *o, uint32_t a0, int32_t *result)
+{
+    if (l13_failed(o)) return -1;
+    if (!o->h->w_0021BB00) return l13_latch(o, 0x0021BB00u, EM_LEVEL13_PORT_FAULT_NULL_WORKER);
+    return o->h->w_0021BB00(o->h->ctx, a0, result) < 0 ? l13_latch(o, 0x0021BB00u, EM_LEVEL13_PORT_FAULT_WORKER_FAILED) : 0;
 }
 
 static inline int l13_c_0021BE40(L13 *o, uint32_t a0, uint32_t a1, int32_t *result)
