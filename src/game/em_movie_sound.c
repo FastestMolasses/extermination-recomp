@@ -53,6 +53,24 @@ void em_movie_sound_mix(float *out, int frames, int device_rate)
     atomic_store_explicit(&s.read, r + n, memory_order_release);
 }
 
+void em_movie_sound_mix_input(int16_t (*input)[2], int frames, int device_rate)
+{
+    if (frames <= 0) return;
+    const uint64_t r = atomic_load_explicit(&s.read, memory_order_relaxed);
+    const uint64_t w = atomic_load_explicit(&s.write, memory_order_acquire);
+    if (w == r) return;
+    if (device_rate != 48000) {
+        atomic_fetch_add_explicit(&s.bad_rate, 1, memory_order_relaxed);
+        atomic_store_explicit(&s.read, w, memory_order_release);
+        return;
+    }
+    const uint64_t n = w - r < (uint64_t)frames ? w - r : (uint64_t)frames;
+    for (uint64_t i = 0; i < n; ++i)   /* the PCM16 back from x / 32768 (exact) */
+        for (unsigned side = 0; side < 2; ++side)
+            input[i][side] = (int16_t)(s.ring[((r + i) % RING_FRAMES) * 2 + side] * 32768.0f);
+    atomic_store_explicit(&s.read, r + n, memory_order_release);
+}
+
 void em_movie_sound_flush(void)
 {
     atomic_store_explicit(&s.read, atomic_load_explicit(&s.write, memory_order_acquire), memory_order_release);

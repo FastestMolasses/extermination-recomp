@@ -1019,6 +1019,17 @@ next picture when its field clock shows it and for the PCM when its field
 sounds (`src/em_movie.h`, em_movie_field.h; "Behavior and verification"
 above). Headless runs have always been muted this way.
 
+### EM_SOUND_DRY_MIX=1: the sound without the SPU2 core stage (comparison only)
+
+Added 2026-12-07 (lane SOUND-6). By default every sound producer (the SFX
+voices, the stream voices, the startup sounds, the movie's PCM) renders
+per-core integer sums that the audio thread runs through the original's
+two-core SPU2 stage (`src/game/em_spu2_live.{c,h}`: reverb, effect return,
+master volumes, core 0 into core 1; SPU2_OUTPUT.md "The stage in the Original
+output"). `EmSettings.sound_dry_mix` (this switch) keeps the port's earlier dry
+mix, every producer's voices summed with no stage, for measuring the
+difference. Not a player option (LAUNCHER_OPTIONS.md "SPU2 core stage").
+
 ### EM_FAST_UNTIL=<segment>:<offset>: a playback that fast-forwards to a point, then plays normally
 
 Added 2026-11-18 (port lane PORT-WATCH-FROM; `src/game/em_fast.h`; user request:

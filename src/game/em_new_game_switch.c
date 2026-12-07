@@ -4,6 +4,7 @@
 #include "game/em_frame.h"
 #include "game/em_frontend.h"
 #include "game/em_sfx.h"
+#include "game/em_spu2_live.h"
 #include "game/em_startup_audio.h"
 #include "game/em_module_loader.h"
 #include "game/em_movie_sound.h"
@@ -209,6 +210,7 @@ static int write_image(const char *path)
         {"host:em_startup_audio", em_startup_audio_host_state},
         {"host:em_sfx_clock", em_sfx_host_clock},
         {"host:em_movie_sound", em_movie_sound_host_state},
+        {"host:em_spu2_live", em_spu2_live_host_state},
         {"host:em_frame_pacing", em_frame_host_pacing},
     };
     for (size_t i = 0; rc == 0 && i < sizeof owners / sizeof owners[0]; ++i) {

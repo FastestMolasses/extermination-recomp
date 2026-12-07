@@ -1855,7 +1855,14 @@ Found by reading, not by a run; none is fixed here. Each is one line; the owning
 
 ## 33. Sound: the SPU2 core stage is back on the roadmap (user, 2026-12-05)
 
-**Row S01, priority Critical (every playthrough hears it).** The Original profile's sound has no
+**Status 2026-12-07 (lane SOUND-6): the "done when" below is met.** The Original output goes
+through the core stage, the comparison with the original's output is recorded with its residual
+(step 4, `SPU2_OUTPUT.md` "The stage in the Original output") and the fidelity entries are
+updated. Residual: the movie wrapper's master mute at a movie's tail (85 ms), the movies' silent
+first 6,144 frames, core 1's DIFF pair pending the user's review (LAUNCHER_OPTIONS.md); a
+whole-run output comparison needs the IOP tick phase (L09).
+
+**Row S01, priority Critical (every playthrough hears it).** The Original profile's sound had no
 SPU2 core stage: no reverb, no effect return, no core master volumes, no routing between the two
 cores. The port's sound is exact at the command level (what the game asks the sound hardware to
 do), but the last stage that turns those commands into what the player hears is the port's own
@@ -1962,8 +1969,17 @@ still required on main" list is the rest of the work.
    4..9 (dry and wet), the masters' mute / restore at their samples; the stage with the new input
    path equals the fork's output over the whole E900 boot (`make test-spu2-movie-route`: 8,848,866
    samples). The port sends no master command at the movie's tail yet (85 ms that still play).
-5. Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
-   Original output") and `LAUNCHER_OPTIONS.md` with the evidence.
+   **Lane SOUND-6: wired.** The live mixer runs every producer's per-core integer sums through
+   `em_spu2_core` (`em_spu2_live`; SFX, streams, startup sounds as buses, the movie as core 1's
+   input, EVOL from the 0x16 commands at the backend's frame); `EM_SOUND_DRY_MIX=1` keeps the dry
+   mix for comparisons. On the comparison windows the dry mix differed from the original's
+   output on 206,131 / 398,243 samples (AREA18 / AREA11, per side) and 5,000,295 frames (the E900
+   boot), the stage on 0 (`SPU2_OUTPUT.md` "The stage in the Original output"). Left: the movie
+   wrapper's 0x28 master commands, the movies' silent first 6,144 frames, a whole-run output
+   comparison (it needs the IOP tick phase, SOUND_SECOND_HALF.md 5).
+5. ~~Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
+   Original output") and `LAUNCHER_OPTIONS.md` with the evidence.~~ Done 2026-12-07 (lane
+   SOUND-6).
 
 **Done when** the Original profile's output goes through the core stage, the comparison with the
 original's SPU2 output is recorded with its residual, and the three fidelity entries are updated.

@@ -1,4 +1,4 @@
-/* The stream voices' interpolation (em_iop_stream spu_sample) against em_spu2_voice, the voice
+/* The stream voices' interpolation (em_iop_stream spu_sample_bus) against em_spu2_voice, the voice
  * model proven sample for sample on the fork's audio tap (docs/SPU2_OUTPUT.md "Voice path"):
  * the same ADPCM in SPU2 memory (blocks of every filter and shift, a loop start, a repeating
  * end), the same pitch, a held envelope level and the same volumes. No isolated stream voice
@@ -43,7 +43,10 @@ static long run(EmIopStream *s, uint16_t pitch, uint32_t ssa, int blocks, int lo
     for (long n = 0; n < count; ++n) {
         float l, r;
         int16_t want[2];
-        spu_sample(s, &l, &r);
+        int32_t sum[2][2];
+        spu_sample_bus(s, sum);
+        l = (float)(sum[0][0] + sum[1][0]) / 32768.0f;
+        r = (float)(sum[0][1] + sum[1][1]) / 32768.0f;
         em_spu2_voice_step(&v, want);
         if (l * 32768.0f != (float)want[0] || r * 32768.0f != (float)want[1]) differ++;
     }

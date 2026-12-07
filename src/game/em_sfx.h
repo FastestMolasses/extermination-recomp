@@ -451,6 +451,9 @@ void em_sfx_mix(float *out_interleaved_stereo, int frames, int device_rate);
 /* The device thread, once: drop the mixer ring's queued samples (the fast-forward
  * start's switch, em_bgm_fast_end). */
 void em_sfx_flush_output(void);
+/* The same frames as em_sfx_mix, as per-core integer buses for the SPU2 core stage
+ * (em_spu2_live.h): bus[f][core][0 dry, 1 wet][side] += the voices' sums. */
+void em_sfx_mix_bus(int32_t (*bus)[2][2][2], int frames, int device_rate);
 
 /* LOOPED POSITIONAL SERVICE — func_001FC3C0, called every frame by an
  * owner that keeps a sound alive (the AREA11 flame/steam effect owner

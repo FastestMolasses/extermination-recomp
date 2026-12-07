@@ -209,10 +209,22 @@ void em_startup_audio_flush(void)
     memset(s.voices, 0, sizeof(s.voices));
 }
 
+static void mix(float *out, int32_t (*bus)[2][2][2], int frames, int device_rate);
+
 void em_startup_audio_mix(float *out, int frames, int device_rate)
 {
+    if (out) mix(out, NULL, frames, device_rate);
+}
+
+void em_startup_audio_mix_bus(int32_t (*bus)[2][2][2], int frames, int device_rate)
+{
+    if (bus && device_rate == 48000) mix(NULL, bus, frames, device_rate);
+}
+
+static void mix(float *out, int32_t (*bus)[2][2][2], int frames, int device_rate)
+{
     if (!atomic_load_explicit(&s.enabled, memory_order_acquire) ||
-        !out || frames <= 0 || device_rate <= 0) return;
+        frames <= 0 || device_rate <= 0) return;
     /* Snapshot publication before the stop generation. A concurrent stop
      * followed by play must not make us discard notes from a NEW generation
      * merely because our generation snapshot preceded their publication. */
@@ -257,8 +269,16 @@ void em_startup_audio_mix(float *out, int frames, int device_rate)
             for (unsigned k = 0; k < 4; ++k)
                 window[k] = sample->pcm[at + k];
             const int16_t pcm = em_spu2_interp4(window, (uint32_t)((voice->phase % denominator) / (uint64_t)device_rate));
-            out[frame * 2] += (float)em_spu2_q15(pcm, left) / 32768.0f;
-            out[frame * 2 + 1] += (float)em_spu2_q15(pcm, right) / 32768.0f;
+            const int16_t side[2] = {em_spu2_q15(pcm, left), em_spu2_q15(pcm, right)};
+            if (out) {
+                out[frame * 2] += (float)side[0] / 32768.0f;
+                out[frame * 2 + 1] += (float)side[1] / 32768.0f;
+            }
+            if (bus)   /* core 0 voices 4..9, dry and wet (VMIXEL / VMIXER 0x3F0 at the title) */
+                for (unsigned k = 0; k < 2; ++k) {
+                    bus[frame][0][0][k] += side[k];
+                    bus[frame][0][1][k] += side[k];
+                }
             voice->phase += 48000u * (uint64_t)voice->note.pitch;
         }
     }

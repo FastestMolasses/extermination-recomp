@@ -1082,6 +1082,12 @@ int em_sfx_driver_render_bus(EmSfxDriver *driver, int32_t (*bus)[2][2][2], unsig
     return render_voices(driver, NULL, bus, frames, 48000);
 }
 
+int em_sfx_driver_render_into(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
+                              unsigned frames, unsigned device_rate)
+{
+    return render_voices(driver, out, device_rate == 48000 ? bus : NULL, frames, device_rate);
+}
+
 static int render_voices(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
                          unsigned frames, unsigned device_rate)
 {

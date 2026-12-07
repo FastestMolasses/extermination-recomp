@@ -275,6 +275,10 @@ int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
  * initialization sets VMIXL / VMIXR to all 24 voices on both cores) and the EON voices wet.
  * Advances the voices exactly as em_sfx_driver_render at 48000 does. */
 int em_sfx_driver_render_bus(EmSfxDriver *driver, int32_t (*bus)[2][2][2], unsigned frames);
+/* Both at once (either may be NULL): the float output and the buses from one pass (bus only at
+ * 48000). */
+int em_sfx_driver_render_into(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
+                              unsigned frames, unsigned device_rate);
 /* ENVX the reaper sees (the D_002817C0 feedback model). */
 int32_t em_sfx_driver_envx(const EmSfxDriver *driver, int voice);
 /* 1 while any track is allocated or any SPU voice still sounds. */

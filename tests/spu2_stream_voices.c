@@ -1,4 +1,4 @@
-/* The stream backend's voices (em_iop_stream spu_sample, the live stream producer's SPU2 side)
+/* The stream backend's voices (em_iop_stream spu_sample_bus, the live stream producer's SPU2 side)
  * against the ORIGINAL's core 0 voice sum on the fork (tools/test_spu2_stream_voices_reference.py,
  * docs/SPU2_OUTPUT.md "Core 0's stream voices").
  *
@@ -8,7 +8,7 @@
  * byte address a, read next from the spans file), the spans file, the stage columns (16 int32
  * per tap sample, as tests/spu2_core_gameplay.c; core 0's voices_dry first).
  *
- * The backend's voices render one 48 kHz frame per tap sample (spu_sample), and the frame must
+ * The backend's voices render one 48 kHz frame per tap sample (spu_sample_bus), and the frame must
  * equal the fork's core 0 voices_dry on every sample. The backend's static functions are
  * reached by including its source. */
 #include "game/em_iop_stream.c"
@@ -62,7 +62,10 @@ int main(int argc, char **argv)
             have = fscanf(commands, "%ld %d %d %u %u", &at, &command, &voice, &a, &b) == 5;
         }
         float l, r;
-        spu_sample(s, &l, &r);
+        int32_t sum[2][2];
+        spu_sample_bus(s, sum);
+        l = (float)(sum[0][0] + sum[1][0]) / 32768.0f;
+        r = (float)(sum[0][1] + sum[1][1]) / 32768.0f;
         const int32_t *row = cols + COLUMNS * i;
         if (row[0] || row[1]) sounding++;
         if (l * 32768.0f != (float)row[0] || r * 32768.0f != (float)row[1]) {

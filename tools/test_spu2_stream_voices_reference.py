@@ -18,7 +18,7 @@ span, and each span must hold the same bytes from that row until the next DMA to
 voice can read a byte the rebuild places at the wrong time.
 
 tests/spu2_stream_voices.c then drives the stream backend's own voices (em_iop_stream.c
-spu_key_on, spu_sample, the libsd model's register fields) with the window's register state, the
+spu_key_on, spu_sample_bus, the libsd model's register fields) with the window's register state, the
 event log's VOL writes and key-ons and the DMAs, one frame per tap sample, and the frame must
 equal core 0's voices_dry on every sample. Core 0's voices_wet is 0 on every sample: its VMIXEL/R
 (0xFFF0) keep voices 0..3 out of the effect, so the streams play dry only.

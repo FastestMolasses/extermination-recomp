@@ -1719,9 +1719,10 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   first level, relative to PCSX2 save states. The audio output itself has not
   been certified against a PCSX2 recording (corrected 2026-12-05: it was
   measured against a fork recording, whole mix only, `SPU2_OUTPUT.md` Part A
-  and A2). Not in the Original output: SPU2 reverb, Gaussian interpolation of
-  the stream voices, core master volumes (`SPU2_OUTPUT.md`: its DSP stages
-  exist but are not wired into the stream / core path). Transfer completion
+  and A2). Since 2026-12-07 the Original output has the Gaussian (lane
+  SOUND-2) and the core stage (lane SOUND-6: reverb, master volumes, see
+  below); the stream voices equal the original's core 0 sum over an AREA18
+  window (`make test-spu2-stream-voices`). Transfer completion
   tick and driver tick phase are stated models. Progress on the core stage
   (2026-12-07, FINISH_LINE.md section 33), none of it in the Original output
   yet: its rules agree with Sony's SPU2 Overview manual (`SPU2_OUTPUT.md`
@@ -1751,8 +1752,8 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   walk equals that proven model over the same memory (`make
   test-spu2-stream-voice`: loops, a non-repeating end, three pitches), but no
   stream voice has an isolated capture of its own. Still not in the
-  Original output: the core stage (reverb, effect return, master volumes);
-  of the reverb, the input downsampler is now matched to the original's
+  Original output then (in since lane SOUND-6): the core stage (reverb,
+  effect return, master volumes); of the reverb, the input downsampler is now matched to the original's
   effect memory on every step of seven intervals (`make
   test-spu2-effect-input`), and since lane SOUND-3 (2026-12-07) the output
   path too: the upsampler rounds each doubled tap's product half up, EVOL is
@@ -1770,8 +1771,18 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   DIFF source pair follows the fork's decode (exchanged relative to core 0;
   the console's is unknown). Since lane SOUND-5 it equals the fork over an
   AREA11 window too (core 0's effect, an EVOL write placed at its event-log
-  sample: 395,598 samples). Comparison-only: still not in the Original output
-  (FINISH_LINE.md section 33 step 4).
+  sample: 395,598 samples). **In the Original output since 2026-12-07 (lane
+  SOUND-6):** the live mixer runs every producer's per-core sums through the
+  stage (`em_spu2_live`; the reverb, the effect return, the master volumes,
+  core 0 into core 1, the movie on core 1's sound data input; `SPU2_OUTPUT.md`
+  "The stage in the Original output"); on the comparison windows the dry mix
+  differed from the original's output on nearly every sounding sample
+  (206,131 of 206,612 AREA18, 398,243 of 398,804 AREA11, 5,000,295 of
+  8,848,866 frames over the E900 boot) and the stage on none. Core 1's DIFF
+  pair is built as written (b), pending the user's review (LAUNCHER_OPTIONS.md).
+  Not reproduced: the movie wrapper's master mute at a movie's tail (85 ms
+  that still play) and the movies' silent first 6,144 PCM frames.
+  `EM_SOUND_DRY_MIX=1` keeps the dry mix for comparisons.
   **The envelope steps first (in the Original output since 2026-12-07, lane
   SOUND-5):** each SFX voice's envelope now steps before the sample it scales
   (it stepped after: one sample late). With that, the port's SFX voices,
@@ -1920,8 +1931,9 @@ game's own randomised fade-in.
 - Status: **PARTIAL**. The fade length draws from rand(). The draw sits
   where the original's does, but its value follows the port's stream, so one
   run's fade length can differ from the recording's (`RAND_ORDER.md`). The
-  reverb-return volume call is kept but inaudible (no reverb). Sound output is
-  not compared. `FIRST_LEVEL_AUDIT.md` 1 still says the menu sounds are
+  reverb-return volume call is kept and, since 2026-12-07 (lane SOUND-6, the
+  SPU2 core stage in the Original output), audible: it sets EVOL at the frame
+  the stream backend applies it. Sound output is not compared here. `FIRST_LEVEL_AUDIT.md` 1 still says the menu sounds are
   silent, which later docs contradict; reconcile before quoting.
 
 **First-level sound effects at their original pitch and volume (277-entry registry)**
@@ -3541,14 +3553,14 @@ whole prioritized list is `FIRST_LEVEL_AUDIT.md` section 1b, re-made on
 four items below are the 2026-09-28 state. Since then the GS-exact frame is
 built and wired (`GS_EXACT.md` section 9), the pixel harness exists
 (`make test-fb2-pixels`), and the level smoke compares the sound state; the
-current remaining-work list is `FINISH_LINE.md`. Still true: no reverb or
-core master volumes in the Original output, and no Windows or Linux
-renderer.
+current remaining-work list is `FINISH_LINE.md`. Still true: no Windows or
+Linux renderer (the reverb and core master volumes are in the Original output
+since 2026-12-07, lane SOUND-6).
 
 - audio output (on the roadmap since 2026-12-05: `FINISH_LINE.md` section 33, row S01):
-  no SPU2 reverb or master volumes (the Gaussian interpolation and the
-  rounding ADPCM decode are in since 2026-12-07, measured on one isolated voice);
-  sounds are not compared in the smoke;
+  ~~no SPU2 reverb or master volumes~~ (in since 2026-12-07, lane SOUND-6: the
+  SPU2 core stage; the Gaussian interpolation and the rounding ADPCM decode
+  since lane SOUND-2); sounds are not compared in the smoke;
 - visuals: pixels not compared with the reference frames (no harness);
   the GS-exact renderer is queued (the clean-room GS model of `GS_EXACT.md`
   is measured but not wired); the draws of the disclosure entry above are

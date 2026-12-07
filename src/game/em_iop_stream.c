@@ -101,6 +101,9 @@ struct EmIopStream {
     struct { EmIopDriveReplayRead *reads; uint32_t n, counter; uint8_t keyed; EmIopDriveReplayStats stats; } replay;
     /* mixer ring */
     float pcm[EM_IOP_PCM_FRAMES * 2];
+    int32_t bus[EM_IOP_PCM_FRAMES][2][2];   /* the same frames per core (dry; em_iop_stream_mix_bus) */
+    EmIopEvolChange evol_ring[EM_IOP_EVOL_RING]; /* EVOL writes at their ring frame */
+    _Atomic uint64_t evol_write, evol_read;
     _Atomic uint64_t pcm_write, pcm_read;
     _Atomic uint64_t overruns, underruns, bad_rate;
     uint64_t digest;
@@ -256,10 +259,10 @@ static int16_t volume_q15(uint16_t word)
  * there). The streams run at pitch 0x1000, so the fraction is 0: the
  * Gaussian's weights over samples pos..pos+2. Until 2026-12-07 the decoded
  * sample was played as it is. */
-static void spu_sample(EmIopStream *s, float *l, float *r)
+static void spu_sample_bus(EmIopStream *s, int32_t sum[2][2])
 {
     int v;
-    int32_t sum[2] = {0, 0};
+    sum[0][0] = sum[0][1] = sum[1][0] = sum[1][1] = 0;
     for (v = 0; v < EM_IOP_VOICES; v++) {
         EmIopSpuVoice *p = &s->spu[v];
         uint32_t step;
@@ -288,8 +291,8 @@ static void spu_sample(EmIopStream *s, float *l, float *r)
 #else
             x = em_spu2_q15(window[0], (int16_t)p->env.level);
 #endif
-            sum[0] += em_spu2_q15(x, volume_q15(p->vol[0]));
-            sum[1] += em_spu2_q15(x, volume_q15(p->vol[1]));
+            sum[v / 24][0] += em_spu2_q15(x, volume_q15(p->vol[0]));
+            sum[v / 24][1] += em_spu2_q15(x, volume_q15(p->vol[1]));
         }
 #ifndef EM_IOP_MUTATE_ENV_LATE
         else
@@ -305,12 +308,11 @@ static void spu_sample(EmIopStream *s, float *l, float *r)
                 spu_block_end(s, p);
         }
     }
-    *l = (float)sum[0] / 32768.0f;
-    *r = (float)sum[1] / 32768.0f;
 }
 
-/* The ring the audio thread drains; every frame also feeds the digest. */
-static void pcm_push(EmIopStream *s, float l, float r)
+/* The ring the audio thread drains; every frame also feeds the digest. The
+ * frame's per-core sums go beside it (em_iop_stream_mix_bus). */
+static void pcm_push(EmIopStream *s, float l, float r, const int32_t sum[2][2])
 {
     uint64_t w = atomic_load_explicit(&s->pcm_write, memory_order_relaxed);
     uint64_t rd = atomic_load_explicit(&s->pcm_read, memory_order_acquire);
@@ -329,7 +331,27 @@ static void pcm_push(EmIopStream *s, float l, float r)
     }
     s->pcm[(w % EM_IOP_PCM_FRAMES) * 2] = l;
     s->pcm[(w % EM_IOP_PCM_FRAMES) * 2 + 1] = r;
+    memcpy(s->bus[w % EM_IOP_PCM_FRAMES], sum, sizeof s->bus[0]);
     atomic_store_explicit(&s->pcm_write, w + 1, memory_order_release);
+}
+
+/* An EVOL write for the SPU2 core stage, at the ring frame the next sample
+ * takes (the 0x16 command lands between two rendered samples). A full ring
+ * drops the oldest pending change's place: counted as an overrun. */
+static void evol_push(EmIopStream *s, int core)
+{
+    const uint64_t w = atomic_load_explicit(&s->evol_write, memory_order_relaxed);
+    const uint64_t r = atomic_load_explicit(&s->evol_read, memory_order_acquire);
+    if (w - r >= EM_IOP_EVOL_RING) {
+        atomic_fetch_add_explicit(&s->overruns, 1, memory_order_relaxed);
+        return;
+    }
+    EmIopEvolChange *e = &s->evol_ring[w % EM_IOP_EVOL_RING];
+    e->frame = atomic_load_explicit(&s->pcm_write, memory_order_relaxed);
+    e->core = (uint16_t)core;
+    e->left = s->evol[core][0];
+    e->right = s->evol[core][1];
+    atomic_store_explicit(&s->evol_write, w + 1, memory_order_release);
 }
 
 static void spu_render_to(EmIopStream *s, uint64_t half_line)
@@ -337,8 +359,11 @@ static void spu_render_to(EmIopStream *s, uint64_t half_line)
     const uint64_t target = half_line * SAMPLES_NUM / SAMPLES_DEN;
     while (s->samples < target) {
         float l, r;
-        spu_sample(s, &l, &r);
-        pcm_push(s, l, r);
+        int32_t sum[2][2];
+        spu_sample_bus(s, sum);
+        l = (float)(sum[0][0] + sum[1][0]) / 32768.0f;
+        r = (float)(sum[0][1] + sum[1][1]) / 32768.0f;
+        pcm_push(s, l, r, (const int32_t (*)[2])sum);
         s->samples++;
     }
 }
@@ -364,8 +389,11 @@ static void sd_set_param(void *ctx, uint16_t reg, uint16_t value)
             s->evol[reg & 1][0] = value;  /* EVOLL */
         else if ((reg & 0xFF7E) == 0x0C00)
             s->evol[reg & 1][1] = value;  /* EVOLR */
-        else
+        else {
             fault(s, EM_IOP_DRV(0x314C), EM_IOP_FAULT_UNSUPPORTED);
+            return;
+        }
+        evol_push(s, reg & 1);
         return;
     }
     if (!(p = reg_voice(s, reg)))
@@ -496,6 +524,8 @@ EmIopStream *em_iop_stream_create(void)
     s->digest = 0xCBF29CE484222325ull;
     atomic_init(&s->pcm_write, 0);
     atomic_init(&s->pcm_read, 0);
+    atomic_init(&s->evol_write, 0);
+    atomic_init(&s->evol_read, 0);
     atomic_init(&s->overruns, 0);
     atomic_init(&s->underruns, 0);
     atomic_init(&s->bad_rate, 0);
@@ -1739,8 +1769,51 @@ void em_iop_stream_mix(EmIopStream *s, float *out, int frames, int device_rate)
         out[2 * i + 1] += s->pcm[((r + i) % EM_IOP_PCM_FRAMES) * 2 + 1];
     }
     atomic_store_explicit(&s->pcm_read, r + n, memory_order_release);
+    /* no core stage here: its EVOL changes are dropped */
+    atomic_store_explicit(&s->evol_read, atomic_load_explicit(&s->evol_write, memory_order_acquire),
+                          memory_order_release);
     if (n < (uint64_t)frames)
         atomic_fetch_add_explicit(&s->underruns, (uint64_t)frames - n, memory_order_relaxed);
+}
+
+int em_iop_stream_mix_bus(EmIopStream *s, int32_t (*bus)[2][2][2], int frames, int device_rate,
+                          EmIopEvolChange *changes, int max_changes)
+{
+    uint64_t r, w, n, i, er, ew;
+    int count = 0;
+    if (!s || frames <= 0)
+        return 0;
+    if (device_rate != 48000) {
+        atomic_fetch_add_explicit(&s->bad_rate, 1, memory_order_relaxed);
+        return 0;
+    }
+    r = atomic_load_explicit(&s->pcm_read, memory_order_relaxed);
+    w = atomic_load_explicit(&s->pcm_write, memory_order_acquire);
+    n = w - r < (uint64_t)frames ? w - r : (uint64_t)frames;
+    for (i = 0; i < n; i++) {
+        const int32_t (*b)[2] = s->bus[(r + i) % EM_IOP_PCM_FRAMES];
+        bus[i][0][0][0] += b[0][0];   /* dry only: VMIXEL / VMIXER leave the stream voices out */
+        bus[i][0][0][1] += b[0][1];
+        bus[i][1][0][0] += b[1][0];
+        bus[i][1][0][1] += b[1][1];
+    }
+    /* the EVOL writes up to the last frame taken, each at its offset in this call (an
+     * earlier frame than the first: offset 0); later ones wait for their frame */
+    er = atomic_load_explicit(&s->evol_read, memory_order_relaxed);
+    ew = atomic_load_explicit(&s->evol_write, memory_order_acquire);
+    while (er != ew && count < max_changes) {
+        EmIopEvolChange e = s->evol_ring[er % EM_IOP_EVOL_RING];
+        if (e.frame >= r + n)
+            break;
+        e.frame = e.frame > r ? e.frame - r : 0;
+        changes[count++] = e;
+        er++;
+    }
+    atomic_store_explicit(&s->evol_read, er, memory_order_release);
+    atomic_store_explicit(&s->pcm_read, r + n, memory_order_release);
+    if (n < (uint64_t)frames)
+        atomic_fetch_add_explicit(&s->underruns, (uint64_t)frames - n, memory_order_relaxed);
+    return count;
 }
 
 void em_iop_stream_mix_counters(const EmIopStream *s, uint64_t *overruns, uint64_t *underruns,

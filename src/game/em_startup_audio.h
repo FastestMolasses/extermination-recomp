@@ -67,6 +67,10 @@ const void *em_startup_audio_host_state(size_t *size);
 /* Audio callback only. Adds to interleaved stereo float PCM. No allocation,
  * file I/O or locks. Safe no-op before initialization. */
 void em_startup_audio_mix(float *out, int frames, int device_rate);
+/* The same notes as integer sums for the SPU2 core stage (em_spu2_live.h): core 0, dry and wet
+ * (the title's notes are core 0 voices 4..9, which its VMIXEL / VMIXER 0x3F0 send to the effect;
+ * docs/SPU2_OUTPUT.md "The startup and movie routing"). 48000 Hz only. */
+void em_startup_audio_mix_bus(int32_t (*bus)[2][2][2], int frames, int device_rate);
 /* The device thread, once: drop the queued and sounding notes (em_bgm_fast_end). */
 void em_startup_audio_flush(void);
 

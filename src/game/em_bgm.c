@@ -12,6 +12,7 @@
 #include "em_audio.h"
 #include "game/em_movie_sound.h"
 #include "game/em_sfx.h"
+#include "game/em_spu2_live.h"
 #include "game/em_startup_audio.h"
 #include "game/em_stream_live.h"
 
@@ -34,6 +35,12 @@ static void bgm_render(void *user, float *out, int frames)
         em_startup_audio_flush();
         em_movie_sound_flush();
         atomic_store_explicit(&s_flush, 2, memory_order_release);
+    }
+    /* The Original profile: every producer's per-core sums through the SPU2 core stage
+     * (em_spu2_live.h); EM_SOUND_DRY_MIX=1 the dry mix below. */
+    if (em_spu2_live_active(s.device_rate)) {
+        em_spu2_live_render(out, frames, s.device_rate);
+        return;
     }
     memset(out, 0, sizeof(float) * 2u * (size_t)frames);
     em_sfx_mix(out, frames, s.device_rate);
@@ -115,6 +122,7 @@ int em_bgm_device_ensure(int sample_rate)
 {
     if (s.audio || s.offline_running) return 0;
     s.device_rate = sample_rate;
+    em_spu2_live_init();   /* before the device's first callback; -1: the dry mix */
     if (s.offline) {
         s.offline_running = 1;
         return 0;
