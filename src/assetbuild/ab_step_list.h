@@ -1,0 +1,11 @@
+/* step name -> native function (one line per native step; ab_steps.c) */
+BIND("startup_screens", step_startup_screens)
+BIND("movie_intro", step_movie)
+BIND("movie_e001", step_movie)
+BIND("movie_e006s1", step_movie)
+BIND("movie_e007", step_movie)
+BIND("movie_e008s4", step_movie)
+BIND("movie_e010", step_movie)
+BIND("movie_e39s2", step_movie)
+BIND("movie_e46s4", step_movie)
+BIND("movie_e64s5", step_movie)
