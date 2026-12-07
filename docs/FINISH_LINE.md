@@ -1957,6 +1957,11 @@ still required on main" list is the rest of the work.
    AREA18 window, core 0 silent until the stream's key-on, its DMA'd buffers captured per vsync
    (`make test-spu2-stream-voices`: 103,306 samples; the streams are dry only). One live change:
    the stream envelope steps first, as the SFX one (this window cannot see the order).
+   **The startup and movie routing (lane SOUND-6):** a cold boot's capture shows the movie on core
+   1's sound data input (dry, BVOL 0x7FFF, the PCM x 0x7FFF), the startup sounds on core 0 voices
+   4..9 (dry and wet), the masters' mute / restore at their samples; the stage with the new input
+   path equals the fork's output over the whole E900 boot (`make test-spu2-movie-route`: 8,848,866
+   samples). The port sends no master command at the movie's tail yet (85 ms that still play).
 5. Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
    Original output") and `LAUNCHER_OPTIONS.md` with the evidence.
 

@@ -364,9 +364,10 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    initialization (`probe_spu2_initialization.py --game-effects --full-game`, run again by this
    lane: PASS, 1,018 stable bytes) writes VMIXL / VMIXR = all 24 voices on both cores and VMIXEL /
    VMIXER = 0, so every voice is dry and only EON makes a voice wet; the SFX driver's bus render
-   follows that (`em_sfx_driver_render_bus`). Not known: how the startup sounds and the movie's
-   sound reach the SPU2 (voices or the sound data input, BVOL 0), and whether anything after the
-   initialization rewrites VMIX (a working `spu2_regs` on the fork would show it).
+   follows that (`em_sfx_driver_render_bus`). Measured since (lane SOUND-6, "The startup and
+   movie routing"): the startup sounds are core 0 voices 4..9, dry and wet; the movie is core 1's
+   sound data input, dry only; the stream voices are core 0, dry only (VMIXEL / VMIXER leave
+   voices 0..3 out); the movie wrapper writes MMIX 0xFFCC on both cores.
 2. **Register timing.** EVOL: every 0x16 the game sends (`func_001AC480` 0x5998 at the title
    menu, 0x3FFF in `anim_frame_top_b`, 0 / table values in `func_001B82D0`, `func_001B6AE0`,
    `func_00118828`), applied at the driver wake that runs it (`em_iop_stream` keeps the words).
@@ -375,8 +376,8 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    An EVOL write takes effect from its event-log sample, on the return mixed there (AREA11,
    "Register writes at their sample", lane SOUND-5).
    MVOL: zero after the initialization; the movie wrapper mutes and restores it
-   (`probe_spu2_master_restore.py`); the sample at which each write lands needs the fork's
-   register-access sample times (lane FORK-SPU2).
+   (`probe_spu2_master_restore.py`); measured on the boot capture (lane SOUND-6): each write
+   lands from its event-log sample, the tail's mute 4,093 samples before the movie's ADMA stops.
 3. **Effect memory at start.** The original's effect areas hold whatever ran before (the boot's
    tail); the port starts them at zero. Inaudible after the first few seconds of decay, but a
    first-seconds comparison must start from a read of the area.
@@ -441,6 +442,39 @@ the stream's first 1,635 samples after the key-on are silent data, and its expon
 Not covered: the backend's own disc reads, buffer fills and tick timing (the DMA bytes and the
 key-on sample come from the capture; `IOP_STREAM.md` has the command-level proofs), volume
 sweeps.
+
+**The startup and movie routing; the movie wrapper's master mute and restore (lane SOUND-6,
+2026-12-07).** Capture: `capture_spu2_voice.py boot_movie` (decomp
+`build/fork_refs/spu2_voice/boot_movie`, kept; the new `boot` job taps from a cold boot's first
+step with the event log and the stage taps, 187.4 s: the initialization, the attract E900 movie
+played out, the title). What it shows:
+- **The movie's sound is core 1's sound data input** (its ADMA: core 1's 0x1B0 bit 1, BVOL
+  0x7FFF), not voices: core 0 and every voice are silent from the boot to the title. The movie
+  wrapper writes MMIX 0xFFCC on both cores (MSND and MSNDE, MIN dry but not MINE, SIN dry): the
+  movie plays dry, without reverb. The input as the tap shows it before BVOL is the port's
+  decoded PCM (`build/movie_test --pcm` over `assets/startup/intro.mov`) times 0x7FFF, floored;
+  then BVOL and the master, each product floored. PCM frame k plays at tap sample 1,102,312 + k
+  (vsync 1565 + 411 samples), except the first 6,144 frames (12 x 512, all -1..0 in the PCM),
+  which play as zeros. The ADMA runs from sample 1,090,042 to 8,813,716; the PCM's last 34,388
+  frames (at most 2 in magnitude) are not played.
+- **Masters:** both 0 from the initialization; 0x3FFF at sample 1,085,155 (as the movie starts),
+  0 at 8,809,623 / 8,809,624 (core 0, then core 1: the wrapper's tail mute, 4,093 samples before
+  the ADMA stops) and 0x3FFF again at 8,815,276, followed by the effects' reconfiguration and EVOL
+  0x5998 (the title). Each MVOL write lands from its own event-log sample, like EVOL.
+- **The startup sounds** (the title's notes, `em_startup_audio`) are core 0 voices 4..9, keyed
+  from sample 8,848,866, wet as well as dry (core 0's VMIXEL / VMIXER 0x3F0; their wet sum equals
+  their dry sum on all 146,313 sounding samples).
+
+The stage now has the sound data input (`em_spu2_core_step_input`: MIN / MINE, BVOL, the 0x7FFF
+factor; `em_spu2_core_master`). Driven by the event log's MMIX, ATTR, MVOL, EVOL, AVOL, BVOL and
+ADMA writes and the movie's PCM on core 1's input, it equals the fork's output on all 8,848,866
+samples up to the title's first key-on (7,698,879 sounding; `make test-spu2-movie-route`,
+`tools/test_spu2_movie_route_reference.py`, `tests/spu2_movie_route.c`, about 15 s). The input
+without the 0x7FFF factor (`EM_SPU2_MUTATE_INPUT_UNITY`) gives 4,697,491 differences, and the
+masters held through the tail's mute 4,092 (the movie's last 85 ms, which the port plays today:
+it sends no 0x28 master command). Whether the 0x7FFF comes from the game's IOP side or the SPU2 is
+not separable on this capture; the port applies it in the stage. Measured on E900 only: the other
+movies' silent start and tail are assumed the same.
 
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the

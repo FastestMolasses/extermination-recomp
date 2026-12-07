@@ -23,6 +23,10 @@ presses `presses` (pad word, tick from the interactive title) and records, from 
 - the whole SPU2 local memory at T0 and T1 (spu2_ram_T0.bin / _T1.bin: the voices' ADPCM),
   and the fork's `activity` (voices on per core) at every tick (probe.json).
 
+The `boot` job (boot_movie) instead taps from the session's first step, with pcsx2-agent 0.12's
+event log and per-core stage taps (tap.wav.events, tap.wav.stages), no effect-area table, and
+the registers as last written at T1 (spu2_regs_T1.bin); T0 is the interactive title.
+
 Output decomp build/fork_refs/spu2_voice/<job>/ (kept forever; disc-derived sound memory and
 audio: never committed). A capture is never overwritten.
 
@@ -61,7 +65,13 @@ IOP_SPANS = [dict(name='counts', src='iop', addr=hex(IRX + 0x3490), len=0x20),
 JOBS = {
     # DOWN to LOAD GAME, then UP back to NEW GAME: two cursor sounds, 180 ticks apart
     'title_cursor': dict(t0=60, t1=460, presses=[(70, 'DOWN'), (250, 'UP')]),
+    # the boot itself, tap from the session's first step (pcsx2-agent 0.12 event log and stage
+    # taps): the initialization, the Sony / Deep Space screens' startup sounds, the attract E900
+    # movie played out (no press) with its sound and the wrapper's master mute / restore, then
+    # the interactive title for t1 ticks (SPU2_OUTPUT.md "The startup and movie routing")
+    'boot_movie': dict(boot=True, t0=0, t1=120, presses=[]),
 }
+EVENTS = ['write', 'key_on', 'key_off', 'endx', 'env_zero', 'end', 'vsync']
 
 
 def run(job):
@@ -78,12 +88,19 @@ def run(job):
         c = s._client
         r = f2.Run(s, out)
         r.look()
+        if spec.get('boot'):
+            info['tap_start'] = c.call('audio_tap', action='start', path='spu2voice/tap.wav',
+                                       events=EVENTS, stages=True)
+            c.call('table_add', name='xchg', path='spu2voice/xchg.tbl',
+                   trigger={'pc': EXCHANGE_PC, 'cpu': 'ee'}, spans=XCHG_SPANS)
+            c.call('table_add', name='iop_tick', path='spu2voice/iop_tick.tbl',
+                   trigger={'pc': IOP_TICK_PC, 'cpu': 'iop'}, spans=IOP_SPANS)
         r.wait(r.title, 'the boot title (interactive)')
         info['title_step'] = r.n
         t = 0
         hold = 0
         while t <= spec['t1']:
-            if t == spec['t0']:
+            if t == spec['t0'] and not spec.get('boot'):
                 (out / f'spu2_ram_T0.bin').write_bytes(c.read(0, 0x200000, space='spu2'))
                 info['tap_start'] = c.call('audio_tap', action='start', path='spu2voice/tap.wav')
                 c.call('table_add', name='fx', path='spu2voice/fx.tbl', trigger='tick', spans=FX_SPANS)
@@ -103,12 +120,14 @@ def run(job):
                 s.step(1)
             t += 1
         info['tap_stop'] = c.call('audio_tap', action='stop')
-        for name in ('fx', 'xchg', 'iop_tick'):
+        for name in (('xchg', 'iop_tick') if spec.get('boot') else ('fx', 'xchg', 'iop_tick')):
             c.call('table_remove', name=name)
         (out / 'spu2_ram_T1.bin').write_bytes(c.read(0, 0x200000, space='spu2'))
-        for name in ('tap.wav', 'tap.wav.marks', 'fx.tbl', 'fx.tbl.json', 'xchg.tbl', 'xchg.tbl.json',
-                     'iop_tick.tbl', 'iop_tick.tbl.json'):
-            shutil.move(str(s.root / 'spu2voice' / name), out / name)
+        (out / 'spu2_regs_T1.bin').write_bytes(c.read(0x1F900000, 0x800, space='iop'))
+        for name in ('tap.wav', 'tap.wav.marks', 'tap.wav.events', 'tap.wav.stages', 'tap.wav.stages.json',
+                     'fx.tbl', 'fx.tbl.json', 'xchg.tbl', 'xchg.tbl.json', 'iop_tick.tbl', 'iop_tick.tbl.json'):
+            if (s.root / 'spu2voice' / name).exists():
+                shutil.move(str(s.root / 'spu2voice' / name), out / name)
         info['identity'] = s.identity
     shutil.rmtree(tmp)
     (out / 'probe.json').write_text(json.dumps(info, indent=1, default=str))

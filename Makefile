@@ -2918,6 +2918,12 @@ test-spu2-core-gameplay:
 test-spu2-stream-voices:
 	$(QUIET) python3 tools/test_spu2_stream_voices_reference.py
 
+# The movie's sound through the stage's sound data input against the original's output over a
+# cold boot's E900 movie (docs/SPU2_OUTPUT.md "The startup and movie routing"): 8,848,866 samples.
+.PHONY: test-spu2-movie-route
+test-spu2-movie-route:
+	$(QUIET) python3 tools/test_spu2_movie_route_reference.py
+
 # The port's SFX voices against the original's core 1 voice sums and ENVX over AREA11
 # (docs/SPU2_OUTPUT.md "The envelope steps first"): 199,402 samples, 24,528 ENVX reads.
 .PHONY: test-spu2-sfx-voices
