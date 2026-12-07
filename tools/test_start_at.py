@@ -101,6 +101,12 @@ COMPATIBLE = {
     'EM_REPLAY_MAX_OVERRUN', 'EM_AUDIO_FILE',                             # only under a refused fixture
     'EM_SKIP_SCENE', 'EM_SKIP_DELAY', 'EM_SKIP_RUN',                      # the cutscene skip fixture (START only)
     'EM_DOOR_SWEEP', 'EM_DOOR_SWEEP_RUN', 'EM_DOOR_SWEEP_SETTLE', 'EM_DOOR_SWEEP_NEXT',  # test aid: the door sweep (FINISH_LINE L07)
+    # the data folder and the app's setup: read before the game starts, never by it (a checkout's
+    # data root never opens the setup window); not run here, as a folder they name is made or
+    # locked (EM_DATA_DIR=1 left a 1/.em_lock in the port root)
+    'EM_DATA_DIR', 'EM_DISC_ELF', 'EM_ASSETS_STUB_CHECKOUT', 'EM_ASSETS_STUB_DRY', 'EM_ASSETS_STUB_PYTHON',
+    'EM_APP_REBUILD_ON_EXIT', 'EM_SETUP_DISC', 'EM_SETUP_REBUILD', 'EM_SETUP_SNAPSHOT', 'EM_SETUP_SNAPSHOT_DARK',
+    'EM_SETUP_SNAPSHOT_DISC', 'EM_SETUP_SNAPSHOT_STATE',
 }
 # Load-time self-tests (em_collision.c's constructor): they run and exit
 # before main, so the switch is never read and no frame runs.

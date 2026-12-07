@@ -12,7 +12,12 @@ call), saved with the fork's exact snapshot (state.p2s, eeMemory.bin, scratchpad
 in card_check_start/, the RAM an oracle of the boot check starts from; `title` is `one` past the
 logos (no fields): every tick from power-on through the title flow's 001AC3B0 (its sound stop, the
 E900 movie request D_00821058 / D_00275C78, the movie) to `TITLE_AFTER` ticks after the movie
-request ends, with the three task slots and the stream read phase D_00282157. Every tick until the boot task (slot 0 at D_0028A750) reaches step 2 state 4 plus
+request ends, with the three task slots and the stream read phase D_00282157. `nocard` boots with
+both slots empty (disabled): 0022A460 reaches its no-card screen 00229C90; `full` with slot 1 holding
+a formatted card filled to under 88 KiB free by one other directory and slot 2 empty: its
+cards-full screen 0022A020. In both the screen is left alone for `SCREEN_TICKS` ticks (GS local
+memory saved at the tenth, gs_vram.bin, the software renderer's: exact), then Cross is pressed for
+two ticks on the cursor's first choice and the capture runs on as the others do. Every tick until the boot task (slot 0 at D_0028A750) reaches step 2 state 4 plus
 `AFTER` ticks: the task record, the fade block D_0028A9A0..AF, the loader flag
 D_00275BD8, the card screen's record D_00810040..5F and the libmc words D_00241D68 /
 D_0027C680, plus the displayed field (gs_field: its PNG, hash and display registers). Output decomp build/fork_refs/boot_card/<job>/ (kept forever;
@@ -39,9 +44,29 @@ TASK, FADE, BUSY, REC = 0x28A750, 0x28A9A0, 0x275BD8, 0x810040
 AFTER = 40
 LIMIT = 3000
 JOBS = {'one': dict(slot2=False), 'two': dict(slot2=True), 'snap': dict(slot2=True, snap=True),
-        'title': dict(slot2=False, title=True)}
+        'title': dict(slot2=False, title=True), 'nocard': dict(slot1=False, slot2=False, screen=1),
+        'full': dict(slot2=False, full=True, screen=1)}
+SCREEN_TICKS, VRAM_AT = 40, 10
+FULL_FREE = 40          # free clusters (KiB) left on the `full` card: under 18 + 70
 MOVIE, SELECTOR, READ_PHASE = 0x821058, 0x275C78, 0x282157
 TITLE_AFTER = 300
+
+
+def full_card(folder):
+    """A formatted card with one directory (not the game's) whose one file leaves FULL_FREE
+    clusters free (the decomp's tools/ps2_card.py lays it out)."""
+    sys.path.insert(0, str(DECOMP / 'tools'))
+    import ps2_card as pc
+    size = (pc.ALLOC_END - 2 - 1 - 1 - FULL_FREE) * pc.CLUSTER   # the root's two clusters, the directory's
+    dst = folder / 'full.ps2'
+    dst.write_bytes(pc.image_with_dir('FILLER', {'FILL': bytes(size)}))
+    return dst
+
+
+def in_screen(rec):
+    """The record's step on the no-card screen (m[1] 2) or the cards-full one (m[1] 1, m[3] 2,
+    m[5] 2), with the check running (m[0] 1)."""
+    return rec[0] == 1 and (rec[1] == 2 or (rec[1] == 1 and rec[3] == 2 and rec[5] == 2))
 
 
 def REC_EMPTY(s):
@@ -59,10 +84,12 @@ def run(job):
     tmp = Path(tempfile.mkdtemp(prefix='bootcard_'))
     cards = tmp / 'cards'
     cards.mkdir()
-    card = f2.card_for('g74', tmp)
+    card = full_card(tmp) if spec.get('full') else f2.card_for('g74', tmp)
     shutil.copyfile(card, cards / 'Mcd001.ps2')
     over = {'Folders': {'MemoryCards': str(cards)}}
-    if spec['slot2']:
+    if spec.get('slot1') is False:
+        over['MemoryCards'] = {'Slot1_Enable': 'false', 'Slot2_Enable': 'false'}
+    elif spec['slot2']:
         shutil.copyfile(card, cards / 'Mcd002.ps2')
         over['MemoryCards'] = {'Slot1_Enable': 'true', 'Slot2_Enable': 'true',
                                'Slot1_Filename': 'Mcd001.ps2', 'Slot2_Filename': 'Mcd002.ps2'}
@@ -78,6 +105,7 @@ def run(job):
             meta['identity'] = s.identity
             c = s._client
             end = None
+            screen = None
             if spec.get('title'):
                 movie_seen = False
                 for n in range(6000):
@@ -109,6 +137,18 @@ def run(job):
                     row['field'] = {k: field.get(k) for k in ('width', 'height', 'psm', 'rgba_xxh3', 'regs')}
                     shutil.move(str(s.root / rel), out / 'fields' / f'{n:05d}.png')
                 ticks.append(row)
+                if spec.get('screen') and screen is None and in_screen(s.read(REC, 0x20)):
+                    screen = n
+                    meta['screen_tick'] = n
+                if screen is not None and n == screen + VRAM_AT:
+                    vram = c.call('gs_vram', path='bootcard/gs_vram.bin')
+                    meta['gs_vram'] = {k: vram.get(k) for k in ('xxh3', 'renderer', 'renderer_warning')}
+                    shutil.move(str(s.root / 'bootcard/gs_vram.bin'), out / 'gs_vram.bin')
+                if screen is not None and n in (screen + SCREEN_TICKS, screen + SCREEN_TICKS + 1):
+                    s.pad(['CROSS'])
+                    row['pad'] = 'cross'
+                elif screen is not None and n == screen + SCREEN_TICKS + 2:
+                    s.pad(0)
                 if spec.get('snap') and task[8] == 2 and task[9] == 3 and task[10] == 0 and REC_EMPTY(s):
                     meta['snapshot'] = s.snapshot(out / 'card_check_start')
                     break

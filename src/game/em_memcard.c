@@ -97,6 +97,11 @@ static char root[512] = EM_MEMCARD_DIR;
 static int read_only;
 static uint32_t fresh_until;
 static uint32_t (*fresh_counter)(void);
+static int test_out;            /* em_memcard_set_test_out */
+static int32_t test_free = -1;  /* em_memcard_set_test_free_kib */
+
+void em_memcard_set_test_out(int on) { test_out = on != 0; }
+void em_memcard_set_test_free_kib(int32_t kib) { test_free = kib; }
 
 void em_memcard_set_root(const char *dir)
 {
@@ -192,6 +197,11 @@ int em_memcard_boot_check(void)
         }
         return 1;
     }
+    if (test_out) {
+        /* Both cards taken out before the boot: nothing is made. */
+        printf("memory card: %s: both slots empty (test input), nothing made\n", root);
+        return 1;
+    }
     if (strcmp(root, EM_MEMCARD_DIR) == 0 && mkdir("data", 0700) && errno != EEXIST) return 0;
     if (mkdir(root, 0700) && errno != EEXIST) return 0;
     for (int port = 0; port < 2; ++port) {
@@ -229,6 +239,7 @@ static int32_t free_kib(int port)
 {
     char path[600];
     struct statvfs v;
+    if (test_free >= 0) return test_free < FREE_KIB ? test_free : FREE_KIB;
     if (!slot_dir(port, path, sizeof path) || statvfs(path, &v) != 0) return FREE_KIB;
     const unsigned long long kib = (unsigned long long)v.f_bavail * v.f_frsize / 1024u;
     return kib < FREE_KIB ? (int32_t)kib : FREE_KIB;

@@ -481,7 +481,8 @@ recording-derived and stay in the ignored `build/`.
   `EM_INPUT_TEST` (`EM_STARTUP_TEST`, the `EM_*_TEST` scripts such as
   `EM_AIM_FIRE_TEST`, `EM_NEW_GAME_STATE_TEST`, `EM_AUDIO_TEST`), every
   `EM_CAPTURE*` (the capture scripts inject input), `EM_SCENE`,
-  `EM_TEST_MEMCARD_ROOT`, `EM_TEST_CARD_FRESH`, `EM_INPUT_RECORD`, `EM_INPUT_PLAY`,
+  `EM_TEST_MEMCARD_ROOT`, `EM_TEST_CARD_FRESH`, `EM_TEST_CARD_OUT`, `EM_TEST_CARD_FREE_KIB`,
+  `EM_INPUT_RECORD`, `EM_INPUT_PLAY`,
   `EM_STARTUP_MENU_WAIT`, the level smoke's `EM_LEVEL_SMOKE_UNTIL`,
   `EM_AIM_PAD_SCRIPT` and `EM_A01_ARRIVAL_TICKS`,
   `EM_AREA01_EXPLORE_SCRIPT` / `_PHASE`, `EM_CLIP_DEMO`,
@@ -500,6 +501,14 @@ recording-derived and stay in the ignored `build/`.
   the recordings).
 - **Compatible** (every other `EM_*` variable the source reads;
   tools/test_start_at.py checks that each is refused or named here): the
+  data folder and the app's setup, read before the game starts and never by
+  it: `EM_DATA_DIR` (the folder the assets and the cards are read from),
+  `EM_DISC_ELF` (the disc's ELF an install or the asset build reads),
+  `EM_ASSETS_STUB_CHECKOUT`, `EM_ASSETS_STUB_DRY`, `EM_ASSETS_STUB_PYTHON`
+  (the asset build stub), `EM_APP_REBUILD_ON_EXIT`, `EM_SETUP_DISC`,
+  `EM_SETUP_REBUILD`, `EM_SETUP_SNAPSHOT`, `EM_SETUP_SNAPSHOT_DARK`,
+  `EM_SETUP_SNAPSHOT_DISC`, `EM_SETUP_SNAPSHOT_STATE` (the setup window; a
+  checkout's data root never opens it); the
   host's `EM_HEADLESS`, `EM_HEADLESS_RASTER`, `EM_UNCAPPED`, `EM_MUTE`, `EM_NO_RENDER` (headless runs
   that read no picture skip the draws, em_norender.h), `EM_STATE_TRACE` (a per-frame state digest file),
   `EM_ARSENAL_TRACE` (test logging: the arsenal's bytes per frame, tools/finc_arsenal.py),
@@ -743,9 +752,10 @@ recording-derived and stay in the ignored `build/`.
   passes the card's source state's D_00810E80 XOR D_00810E88) flips the
   field bit D_00810E88 once at control when the port's relation is the
   other one, so its fields are drawn on the recording's half line.
-  `EM_GS_DUMP_AT=<f>[,<seg>:<off>...]` (comparison only; guided_chain.py /
-  watch_takes.py --gs-dump) writes the exact GS field of those script frames
-  or EM_INPUT_PLAY ticks into EM_GS_DUMP_DIR (with EM_GS_DUMP_MEM=1 the
+  `EM_GS_DUMP_AT=<f>[,<seg>:<off>,c<n>...]` (comparison only; guided_chain.py /
+  watch_takes.py --gs-dump) writes the exact GS field of those script frames,
+  EM_INPUT_PLAY ticks or engine counters (c<n>: any frame, a status page's
+  included, which steps no head hook) into EM_GS_DUMP_DIR (with EM_GS_DUMP_MEM=1 the
   model's whole local memory too) and quits after the last one
   (DRAW_LIST_AUDIT.md section 4).
   `EM_SOUND_DUMP=<file>` with `EM_SOUND_DUMP_AT=<a>-<b>[,...]` (comparison

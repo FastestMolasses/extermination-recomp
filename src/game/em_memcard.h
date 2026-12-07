@@ -136,6 +136,13 @@ void em_memcard_set_read_only(int on);
  * 0; Format: busy for 133 Syncs, then -2; a file command faults. Off by
  * default; kept across em_memcard_reset. */
 void em_memcard_set_fresh(uint32_t until, uint32_t (*counter)(void));
+/* Test input only (em_frontend's EM_TEST_CARD_OUT / EM_TEST_CARD_FREE_KIB,
+ * read where it reads EM_TEST_MEMCARD_ROOT; tools/test_card_check_screens.py):
+ * both cards out from the boot (the boot check makes no slot folder, so both
+ * ports answer a card taken out), and the host free space taken as `kib` KiB
+ * (-1: the volume's own). Off by default; kept across em_memcard_reset. */
+void em_memcard_set_test_out(int on);
+void em_memcard_set_test_free_kib(int32_t kib);
 
 /* A word the SDK stores through a pointer its caller passed. */
 typedef struct {

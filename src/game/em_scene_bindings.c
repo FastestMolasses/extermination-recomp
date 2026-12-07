@@ -7177,8 +7177,10 @@ static uint64_t st_fnv(uint64_t h, const void *data, size_t n)
     return h;
 }
 
+static void (*s_state_trace_prev)(void);   /* an after-step hook installed before */
 static void state_trace_step(void)
 {
+    if (s_state_trace_prev) s_state_trace_prev();
     const uint64_t basis = 0xCBF29CE484222325ull;
     uint64_t rcl = basis, scene = basis, pool = basis, view = basis, play = basis;
     uint32_t address[EM_RCL_VIEWS_MAX], size[EM_RCL_VIEWS_MAX];
@@ -7225,6 +7227,7 @@ int em_scene_bindings_state_trace_install(void)
         return -1;
     }
     setvbuf(s_state_trace, NULL, _IOLBF, 0);   /* a run stopped by its driver keeps every line */
+    s_state_trace_prev = em_frame_after_step();
     em_frame_set_after_step(state_trace_step);
     return 0;
 }

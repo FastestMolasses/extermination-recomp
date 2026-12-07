@@ -4,7 +4,11 @@
 #include <stdint.h>
 
 /*
- * Public-algorithm reverb model, not yet certified against a SPU2 capture.
+ * Public-algorithm reverb model. Its feedback path (reflections, combs,
+ * all-passes, addresses, half-rate alternation, rounding) equals the
+ * original's effect memory on the fork word for word with a zero input
+ * (make test-spu2-reverb-memory); the input and output filters and EVOL are
+ * not yet checked against a capture (docs/SPU2_OUTPUT.md "Step 3").
  * Source: https://psx-spx.consoledev.net/soundprocessingunitspu/
  * ("SPU Reverb Formula", "Reverb Buffer Resampling").
  *
