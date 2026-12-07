@@ -9,7 +9,10 @@
  * effect memory with an isolated voice's wet send, the memory equals the
  * original's word for word at 207 later reads and the return (EVOL 0x5998)
  * plus the dry voices equals the audio tap on every sample over 165,768 frames
- * (make test-spu2-effect-output; levels up to ~5,000, no saturation reached).
+ * (make test-spu2-effect-output; levels up to ~5,000, no saturation reached);
+ * over AREA18 gameplay core 1's memory and output equal the fork's as well
+ * (make test-spu2-core-gameplay, "Step 4"), which settled the all-pass
+ * pass-through and the upsampler's 16-bit doubled centre tap.
  * Both resampling filters round each tap's product half up.
  * Source: https://psx-spx.consoledev.net/soundprocessingunitspu/
  * ("SPU Reverb Formula", "Reverb Buffer Resampling").

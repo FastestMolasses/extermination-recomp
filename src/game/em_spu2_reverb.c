@@ -106,9 +106,16 @@ static int16_t step_channel(EmSpu2Reverb *r, unsigned channel, int16_t input)
         const int64_t delayed = (int64_t)destination - p->apf_delay[stage];
         /* Read once before the write: a zero-delay tap may alias it. */
         const int16_t prior = read_tap(r, delayed);
-        sample = saturate((int32_t)sample - multiply(prior, p->apf_volume[stage]));
-        write_tap(r, destination, sample);
-        sample = saturate(multiply(sample, p->apf_volume[stage]) + prior);
+        /* The memory word saturates; the value passed on does not: the
+         * pass-through scales the unsaturated difference (AREA18 gameplay,
+         * core 1, where it passes 16 bits; docs/SPU2_OUTPUT.md "Step 4"). */
+        const int32_t difference = (int32_t)sample - multiply(prior, p->apf_volume[stage]);
+        write_tap(r, destination, difference);
+#ifdef EM_SPU2_MUTATE_APF_SATURATE   /* test-only: the pass-through of the saturated word */
+        sample = saturate(multiply(saturate(difference), p->apf_volume[stage]) + prior);
+#else
+        sample = saturate(multiply(difference, p->apf_volume[stage]) + prior);
+#endif
     }
     return sample;
 }
@@ -138,7 +145,14 @@ static int16_t filter_up(const int16_t *history, unsigned position)
     int64_t sum = 0;
     for (unsigned i = 0; i < EM_SPU2_REVERB_FIR_TAPS; ++i) {
 #ifndef EM_SPU2_MUTATE_UPSAMPLE
-        sum += floor_q15((int64_t)history[position] * fir[i] * 2 + 16384);
+        /* The doubled taps are 16-bit: the centre's 2 x 16384 saturates to 32767 (AREA18
+         * gameplay, core 1, where half-rate outputs pass 16,384; SPU2_OUTPUT.md "Step 4"). */
+#ifndef EM_SPU2_MUTATE_UP_CENTER
+        const int32_t tap = fir[i] * 2 > 32767 ? 32767 : fir[i] * 2;
+#else   /* test-only: the centre tap doubled exactly */
+        const int32_t tap = fir[i] * 2;
+#endif
+        sum += floor_q15((int64_t)history[position] * tap + 16384);
 #else
         sum += (int64_t)history[position] * fir[i];   /* test-only: the summed products floored */
 #endif
