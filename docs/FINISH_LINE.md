@@ -2272,3 +2272,19 @@ zoom D_00810248 yet; section 23's x_flame_g76 already has the radar), K7's falls
 K20, K24's status variant, K17 / K23: not reached in this round (the round went to the defect above and the
 write tooling); each is now a constructed job of the same kind. L15's pixel proof: a GS capture of
 fc_k16_g47_heal's haze frames.
+
+**Round 3: the infected single beats' health byte is the beats' start, not the port.** The single
+beats a04c_00, a07_00, a03c_03 (and a03c_01 in the chain) end with another health than their recording
+(a04c_00: port 49, recording 44). They have never passed (AREA03X_PORT.md's beat table, lane N1
+2026-10-31: "health 44 by a low byte", "health 58 for 56", "health 70 for 90"), and they fail the same at
+main of 2026-11-20. Their recordings are continuous plays (levels-recordings-20261030-1, from the area's
+arrival); the beat starts from a LOAD GAME of the card and steers the walk. For a04c_00 the recording takes
+one 10-point hit at row 176 (m1F0 0x3E) and nothing more until its -2 at the end; the port takes one 5-point
+hit, then the same -2 (51 to 49). The original itself, started by a LOAD GAME of the same card
+(fc_k12_a04c_fountain, section 40 above), takes 5-point hits every 182 ticks while latched (+220, +372, +554, ...),
+and the port equals it on every one of 2399 ticks, health included. So the original from the card behaves
+as the port; the 10-point hit belongs to state the card does not carry (the recording's history: its
+creatures and the latched drain's timing). Not fixed in src/: nothing in the port differs from the original
+there. Next step for whoever wants these beats green: name the unsaved state (a capture of the recording's
+source state against the original's LOAD GAME of its card) and add it to `EM_START_AT_RESTORE`'s copy (a
+comparison aid), or re-record the beats from a LOAD GAME.
