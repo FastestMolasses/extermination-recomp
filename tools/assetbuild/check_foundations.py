@@ -9,6 +9,8 @@ writes checks/<name>.json, and compares it with the same model computed by the P
   restab   the resource table D_0028A490 (export_disc_textures_gs.ResourceTable) for the New Game
            load of every area/sub and for every pinned cursor in tools/disc_cursors.json: words,
            the New Game D_0028A73C and the (sector, base, size) of every load.
+  gsworld  GS local memory from the disc uploads (export_disc_textures_gs.FirstLevel): the New Game
+           world of nine area/sub/mode/costume cases, three status pages open and closed.
 """
 from __future__ import annotations
 
@@ -41,7 +43,32 @@ def python_restab(native: dict) -> dict:
     return out
 
 
-CHECKS = {'restab': python_restab}
+def python_gsworld(native: dict) -> dict:
+    import hashlib
+    import re
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import export_disc_textures_gs as G
+    fl = G.FirstLevel(G.Disc(ISO, None), check_extract=False)
+
+    def row(gs):
+        cov = bytearray(G.LOCALMEM // 256)
+        for b in gs.covered:
+            cov[b] = 1
+        return [hashlib.sha256(gs.lm).hexdigest(), hashlib.sha256(cov).hexdigest()]
+    out, base = {}, None
+    for key in native:
+        m = re.fullmatch(r'world (\d+)\.(\d+) mode (\d+) costume (\d+)', key)
+        if m:
+            out[key] = row(fl.world(*(int(x) for x in m.groups())))
+            continue
+        base = base or fl.world()
+        m = re.fullmatch(r'page (0x[0-9a-f]+)( closed)?', key)
+        page = fl.page(base, int(m[1], 16))
+        out[key] = row(fl.page_close(page) if m[2] else page)
+    return out
+
+
+CHECKS = {'restab': python_restab, 'gsworld': python_gsworld}
 
 
 def main(argv: list[str]) -> int:
