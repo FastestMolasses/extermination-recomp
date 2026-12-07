@@ -131,9 +131,8 @@ built from one codebase (full rules: `docs/PORT_PROFILES.md`).
   (guided takes as one continuous run from one card, compared every frame).
   Disc timing in those comparisons: `tools/record_drive_replay_guided.py` records
   each take's per-read drive timing on the fork (decomp `build/drive_replay_guided/`,
-  never deleted; regenerated on the new emulator build, identical, in
-  `build/drive_replay_guided_agent/`, which a take tree named `*_agent` reads through
-  `drive_replay.table_dir_for`, until the twin is folded into the old tree); watch_takes
+  never deleted; regenerated on the new emulator build, identical, and folded into that
+  tree on 2026-12-06, so there is one copy under the old name); watch_takes
   serves it by default, guided_chain with
   `--drive-replay` (a comparison aid only; IOP_STREAM.md "Guided takes"). A new
   kept take needs its table recorded (`--all` records the missing ones).
@@ -288,9 +287,9 @@ message and the relevant doc.
 - **Never delete a recording** (user, 2026-11-01: they want to watch them again in
   the port): `build/drive_replay*`, `build/rand_replay*`, `build/beat_rands`,
   `build/start_saves`, `build/boss_fight`, and in the decomp `build/fork_refs/**`,
-  `build/human_play/**`, `build/guided_play/**` and the twin trees regenerated on the new
-  emulator (`build/*_agent/**`) until the decomp's `tools/adopt_regenerated.py` has folded
-  their states into the old trees (decomp `docs/PCSX2_FORK.md` "One copy"). Disk cleanup never touches them.
+  `build/human_play/**` and `build/guided_play/**` (the states regenerated on the new
+  emulator were folded into these trees on 2026-12-06 and the `*_agent` twins removed:
+  decomp `docs/PCSX2_FORK.md` "One copy"). Disk cleanup never touches them.
 - **Checkpoints.** (1) Before a work package's final commit: delete its
   intermediate screenshots/BMP/PNG, emulator snapshots (state.p2s, eeMemory,
   gs dumps) and private lane builds that no doc or test references. (2) At

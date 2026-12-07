@@ -548,7 +548,8 @@ def main(argv):
     if not args.compare_only:
         timeout = float(os.environ.get('EM_GUIDED_CHAIN_TIMEOUT', '1800'))
         source = json.loads((refs.capture(route) / takes[0] / 'trace.json').read_text()).get('source_state')
-        source_ram = Path(source).parent / 'eeMemory.bin' if source else None
+        # a recorded absolute path names the decomp's location when it was recorded
+        source_ram = refs.recorded_path(source).parent / 'eeMemory.bin' if source else None
         more = []
         for take in RESTORE_AT_TAKES.get(args.chain, ()):
             if take in takes:
