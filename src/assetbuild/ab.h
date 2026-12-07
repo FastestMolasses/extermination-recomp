@@ -114,6 +114,20 @@ ab_json *ab_j_get(ab_json *obj, const char *key);
 void ab_json_dump(ab_buf *b, const ab_json *v, int indent, int sort_keys);
 /* json.dumps with separators=(item_sep, key_sep) and no indent */
 void ab_json_dump_sep(ab_buf *b, const ab_json *v, const char *item_sep, const char *key_sep, int sort_keys);
+/* parse JSON text (the embedded committed tables, earlier steps' reports) */
+ab_json *ab_json_parse(ab_ctx *c, const char *text, size_t n);
+size_t ab_j_len(const ab_json *j);                       /* array/object member count */
+ab_json *ab_j_at(const ab_json *j, size_t i);            /* i-th member value */
+const char *ab_j_key(const ab_json *j, size_t i);
+int64_t ab_j_as_int(const ab_json *j);
+double ab_j_as_num(const ab_json *j);
+const char *ab_j_as_str(const ab_json *j);
+int ab_j_is_num(const ab_json *j);                       /* a JSON float (has . or e) */
+int ab_j_is_null(const ab_json *j);
+/* a committed non-disc data file embedded at build time (tools/assetbuild/gen_data.py), by its
+   repository path, e.g. "tools/boot_constants_runs.json"; fails if absent */
+ab_json *ab_data_json(ab_ctx *c, const char *repo_path);
+
 /* Python repr(float) */
 void ab_py_float(ab_buf *b, double v);
 char *ab_py_float_str(ab_ctx *c, double v);

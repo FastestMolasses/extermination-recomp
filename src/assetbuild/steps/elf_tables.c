@@ -286,3 +286,114 @@ void step_camera_tables(ab_ctx *c)
     }
     emrg(c, "camera_eye_rows.emrg", EYE_BASE, end);
 }
+
+/* tools/export_boot_constants.py, disc-only mode: the committed run list
+   tools/boot_constants_runs.json (bytes of [0x23D000, 0x275B00) that every recorded snapshot
+   left equal to the ELF) and those runs' ELF bytes */
+void step_boot_constants(ab_ctx *c)
+{
+    const uint32_t LO = 0x23D000, HI = 0x275B00;
+    ab_json *t = ab_data_json(c, "tools/boot_constants_runs.json");
+    if (ab_j_as_int(ab_j_get(t, "lo")) != LO || ab_j_as_int(ab_j_get(t, "hi")) != HI ||
+        ab_j_as_int(ab_j_get(t, "min_run")) != 16)
+        ab_fail(c, "boot_constants_runs.json does not match the span");
+    ab_json *runs = ab_j_get(t, "runs");
+    size_t n = ab_j_len(runs);
+    const uint8_t *base = ab_elf_va(c, LO, HI - LO);
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_put(&b, "EMBC", 4);
+    ab_put_u32(&b, 1);
+    ab_put_u32(&b, (uint32_t)n);
+    ab_put_u32(&b, 0);
+    for (size_t i = 0; i < n; i++) {
+        ab_put_u32(&b, LO + (uint32_t)ab_j_as_int(ab_j_at(ab_j_at(runs, i), 0)));
+        ab_put_u32(&b, (uint32_t)ab_j_as_int(ab_j_at(ab_j_at(runs, i), 1)));
+    }
+    for (size_t i = 0; i < n; i++) {
+        uint32_t a = (uint32_t)ab_j_as_int(ab_j_at(ab_j_at(runs, i), 0));
+        uint32_t len = (uint32_t)ab_j_as_int(ab_j_at(ab_j_at(runs, i), 1));
+        if ((uint64_t)a + len > HI - LO)
+            ab_fail(c, "boot constant run outside the span");
+        ab_put(&b, base + a, len);
+    }
+    ab_write_buf(c, "boot_constants.embc", &b);
+}
+
+/* the EMST / EMRC / EMAT block files: magic, version 1, count, 0, then per block {address, size,
+   file offset, 0} and each block padded to 16 bytes */
+typedef struct { uint32_t addr, size; } block_t;
+static void block_file(ab_ctx *c, const char *magic, const block_t *bl, int n, const char *out)
+{
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_put(&b, magic, 4);
+    ab_put_u32(&b, 1);
+    ab_put_u32(&b, (uint32_t)n);
+    ab_put_u32(&b, 0);
+    uint32_t at = 0x10 + 0x10 * (uint32_t)n;
+    for (int i = 0; i < n; i++) {
+        ab_put_u32(&b, bl[i].addr);
+        ab_put_u32(&b, bl[i].size);
+        ab_put_u32(&b, at);
+        ab_put_u32(&b, 0);
+        at += (bl[i].size + 15) & ~15u;
+    }
+    for (int i = 0; i < n; i++) {
+        ab_put(&b, ab_elf_va(c, bl[i].addr, bl[i].size), bl[i].size);
+        ab_put_zero(&b, (16 - bl[i].size % 16) % 16);
+    }
+    ab_write_buf(c, out, &b);
+}
+
+/* tools/export_sight_tables.py (its capture check runs only where captures exist) */
+void step_sight_tables(ab_ctx *c)
+{
+    static const block_t bl[3] = { { 0x00253240, 0x190 }, { 0x0026E6F0, 0x120 }, { 0x0026A990, 0x150 } };
+    block_file(c, "EMST", bl, 3, "sight_tables.emst");
+}
+
+/* tools/export_render_context.py (capture checks only where captures exist) */
+void step_render_context(ab_ctx *c)
+{
+    static const block_t main_[6] = { { 0x00241010, 0x8 }, { 0x00250F30, 0x2250 }, { 0x0026E510, 0x10 },
+                                      { 0x0026E850, 0x10 }, { 0x0026E880, 0x10 }, { 0x00275670, 0x30 } };
+    static const block_t effects[2] = { { 0x00253490, 0xA0 }, { 0x0026E810, 0x40 } };
+    static const block_t fade[1] = { { 0x0024A8C0, 0x10 } };
+    block_file(c, "EMRC", main_, 6, "render_context.emrc");
+    block_file(c, "EMRC", effects, 2, "render_context_effects.emrc");
+    block_file(c, "EMRC", fade, 1, "render_context_fade.emrc");
+}
+
+/* tools/export_area_title.py: the per-area title counts, the title and band tables, the strings
+   they point at, and the style block */
+void step_area_title(ab_ctx *c)
+{
+    const uint32_t COUNTS = 0x0024A850, TITLES = 0x002671C0, BANDS = 0x0026726C, STYLE = 0x00265520;
+    const int N_AREAS = 23, BAND_COUNT = 6;
+    uint32_t titles = 0;
+    for (int i = 0; i < N_AREAS; i++) {
+        int16_t n = (int16_t)ab_elf_u16(c, COUNTS + 2 * (uint32_t)i);
+        titles += n ? (uint32_t)n : 1;
+    }
+    if (BANDS < TITLES + 4 * titles)
+        ab_fail(c, "the band table overlaps the title table");
+    uint32_t lo = 0xFFFFFFFF, hi = 0;
+    for (uint32_t i = 0; i < titles + (uint32_t)BAND_COUNT; i++) {
+        uint32_t p = i < titles ? ab_elf_u32(c, TITLES + 4 * i) : ab_elf_u32(c, BANDS + 4 * (i - titles));
+        if (!p)
+            continue;
+        if (p < lo) lo = p;
+        /* string_end: the first NUL at or after p, within the ELF file */
+        ab_view e = ab_elf(c);
+        size_t o = p - 0x100000 + 0x300;
+        const uint8_t *z = o < e.n ? memchr(e.p + o, 0, e.n - o) : NULL;
+        if (!z)
+            ab_fail(c, "title string 0x%x has no end", p);
+        uint32_t end = p + (uint32_t)(z - (e.p + o)) + 1;
+        if (end > hi) hi = end;
+    }
+    block_t bl[4] = { { COUNTS, 2 * (uint32_t)N_AREAS }, { TITLES, BANDS + 4 * (uint32_t)BAND_COUNT - TITLES },
+                      { lo, hi - lo }, { STYLE, 8 } };
+    block_file(c, "EMAT", bl, 4, "area_title.emat");
+}

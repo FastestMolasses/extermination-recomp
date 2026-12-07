@@ -25,3 +25,10 @@ uint32_t ab_elf_u32(ab_ctx *c, uint32_t vaddr);
 uint16_t ab_elf_u16(ab_ctx *c, uint32_t vaddr);
 
 #endif
+
+/* A MUSIC.DAT stream cue (audio_export.read_cue_table(stereo=True), D_0025DD30, 68 rows; every
+   row checked): the compressed bytes and the 48 kHz stereo PCM16 its 64-frame L/R blocks decode
+   to (deinterleave + decode_adpcm + interleave_pcm). Fails if the two channels differ in size. */
+typedef struct { uint32_t sector, start, size, loop; ab_view comp, pcm; } ab_stream;
+void ab_music_cue_row(ab_ctx *c, int cue, uint32_t row[4]);
+void ab_music_stream(ab_ctx *c, int cue, ab_stream *s);

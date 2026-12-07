@@ -132,3 +132,49 @@ const uint8_t *ab_elf_va(ab_ctx *c, uint32_t vaddr, size_t n)
 
 uint32_t ab_elf_u32(ab_ctx *c, uint32_t vaddr) { return ab_rd_u32(ab_elf_va(c, vaddr, 4)); }
 uint16_t ab_elf_u16(ab_ctx *c, uint32_t vaddr) { return ab_rd_u16(ab_elf_va(c, vaddr, 2)); }
+
+void ab_music_cue_row(ab_ctx *c, int cue, uint32_t row[4])
+{
+    for (int i = 0; i < 68; i++) {
+        uint32_t sect = ab_elf_u32(c, 0x25DD30 + 16 * (uint32_t)i), off = ab_elf_u32(c, 0x25DD30 + 16 * (uint32_t)i + 4);
+        if (off != sect * 2048u)
+            ab_fail(c, "cue %d: start_byte 0x%x != start_sector*2048 - wrong ELF?", i, off);
+    }
+    if (cue < 0 || cue >= 68)
+        ab_fail(c, "cue %d outside the music cue table", cue);
+    for (int k = 0; k < 4; k++)
+        row[k] = ab_elf_u32(c, 0x25DD30 + 16 * (uint32_t)cue + 4 * (uint32_t)k);
+}
+
+void ab_music_stream(ab_ctx *c, int cue, ab_stream *s)
+{
+    uint32_t row[4];
+    ab_music_cue_row(c, cue, row);
+    s->sector = row[0];
+    s->start = row[1];
+    s->size = row[2];
+    s->loop = row[3];
+    ab_view music = ab_disc_file(c, "STREAM/MUSIC.DAT");
+    s->comp = ab_sub(c, music, s->start, s->size);
+    size_t blk = 64 * 16, nblk = (s->size + blk - 1) / blk;
+    ab_buf l, r;
+    ab_buf_init(&l, c);
+    ab_buf_init(&r, c);
+    for (size_t k = 0; k < nblk; k++) {
+        size_t at = k * blk, n = s->size - at < blk ? s->size - at : blk;
+        ab_put(k % 2 ? &r : &l, s->comp.p + at, n);
+    }
+    if (l.n != r.n)
+        ab_fail(c, "unequal original stereo channels");
+    ab_view lv = { l.p, l.n }, rv = { r.p, r.n };
+    ab_view lp = ab_adpcm_decode(c, lv, 0, -1), rp = ab_adpcm_decode(c, rv, 0, -1);
+    size_t n = lp.n < rp.n ? lp.n : rp.n;
+    n -= n % 2;
+    uint8_t *pcm = ab_alloc(c, 2 * n + 1);
+    for (size_t k = 0; k < n / 2; k++) {
+        memcpy(pcm + 4 * k, lp.p + 2 * k, 2);
+        memcpy(pcm + 4 * k + 2, rp.p + 2 * k, 2);
+    }
+    s->pcm.p = pcm;
+    s->pcm.n = 2 * n;
+}

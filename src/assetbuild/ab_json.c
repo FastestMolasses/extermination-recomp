@@ -273,3 +273,157 @@ void ab_json_dump_sep(ab_buf *b, const ab_json *v, const char *item_sep, const c
     dump_opts o = { item_sep, key_sep, -1, sort_keys };
     dump(b, v, &o, 0);
 }
+
+/* ---- parse (committed data tables; strict JSON plus NaN/Infinity as Python writes them) -------- */
+
+typedef struct { ab_ctx *c; const char *p, *end; } jp;
+
+static void jws(jp *s)
+{
+    while (s->p < s->end && (*s->p == ' ' || *s->p == '\n' || *s->p == '\r' || *s->p == '\t'))
+        s->p++;
+}
+
+static ab_json *jvalue(jp *s);
+
+static char *jstring(jp *s)
+{
+    ab_buf b;
+    ab_buf_init(&b, s->c);
+    s->p++;
+    while (s->p < s->end && *s->p != '"') {
+        char ch = *s->p++;
+        if (ch != '\\') {
+            ab_put_u8(&b, (unsigned char)ch);
+            continue;
+        }
+        if (s->p >= s->end)
+            break;
+        ch = *s->p++;
+        switch (ch) {
+        case 'n': ab_put_u8(&b, '\n'); break;
+        case 't': ab_put_u8(&b, '\t'); break;
+        case 'r': ab_put_u8(&b, '\r'); break;
+        case 'b': ab_put_u8(&b, '\b'); break;
+        case 'f': ab_put_u8(&b, '\f'); break;
+        case 'u': {
+            unsigned cp = (unsigned)strtoul((char[5]){ s->p[0], s->p[1], s->p[2], s->p[3], 0 }, NULL, 16);
+            s->p += 4;
+            if (cp >= 0xD800 && cp < 0xDC00 && s->p + 6 <= s->end && s->p[0] == '\\' && s->p[1] == 'u') {
+                unsigned lo = (unsigned)strtoul((char[5]){ s->p[2], s->p[3], s->p[4], s->p[5], 0 }, NULL, 16);
+                s->p += 6;
+                cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+            }
+            if (cp < 0x80) ab_put_u8(&b, cp);
+            else if (cp < 0x800) { ab_put_u8(&b, 0xC0 | cp >> 6); ab_put_u8(&b, 0x80 | (cp & 63)); }
+            else if (cp < 0x10000) { ab_put_u8(&b, 0xE0 | cp >> 12); ab_put_u8(&b, 0x80 | (cp >> 6 & 63)); ab_put_u8(&b, 0x80 | (cp & 63)); }
+            else { ab_put_u8(&b, 0xF0 | cp >> 18); ab_put_u8(&b, 0x80 | (cp >> 12 & 63)); ab_put_u8(&b, 0x80 | (cp >> 6 & 63)); ab_put_u8(&b, 0x80 | (cp & 63)); }
+            break;
+        }
+        default: ab_put_u8(&b, (unsigned char)ch); break;
+        }
+    }
+    s->p++;
+    ab_put_u8(&b, 0);
+    return (char *)b.p;
+}
+
+static ab_json *jvalue(jp *s)
+{
+    jws(s);
+    if (s->p >= s->end)
+        ab_fail(s->c, "json: unexpected end");
+    char ch = *s->p;
+    if (ch == '{') {
+        ab_json *o = ab_j_obj(s->c);
+        s->p++;
+        jws(s);
+        if (*s->p == '}') { s->p++; return o; }
+        for (;;) {
+            jws(s);
+            char *k = jstring(s);
+            jws(s);
+            s->p++;   /* : */
+            ab_json *v = jvalue(s);
+            grow(o);
+            o->keys[o->n] = k;
+            o->vals[o->n++] = v;
+            jws(s);
+            if (*s->p == ',') { s->p++; continue; }
+            s->p++;
+            return o;
+        }
+    }
+    if (ch == '[') {
+        ab_json *a = ab_j_arr(s->c);
+        s->p++;
+        jws(s);
+        if (*s->p == ']') { s->p++; return a; }
+        for (;;) {
+            ab_j_push(a, jvalue(s));
+            jws(s);
+            if (*s->p == ',') { s->p++; continue; }
+            s->p++;
+            return a;
+        }
+    }
+    if (ch == '"') {
+        ab_json *j = mk(s->c, J_STR);
+        j->s = jstring(s);
+        return j;
+    }
+    if (!strncmp(s->p, "true", 4)) { s->p += 4; return ab_j_bool(s->c, 1); }
+    if (!strncmp(s->p, "false", 5)) { s->p += 5; return ab_j_bool(s->c, 0); }
+    if (!strncmp(s->p, "null", 4)) { s->p += 4; return ab_j_null(s->c); }
+    if (!strncmp(s->p, "NaN", 3)) { s->p += 3; return ab_j_num(s->c, NAN); }
+    if (!strncmp(s->p, "Infinity", 8)) { s->p += 8; return ab_j_num(s->c, INFINITY); }
+    if (!strncmp(s->p, "-Infinity", 9)) { s->p += 9; return ab_j_num(s->c, -INFINITY); }
+    const char *q = s->p;
+    int isf = 0;
+    if (*q == '-') q++;
+    while (q < s->end && ((*q >= '0' && *q <= '9') || *q == '.' || *q == 'e' || *q == 'E' || *q == '+' || *q == '-')) {
+        if (*q == '.' || *q == 'e' || *q == 'E') isf = 1;
+        q++;
+    }
+    if (q == s->p)
+        ab_fail(s->c, "json: bad value");
+    char tmp[64];
+    size_t n = (size_t)(q - s->p) < sizeof tmp - 1 ? (size_t)(q - s->p) : sizeof tmp - 1;
+    memcpy(tmp, s->p, n);
+    tmp[n] = 0;
+    s->p = q;
+    if (isf)
+        return ab_j_num(s->c, strtod(tmp, NULL));
+    if (tmp[0] == '-')
+        return ab_j_int(s->c, strtoll(tmp, NULL, 10));
+    unsigned long long u = strtoull(tmp, NULL, 10);
+    return u > INT64_MAX ? ab_j_uint(s->c, u) : ab_j_int(s->c, (int64_t)u);
+}
+
+ab_json *ab_json_parse(ab_ctx *c, const char *text, size_t n)
+{
+    jp s = { c, text, text + n };
+    return jvalue(&s);
+}
+
+size_t ab_j_len(const ab_json *j) { return j && (j->kind == J_ARR || j->kind == J_OBJ) ? j->n : 0; }
+ab_json *ab_j_at(const ab_json *j, size_t i) { return j && i < j->n ? j->vals[i] : NULL; }
+const char *ab_j_key(const ab_json *j, size_t i) { return j && j->kind == J_OBJ && i < j->n ? j->keys[i] : NULL; }
+int64_t ab_j_as_int(const ab_json *j)
+{
+    if (!j) return 0;
+    if (j->kind == J_INT || j->kind == J_BOOL) return j->i;
+    if (j->kind == J_UINT) return (int64_t)j->u;
+    if (j->kind == J_NUM) return (int64_t)j->d;
+    return 0;
+}
+double ab_j_as_num(const ab_json *j)
+{
+    if (!j) return 0;
+    if (j->kind == J_NUM) return j->d;
+    if (j->kind == J_UINT) return (double)j->u;
+    return (double)j->i;
+}
+const char *ab_j_as_str(const ab_json *j) { return j && j->kind == J_STR ? j->s : NULL; }
+int ab_j_is_num(const ab_json *j) { return j && j->kind == J_NUM; }
+int ab_j_is_null(const ab_json *j) { return !j || j->kind == J_NULL; }

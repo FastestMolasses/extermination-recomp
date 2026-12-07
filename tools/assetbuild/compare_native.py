@@ -12,6 +12,12 @@ binaries and text byte for byte, JSON byte for byte or, when only fields the Pyt
 about captures/verification differ, as "json-meta" with the differing keys named (docs/DISC_ONLY.md;
 docs/NATIVE_ASSETS.md says which per file class). Exit 1 on any other difference.
 
+--python first runs each step's Python command in THIS checkout (its assets/ must be its own
+copy: `cp -cR ../extermination-recomp/assets assets` clones it copy-on-write on APFS; decomp-side
+steps get their ../extermination-recomp/ paths pointed here) and compares against that fresh output:
+the proof for steps whose files a later step edits in place (the reference tree holds only the
+final edit).
+
 --check-table checks src/assetbuild/ab_steps.c's step names against tools/asset_recipe.json.
 """
 from __future__ import annotations
@@ -97,6 +103,7 @@ def main(argv=None) -> int:
     ap.add_argument('--elf', type=Path, default=DEFAULT_ELF)
     ap.add_argument('--out', type=Path, default=SCRATCH / 'out')
     ap.add_argument('--keep', action='store_true', help='keep the scratch tree')
+    ap.add_argument('--python', action='store_true', help='compare with a fresh Python run here')
     a = ap.parse_args(argv)
     if a.check_table:
         return check_table()
@@ -106,6 +113,23 @@ def main(argv=None) -> int:
         ap.error('give --steps or --all-native')
     if subprocess.run(['make', '-s', 'em-assets'], cwd=ROOT).returncode:
         return 1
+    if a.python:
+        local = ROOT / 'assets'
+        if not local.is_dir() or local.is_symlink():
+            ap.error('--python needs this checkout\'s own assets/ copy (see the docstring)')
+        recipe = {x['name']: x for x in json.loads((ROOT / 'tools/asset_recipe.json').read_text())['steps']}
+        py = DECOMP / '.venv' / 'bin' / 'python'
+        for name in steps:
+            st = recipe[name]
+            cwd = DECOMP if st.get('cwd') == 'decomp' else ROOT
+            cmd = [str(py) if c in ('python3', '.venv/bin/python', '../extermination-decomp/.venv/bin/python') else
+                   (c.replace('../extermination-recomp/', str(ROOT) + '/') if st.get('cwd') == 'decomp' else c)
+                   for c in st['cmd']]
+            r = subprocess.run(cmd, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            if r.returncode:
+                print(f'python {name} failed:\n{r.stderr[-2000:]}')
+                return 1
+        a.ref = local
     if a.out.exists():
         shutil.rmtree(a.out)
     a.out.mkdir(parents=True)
