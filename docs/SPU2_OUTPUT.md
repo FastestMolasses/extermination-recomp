@@ -165,7 +165,9 @@ memory is (-1, -1) on every frame for any EVOL from 1 to 0x7FFF (0 for EVOL 0), 
 restored masters (0x3FFF on both cores, `probe_spu2_master_restore.py`) and core 1's AVOL
 (0x7FFF) keep -1 as -1. So one LSB on alternate samples of each channel is not explained by
 the model: the output path (upsampling, the return gain, the core 0 to core 1 hand-over, core
-1's own return) is **not** matched, and this residue is the first datum for it.
+1's own return) is **not** matched, and this residue is the first datum for it. **Explained since
+(lane SOUND-3):** with the output path of "Step 3: the output path" (each product rounded half
+up, EVOL 0x5998, the title menu's) the model's return is exactly this alternation.
 
 **Voice path (lane SOUND, 2026-12-07): one isolated original voice, exact.** Capture:
 `tools/capture_spu2_voice.py title_cursor` (decomp `build/fork_refs/spu2_voice/title_cursor`,
@@ -237,9 +239,42 @@ every step, and a 41-tap least-squares fit over the same steps returns the model
 few units (residual rms 1.17, the per-product rounding's noise). `em_spu2_reverb.c` `filter_down`
 implements it; `make test-spu2-effect-input` (`tools/spu2_effect_input.py`, `tests/
 spu2_effect_input.c`, about 1 s) checks the C filter on every step and that the floored sum
-(`EM_SPU2_MUTATE_DOWNSAMPLE`) fails. vLIN = -32768 is exact negation. Not yet measured: the output
-path (the upsampler, which still floors the summed products, and EVOL) and the core 0 / core 1
-effect hand-over.
+(`EM_SPU2_MUTATE_DOWNSAMPLE`) fails. vLIN = -32768 is exact negation. The output path is matched
+too (next paragraph).
+
+**Step 3: the output path, and the whole effect loop (lane SOUND-3, 2026-12-07).** With the
+downsampler exact, the model runs from fx row 192's memory (cursor 468) with the voices' wet bus
+and **its effect memory equals the original's word for word at all 23 later reads** (rows
+193..215, 18,418 frames, 0.38 s of the sound's loud part, words up to ~5,000): each read lands
+after frame n or n + 1 of its tap distance n from row 192 (the fork mixes lazily, and on odd
+frames it reads between a step's two channels; the other frame differs in that channel's four
+writes). So the reflections, the four combs and both all-pass stages are exact at real levels,
+not only on the -1..1 tail of the first proof. The return is then solved from the tap: the tap
+minus the proven dry path, through the inverse of the proven core chain, bounds each sample's
+return (the chain is nearly lossless, so the bounds are mostly a single value). Scored against
+those bounds over 17,940 frames, both sides:
+- **the upsampler** is the same 39-tap half-band FIR over the zero-stuffed half-rate outputs with
+  each tap doubled, **each product rounded half up** (`(x 2f + 16384) >> 15`) and the products
+  summed: the downsampler's rule. Inside on 35,880 of 35,880; flooring the summed products (the
+  model before) 27,100; rounding the sum 27,625; rounding each half away from zero 35,865;
+  flooring each product 17,940;
+- **EVOL** is 0x5998 on both sides, applied as a floored Q15 product after the upsampler
+  (rounded: 15,905 inside). Fitted alone (least squares, then every value 0x5000..0x63FF against
+  the bounds) 0x5998 is the only value inside everywhere, and it is the code's: the title menu's
+  initialization (decomp `src/func_001AC480.c`, state 0) sends command 0x16 with 0x5998 for both
+  cores, before the capture's window (its exchanges hold no 0x16);
+- **the return's place**: the return of the call fed wet sample n is mixed with dry sample
+  n + 1 (one sample of latency; 0 or 2 samples fit 4,606 and 4,605), into core 0's dry sum before
+  core 0's master, as Step 2's decode says (2.5.3, p. 34; 2.6, p. 35).
+With that, **the tap equals core 0's dry voices plus the return, clamped, through the core chain,
+on all 36,760 samples of 18,420 frames** (`make test-spu2-effect-output`,
+`tools/test_spu2_effect_output_reference.py`, `tests/spu2_effect_output.c`, about 2 s; the
+floored upsampler `EM_SPU2_MUTATE_UPSAMPLE` gives 9,018 differences, the floored downsampler
+breaks every memory read). `em_spu2_reverb.c` `filter_up` implements it. The title residue of
+"The final mix at the same moment" is explained by the same rule: from the tick-2000 memory with
+EVOL 0x5998 the model's return through the chain is the tap's (-2, -1) / (-1, -2) alternation.
+Not proven: saturation inside the effect (never reached), modes other than 4, core 1's effect
+(its area stays zero in every capture so far), EVOL changes at their sample boundary.
 
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the

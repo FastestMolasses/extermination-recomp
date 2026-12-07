@@ -145,20 +145,21 @@ static void half_rate_and_return(void)
     r.return_volume[1] = -32768; /* invert */
     /* Every APF2 delayed read sees a constant; zero APF coefficients make
      * that read the half-rate output, without involving the input filter. */
-    for (unsigned i = r.start; i <= r.end; ++i) ram[i] = 8000;
+    for (unsigned i = r.start; i <= r.end; ++i) ram[i] = 20000;
     em_spu2_reverb_process(&r, zero, out);
     assert(r.cursor == 16 && r.channel == 1);
-    assert(out[0] == -1 && out[1] == 0); /* FIR -1, up gain 2, Q15 EVOL */
+    assert(out[0] == -1 && out[1] == 0); /* FIR -1 x 2 rounds to -1, Q15 EVOL */
     em_spu2_reverb_process(&r, zero, out);
     assert(r.cursor == 17 && r.channel == 0);
     assert(out[0] == 0 && out[1] == 1);
     for (unsigned i = 2; i < 100; ++i)
         em_spu2_reverb_process(&r, zero, out);
-    /* The documented coefficients sum to 32766: the even polyphase sum
-     * is 16382, the odd centre tap 16384. Preserve that one-LSB ripple. */
-    assert(out[0] == 4000 && out[1] == -7999);
+    /* Each doubled tap's product rounds half up (docs/SPU2_OUTPUT.md "Step 3: the output
+     * path"; this case used 8000 and the floored sum until 2026-12-07): the even polyphase
+     * sum of 20000 is 19998, the odd centre tap 20000. Preserve that ripple. */
+    assert(out[0] == 10000 && out[1] == -19998);
     em_spu2_reverb_process(&r, zero, out);
-    assert(out[0] == 3999 && out[1] == -8000);
+    assert(out[0] == 9999 && out[1] == -20000);
     r.return_volume[0] = r.return_volume[1] = 0;
     em_spu2_reverb_process(&r, zero, out);
     assert(out[0] == 0 && out[1] == 0);

@@ -126,14 +126,28 @@ void em_spu2_reverb_step(EmSpu2Reverb *r, const int16_t input[2],
     advance(r);
 }
 
-static int16_t filter(const int16_t *history, unsigned position, int gain)
+/* The output upsampler: the half-rate outputs, zero-stuffed to 48 kHz, through the same 39-tap
+ * half-band FIR with each tap doubled (the gain of 2 the stuffing costs), each product rounded
+ * half up to Q0, then the sum saturated: the downsampler's rule. Solved from the fork's audio
+ * tap minus the proven dry path over 17,940 frames of an isolated voice's return, both sides
+ * (docs/SPU2_OUTPUT.md "Step 3: the output path", tools/test_spu2_effect_output_reference.py):
+ * with EVOL floored after it, every sample is exact; flooring the summed products (the model
+ * before) is exact on 27,100 of 35,880. */
+static int16_t filter_up(const int16_t *history, unsigned position)
 {
     int64_t sum = 0;
     for (unsigned i = 0; i < EM_SPU2_REVERB_FIR_TAPS; ++i) {
-        sum += (int32_t)history[position] * fir[i];
+#ifndef EM_SPU2_MUTATE_UPSAMPLE
+        sum += floor_q15((int64_t)history[position] * fir[i] * 2 + 16384);
+#else
+        sum += (int64_t)history[position] * fir[i];   /* test-only: the summed products floored */
+#endif
         position = position ? position - 1 : EM_SPU2_REVERB_FIR_TAPS - 1;
     }
-    return saturate(floor_q15(sum * gain));
+#ifdef EM_SPU2_MUTATE_UPSAMPLE
+    sum = floor_q15(sum * 2);
+#endif
+    return saturate(sum);
 }
 
 /* The input downsampler: each tap's product rounded half up to Q0, then the
@@ -142,7 +156,7 @@ static int16_t filter(const int16_t *history, unsigned position, int gain)
  * 5,572 steps of seven tick intervals of an isolated voice's wet send, both
  * channels, where flooring the summed products is exact on 2,043 and
  * rounding the sum on 2,165 (docs/SPU2_OUTPUT.md "Step 3: the input path",
- * tools/spu2_effect_input.py). The output upsampler (filter) is unmeasured. */
+ * tools/spu2_effect_input.py). */
 static int16_t filter_down(const int16_t *history, unsigned position)
 {
     int64_t sum = 0;
@@ -172,7 +186,7 @@ void em_spu2_reverb_process(EmSpu2Reverb *r, const int16_t input[2],
     const int16_t downsampled = filter_down(r->input_history[ch], pos);
     r->output_history[ch][pos] = step_channel(r, ch, downsampled);
     for (unsigned side = 0; side < 2; ++side) {
-        const int16_t upsampled = filter(r->output_history[side], pos, 2);
+        const int16_t upsampled = filter_up(r->output_history[side], pos);
         output[side] = saturate(multiply(upsampled, r->return_volume[side]));
     }
     if (ch) advance(r);
