@@ -54,7 +54,8 @@ DECOMP = fa2.DECOMP
 OUT = DECOMP / 'build/fork_refs/creatures'
 OUT2 = DECOMP / 'build/fork_refs/creatures2'   # lane CREATURES2's jobs (dir 'creatures2')
 OUTS = {'creatures': OUT, 'creatures2': OUT2, 'bosses': DECOMP / 'build/fork_refs/bosses',   # lane BOSSES: dir 'bosses'
-        'laststates': DECOMP / 'build/fork_refs/laststates'}                                   # lane LASTSTATES
+        'laststates': DECOMP / 'build/fork_refs/laststates',                                   # lane LASTSTATES
+        'fincaps': DECOMP / 'build/fork_refs/fincaps'}                                         # lane FIN-CAPS
 POOL, REC = fc.POOL, fc.REC
 P = 0x8102B0
 R1, CIRCLE, SQUARE = 0x0800, 0x2000, 0x8000
@@ -202,6 +203,61 @@ JOBS = {
     'ls_g50_stagger': dict(dir='laststates', card='g50', pad='policy', policy='shoot', square=True, play=600,
                            records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
                            wait=20, shift=0),
+    # lane FIN-CAPS, K19 / C10: 0014A9A0's non-lethal branch. 0014BE20 sends a hit that leaves HP to +4 2 with
+    # +5 = 1 (0014A9A0) when the mailbox has 0x2000 and the Gunner's +0x87 is clear, whatever +0x81 says; the
+    # grenade launcher's round 0018AF50 strikes a class-1 record through 001B41F0 with (0x2000, 0x50): 80 damage
+    # of the Gunner's 250. Constructed card x_gl1_g50 (tools/finc_arsenal.py cards --bases g50 --variants gl1:
+    # LOWER 2, sub 1; the card's start.json lists every changed byte); the 'shoot' aim, R1 + SQUARE, CIRCLE fires
+    'fc_k19_g50_gl1': dict(dir='fincaps', card='x_gl1_g50', pad='policy', policy='shoot', square=True, play=900,
+                           records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
+                           wait=20, shift=0),
+    # lane FIN-CAPS, K1 / C01: a death to an enemy (no memory written): ls_g50_swipe's walk to the wall at the
+    # Gunners' room (card g50, AREA01 sub 1) and a long stand, the Gunners' swipes and grabs to health 0, the game
+    # over and the title (h_g78_deck is the other: Origin's second form kills the player on AREA21's deck)
+    'fc_k1_g50_death': dict(dir='fincaps', card='g50', pad='policy', policy='route', play=4000, kind=0x00147390,
+                            records=(12, 13, 14, 15), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='147390',
+                            route=[('control',), ('wall', 90.0, 400), ('idle', 4000)]),
+    # lane FIN-CAPS, K3 / C04: stand among AREA08's bugs (card a08_00, infection 30 at the load): their bites raise
+    # the infection +0x22C to 100 (the latch +0x234, health capped at 60), then drain the health to the death
+    'fc_k3_a08_bites': dict(dir='fincaps', card='a08_00', pad='policy', policy='route', play=4000,
+                            records=(13, 14), kinds='12a5d0', wait=0, delay=3, shift=0,
+                            route=[('control',), ('idle', 4000)]),
+    # lane FIN-CAPS, K4 / C05 / C06: the other units on constructed cards at g50's Gunners (tools/finc_arsenal.py
+    # cards --bases g50 --variants ...; each card's start.json lists its bytes): the 'shoot' aim, R1 + SQUARE
+    # (the fitted unit's sub-weapon), CIRCLE fires, as fc_k19_g50_gl1
+    'fc_k4_g50_gl2': dict(dir='fincaps', card='x_gl2_g50', pad='policy', policy='shoot', square=True, play=900,
+                           records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
+                           wait=20, shift=0),
+    'fc_k4_g50_flame': dict(dir='fincaps', card='x_flame_g50', pad='policy', policy='shoot', square=True, play=900,
+                           records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
+                           wait=20, shift=0),
+    'fc_k4_g50_icpt': dict(dir='fincaps', card='x_icpt_g50', pad='policy', policy='shoot', square=True, play=900,
+                           records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
+                           wait=20, shift=0),
+    'fc_k4_g50_delta': dict(dir='fincaps', card='x_delta_g50', pad='policy', policy='shoot', square=True, play=900,
+                           records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
+                           wait=20, shift=0),
+    'fc_k4_g50_light': dict(dir='fincaps', card='x_light_g50', pad='policy', policy='shoot', square=True, play=900,
+                           records=(12, 13, 14, 15), kinds='147390', span=(0x1F0, 0x90), range=150.0, delay=3,
+                           wait=20, shift=0),
+    # lane FIN-CAPS, K16 / L15: the AREA17 creature 00133E30 [58]'s haze (move 0's phase 1: the cry 0x84B and
+    # 001E04E0's ring, ~70 frames) comes only when move 0's step 0 rolls clip 6 or one time in 16 clip 0 (rand());
+    # the move recurs about every 430 frames, so b_g47_idle's 9000 ticks and pagewalk's 3000 missed it. A long
+    # idle from card g47 (the player 213 from (340, 270): the far mode), with the disc-drive switch as b_g47_idle
+    # (captured: the creature's attacks kill the standing player at about +5460, the haze never came; K16 stays)
+    'fc_k16_g47_idle': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=36000, kind=0x00133E30,
+                            records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30', drive=True,
+                            route=[('idle', 36000)]),
+    # lane FIN-CAPS, K12 / C10: AREA04 sub 1 (card a04c_00), the fountains 001BECC0 [21] / [22] (+0x34 60 HP):
+    # the 'shoot' aim with the handgun at the nearest; struck to 0 it takes state 2 and starts its emitter
+    # 001C1500 / 001C1570 (FINISH_LINE section 15), then closes (state 3)
+    # (the card's control stands on the platform at y 56 (z 335..380); the platform's edge hides the fountain from
+    # there, so the route drops off its south edge to the floor at y 15 first)
+    'fc_k12_a04c_fountain': dict(dir='fincaps', card='a04c_00', pad='policy', policy='route', play=2400,
+                                 kind=0x001BECC0, records=(21, 22), kinds='1becc0', delay=3, wait=0, shift=0,
+                                 route=[('control',), ('walk', 334.0, 338.0, 2.0), ('walk', 334.0, 326.0, 2.0),
+                                        ('walk', 350.0, 330.0, 2.0), ('shoot', 21, 900), ('shoot', 22, 900),
+                                        ('idle', 3000)]),
 }
 
 
@@ -718,6 +774,8 @@ def run(job):
     for key in ('near', 'far', 'range', 'burst', 'creep', 'front', 'side', 'stop'):             # scouting overrides
         if os.environ.get('CREATURES_' + key.upper()):
             spec[key] = float(os.environ['CREATURES_' + key.upper()])
+    if os.environ.get('CREATURES_RECORDS'):   # lane FIN-CAPS (scouting): read more records (a passive table)
+        spec['records'] = tuple(int(v) for v in os.environ['CREATURES_RECORDS'].split(','))
     scout = os.environ.get('CREATURES_SCOUT')
     out = Path(scout) / job if scout else OUTS[spec.get('dir', 'creatures')] / job
     if out.exists():
