@@ -1883,6 +1883,11 @@ still required on main" list is the rest of the work.
    area in `spu2_ram` is live: the per-stage oracle for step 3.
 3. Reverb: the effect settings the game sets (`tools/export_spu2_effects.py`), the reverb work
    area and its history, the effect-return volume commands at their sample boundary.
+   **Begun 2026-12-07 (macOS lane round 7):** the model's effect feedback path equals the
+   original's core 0 effect memory word for word over two title intervals (the fork's
+   `spu2_ram`, zero input; `make test-spu2-reverb-memory`, `SPU2_OUTPUT.md` "Step 3"). Left:
+   the input path (downsampling, vLIN / vRIN) and the output path (upsampling, EVOL) with a
+   sounding wet input, then the EVOL commands' sample boundary.
 4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where
    the tap allows, whole mix otherwise), then wire the core stage into the Original output and
    drop the dry mix. Re-measure the two result rows that were withdrawn with the code.

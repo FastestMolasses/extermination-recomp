@@ -138,6 +138,24 @@ or wet tap. Core 0's effect work area is live during the title (6,655 nonzero wo
 14,320, 1,524 of them changed from tick 2000 to 2001; core 1's area stays zero): comparing the
 model's effect memory with it is the next proof step for the reverb (section 33 step 3).
 
+**Step 3, first proof: the effect memory (2026-12-07).** The fork's core 0 effect work area
+is a per-stage tap of the reverb, and during the title no voice sounds (`activity`: 0 voices
+on), so core 0's effect runs on what its memory holds with a zero input. From the read at tick
+2000, the model (`em_spu2_reverb_process` with the original's mode-4 settings,
+`tools/export_spu2_effects.py`) run for 802 frames from cursor 3908 on the left channel gives
+the area at tick 2001 word for word (1,524 words changed in the original, 0 differ), and from
+there (cursor 4309, the left channel again) 801 frames give tick 2002 (1,685 changed, 0
+differ); the cursor is searched (the fork's is not readable), nothing else is fitted, and a
+wrong interval leaves about 1,700 words different. `make test-spu2-reverb-memory`
+(`tools/test_spu2_reverb_memory_reference.py`, `tests/spu2_reverb_memory.c`, about 6 s). This
+proves the effect's feedback path as the original's settings drive it: both reflections with
+vIIR and vWALL, the four combs, the two all-pass stages, every address relative to the
+cursor, the half-rate channel alternation and the arithmetic's rounding and saturation on
+this data. Not yet proven: the input path (the downsampling filter, vLIN / vRIN), the output
+path (the upsampling filter, EVOL) and the mix around them, which need a sounding wet input
+(a read of the area while a voice with its effect send plays, with the voice reconstructed)
+and the audio tap. The fork is the emulator, not the console.
+
 **State of the output today.** The live render has no core stage, so the Original
 profile plays without SPU2 reverb, effect return, core master volumes and
 core routing. That is an audible gap against the original, and closing it is

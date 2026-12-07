@@ -2794,6 +2794,11 @@ test-spu2-output:
 	python3 tools/test_spu2_effects_export.py
 	python3 tools/test_spu2_output_compare_unit.py
 
+# The reverb model against the original's effect memory (fork capture; docs/SPU2_OUTPUT.md "Step 3").
+.PHONY: test-spu2-reverb-memory
+test-spu2-reverb-memory:
+	$(QUIET) python3 tools/test_spu2_reverb_memory_reference.py
+
 test-spu2-output-compare:
 	@test -n "$(SPU2_COMPARE_MANIFEST)" || { echo "set SPU2_COMPARE_MANIFEST to a private capture manifest"; exit 2; }
 	python3 tools/test_spu2_output_compare.py --manifest "$(SPU2_COMPARE_MANIFEST)" --report build/spu2-output/compare-report.json
