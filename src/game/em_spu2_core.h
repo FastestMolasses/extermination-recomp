@@ -17,8 +17,8 @@
  *   core c: dry = MSND x voices' dry sum + SIN x external input;
  *           wet = MSNDE x voices' wet sum + SINE x external input;
  *           out = master x clamp(dry + the effect return of the previous sample);
- *           the effect (em_spu2_reverb_process, EVOL inside) takes clamp(wet), and its return
- *           is mixed with the next sample's dry.
+ *           the effect (em_spu2_reverb_process_unscaled) takes clamp(wet), and its return
+ *           is mixed with the next sample's dry, scaled by EVOL as it is mixed.
  *   core 1's external input = AVOL x core 0's out (the same sample); the output is core 1's.
  * MMIX's MIN bits (the sound data input) carry nothing: the game streams through voices and
  * writes BVOL 0. Owned by one thread; no allocation after init.
@@ -30,7 +30,8 @@ typedef struct {
     int effect_write[2];           /* ATTR bit 7 (effect area write enable) per core */
     EmSpu2Volume master[2][2];     /* MVOLL / MVOLR per core */
     int16_t avol[2];               /* core 1's external input volume (AVOLL / AVOLR), Q15 */
-    int16_t pending[2][2];         /* each core's effect return, mixed with the next sample */
+    int16_t pending[2][2];         /* each core's effect return before EVOL (upsampled), mixed with
+                                    * the next sample at that sample's EVOL */
 } EmSpu2Core;
 
 /* Zeroes the stage (masters 0, effects off, MMIX 0) over `ram` (0x100000 int16, caller-owned,
