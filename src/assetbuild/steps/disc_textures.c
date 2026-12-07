@@ -12,6 +12,9 @@
 #include "../ab_gs.h"
 #include "../ab_gsworld.h"
 #include "../ab_restab.h"
+#include "../ab_tex.h"
+#include <stdio.h>
+#include <string.h>
 
 #define OVERLAY_VADDR 0x823500u
 
@@ -530,10 +533,342 @@ static void part_font(ab_ctx *c)
     ab_write_buf(c, "font.emfn", &o);
 }
 
+/* ---- objects: scene_snow/object_textures.emot / .json (tools/export_object_textures.py) ---- */
+
+#define BLOCK_QWORDS 0x82u
+#define FACE_BLOCK_QWORDS 0x163u
+#define MODEL_TABLE 0x123000u           /* the AREA11 model table in the chunk15 concatenation */
+#define STATIC_BANK 0x304000u           /* the static-object bank in the same concatenation */
+#define STATIC_BLOCK_BYTES 0x820u
+
+static uint32_t vu32(ab_ctx *c, ab_view v, size_t at) { return ab_u32(c, v, at); }
+
+/* export_world_models.model_record: the block count; *bytes = skeleton + 0x50 bones */
+static uint32_t model_record(ab_ctx *c, ab_view d, size_t off, int ident, size_t *bytes)
+{
+    uint32_t blocks = vu32(c, d, off), qwc = vu32(c, d, off + 4), bones = vu32(c, d, off + 8),
+             skel = vu32(c, d, off + 12);
+    if (blocks < 1 || qwc != blocks * BLOCK_QWORDS || bones > 0xFF || skel != 0x40 + 16 * qwc)
+        ab_fail(c, "model %#04x: header %u/%#x/%u/%#x is not a block model", ident, blocks, qwc, bones, skel);
+    for (uint32_t b = 0; b < blocks; b++) {
+        size_t blk = off + 0x40 + 16 * BLOCK_QWORDS * b, tl = blk + 16 * (BLOCK_QWORDS - 1);
+        if (vu32(c, d, blk) || vu32(c, d, blk + 4) || vu32(c, d, blk + 8) != 0x01000404 ||
+            vu32(c, d, blk + 12) != 0x6C808000 || vu32(c, d, tl) != (b ? 0x17000000u : 0x14000000u) ||
+            vu32(c, d, tl + 4) || vu32(c, d, tl + 8) || vu32(c, d, tl + 12))
+            ab_fail(c, "model %#04x block %u: VIF codes are not STCYCL + UNPACK 128 + MSCAL/MSCNT", ident, b);
+    }
+    if (bytes)
+        *bytes = skel + 0x50u * bones;
+    return blocks;
+}
+
+static void block_tex0(ab_ctx *c, ab_texset *s, ab_view d, size_t off, uint32_t blocks, const char *label)
+{
+    int l = ab_texset_label(s, label);
+    for (uint32_t b = 0; b < blocks; b++) {
+        size_t blk = off + 0x40 + 16 * BLOCK_QWORDS * b;
+        for (int i = 0; i < 32; i++)
+            ab_texset_add(s, ab_u64(c, d, blk + 16 + 64 * (size_t)i) & AB_CLD_MASK, l);
+    }
+}
+
+static void face_tex0(ab_ctx *c, ab_texset *s, ab_view d, size_t off, const char *label)
+{
+    uint32_t blocks = vu32(c, d, off), w04 = vu32(c, d, off + 4);
+    if (!(blocks > 0 && blocks < 0x100) || (w04 & 0xFFFF) != blocks * FACE_BLOCK_QWORDS)
+        ab_fail(c, "%s: not a face resource (%u blocks, +0x04 %#x)", label, blocks, w04);
+    int l = ab_texset_label(s, label);
+    for (uint32_t b = 0; b < blocks; b++) {
+        size_t blk = off + 0x40 + 16 * FACE_BLOCK_QWORDS * b;
+        if (vu32(c, d, blk + 8) != 0x01000404 || vu32(c, d, blk + 12) != 0x6C008000 ||
+            vu32(c, d, blk + 16 * 257 + 8) != 0x01000404 || vu32(c, d, blk + 16 * 257 + 12) != 0x6C608100)
+            ab_fail(c, "%s: block %u is not UNPACK 256 + UNPACK 96", label, b);
+        for (int i = 0; i < 32; i++) {
+            size_t q = 11 * (size_t)i;
+            ab_texset_add(s, ab_u64(c, d, blk + 16 * (q + (q < 256 ? 1 : 2))) & AB_CLD_MASK, l);
+        }
+    }
+}
+
+/* the chunk15 files f00..fNN concatenated (export_world_models / export_static_world) */
+static ab_view chunk15(ab_ctx *c)
+{
+    const char **names;
+    int n = ab_extract_region_files(c, "chunk15", &names);
+    if (n <= 0)
+        ab_fail(c, "chunk15: no extracted files");
+    size_t total = 0;
+    ab_view *v = ab_alloc(c, sizeof(ab_view) * (size_t)n);
+    for (int i = 0; i < n; i++) {
+        const char *base = strrchr(names[i], '/') ? strrchr(names[i], '/') + 1 : names[i];
+        char want[8];
+        snprintf(want, sizeof want, "f%02d_id", i);
+        if (strncmp(base, want, strlen(want)))
+            ab_fail(c, "chunk15: the chunk files are not f00..f%02d", n - 1);
+        v[i] = ab_extract(c, names[i]);
+        total += v[i].n;
+    }
+    uint8_t *p = ab_alloc(c, total);
+    size_t at = 0;
+    for (int i = 0; i < n; i++) {
+        memcpy(p + at, v[i].p, v[i].n);
+        at += v[i].n;
+    }
+    return (ab_view){p, total};
+}
+
+static const int EQUIPMENT_IDS[] = {0x2F, 0x30, 0x40, 0x6D, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38,
+                                    0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x6A};
+static const int ITEM_IDS[] = {0x72};
+static const int ROGER_EQUIPMENT_IDS[] = {0x6B};
+static const int SHOT_IDS[] = {0x07, 0x08, 0x0B, 0x0D, 0x0E, 0x0F, 0x19};
+static const int BREAK_IDS[] = {0x1C, 0x1E, 0x22};
+
+static void object_tex0(ab_ctx *c, ab_texset *s, int *static_label)
+{
+    ab_view cat = chunk15(c);
+    /* export_world_models.build: the AREA11 model bank */
+    uint32_t count = vu32(c, cat, MODEL_TABLE);
+    if (!(count > 0 && count < 64))
+        ab_fail(c, "table word 0 = %u: not the AREA11 model table", count);
+    size_t offs[64], ends[64], span = 0;
+    uint32_t nblocks[64];
+    for (uint32_t id = 0; id < count; id++) {
+        int32_t o = (int32_t)vu32(c, cat, MODEL_TABLE + 4 + 4 * id) >> 2 << 2;
+        if (o < (int32_t)(4 + 4 * count))
+            ab_fail(c, "model %#04x: offset %#x inside the table", id, o);
+        size_t bytes;
+        nblocks[id] = model_record(c, cat, MODEL_TABLE + (size_t)o, (int)id, &bytes);
+        offs[id] = (size_t)o;
+        ends[id] = (size_t)o + bytes;
+        if (ends[id] > span)
+            span = ends[id];
+    }
+    for (uint32_t a = 0; a < count; a++)
+        for (uint32_t b = 0; b < count; b++)
+            if (a != b && (offs[a] < offs[b] || (offs[a] == offs[b] && a < b)) && ends[a] > offs[b])
+                ab_fail(c, "models %#04x and %#04x overlap", a, b);
+    ab_view bank = ab_sub(c, cat, MODEL_TABLE, span);
+    for (uint32_t id = 0; id < count; id++)
+        block_tex0(c, s, bank, offs[id], nblocks[id], ab_fmt(c, "0x%x", id));
+
+    /* player_tex0 */
+    ab_view player = ab_extract(c, "chunk28/f00_id3b.bin");
+    size_t pbytes;
+    uint32_t pblocks = model_record(c, player, 0, 0x3B, &pbytes);
+    if (pbytes > player.n)
+        ab_fail(c, "chunk28/f00_id3b.bin: the model needs %#zx bytes, the file has %#zx", pbytes, player.n);
+    block_tex0(c, s, ab_sub(c, player, 0, pbytes), 0, pblocks, "player 0x3b");
+    ab_view lib = ab_extract(c, "chunk27/f01_id37.bin");
+    uint32_t lcount = vu32(c, lib, 0);
+    static const struct { const char *kind; const int *ids; int n; } kinds[] = {
+        {"equipment", EQUIPMENT_IDS, (int)(sizeof EQUIPMENT_IDS / sizeof EQUIPMENT_IDS[0])},
+        {"item", ITEM_IDS, 1},
+        {"roger equipment", ROGER_EQUIPMENT_IDS, 1},
+        {"shot", SHOT_IDS, (int)(sizeof SHOT_IDS / sizeof SHOT_IDS[0])},
+        {"break", BREAK_IDS, (int)(sizeof BREAK_IDS / sizeof BREAK_IDS[0])},
+    };
+    for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; k++)
+        for (int j = 0; j < kinds[k].n; j++) {
+            int id = kinds[k].ids[j];
+            if ((uint32_t)id >= lcount)
+                ab_fail(c, "chunk27/f01_id37.bin: %s id %#x outside the table (%u)", kinds[k].kind, id, lcount);
+            int32_t o = (int32_t)vu32(c, lib, 4 + 4 * (size_t)id) >> 2 << 2;
+            if (o < 0)
+                ab_fail(c, "chunk27/f01_id37.bin: %s id %#x at a negative offset", kinds[k].kind, id);
+            uint32_t blocks = model_record(c, lib, (size_t)o, id, NULL);
+            block_tex0(c, s, lib, (size_t)o, blocks, ab_fmt(c, "%s 0x%x", kinds[k].kind, id));
+        }
+    ab_view roger = ab_extract(c, "chunk15/f18_id94.bin");
+    block_tex0(c, s, roger, 0x35000, model_record(c, roger, 0x35000, 0x47, NULL), "roger 0x47");
+    face_tex0(c, s, roger, 0x86000, "roger face 0x88");
+    face_tex0(c, s, ab_extract(c, "chunk03/f16_id18.bin"), 0, "dennis face 0x18");
+
+    /* static_tex0: export_static_world.bank_extent's entries 1..n-1 */
+    int sl = ab_texset_label(s, "static bank");
+    *static_label = sl;
+    uint32_t n = vu32(c, cat, STATIC_BANK);
+    if (!(n > 1 && n < 0x10000))
+        ab_fail(c, "bank entry count %#x: not a bank", n);
+    size_t *eoff = ab_alloc(c, sizeof(size_t) * n), send = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t off = vu32(c, cat, STATIC_BANK + 4 + 4 * (size_t)i) >> 2 << 2;
+        if ((off & 0x80000000u) || STATIC_BANK + (size_t)off + 0x40 > cat.n)
+            ab_fail(c, "bank entry %u: offset %#x outside the files", i, off);
+        size_t o = STATIC_BANK + off, end;
+        if (i == 0) {
+            end = off + 0x20 + (size_t)vu32(c, cat, o) * vu32(c, cat, o + 4) * 16;
+        } else {
+            uint32_t cnt = vu32(c, cat, o);
+            if ((cnt & 0x80000000u) || cnt > 0x10000)
+                ab_fail(c, "bank entry %u: block count %#x", i, cnt);
+            end = off + 0x40 + (size_t)cnt * STATIC_BLOCK_BYTES;
+        }
+        eoff[i] = off;
+        if (end > send)
+            send = end;
+    }
+    send = (send + 15) & ~(size_t)15;
+    if (STATIC_BANK + send > cat.n)
+        ab_fail(c, "bank span %#zx runs past the files", send);
+    ab_view sbank = ab_sub(c, cat, STATIC_BANK, send);
+    for (uint32_t i = 1; i < n; i++) {
+        uint32_t cnt = vu32(c, sbank, eoff[i]);
+        for (uint32_t b = 0; b < cnt; b++) {
+            size_t blk = eoff[i] + 0x40 + STATIC_BLOCK_BYTES * b;
+            uint8_t tail = ab_sub(c, sbank, blk + 0x813, 1).p[0];
+            if (vu32(c, sbank, blk + 8) != 0x01000404 || vu32(c, sbank, blk + 12) != 0x6C808000 ||
+                (tail != 0x14 && tail != 0x17))
+                ab_fail(c, "static bank object %u block %u: not STCYCL 4,4 + UNPACK 128 + MSCAL / MSCNT", i, b);
+            for (int v = 0; v < 32; v++)
+                ab_texset_add(s, ab_u64(c, sbank, blk + 16 + 64 * (size_t)v) & AB_CLD_MASK, sl);
+        }
+    }
+}
+
+static int forms_ok(ab_tex0f f, int tfx_ok)
+{
+    return (f.psm == AB_PSMT8 || f.psm == AB_PSMT4) && !f.cpsm && !f.csm && !f.csa && f.tcc == 1 && tfx_ok &&
+           f.tw > 0 && f.tw <= 10 && f.th > 0 && f.th <= 10;
+}
+
+/* the texels of every entry, the EMOT and its JSON index ("models" or "users" lists) */
+static void write_emot(ab_ctx *c, ab_texset *s, const ab_residency *res, const char *rel, const char *users_key,
+                       int with_tfx, ab_json *not_exported)
+{
+    ab_texent **e;
+    int n = ab_texset_sorted(s, &e);
+    uint8_t **tx = ab_alloc(c, sizeof(*tx) * (size_t)(n + 1));
+    size_t *sz = ab_alloc(c, sizeof(*sz) * (size_t)(n + 1));
+    for (int i = 0; i < n; i++)
+        tx[i] = ab_tex_resident(c, res, e[i]->tex0, &sz[i]);
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_emot(&b, e, tx, sz, n);
+    ab_write_buf(c, rel, &b);
+    ab_json *index = ab_j_arr(c);
+    for (int i = 0; i < n; i++) {
+        ab_tex0f f = ab_tex0_fields(e[i]->tex0);
+        ab_json *o = ab_j_obj(c);
+        ab_j_set(o, "tex0", ab_j_str(c, ab_fmt(c, "0x%llx", (unsigned long long)e[i]->tex0)));
+        ab_j_set(o, "width", ab_j_int(c, 1 << f.tw));
+        ab_j_set(o, "height", ab_j_int(c, 1 << f.th));
+        ab_j_set(o, "psm", ab_j_str(c, ab_fmt(c, "0x%x", f.psm)));
+        if (with_tfx)
+            ab_j_set(o, "tfx", ab_j_int(c, f.tfx));
+        ab_j_set(o, users_key, ab_texset_users(s, e[i]));
+        char *h = ab_sha256_hex(c, tx[i], sz[i]);
+        h[16] = 0;
+        ab_j_set(o, "sha256", ab_j_str(c, h));
+        ab_j_push(index, o);
+    }
+    ab_json *r = ab_j_obj(c);
+    ab_j_set(r, "count", ab_j_int(c, n));
+    ab_j_set(r, "bytes", ab_j_int(c, (int64_t)b.n));
+    ab_j_set(r, "source", ab_j_str(c, "disc (FirstLevel.world(), docs/DISC_TEXTURES.md)"));
+    ab_j_set(r, "cross_checked_captures", ab_j_arr(c));
+    ab_j_set(r, "textures", index);
+    ab_j_set(r, "not_exported", not_exported ? not_exported : ab_j_arr(c));
+    ab_buf j;
+    ab_buf_init(&j, c);
+    ab_json_dump(&j, r, 1, 0);
+    ab_put(&j, "\n", 1);
+    size_t L = strlen(rel);
+    ab_write_buf(c, ab_fmt(c, "%.*s.json", (int)(L - 5), rel), &j);
+}
+
+static void part_objects(ab_ctx *c, const ab_residency *res)
+{
+    ab_texset s;
+    int sl;
+    ab_texset_init(&s, c);
+    object_tex0(c, &s, &sl);
+    ab_json *left = ab_j_arr(c);
+    ab_texent **e;
+    int n = ab_texset_sorted(&s, &e);
+    for (int i = 0; i < n; i++) {
+        ab_tex0f f = ab_tex0_fields(e[i]->tex0);
+        int tfx_ok = f.tfx == 2 || (f.tfx == 0 && ab_texset_only(&s, e[i], sl));
+        if (forms_ok(f, tfx_ok))
+            continue;
+        if (ab_texset_any_not_prefixed(&s, e[i], "equipment "))
+            ab_fail(c, "TEX0 %#018llx: not the PSMT8/PSMT4 CSM1 HIGHLIGHT form", (unsigned long long)e[i]->tex0);
+        ab_json *o = ab_j_obj(c);
+        ab_j_set(o, "tex0", ab_j_str(c, ab_fmt(c, "0x%llx", (unsigned long long)e[i]->tex0)));
+        ab_j_set(o, "models", ab_texset_users(&s, e[i]));
+        ab_j_push(left, o);
+        e[i]->alive = 0;
+    }
+    write_emot(c, &s, res, "scene_snow/object_textures.emot", "models", 0, left);
+}
+
+/* ---- page: scene_snow/page_textures.emot / .json (tools/export_page_textures.py) ---- */
+
+#define DECAL_TEX0 0x2004290511322469ull
+#define MARKER_TEX0 0x20045B0599421EF0ull
+#define DOT_TEX0 0x20045BA5154222DCull
+#define CABLE_SPRITE_TEX0 0x20045B2599421E98ull
+#define CABLE_STRIP_TEX0 0x20045D8555422188ull
+#define WEATHER_DESCRIPTOR 0x00255170u
+#define FLAME_FILE_OFFSET 0x4E40u
+
+static void page_add(ab_texset *s, uint64_t t, const char *label)
+{
+    ab_texset_add(s, t & AB_CLD_MASK, ab_texset_label(s, label));
+}
+
+static void part_page(ab_ctx *c, const ab_residency *res, ab_view ov)
+{
+    static const uint64_t RING[3] = {0x20040F8555322078ull, 0x200418851532218Cull, 0x2004108555322080ull};
+    static const uint64_t FLARE[2] = {0x20045D05554221F6ull, 0x20048D0599422050ull};
+    static const uint32_t EXTRA_BLOCKS[] = {0x002560D0, 0x00256160, 0x00255620, 0x002561F0, 0x00255590,
+                                            0x00268480, 0x00268510, 0x00255320};
+    ab_view elf = ab_elf(c);
+    if (ov.n < 12 || memcmp(ov.p, "MWo3", 4) || ab_u32(c, ov, 8) != OVERLAY_VADDR)
+        ab_fail(c, "extract/OVERLAY/AREA11.BIN: not the AREA11 overlay at 0x823500");
+    ab_texset s;
+    ab_texset_init(&s, c);
+    uint32_t blocks[1 + 8 + 8];
+    int nb = 0;
+    blocks[nb++] = 0x00253670;
+    for (int k = 0; k < 8; k++)
+        blocks[nb++] = 0x002565E0 + 0x90 * (uint32_t)k;
+    for (size_t k = 0; k < sizeof EXTRA_BLOCKS / sizeof EXTRA_BLOCKS[0]; k++)
+        blocks[nb++] = EXTRA_BLOCKS[k];
+    for (int k = 0; k < nb; k++)
+        page_add(&s, ab_u64(c, elf, blocks[k] + 0x70 - 0x100000 + 0x300),
+                 ab_fmt(c, "001CFBE0 source 0x%08x", blocks[k]));
+    page_add(&s, ab_u64(c, elf, WEATHER_DESCRIPTOR + 0x70 - 0x100000 + 0x300),
+             ab_fmt(c, "001CFFE0 weather descriptor 0x%08x", WEATHER_DESCRIPTOR));
+    page_add(&s, ab_u64(c, ov, FLAME_FILE_OFFSET + 0x70), "001D04B0 flame descriptor 0x00828340");
+    page_add(&s, DECAL_TEX0, "001F8D30 decal");
+    page_add(&s, MARKER_TEX0, "001F4D40 / 001F4BF0 glow marker");
+    page_add(&s, DOT_TEX0, "001854E0 / 00185760 laser dot");
+    for (int k = 0; k < 3; k++)
+        page_add(&s, RING[k], "001F0460 ring decal");
+    for (int k = 0; k < 2; k++)
+        page_add(&s, FLARE[k], "00187780 / 00187690 lamp flare");
+    page_add(&s, CABLE_SPRITE_TEX0, "001EAB50 cable-hit sprite");
+    page_add(&s, CABLE_STRIP_TEX0, "0021A500 cable strand strip");
+    ab_texent **e;
+    int n = ab_texset_sorted(&s, &e);
+    for (int i = 0; i < n; i++) {
+        ab_tex0f f = ab_tex0_fields(e[i]->tex0);
+        if (!forms_ok(f, 1))
+            ab_fail(c, "TEX0 %#018llx: not a CT32-CLUT PSMT8/PSMT4 TCC 1 texture", (unsigned long long)e[i]->tex0);
+    }
+    write_emot(c, &s, res, "scene_snow/page_textures.emot", "users", 1, NULL);
+}
+
 void step_disc_textures(ab_ctx *c)
 {
     ab_view ov = ab_extract(c, "OVERLAY/AREA11.BIN");
     ab_discstate s;
+    ab_gsimg world = ab_fl_world(c, 11, 0, 0, 0);
+    ab_residency res;
+    ab_residency_init(c, &res, &world);
+    part_objects(c, &res);
+    part_page(c, &res, ov);
     ab_first_frame(c, &s);
     part_font(c);
     part_interaction(c, &s, ov);
