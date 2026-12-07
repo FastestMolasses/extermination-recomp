@@ -23,18 +23,19 @@ PCSX2 from the user's own disc; nothing original is embedded here). Rows
 are aligned on the first frame with 3B91 == 2. Every aligned row must
 agree exactly on 3B91, 3B8D, the player's +4, +5, +1F0, +20C, +2F3, +34,
 +204 and D_008101E4, and on when control returns. The position and the
-facing +C4: where the original's landing places the player (its landing
+facing (the original record's +C4; the port's g.yaw, which every player view
+projects as +C4): where the original's landing places the player (its landing
 row differs from the row before: the opening, Roger's encounter), the port
 must land on the same bits and keep them to the end of the window; where
 it does not (the director beats), the scene started from wherever the
 route left the player, which the level smoke does not reproduce to the
 bit, so each row's change from the row before the promotion must agree
 (within 1e-4). The transition substate D_0028A9A0 must agree when the fade starts
-(3 on the row after the promotion) and ends (1 on the control row); the
-row on which it steps 3 -> 2 is reported only: it comes one row later in
-the port in every run (an open item, AREA_SCRIPT.md "The skip path"; a
-sampling offset does not explain it), while the landing that waits on it
-runs on the same frame in both.
+(3 on the row after the promotion), when it steps 3 -> 2 and when it ends (1 on
+the control row). The fixture takes each row at the end of the main-loop step,
+after step G's 001AEE70, as the original's captures do at the loop top (until
+2026-12-07 it sampled inside the world frame, before G, and the 3 -> 2 step
+read one row late in the port: AREA_SCRIPT.md "The skip path").
 
 The later levels (lane K1, 2026-10-29): the skips of AREA01 (the NPC's
 three conversations 0x829E60 / 0x829FA0 / 0x82A660 and the shaft door's
@@ -284,6 +285,8 @@ def compare(label, capture, env_extra):
                 if any(abs(a - b) > 1e-4 for a, b in zip(dn, do)):
                     problems.append(f'rel {rel} {field} change since rel -1: port {dn} original {do}')
         compared += 1
+    if fade_step(native, 2) != fade_step(original, 2):
+        problems.append(f'fade 3->2 at rel {fade_step(native, 2)} in the port, {fade_step(original, 2)} in the original')
     for want, rel in ((3, 1), (1, oc)):
         if native.get(rel, {}).get('fade') != want or original.get(rel, {}).get('fade') != want:
             problems.append(f'fade at rel {rel}: port {native.get(rel, {}).get("fade")} '

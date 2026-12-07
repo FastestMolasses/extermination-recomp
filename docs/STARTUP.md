@@ -743,9 +743,10 @@ recording-derived and stay in the ignored `build/`.
   passes the card's source state's D_00810E80 XOR D_00810E88) flips the
   field bit D_00810E88 once at control when the port's relation is the
   other one, so its fields are drawn on the recording's half line.
-  `EM_GS_DUMP_AT=<f>[,<seg>:<off>...]` (comparison only; guided_chain.py /
-  watch_takes.py --gs-dump) writes the exact GS field of those script frames
-  or EM_INPUT_PLAY ticks into EM_GS_DUMP_DIR (with EM_GS_DUMP_MEM=1 the
+  `EM_GS_DUMP_AT=<f>[,<seg>:<off>,c<n>...]` (comparison only; guided_chain.py /
+  watch_takes.py --gs-dump) writes the exact GS field of those script frames,
+  EM_INPUT_PLAY ticks or engine counters (c<n>: any frame, a status page's
+  included, which steps no head hook) into EM_GS_DUMP_DIR (with EM_GS_DUMP_MEM=1 the
   model's whole local memory too) and quits after the last one
   (DRAW_LIST_AUDIT.md section 4).
   `EM_SOUND_DUMP=<file>` with `EM_SOUND_DUMP_AT=<a>-<b>[,...]` (comparison
