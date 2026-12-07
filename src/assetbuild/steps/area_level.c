@@ -24,20 +24,30 @@ typedef struct {
 
 static ab_json *hexs(ab_ctx *c, uint64_t v) { return ab_j_str(c, ab_fmt(c, "0x%llx", (unsigned long long)v)); }
 
-static void level_export(ab_ctx *c, const level_spec *S)
-{
+typedef struct {
     ab_level lv;
-    ab_level_open(c, &lv, S->profile, S->sub);
-    uint32_t cells_table = ab_level_u32(&lv, D_0028A5A8);
+    uint32_t bank, dyn_base, ndyn, hi, prim;
+    int nobj;
+    ab_view bank_bytes;
+    ab_json *zones, *textures;
+} lvl;
+
+/* the zones, their GS materials and the static bank window of one area/sub into `level` */
+static void level_zones(ab_ctx *c, lvl *L, const char *profile, int sub, const char *level, int dynamic)
+{
+    ab_level_open(c, &L->lv, profile, sub);
+    ab_level *lvp = &L->lv;
+#define lv (*lvp)
     uint32_t bank = ab_level_u32(&lv, D_0028A5A0), dyn_base = ab_level_u32(&lv, D_0028A5A4);
     ab_bank_obj *objs;
     int nobj = ab_bank_objects(c, &lv, bank, &objs);
-    uint32_t ndyn = ab_rd_u32(ab_level_read(c, &lv, dyn_base, 4).p);
-    if (ndyn >= 0x100)
-        ab_fail(c, "dynamic list 0x%x: %u entries", dyn_base, ndyn);
+    uint32_t ndyn = 0;
+    if (dynamic) {
+        ndyn = ab_rd_u32(ab_level_read(c, &lv, dyn_base, 4).p);
+        if (ndyn >= 0x100)
+            ab_fail(c, "dynamic list 0x%x: %u entries", dyn_base, ndyn);
+    }
     uint32_t prim = ab_level_template_prim(c);
-    const char *level = ab_fmt(c, "%s/level", S->out);
-
     uint32_t *xfer, *secs;
     size_t nx, ns;
     uint8_t *lm = ab_gs_area_localmem_log(c, lv.area, lv.sub, &xfer, &nx, &secs, &ns);
@@ -111,51 +121,6 @@ static void level_export(ab_ctx *c, const level_spec *S)
     }
     ab_view bank_bytes = ab_level_read(c, &lv, bank, hi - bank);
     ab_emsc_write(c, ab_fmt(c, "%s/static_bank.emsc", level), bank, bank_bytes);
-    ab_view dyn_bytes = ab_level_read(c, &lv, dyn_base, 0x10 + (size_t)DYN_ENTRY * ndyn);
-    ab_emsc_write(c, ab_fmt(c, "%s/dynamic_objects.emsc", level), dyn_base, dyn_bytes);
-
-    /* the cell directory, up to the end of the file holding it */
-    const ab_lrow *cr = ab_level_locate(&lv, cells_table);
-    if (!cr)
-        ab_fail(c, "cell table 0x%x is outside the load map", cells_table);
-    ab_view tail = ab_level_read(c, &lv, cells_table, cr->addr + cr->size - cells_table);
-    ab_cells cells;
-    ab_cell_directory(c, tail.p, tail.n, &cells);
-    ab_write(c, ab_fmt(c, "%s/%s", S->out, S->cells_name), tail.p, cells.size);
-
-    ab_json *coll = ab_area_collision(c, &lv, ab_fmt(c, "%s/%s", S->out, S->emcl_name));
-
-    ab_json *rep = ab_j_obj(c);
-    ab_j_set(rep, "area", ab_j_int(c, lv.area));
-    ab_j_set(rep, "sub", ab_j_int(c, lv.sub));
-    ab_j_set(rep, "load_map", ab_area_load_map_json(c, &lv));
-    ab_j_set(rep, "load_info", ab_area_block_info_json(c, &lv));
-    ab_j_set(rep, "load_map_bytes_equal", ab_j_obj(c));
-    ab_j_set(rep, "descriptor_buffer", ab_j_obj(c));
-    ab_json *sb = ab_j_obj(c), *span = ab_j_arr(c);
-    ab_j_push(span, hexs(c, bank));
-    ab_j_push(span, hexs(c, hi));
-    ab_j_set(sb, "address", hexs(c, bank));
-    ab_j_set(sb, "objects", ab_j_int(c, nobj));
-    ab_j_set(sb, "grid", ab_j_null(c));
-    ab_j_set(sb, "span", span);
-    ab_j_set(sb, "sha256", ab_j_str(c, ab_sha256_hex(c, bank_bytes.p, bank_bytes.n)));
-    ab_j_set(rep, "static_bank", sb);
-    ab_json *dl = ab_j_obj(c);
-    ab_j_set(dl, "address", hexs(c, dyn_base));
-    ab_j_set(dl, "entries", ab_j_int(c, ndyn));
-    ab_j_set(dl, "sha256", ab_j_str(c, ab_sha256_hex(c, dyn_bytes.p, dyn_bytes.n)));
-    ab_j_set(dl, "note", ab_j_str(c, "kernel 0x00237450 with the entry +0x34 translation; exported raw, not as EMDL"));
-    ab_j_set(rep, "dynamic_list", dl);
-    ab_j_set(rep, "kicks", ab_j_null(c));
-    ab_j_set(rep, "distinct_level_refs", ab_j_null(c));
-    ab_json *ls = ab_j_obj(c);
-    ab_j_set(ls, "prim", hexs(c, prim));
-    ab_j_set(ls, "test_1", hexs(c, AB_GS_CLASS0_TEST));
-    ab_j_set(ls, "alpha_1", hexs(c, AB_GS_CLASS0_ALPHA));
-    ab_j_set(ls, "tex1_1", hexs(c, AB_GS_CLASS0_TEX1));
-    ab_j_set(ls, "clamp_1", hexs(c, AB_GS_CLASS0_CLAMP));
-    ab_j_set(rep, "level_state", ls);
     ab_json *tx = ab_j_obj(c), *ta = ab_j_arr(c), *sa = ab_j_arr(c);
     for (size_t i = 0; i < nx; i += 6) {
         ab_json *row = ab_j_arr(c);
@@ -173,16 +138,103 @@ static void level_export(ab_ctx *c, const level_spec *S)
     ab_j_set(tx, "transfers", ta);
     ab_j_set(tx, "sections", sa);
     ab_j_set(tx, "texture_comparisons_with_captures", ab_j_int(c, 0));
-    ab_j_set(rep, "textures", tx);
-    ab_j_set(rep, "zones", zrows);
+#undef lv
+    L->bank = bank;
+    L->dyn_base = dyn_base;
+    L->ndyn = ndyn;
+    L->hi = hi;
+    L->prim = prim;
+    L->nobj = nobj;
+    L->bank_bytes = bank_bytes;
+    L->zones = zrows;
+    L->textures = tx;
+}
+
+static ab_json *static_bank_json(ab_ctx *c, const lvl *L)
+{
+    ab_json *sb = ab_j_obj(c), *span = ab_j_arr(c);
+    ab_j_push(span, hexs(c, L->bank));
+    ab_j_push(span, hexs(c, L->hi));
+    ab_j_set(sb, "address", hexs(c, L->bank));
+    ab_j_set(sb, "objects", ab_j_int(c, L->nobj));
+    ab_j_set(sb, "grid", ab_j_null(c));
+    ab_j_set(sb, "span", span);
+    ab_j_set(sb, "sha256", ab_j_str(c, ab_sha256_hex(c, L->bank_bytes.p, L->bank_bytes.n)));
+    return sb;
+}
+
+static ab_json *level_state_json(ab_ctx *c, uint32_t prim)
+{
+    ab_json *ls = ab_j_obj(c);
+    ab_j_set(ls, "prim", hexs(c, prim));
+    ab_j_set(ls, "test_1", hexs(c, AB_GS_CLASS0_TEST));
+    ab_j_set(ls, "alpha_1", hexs(c, AB_GS_CLASS0_ALPHA));
+    ab_j_set(ls, "tex1_1", hexs(c, AB_GS_CLASS0_TEX1));
+    ab_j_set(ls, "clamp_1", hexs(c, AB_GS_CLASS0_CLAMP));
+    return ls;
+}
+
+/* check_cells over the disc image: the directory up to the end of the file holding it */
+static ab_view cell_bytes(ab_ctx *c, const ab_level *lv, ab_cells *cells)
+{
+    uint32_t cells_table = ab_level_u32(lv, D_0028A5A8);
+    const ab_lrow *cr = ab_level_locate(lv, cells_table);
+    if (!cr)
+        ab_fail(c, "cell table 0x%x is outside the load map", cells_table);
+    ab_view tail = ab_level_read(c, lv, cells_table, cr->addr + cr->size - cells_table);
+    ab_cell_directory(c, tail.p, tail.n, cells);
+    return (ab_view){tail.p, cells->size};
+}
+
+static void write_json(ab_ctx *c, const char *rel, ab_json *j)
+{
+    ab_buf jb;
+    ab_buf_init(&jb, c);
+    ab_json_dump(&jb, j, 1, 0);
+    ab_put(&jb, "\n", 1);
+    ab_write_buf(c, rel, &jb);
+}
+
+
+static void level_export(ab_ctx *c, const level_spec *S)
+{
+    lvl L;
+    const char *level = ab_fmt(c, "%s/level", S->out);
+    level_zones(c, &L, S->profile, S->sub, level, 1);
+    const ab_level *lvp = &L.lv;
+    ab_view dyn_bytes = ab_level_read(c, lvp, L.dyn_base, 0x10 + (size_t)DYN_ENTRY * L.ndyn);
+    ab_emsc_write(c, ab_fmt(c, "%s/dynamic_objects.emsc", level), L.dyn_base, dyn_bytes);
+    ab_cells cells;
+    ab_view cb = cell_bytes(c, lvp, &cells);
+    ab_write(c, ab_fmt(c, "%s/%s", S->out, S->cells_name), cb.p, cb.n);
+    ab_json *coll = ab_area_collision(c, lvp, ab_fmt(c, "%s/%s", S->out, S->emcl_name));
+    ab_json *rep = ab_j_obj(c);
+    ab_j_set(rep, "area", ab_j_int(c, lvp->area));
+    ab_j_set(rep, "sub", ab_j_int(c, lvp->sub));
+    ab_j_set(rep, "load_map", ab_area_load_map_json(c, lvp));
+    ab_j_set(rep, "load_info", ab_area_block_info_json(c, lvp));
+    ab_j_set(rep, "load_map_bytes_equal", ab_j_obj(c));
+    ab_j_set(rep, "descriptor_buffer", ab_j_obj(c));
+    ab_j_set(rep, "static_bank", static_bank_json(c, &L));
+    ab_json *dl = ab_j_obj(c);
+    ab_j_set(dl, "address", hexs(c, L.dyn_base));
+    ab_j_set(dl, "entries", ab_j_int(c, L.ndyn));
+    ab_j_set(dl, "sha256", ab_j_str(c, ab_sha256_hex(c, dyn_bytes.p, dyn_bytes.n)));
+    ab_j_set(dl, "note", ab_j_str(c, "kernel 0x00237450 with the entry +0x34 translation; exported raw, not as EMDL"));
+    ab_j_set(rep, "dynamic_list", dl);
+    ab_j_set(rep, "kicks", ab_j_null(c));
+    ab_j_set(rep, "distinct_level_refs", ab_j_null(c));
+    ab_j_set(rep, "level_state", level_state_json(c, L.prim));
+    ab_j_set(rep, "textures", L.textures);
+    ab_j_set(rep, "zones", L.zones);
     ab_json *cj = ab_j_obj(c), *b29 = ab_j_arr(c);
     for (uint32_t u = 0; u < cells.count; u++)
         if (cells.present[u] && (cells.flags[u] & 1))
             ab_j_push(b29, ab_j_int(c, u));
-    ab_j_set(cj, "address", hexs(c, cells_table));
+    ab_j_set(cj, "address", hexs(c, ab_level_u32(lvp, D_0028A5A8)));
     ab_j_set(cj, "count", ab_j_int(c, cells.count));
     ab_j_set(cj, "bytes", ab_j_int(c, cells.size));
-    ab_j_set(cj, "sha256", ab_j_str(c, ab_sha256_hex(c, tail.p, cells.size)));
+    ab_j_set(cj, "sha256", ab_j_str(c, ab_sha256_hex(c, cb.p, cb.n)));
     ab_j_set(cj, "bit29_uids", b29);
     ab_j_set(cj, "moved_uids", ab_j_arr(c));
     ab_j_set(cj, "captures", ab_j_arr(c));
@@ -191,16 +243,103 @@ static void level_export(ab_ctx *c, const level_spec *S)
     ab_j_set(rep, "background", ab_j_arr(c));
     ab_j_set(rep, "ctx_room_block", ab_j_arr(c));
     ab_j_set(rep, "ram_source",
-             ab_j_str(c, ab_fmt(c, "disc (%s): the RAM checks were skipped", ab_area_capture_name(c, &lv))));
-    ab_buf jb;
-    ab_buf_init(&jb, c);
-    ab_json_dump(&jb, rep, 1, 0);
-    ab_put(&jb, "\n", 1);
-    ab_write_buf(c, ab_fmt(c, "%s/level.json", level), &jb);
+             ab_j_str(c, ab_fmt(c, "disc (%s): the RAM checks were skipped", ab_area_capture_name(c, lvp))));
+    write_json(c, ab_fmt(c, "%s/level.json", level), rep);
 }
 
 void step_area01_level(ab_ctx *c)
 {
     static const level_spec S = {"01", 0, "area01", "area01_cells.bin", "area01.emcl"};
     level_export(c, &S);
+}
+
+/* ---- area00_level (tools/export_area00_level.py): both subs' zones and static bank, no dynamic
+   list (D_0028A5A4 still holds AREA01's), then sub 0's cell directory and collision with
+   cells.json at the area root ---- */
+
+#define AREA00_SUB_SPLIT 0x15CE380u   /* the first resident address where the n0 and n1 loads differ */
+#define D_0028A59C 0x28A59Cu
+#define D_0028A598 0x28A598u
+
+void step_area00_level(ab_ctx *c)
+{
+    lvl L[2];
+    for (int sub = 0; sub < 2; sub++) {
+        const char *level = ab_fmt(c, "area00/sub%d/level", sub);
+        level_zones(c, &L[sub], "00", sub, level, 0);
+        const ab_level *lvp = &L[sub].lv;
+        if (strcmp(ab_j_as_str(ab_j_get(ab_area_block_info_json(c, lvp), "nested")), ab_fmt(c, "chunk04.n%d", sub)))
+            ab_fail(c, "AREA00 sub %d: not the chunk04.n%d load", sub, sub);
+        ab_json *caps = ab_j_arr(c);
+        ab_j_push(caps, ab_j_str(c, ab_area_capture_name(c, lvp)));
+        ab_json *rep = ab_j_obj(c);
+        ab_j_set(rep, "area", ab_j_int(c, 0));
+        ab_j_set(rep, "sub", ab_j_int(c, sub));
+        ab_j_set(rep, "captures", caps);
+        ab_j_set(rep, "load_map", ab_area_load_map_json(c, lvp));
+        ab_j_set(rep, "load_info", ab_area_block_info_json(c, lvp));
+        ab_j_set(rep, "load_map_bytes_equal", ab_j_obj(c));
+        ab_json *buf = ab_j_obj(c);
+        ab_j_set(buf, ab_area_capture_name(c, lvp), ab_j_str(c, "equal to the disc sector"));
+        ab_j_set(rep, "descriptor_buffer", buf);
+        ab_j_set(rep, "static_bank", static_bank_json(c, &L[sub]));
+        ab_json *dl = ab_j_obj(c);
+        ab_j_set(dl, "d_0028a5a4", hexs(c, L[sub].dyn_base));
+        ab_j_set(dl, "drawn", ab_j_bool(c, 0));
+        ab_j_set(dl, "note", ab_j_str(c, "stage 0x000N is not in 001D5370's dynamic-pass switch; no capture draws a "
+                                         "kernel-0x00237450 kick; D_0028A5A4 is the AREA01 value"));
+        ab_j_set(rep, "dynamic_list", dl);
+        ab_j_set(rep, "kicks", ab_j_null(c));
+        ab_j_set(rep, "distinct_level_refs", ab_j_null(c));
+        ab_j_set(rep, "level_state", level_state_json(c, L[sub].prim));
+        ab_j_set(rep, "textures", L[sub].textures);
+        ab_j_set(rep, "zones", L[sub].zones);
+        ab_j_set(rep, "background", ab_j_arr(c));
+        ab_j_set(rep, "ctx_room_block", ab_j_arr(c));
+        ab_json *sh = ab_j_obj(c);
+        ab_j_set(sh, "loaded_sub_proof", ab_j_obj(c));
+        ab_j_set(rep, "shared", sh);
+        ab_j_set(rep, "ram_source",
+                 ab_j_str(c, ab_fmt(c, "disc (%s): the RAM checks were skipped", ab_area_capture_name(c, lvp))));
+        write_json(c, ab_fmt(c, "%s/level.json", level), rep);
+    }
+    /* the two loads share everything below AREA00_SUB_SPLIT, where the grid, the cell directory and
+       the model bank live */
+    const ab_level *l0 = &L[0].lv, *l1 = &L[1].lv;
+    uint32_t lo = 0xFFFFFFFFu;
+    for (int i = 0; i < l0->nrows; i++)
+        if (l0->rows[i].addr >= 0x13E0B80u && l0->rows[i].addr < lo)
+            lo = l0->rows[i].addr;
+    if (lo >= AREA00_SUB_SPLIT ||
+        memcmp(ab_level_read(c, l0, lo, AREA00_SUB_SPLIT - lo).p, ab_level_read(c, l1, lo, AREA00_SUB_SPLIT - lo).p,
+               AREA00_SUB_SPLIT - lo))
+        ab_fail(c, "AREA00: the sub loads differ below 0x%x", AREA00_SUB_SPLIT);
+    if (!memcmp(ab_level_read(c, l0, AREA00_SUB_SPLIT, 16).p, ab_level_read(c, l1, AREA00_SUB_SPLIT, 16).p, 16))
+        ab_fail(c, "AREA00: the sub loads agree at 0x%x", AREA00_SUB_SPLIT);
+    static const uint32_t PTRS[3] = {D_0028A598, D_0028A5A8, D_0028A59C};
+    for (int k = 0; k < 3; k++) {
+        uint32_t a = ab_level_u32(l0, PTRS[k]);
+        if (a < lo || a >= AREA00_SUB_SPLIT)
+            ab_fail(c, "AREA00: pointer 0x%x = 0x%x is not in the shared load", PTRS[k], a);
+    }
+    ab_cells cells;
+    ab_view cb = cell_bytes(c, l0, &cells);
+    ab_write(c, "area00/area00_cells.bin", cb.p, cb.n);
+    ab_json *coll = ab_area_collision(c, l0, "area00/area00.emcl");
+    ab_json *cj = ab_j_obj(c), *fl = ab_j_obj(c);
+    for (uint32_t u = 0; u < cells.count; u++)
+        if (cells.present[u] && cells.flags[u])
+            ab_j_set(fl, ab_fmt(c, "%u", u), ab_j_int(c, cells.flags[u]));
+    ab_j_set(cj, "address", hexs(c, ab_level_u32(l0, D_0028A5A8)));
+    ab_j_set(cj, "count", ab_j_int(c, cells.count));
+    ab_j_set(cj, "bytes", ab_j_int(c, cells.size));
+    ab_j_set(cj, "sha256", ab_j_str(c, ab_sha256_hex(c, cb.p, cb.n)));
+    ab_j_set(cj, "flag_uids", fl);
+    ab_j_set(cj, "moved_uids", ab_j_arr(c));
+    ab_j_set(cj, "flag_calls", ab_j_obj(c));
+    ab_j_set(cj, "captures", ab_j_arr(c));
+    ab_json *top = ab_j_obj(c);
+    ab_j_set(top, "cells", cj);
+    ab_j_set(top, "collision", coll);
+    write_json(c, "area00/cells.json", top);
 }
