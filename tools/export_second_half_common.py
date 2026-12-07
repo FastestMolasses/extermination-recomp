@@ -442,6 +442,9 @@ _ATTACHED = {}
 
 def _attachment_aware(bindings_from_captures, refusal_reasons):
     def bind(caps, containers):
+        # one scope at a time: a slot attached in an earlier scope (an AREA17 take) says nothing
+        # about this one (the registry export binds AREA04 sub 0 after the mid scopes)
+        _ATTACHED.clear()
         extra = {}
         for name in ATTACHMENTS:
             data = (DECOMP / name).read_bytes()

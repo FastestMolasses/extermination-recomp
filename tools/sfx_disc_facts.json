@@ -85,7 +85,7 @@
    "refused": {
     "3.0": [
      3,
-     "group 3 bank 0 = handle 3, the fitted attachment's bank (extract/chunk50/f00_id86.bin; the attachment scope holds it, export_sfx_registry ATTACHMENT_SCOPES) in AREA02 sub 2"
+     "group 3 bank 0 = handle 3, header 0x1800030 without SShd magic (use word 1) in AREA02 sub 2"
     ]
    }
   },
