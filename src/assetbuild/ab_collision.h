@@ -10,5 +10,8 @@
 const char *ab_collision_bake(ab_ctx *c, const char *const *files, int nfiles, ab_buf *out, ab_lines *log);
 /* the same over bytes already gathered (export_area02_level.run_collision's grid section file) */
 const char *ab_collision_bake_bytes(ab_ctx *c, const uint8_t *d, size_t n, ab_buf *out, ab_lines *log);
+/* the same with export_area13_level's relaxed header scan (rank tables at a halfword-aligned
+   offset, header at 0 only, when the strict scan finds none); its line is pushed first */
+const char *ab_collision_bake_bytes_relaxed(ab_ctx *c, const uint8_t *d, size_t n, ab_buf *out, ab_lines *log);
 
 #endif

@@ -24,13 +24,7 @@ typedef struct {
 
 static ab_json *hexs(ab_ctx *c, uint64_t v) { return ab_j_str(c, ab_fmt(c, "0x%llx", (unsigned long long)v)); }
 
-typedef struct {
-    ab_level lv;
-    uint32_t bank, dyn_base, ndyn, hi, prim;
-    int nobj;
-    ab_view bank_bytes;
-    ab_json *zones, *textures;
-} lvl;
+typedef ab_area_lvl lvl;
 
 /* the zones, their GS materials and the static bank window of one area/sub into `level` */
 static void level_zones(ab_ctx *c, lvl *L, const char *profile, int sub, const char *level, int dynamic)
@@ -451,3 +445,16 @@ void step_area04_level(ab_ctx *c)
     sub_spec S = {"04", 4, 0, NULL, 0};
     sub_export(c, &S);
 }
+
+/* ---- the pieces other area steps share (ab_area.h) ---- */
+
+void ab_area_level_zones(ab_ctx *c, ab_area_lvl *L, const char *profile, int sub, const char *level, int dynamic)
+{
+    level_zones(c, L, profile, sub, level, dynamic);
+}
+
+ab_json *ab_area_static_bank_json(ab_ctx *c, const ab_area_lvl *L) { return static_bank_json(c, L); }
+
+ab_json *ab_area_level_state_json(ab_ctx *c, uint32_t prim) { return level_state_json(c, prim); }
+
+void ab_area_write_json(ab_ctx *c, const char *rel, ab_json *j) { write_json(c, rel, j); }

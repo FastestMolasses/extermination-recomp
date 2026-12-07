@@ -109,6 +109,34 @@ static long find_grid_header(const uint8_t *d, size_t L)
     return -1;
 }
 
+/* export_area13_level's relaxed scan (its _COLLISION_RUNNER): tried only when the strict scan finds
+   nothing, only at offset 0; the rank tables (+0x18) may be halfword-aligned, every other test kept */
+static int relaxed_scan;
+
+static int relaxed_header(const uint8_t *d, size_t L)
+{
+    if (L < 0x28)
+        return 0;
+    uint32_t v[9];
+    for (int k = 0; k < 9; k++)
+        v[k] = ab_rd_u32(d + 4 * k);
+    int16_t n = (int16_t)ab_rd_u16(d + 0x24);
+    uint32_t offs[5] = {v[0], v[2], v[4], v[6], v[8]};
+    if (v[7] != 0xC || !(n > 0))
+        return 0;
+    for (int k = 0; k < 5; k++)
+        if (!offs[k] || offs[k] >= L)
+            return 0;
+    if ((v[0] & 3) || (v[2] & 3) || (v[4] & 3) || (v[8] & 3) || (v[6] & 1))
+        return 0;
+    for (int k = 0; k + 1 < 5; k++)
+        if (offs[k] > offs[k + 1])
+            return 0;
+    if (v[1] != (v[2] - v[0]) / 12 || v[5] != (v[6] - v[4]) / 2 || v[8] + 64 * (uint64_t)n > L)
+        return 0;
+    return 1;
+}
+
 static long prim_size(unsigned hdr, unsigned cnt)
 {
     unsigned t = hdr & 0xF000, wide = hdr & 0x800;
@@ -216,7 +244,15 @@ const char *ab_collision_bake_bytes(ab_ctx *c, const uint8_t *d, size_t L, ab_bu
         polys[np++] = (q);                                                                      \
     } while (0)
     uint32_t flags = 0;
+    int relaxed = relaxed_scan;   /* consumed here: set by ab_collision_bake_bytes_relaxed alone */
+    relaxed_scan = 0;
     long gb = find_grid_header(d, L);
+    if (gb < 0 && relaxed && relaxed_header(d, L)) {
+        gb = 0;
+        if (log)
+            ab_lines_push(log, ab_fmt(c, "grid header at 0 with the rank tables at the halfword-aligned offset %#x",
+                                      ab_rd_u32(d + 0x18)));
+    }
     size_t gbase = (size_t)gb, rank_count = 0, vcnt = 0, tab_off = 0, node_off = 0, vert_off = 0;
     if (gb >= 0) {
         uint32_t h[9];
@@ -444,4 +480,10 @@ void step_collision(ab_ctx *c)
     ab_lines_drop_prefix(&L2, P, 1);
     ab_lines_push(&L2, "collision snow.emcl");
     ab_lines_write(&L2, "scene_snow/scene.txt");
+}
+
+const char *ab_collision_bake_bytes_relaxed(ab_ctx *c, const uint8_t *d, size_t n, ab_buf *out, ab_lines *log)
+{
+    relaxed_scan = 1;
+    return ab_collision_bake_bytes(c, d, n, out, log);
 }

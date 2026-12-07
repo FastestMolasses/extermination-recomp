@@ -80,11 +80,28 @@ ab_json *ab_area_collision(ab_ctx *c, const ab_level *lv, const char *rel_emcl);
 /* export_area02_level.run_collision: the grid section alone ([grid, grid_extent) read from the
    image, the map rows holding it contiguous); files = their labels, grid_header in hex */
 ab_json *ab_area_collision_section(ab_ctx *c, const ab_level *lv, const char *rel_emcl);
+/* export_area13_level.run_collision: the same with its relaxed grid header scan */
+ab_json *ab_area_collision_section_relaxed(ab_ctx *c, const ab_level *lv, const char *rel_emcl);
 
 /* export_level.update_manifest(dir, key, value): `dir` relative to the output folder; the printed
    line goes to log when set */
 void ab_area_manifest(ab_ctx *c, const char *dir, const char *key, const char *value, ab_lines *log);
 /* the absolute path Python's Path.resolve() gives an output file (the exporters print it) */
 const char *ab_area_abs(ab_ctx *c, const char *rel);
+
+/* one sub's level as steps/area_level.c exports it: the zones written under `level` with their GS
+   materials, the static bank window (and the dynamic list's place when `dynamic`), the report rows */
+typedef struct {
+    ab_level lv;
+    uint32_t bank, dyn_base, ndyn, hi, prim;
+    int nobj;
+    ab_view bank_bytes;
+    ab_json *zones, *textures;
+} ab_area_lvl;
+void ab_area_level_zones(ab_ctx *c, ab_area_lvl *L, const char *profile, int sub, const char *level, int dynamic);
+ab_json *ab_area_static_bank_json(ab_ctx *c, const ab_area_lvl *L);
+ab_json *ab_area_level_state_json(ab_ctx *c, uint32_t prim);
+/* json.dumps(indent=1) + newline */
+void ab_area_write_json(ab_ctx *c, const char *rel, ab_json *j);
 
 #endif
