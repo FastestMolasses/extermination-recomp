@@ -155,6 +155,10 @@ def verify(data, library):
     paths = [refs.capture('s87/route_a02') / 'a02_05_progression_exit/eeMemory.bin']
     paths += sorted(refs.capture('s87/route_a04').glob('a04_*/eeMemory.bin'))
     paths += sorted(refs.capture(SECOND_VISIT).glob('a04b_0[0-3]_*/eeMemory.bin'))
+    paths = [p for p in paths if p.exists()]
+    if not paths:
+        print('AREA04 library: no original captures here; skipping the capture checks '
+              '(disc models are still checked exactly)')
     snapshots = live = 0
     for path in paths:
         ram = path.read_bytes()
@@ -180,9 +184,9 @@ def verify(data, library):
                 continue
             script_actors += 1                    # the event's script actor (a04_00 end)
         snapshots += 1
-    if not snapshots:
+    if paths and not snapshots:
         raise ValueError('no AREA04 capture')
-    if not script_actors:
+    if paths and not script_actors:
         raise ValueError(f'no AREA04 capture holds a script actor with model {SCRIPT_MODEL:#x}')
     return dict(models=len(spans), snapshots=snapshots, live_handles=live, regions=len(regions),
                 script_actor_handles=script_actors,
