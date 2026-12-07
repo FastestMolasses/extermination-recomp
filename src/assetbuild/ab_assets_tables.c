@@ -442,10 +442,17 @@ static int path_cmp(const void *pa, const void *pb)
     }
 }
 
-void ab_a13_record(ab_ctx *c, const char *dir, const char *skip)
+void ab_a13_record(ab_ctx *c, const char *dir, const char *skip, const char *const *earlier, int nearlier)
 {
     names l = {0};
     walk(c, ab_fmt(c, "%s/%s", ab_out_dir(c), dir), "", &l);
+    for (int k = 0; k < nearlier; k++) {
+        int seen = 0;
+        for (int i = 0; i < l.n && !seen; i++)
+            seen = !strcmp(l.v[i], earlier[k]);
+        if (!seen && ab_out_exists(c, ab_fmt(c, "%s/%s", dir, earlier[k])))
+            add_name(c, &l, earlier[k]);
+    }
     qsort(l.v, (size_t)l.n, sizeof *l.v, path_cmp);
     ab_json *rec = ab_j_obj(c);
     for (int i = 0; i < l.n; i++) {

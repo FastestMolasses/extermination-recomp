@@ -40,7 +40,9 @@ ab_view ab_msg_bank_extent(ab_ctx *c, ab_view d, size_t base);
 /* json.dumps(j, indent=1) + "\n" into rel */
 void ab_a13_write_json(ab_ctx *c, const char *rel, ab_json *j);
 /* place()'s record: {path relative to dir: sha256} of every file under the output's dir but those
-   named `skip`, sorted as Path objects sort (part by part), written to dir/skip */
-void ab_a13_record(ab_ctx *c, const char *dir, const char *skip);
+   named `skip`, sorted as Path objects sort (part by part), written to dir/skip; `earlier` names
+   files (relative to dir) an earlier step made there, listed too when they exist (in the output
+   folder or, testing one step, the reference tree) */
+void ab_a13_record(ab_ctx *c, const char *dir, const char *skip, const char *const *earlier, int nearlier);
 
 #endif
