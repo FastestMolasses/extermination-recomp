@@ -144,6 +144,7 @@ fields (nothing in `src/` reads them):
 | `levels/*/shadow_receivers.json` | `captures`, `compared_bytes`, `capture_paths` (main's tree only) | main's tree was made with the recorded captures present (each compared with the bank); the disc-only path, Python or native, has none: 0, 0, [] |
 | `levels/*/player_texture_variants.json` | `variants[].cross_checked` (main's tree only) | the same: the fork-recording cross-check runs only where recordings exist |
 | `scene_snow/world_models.json` | `models[].placed_behaviours`, `models[].captured_behaviours`, `verified` (main's tree only) | with the developers' AREA11 captures present the Python verifies the bank against each and lists the behaviours it saw bound; the disc path (no captures; `--no-verify` in a fresh run) lists none and takes the placed behaviours from the seven REQUIRED owners, as the native step does |
+| `area*/level/level.json` (and the per-area level reports) | `collision/log` (the `wrote` and `manifest:` lines); main's tree only: the capture fields (`load_map_bytes_equal`, `descriptor_buffer`, `kicks`, `distinct_level_refs`, `static_bank/grid`, `cells/moved_uids`, `cells/captures`, `textures/texture_comparisons_with_captures`, `background`, `ctx_room_block`, the collision log's `verified against` lines, `ram_source`) | export_collision.py prints the absolute path of the file it wrote and of the scene.txt it updated, so the line names the output folder of the run; main's tree was made with the recorded AREA captures present (load-map, kick, cell-hull, collision-RAM and context checks), the disc-only path, Python or native, runs none |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 
 Side files the Python writes under `build/` (receipts such as `build/pickup_owner_reference/export.json`,
@@ -196,6 +197,7 @@ same as the disc-only Python path.
 | 65, 85, 228 | module_loader, module_loader_final, level_module_pack_final | `steps/module_loader.c`, `ab_restab.c` | ref and fresh: 6/6 (the two EMML packs, 238 MB and 222 MB, written straight from the image, and their receipts) |
 | 42, 43, 236-244 | player_shadow, roger_shadow, npc2a_shadow .. npc34_shadow | `steps/model_banks.c`, `ab_anim.c` | ref and fresh: 11/11 |
 | 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
+| 72 | area01_level | `steps/area_level.c`, `ab_area.c`, `ab_collision.h` (`steps/collision.c` as a callable bake) | fresh (`EM_DISC_ONLY=1`): 30/30 (`level.json`: the collision log's absolute paths, below); against main's tree 29/30 binaries and text identical, `level.json` capture fields (below) |
 
 ## What remains, by class
 

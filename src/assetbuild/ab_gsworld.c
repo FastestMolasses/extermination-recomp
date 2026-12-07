@@ -167,7 +167,7 @@ void ab_gs_upload_raw(ab_ctx *c, uint8_t *lm, ab_view buf)
 
 /* export_level.background_disc_localmem: an area's level-load uploads alone (001FFCD0 states
    2/4/7 and, for a nested block, 8/11) into empty GS memory, no coverage model */
-uint8_t *ab_gs_area_localmem(ab_ctx *c, int area, int sub)
+static uint8_t *area_localmem(ab_ctx *c, int area, int sub, uint32_t **xlog, size_t *nx, uint32_t **slog, size_t *ns)
 {
     uint8_t *lm = ab_alloc(c, AB_GS_LOCALMEM);
     memset(lm, 0, AB_GS_LOCALMEM);
@@ -193,12 +193,38 @@ uint8_t *ab_gs_area_localmem(ab_ctx *c, int area, int sub)
                 ab_fail(c, "descriptor entry %u is outside the block", k);
             uint32_t size = ab_rd_u32(d + 0x24 + 8 * k);
             uint32_t at = k < first + count ? ab_rd_u32(d + 0x20 + 8 * k) : pos;
-            ab_gs_upload_raw(c, lm, ab_data_read(c, (uint64_t)off + at, size));
+            if (!xlog) {
+                ab_gs_upload_raw(c, lm, ab_data_read(c, (uint64_t)off + at, size));
+            } else {
+                uint32_t *one = NULL;
+                size_t n1 = 0;
+                gs_upload(c, section_chain(c, ab_data_read(c, (uint64_t)off + at, size)), lm, &one, &n1);
+                *xlog = ab_realloc(c, *xlog, (*nx + n1 + 1) * sizeof **xlog);
+                if (n1)
+                    memcpy(*xlog + *nx, one, n1 * sizeof *one);
+                *nx += n1;
+                *slog = ab_realloc(c, *slog, (*ns + 2) * sizeof **slog);
+                (*slog)[(*ns)++] = at;
+                (*slog)[(*ns)++] = size;
+            }
             if (k >= first + count)
                 pos += size;
         }
     }
     return lm;
+}
+
+uint8_t *ab_gs_area_localmem(ab_ctx *c, int area, int sub)
+{
+    return area_localmem(c, area, sub, NULL, NULL, NULL, NULL);
+}
+
+uint8_t *ab_gs_area_localmem_log(ab_ctx *c, int area, int sub, uint32_t **transfers, size_t *ntransfers,
+                                 uint32_t **sections, size_t *nsections)
+{
+    *transfers = *sections = NULL;
+    *ntransfers = *nsections = 0;
+    return area_localmem(c, area, sub, transfers, ntransfers, sections, nsections);
 }
 
 /* the sections of a block (module_sections / area_sections) uploaded in order */

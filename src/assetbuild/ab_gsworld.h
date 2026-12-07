@@ -22,6 +22,10 @@ void ab_gs_upload(ab_ctx *c, ab_gsimg *g, ab_view buf);
 void ab_gs_upload_raw(ab_ctx *c, uint8_t *lm, ab_view buf);
 /* export_level.background_disc_localmem: the area's own uploads into empty GS memory */
 uint8_t *ab_gs_area_localmem(ab_ctx *c, int area, int sub);
+/* the same, with its (transfers, sections) lists: six words per transfer (DBP, DBW, DSAX, DSAY,
+   RRW, RRH), two per DMA'd section (region offset, size) */
+uint8_t *ab_gs_area_localmem_log(ab_ctx *c, int area, int sub, uint32_t **transfers, size_t *ntransfers,
+                                 uint32_t **sections, size_t *nsections);
 
 /* the loaders' steps (FirstLevel) */
 void ab_fl_library(ab_ctx *c, ab_gsimg *g);                 /* 001FF1E0(0x1B)'s sections */

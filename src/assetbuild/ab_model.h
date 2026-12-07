@@ -69,4 +69,15 @@ int ab_skeleton(ab_ctx *c, ab_view model, int32_t *parents, const uint8_t **bind
 typedef struct { uint16_t time; float v[4]; int hold; } ab_ckey;
 int ab_channel_keys(ab_ctx *c, ab_view d, size_t table, int bone, int rot, ab_ckey **out);
 
+/* the welded-mesh pieces for other builders: an empty mesh; weld(key) returns the vertex the key
+   names, adding it (pos, the normal or colour slot, bone, uv, texture) when new; one triangle;
+   the first-use texture index of a TEX0 qword (psm0: PSM 0 is accepted too; NO_TEX 0xFFFFFFFF for
+   a rejected format); Python's round(x, nd) as a key component ("|"-terminated) */
+void ab_mesh_begin(ab_ctx *c, ab_mesh *m);
+int ab_mesh_weld(ab_mesh *m, const char *key, const double *p, const double *nrm, uint32_t bone, const double *uv,
+                 uint32_t t);
+void ab_mesh_tri(ab_mesh *m, int a, int b, int c3);
+uint32_t ab_mesh_tex(ab_mesh *m, uint64_t q, int psm0);
+int ab_mesh_key_round(char *b, size_t cap, double x, int nd, int *nan_serial);
+
 #endif
