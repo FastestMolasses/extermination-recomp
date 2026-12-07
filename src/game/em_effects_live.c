@@ -3072,6 +3072,12 @@ int em_effects_live_001F0360(void)
         S.entities[i].kind = (int16_t)(uint16_t)(r[0x82] | r[0x83] << 8);
     }
     S.mglobals.d275C44 = S.kglobals.d275C44;
+    /* 001F6EB0's track words D_0025D524 / D_0025D6E4: the +0x24 handles of the room lists 0x25D500 (AREA07
+     * sub 0) and 0x25D6C0 (AREA18) in the lists window, the one copy 001F6E80 / 001F6E40 write (-1 after a
+     * release). Read at the call: they were never filled before lane FIN-CAPS round 4 (K13: 0 for "registered",
+     * so the room's lights were never registered again after entry 1; the capture fc_k13c_a07_door6). */
+    memcpy(&S.mglobals.d25D524, S.ktables.lists + (0x0025D524u - EM_EFFECT_KINDS_LISTS_BASE), 4);
+    memcpy(&S.mglobals.d25D6E4, S.ktables.lists + (0x0025D6E4u - EM_EFFECT_KINDS_LISTS_BASE), 4);
     /* 001F6210's D_0028A59C (the area's world-model bank, loader slot 0x43)
      * and the context's +0x1C cursor (001F6210 runs first in 001F0360; its
      * last worker call leaves the final cursor in the context). */
