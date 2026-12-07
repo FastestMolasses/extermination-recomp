@@ -93,8 +93,8 @@ CARD_LANE = {
     0x1FED40: 0x88, 0x227270: 0x90, 0x226B90: 0x1BC, 0x2267A0: 0x3EC, 0x226D50: 0x140,
     # the boot's card check (section 6.9)
     0x22A460: 0x124, 0x229770: 0x1EC, 0x229C00: 0x88, 0x229A70: 0x18C, 0x229A00: 0x70, 0x229960: 0x94,
+    0x229C90: 0x390, 0x22A020: 0x438,    # its no-card and cards-full screens
 }
-BOOT_SCREENS = (0x229C90, 0x22A020)      # the no-card and cards-full screens: scripted on both sides
 OPTIONS_LANE = {a: O.LANE[a] for a in (0x1FCBD0, 0x1FE9A0, 0x1FECB0, 0x1FE8D0, 0x225CF0, 0x225A20, 0x226010,
                                        0x2256E0, 0x225700, 0x1FE920)}
 LANE = {**S.LANE, **L.LOAD_LANE, **OPTIONS_LANE, **CARD_LANE}
@@ -105,10 +105,9 @@ ENTRIES = {a: ([U64] * 2, True) if a == 0x1FED40 else (([], True) if a == 0x2272
 SOURCES = ['src/game/em_card_original.c', 'src/game/em_save_original.c', 'src/game/em_options_original.c',
            'src/game/em_startup_load_gaps.c']
 
-WSPEC = {**O.WSPEC, **S.WSPEC, **L.LOAD_WSPEC, FORMAT: (2, 0, 'v0'), GETINFO: (5, 0, 'v0'),
-         **{a: (1, 0, 'v0') for a in BOOT_SCREENS}}
+WSPEC = {**O.WSPEC, **S.WSPEC, **L.LOAD_WSPEC, FORMAT: (2, 0, 'v0'), GETINFO: (5, 0, 'v0')}
 TEXT_LEAVES = (0x1CC1E0, 0x1FC770)          # the glyph packets 001FCBD0 / 002293B0 draw
-STUBS = {OPEN, MKDIR, CLOSE, WRITE, READ, GETDIR, GETINFO, SYNC, FORMAT, *BOOT_SCREENS}
+STUBS = {OPEN, MKDIR, CLOSE, WRITE, READ, GETDIR, GETINFO, SYNC, FORMAT}
 
 
 def build_native():
@@ -142,14 +141,7 @@ class CardModel(L.LoadCard):
 
     def __init__(self, cfg):
         super().__init__(cfg)
-        self.ninfo = self.nscreen = 0
-
-    def answer(self, mem, save, address, args):
-        if address in BOOT_SCREENS:     # 'screens': v0 per call, the last repeating (default 0); no stores
-            n, self.nscreen = self.nscreen, self.nscreen + 1
-            self.order.append(('screen', address))
-            return self.nth(self.cfg.get('screens'), n, 0)
-        return super().answer(mem, save, address, args)
+        self.ninfo = 0
 
     @staticmethod
     def nth(seq, n, default):
@@ -759,9 +751,9 @@ def boot_items():
     record's state 0, over the card answers that steer it, with a0 0 (the
     boot's) and 1; the routines below it on the states no flow reaches.
     Command numbers: GetInfo port 0, port 1, then GetDir port 0, port 1.
-    The no-card and cards-full screens 00229C90 / 0022A020 are a scripted
-    boundary (CardModel 'screens': their v0, no stores): the port does not
-    translate them."""
+    The no-card and cards-full screens 00229C90 / 0022A020 run inside it
+    with a press held from the first frame, and alone on each choice,
+    press, poll turn, GetInfo outcome and type, and port flags."""
     out = []
     start = [(MC, 0, 1)] + helpers()
     cards = [
@@ -787,11 +779,27 @@ def boot_items():
         for card in cards:
             out.append(('boot', beat, {'fn': 0x22A460, 'args': (0,), 'frames': BOOT_FRAMES, 'b': start,
                                        'card': card}))
-        for card in ({'types': [0, 0]}, {'result': {2: 0, 3: 0}, 'frees': [0, 0]}):
-            for screens in ([0, 0, 2], [1, 0, 2, 0]):
+        for card in ({'types': [0, 0]}, {'types': [0, 0, 0, 2]}, {'types': [0, 0, 0, 0, 0, 2]},
+                     {'result': {2: 0, 3: 0}, 'frees': [0, 0]}):
+            for press in (0, 0x40, 0x10, 0x2000):
                 for a0 in (0, 1):
-                    out.append(('boot', beat, {'fn': 0x22A460, 'args': (a0,), 'frames': BOOT_FRAMES, 'b': start,
-                                               'card': {**card, 'screens': screens}}))
+                    out.append(('boot', beat, {'fn': 0x22A460, 'args': (a0,), 'frames': BOOT_FRAMES,
+                                               'b': start + pads(press), 'card': card}))
+        for fn in (0x229C90, 0x22A020):
+            for yes in (0, 1, 2):
+                for press in PRESSES:
+                    out.append(('boot', beat, {'fn': fn, 'b': rec(2, yes=yes) + pads(press) + gate('ok')}))
+            for poll in (0, 1):
+                for kind in ('issue', 'ok', 'new', 'bad', 'err', 'm3'):
+                    for typ in (2, 0):
+                        for f0, f1 in ((0, 0), (1, 0), (0, 1)):
+                            if fn == 0x229C90 and (f0, f1) != (0, 0):
+                                continue
+                            g = helpers(0, 1, 0xFFFFFFFE) if kind == 'm3' else gate(kind)   # m3: 001FECB0 answers -3
+                            out.append(('boot', beat, {'fn': fn, 'b': rec(2) + g + [
+                                (MC + 0x24, poll, 4), (MC + 0x28, f0, 4), (MC + 0x2C, f1, 4), (MC + 0x58, typ, 4)],
+                                'card': {'types': [typ]}}))
+            out.append(('boot', beat, {'fn': fn, 'b': rec(2) + helpers(), 'card': {'pending': 1, 'busy': 1}}))
         for state in (2, 3, 4):
             out.append(('boot', beat, {'fn': 0x22A460, 'args': (0,), 'b': [(MC, state, 1)]}))
         out.append(('boot', beat, {'fn': 0x22A460, 'args': (1,), 'b': [(MC, 1, 1), (MC + 1, 3, 1), (MC + 0x16, 2, 1)]}))

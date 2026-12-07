@@ -1810,6 +1810,13 @@ test-load-reference:
 test-card-screen-reference:
 	python3 tools/test_card_screen_reference.py
 
+# The boot's card check on its no-card and cards-full screens in the live
+# port (both cards out; empty cards on a nearly full host volume): drawn,
+# captured, Cross on the first choice ends the check (docs/SAVE_GAME.md 6.9).
+.PHONY: test-card-check-screens
+test-card-check-screens: $(BIN)
+	python3 tools/test_card_check_screens.py
+
 # The options binding (em_options_live) on the card screen past the slot
 # choice against the original code, both over the host memory card
 # and its draw and cue calls (docs/SAVE_GAME.md section 6.1; about 9 s

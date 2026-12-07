@@ -66,20 +66,25 @@
  *                 screen 0022A020
  *   00229960(m)   each port's free count against 00228320
  *
- * The two screens 00229C90 (no PS2 card in either slot) and 0022A020 (no
- * game directory and neither card with room) are reached through
- * EmArea01Ui.call by address; the port does not translate them, and a
- * binding that meets one stops. The host cards the boot makes always
- * answer a formatted PS2 card, so 00229C90 is not reached; 0022A020 only
- * when neither card holds the game's directory and the host volume has
- * less free space than a new one needs (section 6.9).
+ *   00229C90(m)   the no-card screen (no PS2 card in either slot): the
+ *                 window, Yes / No, the two ports polled in turn; m[0] = 0
+ *                 (the check again) when a PS2 card answers
+ *   0022A020(m)   the cards-full screen (no game directory and neither
+ *                 card with room): the same window and choice, each port's
+ *                 flag m+0x28 / m+0x2C kept from its GetInfo
+ *
+ * The host cards the boot makes always answer a formatted PS2 card, so
+ * 00229C90 is reached only with both cards taken out; 0022A020 when
+ * neither card holds the game's directory and the host volume has less
+ * free space than a new one needs (section 6.9).
  *
  * Callees run as their translations: 001FCBD0, 001FE9A0, 001FECB0,
  * 001FE8D0, 00225CF0, 00225A20, 00226010, 002256E0, 00225700
  * (em_options_original), 002283B0, 00228A90, 00229680, 00228B60, 001FEC20
  * (em_save_original). Every other original is reached through
  * EmArea01Ui.call by its address: the cues 0020CD40 / 60 / A0, the text
- * 001CC1E0 / 001FC770, sprintf 00122D10, 00121A28, the libmc SDK.
+ * 001CC1E0 / 001FC770, the draws 00207D00 / 00207E40 / 00207F80, sprintf
+ * 00122D10, 00121A28, the libmc SDK.
  *
  * Memory, frames, the fail-stop latch: the AREA01 UI lane's
  * (em_area01_ui.h). Oracle: tools/test_card_screen_reference.py. */
@@ -120,6 +125,8 @@ int em_card_00229770(EmArea01Ui *s, uint32_t m, uint32_t *result);
 int em_card_00229C00(EmArea01Ui *s, uint32_t m, uint32_t *result);
 int em_card_00229A70(EmArea01Ui *s, uint32_t m, uint32_t *result);
 int em_card_00229A00(EmArea01Ui *s, uint32_t m, uint32_t *result);
+int em_card_00229C90(EmArea01Ui *s, uint32_t m, uint32_t *result);
+int em_card_0022A020(EmArea01Ui *s, uint32_t m, uint32_t *result);
 int em_card_00229960(EmArea01Ui *s, uint32_t m, uint32_t *result);
 
 #ifdef __cplusplus

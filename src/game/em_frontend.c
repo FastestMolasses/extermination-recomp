@@ -84,6 +84,8 @@ static struct {
     unsigned captured;
     uint32_t load_serial;  /* the title's load screen (001AC070 state 5) */
     int load_drawn;        /* this tick's 00225AC0 call left a draw stream */
+    int card_drawn;        /* this tick's 0022A460 call drew a screen (00229C90 / 0022A020) */
+    unsigned card_screens; /* the calls that drew one */
     int card_close;        /* the boot title's card binding closes after this tick's draw */
     uint32_t options_serial; /* the title's OPTIONS (001AC070 state 6) */
     uint32_t card_check_serial; /* the boot's card check (001AB9D0 state 3) */
@@ -111,6 +113,15 @@ static int new_game_test(const char *test)
 static int load_drive(void) { return f.load_test || f.start_at; }
 static int load_report(void) { return f.load_test || (f.start_at && em_start_at_report()); }
 static const char *load_prefix(void) { return f.load_test ? "startup test: loadgame" : "startup: EM_START_AT"; }
+/* EM_STARTUP_TEST=cardscreen (tools/test_card_check_screens.py): the boot's
+ * card check on cards taken out (EM_TEST_CARD_OUT=1: its no-card screen) or
+ * an empty card with no room (EM_TEST_CARD_FREE_KIB: its cards-full screen):
+ * the screen's 20th frame captured (EM_STARTUP_CAPTURE_DIR), Cross on its
+ * 41st (the fork capture's press, on the first choice), the run ends when the
+ * check returns 1. */
+static int card_screen_test(void) { return f.test && strcmp(f.test, "cardscreen") == 0; }
+#define CARD_SCREEN_SHOT 20u
+#define CARD_SCREEN_CROSS 41u
 /* EM_STARTUP_TEST=options: the boot title's OPTIONS (options_test_after_frame). */
 static int options_test(void) { return f.test && strcmp(f.test, "options") == 0; }
 
@@ -738,6 +749,13 @@ static int card_binding(void)
             return 0;
         }
         em_gs_texture_clear(s_card.gs);
+        /* The boot's screen module 0x28, loaded before 001AB9D0 state 3: its
+         * window and font, which the card check's no-card and cards-full
+         * screens draw (docs/SAVE_GAME.md section 6.9). An older export has
+         * no such step: only those two screens need it. */
+        if (!em_gs_texture_apply(s_card.gs, 0x28))
+            fprintf(stderr, "startup: status_pages.emsp has no step 0x28 (the boot's screen module); "
+                            "re-export it (python3 tools/export_status_pages.py) before the card check's screens\n");
         /* 0020A7A0's sine 0011E2A8 reads the SDK tables of the user's ELF. */
         if (!em_status_background_load_sdk("assets/sdk_math_tables.emsm") ||
             !(s_card.options = em_options_live_create(s_card.gs, &host))) {
@@ -948,6 +966,8 @@ static int card_check_call(uint32_t *r)
         .spad3B90 = scene->spad3B90,
         .spad3B93 = scene->spad3B93,
     };
+    if (card_screen_test() && f.card_screens + 1 == CARD_SCREEN_CROSS)
+        frame.held = frame.pressed = 0x40; /* test input: Cross on this frame */
     return em_options_live_0022A460(s_card.options, &frame, 0, r);
 }
 
@@ -957,8 +977,8 @@ static int card_check_call(uint32_t *r)
  * D_00810040 and the host cards: with their immediate answers 13 calls
  * when a card holds the game's directory, 14 when neither does (the
  * original's code over em_memcard counts the same). Its no-card and
- * cards-full screens (00229C90 / 0022A020) are not translated: the binding
- * faults there and the game stops. */
+ * cards-full screens (00229C90 / 0022A020) draw through the binding's page
+ * stream, presented on that tick's frame (card_drawn). */
 static void card_check_frame(void)
 {
     uint32_t r = 0;
@@ -971,12 +991,23 @@ static void card_check_frame(void)
         return;
     }
     ++f.card_check_calls;
+    /* The no-card or cards-full screen drew this frame (its 00207D00 first). */
+    f.card_drawn = em_options_live_calls(s_card.options, 0x00207D00u) != 0;
+    if (f.card_drawn && ++f.card_screens == CARD_SCREEN_SHOT && card_screen_test())
+        capture(1u << 30, "card_screen");
     if (r == 1) {
         const uint32_t serial = f.card_check_serial;
         f.card_check_serial = 0;
         printf("startup: the boot's card check 0022A460 done after %u calls, engine frame %u\n", f.card_check_calls,
                em_frame_counter());
         em_startup_complete(&f.flow, serial, 1);
+        if (card_screen_test()) {
+            const uint8_t *m = em_scene_state()->d810040;
+            printf("card screen test: %s: %u calls, %u drew the screen, record %02X %02X %02X %02X %02X %02X\n",
+                   f.card_screens == CARD_SCREEN_CROSS && m[0] == 3 ? "PASS" : "FAIL (not ended by the press on the first choice)",
+                   f.card_check_calls, f.card_screens, m[0], m[1], m[3], m[5], m[9], m[0x16]);
+            em_frame_request_quit();
+        }
     }
 }
 
@@ -2276,7 +2307,7 @@ static void startup_task(void)
     /* D_00810E74 / E70 / E50 as this frame's step C left them (the title's
      * load screen reads them), as at the start of every game-task tick. */
     em_frame_scene_input(em_scene_state());
-    f.load_drawn = 0;
+    f.load_drawn = f.card_drawn = 0;
     if (f.card_check_serial) card_check_frame();
     if (options_test()) {
         const uint8_t *mode = em_stream_live_output_mode();
@@ -2390,6 +2421,8 @@ static void startup_task(void)
     }
     /* The load screen's (00225AC0) or the OPTIONS' (00200A40) draw stream
      * of this tick's call. */
+    if (f.card_drawn && em_options_live_render(s_card.options, gfx) != 1)
+        fail("the boot's card check screen's draw stream");
     if (f.load_drawn) {
         if (em_options_live_render(load_options(), gfx) != 1)
             fail("the load screen's draw stream");
@@ -2506,6 +2539,13 @@ void em_frontend_install(void)
     const char *fresh = f.test || (play && play[0]) ? getenv("EM_TEST_CARD_FRESH") : NULL;
     if (fresh && fresh[0])
         em_memcard_set_fresh((uint32_t)strtoul(fresh, NULL, 0), em_frame_counter);
+    /* Test input only, as EM_TEST_MEMCARD_ROOT: EM_TEST_CARD_OUT=1 both
+     * cards out from the boot, EM_TEST_CARD_FREE_KIB=N the host free space
+     * (em_memcard_set_test_out / _free_kib; the card check's screens). */
+    const char *out = f.test ? getenv("EM_TEST_CARD_OUT") : NULL;
+    if (out && out[0] == '1') em_memcard_set_test_out(1);
+    const char *kib = f.test ? getenv("EM_TEST_CARD_FREE_KIB") : NULL;
+    if (kib && kib[0]) em_memcard_set_test_free_kib((int32_t)strtol(kib, NULL, 0));
     /* EM_START_AT=<name> (em_start_at.h, checked at launch): the start-point
      * card, read-only, for the whole run; the boot runs unpaced to the
      * loaded area's control. */

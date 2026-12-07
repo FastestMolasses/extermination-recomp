@@ -347,15 +347,21 @@ title follow the original boot task frame for frame.
   runs once a frame as on the original, over the host memory cards
   (`SAVE_GAME.md` 6.9; `make test-card-screen-reference`, its boot group);
   its screen is black on the original in every field (fork captures from
-  power-on, one and two cards), as in the port.
+  power-on, one and two cards), as in the port. Its no-card and
+  cards-full screens (00229C90 / 0022A020) are translated and drawn live
+  (`make test-card-screen-reference`, every callee entry; `make
+  test-card-check-screens`, both screens and the press that ends them), with
+  the boot module 0x28's window and font from GS memory byte-equal to the
+  fork's on those screens (`SAVE_GAME.md` 6.9).
 - The boot's reset 001AB430 runs as the original's stores (the original
   instructions against the port's settings, and the fork's boot RAM); the
   title flow's teardown before the intro movie (001AC3B0) takes the
   original's ticks around the movie (a fork capture from power-on).
 - Status: **PARTIAL**. 001AC3B0 has no instruction oracle and the title's
   first drawn frame is not compared (`FINISH_LINE.md` 8.1); the card check's
-  no-card and cards-full screens are not translated (the host cards never
-  reach them but for a nearly full disk, where the boot stops).
+  two screens are drawn by the page stream's overlay, not the GS model's
+  field (their text, cursor and legend match the captured fields; their
+  fade-in phase is within a frame, not compared exactly).
 
 **Movies play on the game's own field clock**
 

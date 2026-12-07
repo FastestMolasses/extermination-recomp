@@ -11,7 +11,10 @@ from the user's own ELF and disc, into ignored assets/status_pages/:
       blocks an upload wrote;
     - for every status page module and the options' screen modules 0x2A /
       0x2B (001FF830(module): 001FF3F0's A sections,
-      then state 7's B sections) and for 0020CDC0's 00200970(1) restore
+      then state 7's B sections), for the boot's screen module 0x28 (the
+      card check's no-card and cards-full screens 00229C90 / 0022A020 draw
+      its window and font; docs/SAVE_GAME.md section 6.9) and for
+      0020CDC0's 00200970(1) restore
       (library slot 0x35, then the player texture packet 00200890), the GS
       blocks that step writes and their bytes. The port applies them in the
       order the original runs them, so the page textures are decoded from
@@ -76,6 +79,12 @@ BOOT_MODULE, BOOT_BASE, RECORD_SLOT, HELP_SLOT, ICON_SLOT = 0, 0x00B00000, 3, 2,
 # root / SPR4 child loads), docs/STATUS_PAGES.md section 1.
 MODULES = [0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31,
            0x2A, 0x2B]   # the card screen's (00225AC0) and the options' row screens' (0022A590)
+# The boot's screen module, loaded before 001AB9D0 state 3: its GS step only.
+# No resource-slot words: at the card check's first frame the boot RAM holds
+# the boot bank's six slot words and zeros after them (decomp
+# build/fork_refs/boot_card/snap), and the step's blocks 0x2A00..0x2E7F are
+# byte-equal to the GS memory captured on both screens (boot_card/nocard, full).
+BOOT_SCREEN = 0x28
 RESTORE = 0xFF          # the 00200970(1) step's id in the file
 D_0028A490 = 0x0028A490 # the resource-slot word table 001FF830 state 7 fills
 ELF_BASE, ELF_OFFSET = 0x00100000, 0x300
@@ -155,6 +164,9 @@ def build(disc: G.Disc, extract: Path, assets: Path) -> dict:
         after = fl.page(world, module)
         blocks = step_blocks(world, after)
         steps.append((module, patch(after, blocks), len(blocks)))
+    after = fl.page(world, BOOT_SCREEN)
+    blocks = step_blocks(world, after)
+    steps.append((BOOT_SCREEN, patch(after, blocks), len(blocks)))
     after = fl.page_close(world)
     blocks = step_blocks(world, after)
     steps.append((RESTORE, patch(after, blocks), len(blocks)))

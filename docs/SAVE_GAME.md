@@ -22,7 +22,7 @@ instruction of the original is reproduced here.
 | LOAD GAME after the read: the title | 001AC070 state 5's r == 2 (001AF150, D_00275BE0 = 1), state 4's 001AB790(001ACEC0); 001ACEC0 state 0 / 2, 001ADF50 on the block's area, 0x1AE040 state 0's 001B07C0(0) from the load pose, 001B0460's clear (section 6.3) | wired (save2 round 3): the title's LOAD GAME after a death enters the slot's area | the side run dmg_load_game (`make test-level-smoke-damage`) |
 | LOAD GAME on the boot's title | the same 001AC070 states 2 / 5 / 4 and 00225AC0(0) before any game (section 6.4) | wired (save2 round 5): the card screen on the boot title's own binding (the GS memory cleared, module 0x2A's upload applied), then the loaded game's handoff em_game_install_loaded_001AC070 into the slot's area | `make test-title-load-game` |
 | LOAD GAME after the read: the options | 0022A650's r == 2 (001AEBA0, 001AF150, 001D2610, D_00275BE0 = 1, the game task to 3 / 5) | bound (2026-10-28): 001D2610 is the render context's em_rcl_001D2610 (w_001D2610); the game task then runs the area read of the title's load (section 6.3). Run end to end since lane FIN-A (2026-11-20, the finder `EM_START_AT_MENU=load`, section 6.6): no fault in 16 areas; no original capture of it yet (FINISH_LINE.md K9) | test-scene-frame-reference (the r == 2 arm), test-render-context-live-reference (em_rcl_001D2610) |
-| The boot's card check | 0022A460 and its tree (00229770, 00229C00, 00229A70, 00229A00, 00229960), from 001AB9D0 state 3 | translated (em_card_0022A460 and the five below it), live: em_frontend calls it once a frame on the boot title's card binding over the record D_00810040 and the host cards until it returns 1 (section 6.9). The no-card screen 00229C90 and the cards-full screen 0022A020 are not translated (a fault): the host cards always answer a formatted PS2 card, and 0022A020 needs a host volume with under about 88 KiB free and no saved game | `make test-card-screen-reference` (the boot group: 84 cases, every branch outcome, the two screens a scripted boundary); fork captures decomp `build/fork_refs/boot_card/` (section 6.9) |
+| The boot's card check | 0022A460 and its tree (00229770, 00229C00, 00229A70, 00229A00, 00229960, the no-card screen 00229C90, the cards-full screen 0022A020), from 001AB9D0 state 3 | translated (em_card_0022A460 and the seven below it), live: em_frontend calls it once a frame on the boot title's card binding over the record D_00810040 and the host cards until it returns 1, and presents a screen's draw stream on its frame (section 6.9). The host cards always answer a formatted PS2 card, so the no-card screen needs both cards out (test input only); the cards-full screen comes up with no saved game and under about 88 KiB free on the host volume | `make test-card-screen-reference` (the boot group: 400 cases, every branch outcome); `make test-card-check-screens` (both screens live); fork captures decomp `build/fork_refs/boot_card/` (section 6.9) |
 | The host card | em_memcard (since save2 round 6 also read-only, for EM_START_AT): GetInfo (the type, the format word 1 and the free count), Sync, and the file commands Open 00114360, Mkdir 00114448, Close 00114480, Write 00114708, Read 00114630, GetDir 00114AC0 (section 5) | answered at host speed on data/memcard/slotN; the options binding routes all nine, Format 00114D18 among them, through em_memcard_call | test-memcard-host, test-options-card-live |
 | The fresh card | a card the fork's sessions create unformatted, on which the game's Format fails (section 6.2) | EM_TEST_CARD_FRESH, test input only: the takes played on those cards replay through the same screens | tools/watch_takes.py, test-memcard-host, test-options-card-live |
 | A save against the original's | the save a take's pad wrote on a formatted card in the fork (section 6.2) | all eight files byte-identical | tools/compare_card_image.py |
@@ -1044,18 +1044,51 @@ host cards, from the fork's RAM at the check's first frame (`snap` below), also 
 14th call, with the same libmc calls frame by frame. The record keeps the check's last state, as on the
 original (until 001AF6F0 or the load verdict clears it).
 
-The two screens are not translated: the host cards always answer a formatted PS2 card (type 2,
-format word 1; section 5), so 00229C90 is not reached, and 0022A020 needs no saved game on either
-card and a host volume with fewer free KiB than a new directory needs (18 plus the icon's 70,
-FREE_KIB). The binding faults if one is ever called, and the game stops with the message.
+The two screens (round 7, from the byte-matched C): 00229C90 (no PS2 card in either slot) and
+0022A020 (neither card holds the game's directory or has room for it) draw the same window: the
+blend 00207D00(1, 0), the button legend sprite 00207E40 (a 128 x 128 4-bit texture of the boot's
+screen module 0x28: Cross OK, Circle BACK, Triangle EXIT, of which the panel rectangle drawn after
+it leaves only OK), the four help group 7 lines (0x0B and 0x08, or 0x0C and 0x07; then 0x20
+"Continue game?" and 0x02 YES / NO) and the cursor box on the choice m[9]. Cross: 0020CD40,
+001FE8D0, and on the first choice m[0] = 3 and 1 (the check ends, without a save card), on the
+second m[0] = 0 and 2 (the check from the start); Circle or Triangle: 0020CD60, 001FE8D0, m[0] =
+0, 2; Right on the first choice / Left on the second: the cursor moves (0020CDA0). Each frame
+past the Sync gate, GetInfo on port 0 and port 1 in turn (the poll count m+0x24): 00229C90 runs
+the check again when a PS2 card answers; 0022A020 keeps each port's PS2 flag (m+0x28 / m+0x2C)
+and runs it again when a PS2 card answers -2 / -3 (a card changed) or when a card answers another
+error and neither flag is set.
+
+The port runs both translations (em_card_00229C90 / em_card_0022A020) from the check's tree. The
+host cards always answer a formatted PS2 card (type 2, format word 1; section 5), so the no-card
+screen needs both cards out from the boot (EM_TEST_CARD_OUT=1, test input only); the cards-full
+screen comes up for a player with no saved game and a host volume with fewer free KiB than a new
+directory needs (18 plus the icon's 70, FREE_KIB; EM_TEST_CARD_FREE_KIB=N stands for it in
+tests). The draws go through the boot binding's page stream (em_options_live, em_page_draw)
+over its GS memory, which takes the boot module 0x28's GS step at the binding's creation (step
+0x28 of status_pages.emsp, tools/export_status_pages.py: blocks 0x2A00..0x2E7F, byte-equal to the
+GS local memory the fork captured on both screens, `nocard` and `full` below); em_frontend
+presents the stream on the frame whose call drew it.
+
+The original's screens (fork captures, `tools/boot_card_capture.py nocard full`, decomp
+`build/fork_refs/boot_card/nocard` and `full`: both slots disabled; slot 1 holding a formatted
+card filled by another directory to 40 KiB free, slot 2 disabled): the window fades in from black
+(the field's brightest value rises by 4 a frame from the screen's second frame) and Cross on the
+first choice, pressed on its 41st frame, ends the check the next frame (record state 3) and the
+logos follow. `make test-card-check-screens` runs both in the port: the text, the cursor box and
+the legend's OK as in the captured fields, the brightest value of its 20th drawn frame 86 (the
+original's fields reach 82 twenty ticks after the record first shows the screen and 86 one tick
+later: the fade's phase is within a frame, not compared exactly), and the same press ending the
+check. The port's picture of these two screens is the page stream's overlay drawing
+(as the title's load screen), not the GS model's field.
 
 Oracle: `make test-card-screen-reference`, its boot group: 0022A460 called 24 frames from state 0
 over 19 card answers (directories on either port, none with and without room, unformatted cards,
 no PS2 card, one card, format words other than 0 and 1, GetInfo answering -1, busy Syncs, refused
-GetInfo and GetDir, GetDir answering -1 on each port), a0 0 and 1 with the screens' results, and
-each routine's other states; every callee entry (RAM, scratchpad, arguments) equal to the
-original's, every branch outcome of the six routines seen. The two screens are a scripted boundary
-there (their v0 only).
+GetInfo and GetDir, GetDir answering -1 on each port), into each screen with no press, Cross,
+Circle and Right held, a0 0 and 1, a PS2 card that arrives after two or four polls; each screen
+alone on each choice and press, each poll turn, GetInfo outcome (busy, 0, -2, -3, another error,
+the error flag), card type and port flags; each routine's other states. Every callee entry (RAM,
+scratchpad, arguments) equal to the original's, every branch outcome of the eight routines seen.
 
 What the player sees (fork captures, `tools/boot_card_capture.py`, decomp
 `build/fork_refs/boot_card/one` and `two`: a cold boot with the g74 card in slot 1, slot 2 empty or
