@@ -16,4 +16,8 @@ int ab_gs_first_trxreg(const uint8_t *d, size_t n, size_t start, int *w, int *h)
    offset, or -1 */
 long ab_gs_find_image_block(const uint8_t *d, size_t n, size_t nbytes, size_t start);
 
+/* a 256-entry PSMCT32 CSM1 CLUT at block cbp as linear RGBA (gs_vram.csm1_unswizzle_clut over
+   read_clut_at: the PSMCT32 16x16 arrangement, then entries 8..15 / 16..23 of every 32 exchanged) */
+void ab_gs_clut256(const uint8_t *lm, uint32_t cbp, uint8_t out[1024]);
+
 #endif

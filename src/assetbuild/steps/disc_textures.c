@@ -1,0 +1,541 @@
+/* disc_textures (tools/export_disc_textures.py): the first level's files that need the GS memory
+ * the disc uploads leave or the EE state of AREA11's first world frame. Parts ported so far:
+ *  - interaction: scene_snow/interaction.emis (tools/export_interaction_scan.py over the first
+ *    frame: each use-owner's status, selector and descriptor, checked against the ELF/overlay
+ *    records it was spawned from);
+ *  - background: scene_snow/background.embg (the decomp's export_level.export_background over the
+ *    first frame: render channel 3's GS state and the area's PSMT8 background from the disc
+ *    uploads) and its scene.txt line. */
+#include "../ab.h"
+#include "../ab_audio.h"
+#include "../ab_discstate.h"
+#include "../ab_gs.h"
+#include "../ab_gsworld.h"
+#include "../ab_restab.h"
+
+#define OVERLAY_VADDR 0x823500u
+
+static uint32_t ru32(const uint8_t *m, uint32_t a) { return ab_rd_u32(m + a); }
+
+/* ---- AreaMem: the boot ELF below the overlay arena, AREA11.BIN from it ---- */
+typedef struct { ab_ctx *c; ab_view ov; } areamem;
+
+static const uint8_t *am_read(areamem *m, uint32_t va, size_t n)
+{
+    if (va >= OVERLAY_VADDR) {
+        if (va - OVERLAY_VADDR + n > m->ov.n)
+            ab_fail(m->c, "vaddr 0x%x beyond overlay", va);
+        return m->ov.p + (va - OVERLAY_VADDR);
+    }
+    return ab_elf_va(m->c, va, n);
+}
+
+typedef struct { uint32_t vaddr, fn; uint8_t puid; } defer_rec;
+
+/* export_level.defer_records: D_0024D820[area] -> per-sub pointer -> 0-terminated group list ->
+   0x2C-byte records up to cond == -1 */
+static int defer_records(areamem *m, int area, int sub, defer_rec *out, int cap)
+{
+    uint32_t reg = ab_elf_u32(m->c, 0x24D820 + 4 * (uint32_t)area);
+    if (!reg)
+        return 0;
+    uint32_t li = ab_rd_u32(am_read(m, reg + 4 * (uint32_t)sub, 4));
+    if (!li)
+        return 0;
+    int n = 0;
+    for (;;) {
+        uint32_t grp = ab_rd_u32(am_read(m, li, 4));
+        li += 4;
+        if (!grp)
+            break;
+        for (uint32_t r = grp;; r += 0x2C) {
+            if ((int16_t)ab_rd_u16(am_read(m, r, 2)) == -1)
+                break;
+            const uint8_t *raw = am_read(m, r, 0x2C);
+            if (n == cap)
+                ab_fail(m->c, "too many deferred-spawn records");
+            defer_rec *d = &out[n++];
+            d->vaddr = r;
+            d->puid = raw[2];
+            d->fn = ab_rd_u32(raw + 0x28);
+        }
+    }
+    return n;
+}
+
+static int is_pickup(uint32_t fn) { return fn == 0x15AFA0 || fn == 0x15B030 || fn == 0x219550; }
+
+static void part_interaction(ab_ctx *c, const ab_discstate *s, ab_view ov)
+{
+    const uint8_t *ram = s->mem;
+    areamem m = { c, ov };
+    if (ram[0x810700] != 0x0B || ram[0x810701] != 0)
+        ab_fail(c, "interaction: the first frame is not AREA11 sub 0");
+    if (memcmp(ram + 0x827B10, ov.p + 0x4610, 0x4B50 - 0x4610))
+        ab_fail(c, "interaction: overlay 0x827B10.. differs in RAM");
+    defer_rec all[256], pick[64];
+    int n = defer_records(&m, 11, 0, all, 256), np = 0;
+    for (int i = 0; i < n; i++)
+        if (is_pickup(all[i].fn))
+            pick[np++] = all[i];
+    static const uint8_t want_puid[7] = { 1, 4, 5, 6, 7, 8, 9 };
+    if (np != 7)
+        ab_fail(c, "interaction: %d pickup records, expected 7", np);
+    for (int i = 0; i < 7; i++)
+        if (pick[i].puid != want_puid[i])
+            ab_fail(c, "interaction: pickup puids differ");
+    ab_buf rec;
+    ab_buf_init(&rec, c);
+    int owners = 0, rank = 0;
+    int roles[16];
+    for (uint32_t ptr = ru32(ram, 0x275BC0); ptr; ptr = ru32(ram, ptr + 0x1C), rank++) {
+        uint32_t cb = ru32(ram, ptr + 16);
+        int role = is_pickup(cb) ? 0 : cb == 0x159210 ? 1 : cb == 0x827B10 ? 2 : cb == 0x1BC350 ? 3 : cb == 0x8237E0 ? 4 : -1;
+        if (role < 0)
+            continue;
+        uint32_t source_id, desc_addr, size;
+        if (role == 0) {
+            const defer_rec *src = NULL;
+            for (int i = 0; i < 7; i++)
+                if (pick[i].puid == ram[ptr + 0x9A]) {
+                    src = &pick[i];
+                    break;
+                }
+            if (!src)
+                ab_fail(c, "interaction: no pickup record for puid %u", ram[ptr + 0x9A]);
+            source_id = src->vaddr;
+            const uint8_t *raw = am_read(&m, src->vaddr, 0x2C);
+            if (cb != src->fn || ram[ptr + 2] != ab_rd_u16(raw + 4) || ram[ptr + 3] != raw[6] ||
+                memcmp(ram + ptr + 0xB0, raw + 0x10, 12) || memcmp(ram + ptr + 0xC0, raw + 0x1C, 12))
+                ab_fail(c, "interaction: pickup owner 0x%x differs from its record", ptr);
+            desc_addr = cb == 0x219550 ? 0x275878 : 0x275488;
+            size = 2;
+        } else {
+            static const uint32_t src_of[5] = { 0, 0x82A690, 0x82A6B8, 0x82A3C0, 0x82A500 };
+            static const uint32_t desc_of[5] = { 0, 0x275480, 0x82AB10, 0x2755F0, 0x828BD0 };
+            source_id = src_of[role];
+            const uint8_t *record = am_read(&m, source_id, 40);
+            if (ab_rd_u32(record + 36) != cb || record[0] != ram[ptr + 2] || record[2] != ram[ptr + 3] ||
+                memcmp(record + 12, ram + ptr + 0xB0, 12) || memcmp(record + 24, ram + ptr + 0xC0, 12))
+                ab_fail(c, "interaction: owner 0x%x differs from its record", ptr);
+            desc_addr = desc_of[role];
+            size = role == 2 ? 6 : (role == 1 || role == 4) ? 3 : 2;
+        }
+        if (ru32(ram, ptr + 0x30) != desc_addr)
+            ab_fail(c, "interaction: owner 0x%x descriptor pointer differs", ptr);
+        uint8_t desc[24] = { 0 };
+        memcpy(desc, am_read(&m, desc_addr, size * 4), size * 4);
+        if (role == 2) {
+            float y = ram[0x81083A] ? 190.0f : 230.0f;
+            memcpy(desc + 4, &y, 4);
+        }
+        if (memcmp(desc, ram + desc_addr, size * 4))
+            ab_fail(c, "interaction: descriptor 0x%x differs in RAM", desc_addr);
+        if (owners == 16)
+            ab_fail(c, "interaction: too many owners");
+        roles[owners++] = role;
+        ab_put_u32(&rec, source_id);
+        ab_put_u32(&rec, (uint32_t)role);
+        ab_put_u32(&rec, (uint32_t)rank);
+        ab_put_u32(&rec, cb);
+        ab_put_u32(&rec, ab_rd_u16(ram + ptr + 0x2E));
+        ab_put_u16(&rec, (11u << 8) | ram[ptr + 0x9A]);
+        ab_put_u8(&rec, ram[ptr]);
+        ab_put_u8(&rec, ram[ptr + 2]);
+        ab_put_u8(&rec, ram[ptr + 3]);
+        ab_put_u8(&rec, ram[ptr + 8]);
+        ab_put_u16(&rec, 0);
+        ab_put_u32(&rec, 0);
+        ab_put(&rec, desc, 24);
+        ab_put(&rec, ram + ptr + 0xB0, 12);
+        ab_put(&rec, ram + ptr + 0xC0, 12);
+    }
+    static const int want_roles[11] = { 0, 0, 0, 0, 0, 0, 0, 3, 4, 1, 2 };
+    if (owners != 11 || memcmp(roles, want_roles, sizeof want_roles))
+        ab_fail(c, "interaction: expected the eleven use-owners in their order");
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_put(&b, "EMIS", 4);
+    ab_put_u32(&b, 1);
+    ab_put_u32(&b, 0xB00);
+    ab_put_u32(&b, (uint32_t)owners);
+    ab_put_u32(&b, 80);
+    ab_put(&b, ab_elf_va(c, 0x26C5D8, 76), 76);
+    ab_put(&b, rec.p, rec.n);
+    ab_write_buf(c, "scene_snow/interaction.emis", &b);
+}
+
+/* ---- background: export_level.background_list_state over render channel 3's list ---- */
+
+typedef struct {
+    uint64_t regs[256];
+    uint8_t has[256];
+    uint8_t dmem[1024][16];
+    uint8_t dlen[1024];    /* bytes held (0: absent; a slice at the stream end may be short) */
+} bg_gs;
+
+typedef struct {
+    bg_gs cur, first;
+    int kicks;
+    uint32_t calls[8];
+    int ncalls;
+    uint32_t mscal[8];
+    int nmscal;
+} bg_state;
+
+static const uint8_t *ram_at(ab_ctx *c, const uint8_t *ram, uint64_t a, size_t n)
+{
+    if (a + n > EE_RAM)
+        ab_fail(c, "background: list data 0x%llx is outside EE RAM", (unsigned long long)a);
+    return ram + a;
+}
+
+static void list_state(ab_ctx *c, const uint8_t *ram, uint32_t node, bg_state *st)
+{
+    ab_buf stream;
+    ab_buf_init(&stream, c);
+    uint32_t a = node, stack[64];
+    int sp = 0, done = 0;
+    for (int it = 0; it < 4096 && !done; it++) {
+        const uint8_t *t = ram_at(c, ram, a, 16);
+        uint32_t w0 = ab_rd_u32(t), addr = ab_rd_u32(t + 4);
+        unsigned tid = (w0 >> 28) & 7, qwc = w0 & 0xFFFF;
+        uint32_t data;
+        if (tid == 1) { data = a + 16; a += 16 * (qwc + 1); }
+        else if (tid == 2) { data = a + 16; a = addr; }
+        else if (tid == 3 || tid == 4) { data = addr; a += 16; }
+        else if (tid == 5) {
+            data = a + 16;
+            if (sp == 64)
+                ab_fail(c, "background: DMA call stack overflow");
+            stack[sp++] = a + 16 * (qwc + 1);
+            a = addr;
+            if (st->ncalls < 8)
+                st->calls[st->ncalls] = addr;
+            st->ncalls++;
+        } else if (tid == 6) {
+            data = a + 16;
+            if (!sp)
+                done = 1;
+            else
+                a = stack[--sp];
+        } else {
+            data = a + 16;
+            done = 1;
+        }
+        if (qwc)
+            ab_put(&stream, ram_at(c, ram, data, 16 * (size_t)qwc), 16 * (size_t)qwc);
+        if (done)
+            break;
+        if (it == 4095)
+            ab_fail(c, "background: DMA chain at 0x%x does not end", node);
+    }
+    const uint8_t *s = stream.p;
+    size_t n = stream.n, i = 0;
+    unsigned cl = 4, wl = 4;
+    bg_gs *g = &st->cur;
+    while (i + 4 <= n) {
+        uint32_t code = ab_rd_u32(s + i);
+        i += 4;
+        unsigned cmd = (code >> 24) & 0x7F, num = (code >> 16) & 0xFF, imm = code & 0xFFFF;
+        if (cmd == 0x01) {
+            cl = imm & 0xFF;
+            wl = imm >> 8;
+        } else if (cmd == 0x14 || cmd == 0x15 || cmd == 0x17) {
+            if (st->nmscal < 8)
+                st->mscal[st->nmscal] = imm;
+            st->nmscal++;
+            if (!st->kicks++)
+                st->first = *g;
+        } else if (cmd == 0x20)
+            i += 4;
+        else if (cmd == 0x30 || cmd == 0x31)
+            i += 16;
+        else if (cmd == 0x4A)
+            i += 8 * (size_t)(num ? num : 256);
+        else if (cmd == 0x50 || cmd == 0x51) {
+            size_t end = i + 16 * (size_t)(imm ? imm : 65536), pos = i;
+            while (pos + 16 <= end) {
+                if (pos + 16 > n)
+                    ab_fail(c, "background: GIF tag past the list");
+                uint64_t lo = ab_rd_u64(s + pos), hi = ab_rd_u64(s + pos + 8);
+                pos += 16;
+                unsigned nloop = (unsigned)(lo & 0x7FFF), flg = (unsigned)((lo >> 58) & 3);
+                unsigned nreg = (unsigned)(lo >> 60);
+                if (!nreg)
+                    nreg = 16;
+                if ((lo >> 46) & 1) {
+                    g->regs[0] = (lo >> 47) & 0x7FF;
+                    g->has[0] = 1;
+                }
+                if (flg)
+                    ab_fail(c, "background: non-PACKED GIF in the channel list");
+                for (unsigned l = 0; l < nloop; l++)
+                    for (unsigned k = 0; k < nreg; k++) {
+                        unsigned r = (unsigned)((hi >> (4 * k)) & 15);
+                        if (pos + 16 > n)
+                            ab_fail(c, "background: GIF data past the list");
+                        uint64_t d0 = ab_rd_u64(s + pos), d1 = ab_rd_u64(s + pos + 8);
+                        pos += 16;
+                        unsigned reg = r == 0xE ? (unsigned)(d1 & 0xFF) : r;
+                        g->regs[reg] = r == 0 ? (d0 & 0x7FF) : d0;
+                        g->has[reg] = 1;
+                    }
+            }
+            i = end;
+        } else if (cmd >= 0x60) {
+            unsigned vn = (cmd >> 2) & 3, vl = cmd & 3, cnt = num ? num : 256;
+            size_t size = ((size_t)(32 >> vl) * (vn + 1) * cnt + 31) / 32 * 4;
+            if (vn == 3 && vl == 0 && !((imm >> 15) & 1) && wl <= cl) {
+                for (unsigned k = 0; k < cnt; k++) {
+                    unsigned dst = ((imm & 0x3FF) + (k / wl) * cl + k % wl) & 0x3FF;
+                    size_t from = i + 16 * (size_t)k, len = from >= n ? 0 : (n - from < 16 ? n - from : 16);
+                    memcpy(g->dmem[dst], s + from, len);
+                    g->dlen[dst] = (uint8_t)(len ? len : 0);
+                    if (!len)
+                        g->dlen[dst] = 0xFF;   /* present but empty */
+                }
+            } else
+                ab_fail(c, "background: unsupported UNPACK 0x%x", code);
+            i += size;
+        } else if (!(cmd <= 0x07 || cmd == 0x10 || cmd == 0x11 || cmd == 0x13))
+            ab_fail(c, "background: unknown VIF code 0x%08x", code);
+    }
+}
+
+static int dmem_is(const bg_gs *g, int at, const uint8_t *want, size_t n)
+{
+    return g->dlen[at] == n && !memcmp(g->dmem[at], want, n);
+}
+
+static void part_background(ab_ctx *c, const ab_discstate *s)
+{
+    const uint8_t *ram = s->mem;
+    const int area = 11, sub = 0;
+    if (ram[0x810700] != area || ram[0x810701] != sub)
+        ab_fail(c, "background: the first frame is area 0x%x/%u", ram[0x810700], ram[0x810701]);
+    uint32_t ctx = ru32(ram, 0x275670) & 0x1FFFFFF;
+    if ((ru32(ram, ctx + 0x174) & 3) != 3)
+        ab_fail(c, "background: render flags 0x20/0x21 are not armed");
+    uint64_t tex0 = ab_rd_u64(ram + ctx + 0x1D0);
+    uint32_t node = ru32(ram, ctx + 0x1D8);
+    bg_state *st = ab_alloc(c, sizeof *st);
+    memset(st, 0, sizeof *st);
+    list_state(c, ram, node, st);
+    if (st->ncalls != 1 || st->calls[0] != 0x23C990 || st->nmscal != 1 || st->mscal[0] != 0)
+        ab_fail(c, "background: the channel list does not call the kernel once with MSCAL 0");
+    const bg_gs *g = &st->first;
+    if (!g->has[0x06] || g->regs[0x06] != tex0)
+        ab_fail(c, "background: list TEX0 differs from ctx+0x1D0");
+    uint32_t rgbaq = 0;
+    for (int lane = 0; lane < 4; lane++) {
+        float v;
+        memcpy(&v, ram + ctx + 0x1C0 + 4 * lane, 4);
+        double x = 128.0 * (double)v;
+        if (!(x > -9.2e18 && x < 9.2e18))
+            ab_fail(c, "background: colour lane is not finite");
+        rgbaq |= ((uint32_t)(int64_t)x & 0xFF) << (8 * lane);
+    }
+    if ((uint32_t)(g->has[0x01] ? g->regs[0x01] : 0) != rgbaq)
+        ab_fail(c, "background: list RGBAQ differs from ctx+0x1C0");
+    const uint8_t *tmpl = ab_elf_va(c, 0x253560, 16);
+    static const int bases[3] = { 0x000, 0x081, 0x102 };
+    for (int k = 0; k < 3; k++)
+        if (!dmem_is(g, bases[k], tmpl, 16))
+            ab_fail(c, "background: dmem 0x%x is not D_00253560", bases[k]);
+    uint64_t tag = ab_rd_u64(tmpl);
+    if (!((tag >> 46) & 1))
+        ab_fail(c, "background: D_00253560 has no PRIM (PRE 0)");
+    uint32_t prim = (uint32_t)((tag >> 47) & 0x7FF);
+    const uint8_t *consts = ab_elf_va(c, 0x2535B0, 0x40);
+    uint8_t upload[64];
+    size_t ulen = 0;
+    for (int k = 0; k < 4; k++) {
+        uint8_t l = g->dlen[0x204 + k];
+        size_t len = l == 0xFF ? 0 : l;
+        memcpy(upload + ulen, g->dmem[0x204 + k], len);
+        ulen += len;
+    }
+    if (ulen != 64 || memcmp(upload, consts, 8) || memcmp(upload + 12, consts + 12, 52))
+        ab_fail(c, "background: uploaded grid constants differ from D_002535B0..EF");
+    if (!g->has[0x47] || !g->has[0x4E])
+        ab_fail(c, "background: channel list sets no TEST_1/ZBUF_1");
+    uint64_t test = g->regs[0x47], zbuf = g->regs[0x4E];
+    if (((test >> 16) & 1) != 1 || ((test >> 17) & 3) != 1 || ((test & 1) && ((test >> 1) & 7) != 1) ||
+        ((test >> 14) & 1) || ((zbuf >> 32) & 1) != 1)
+        ab_fail(c, "background: channel 3's TEST_1/ZBUF_1 state is refused");
+    if (!g->has[0x08] || !g->has[0x14])
+        ab_fail(c, "background: channel list sets no CLAMP_1/TEX1_1");
+    uint8_t *lm = ab_gs_area_localmem(c, area, sub);
+    uint32_t tbp = (uint32_t)(tex0 & 0x3FFF), tbw = (uint32_t)((tex0 >> 14) & 0x3F);
+    unsigned psm = (unsigned)((tex0 >> 20) & 0x3F), tw = (unsigned)((tex0 >> 26) & 0xF), th = (unsigned)((tex0 >> 30) & 0xF);
+    uint32_t cbp = (uint32_t)((tex0 >> 37) & 0x3FFF);
+    if (psm != 0x13 || ((tex0 >> 51) & 0xF) || ((tex0 >> 55) & 1) || ((tex0 >> 56) & 0x1F) || tbw % 2)
+        ab_fail(c, "background: TEX0 is not PSMT8 with a PSMCT32 CSM1 CLUT at CSA 0");
+    if ((size_t)cbp * 256 + 1024 > AB_GS_LOCALMEM)
+        ab_fail(c, "background: the CLUT is outside GS memory");
+    uint8_t clut[1024];
+    ab_gs_clut256(lm, cbp, clut);
+    uint32_t w = 1u << tw, h = 1u << th;
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_put(&b, "EMBG", 4);
+    ab_put_u32(&b, 2);
+    ab_put_u32(&b, w);
+    ab_put_u32(&b, h);
+    ab_put_u64(&b, tex0);
+    ab_put_u64(&b, g->regs[0x08]);
+    ab_put_u64(&b, g->regs[0x14]);
+    ab_put_u32(&b, rgbaq);
+    ab_put_u32(&b, prim);
+    static const int fk[9] = { 0, 1, 4, 5, 8, 9, 10, 12, 13 };
+    for (int k = 0; k < 9; k++)
+        ab_put(&b, consts + 4 * fk[k], 4);
+    ab_put_u32(&b, 1);
+    ab_put_u64(&b, test);
+    ab_put_u64(&b, zbuf);
+    for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++) {
+            size_t at = (size_t)tbp * 256 + ab_gs_psmt8_byte((int)x, (int)y, (int)(tbw / 2));
+            if (at >= AB_GS_LOCALMEM)
+                ab_fail(c, "background: texel outside GS memory");
+            const uint8_t *e = clut + lm[at] * 4;
+            ab_put_u8(&b, e[0]);
+            ab_put_u8(&b, e[1]);
+            ab_put_u8(&b, e[2]);
+            ab_put_u8(&b, e[3] * 2 > 255 ? 255 : (uint8_t)(e[3] * 2));
+        }
+    ab_write_buf(c, "scene_snow/background.embg", &b);
+    /* the manifest line, added (update_manifest) only when scene.txt lacks it */
+    const char *line = "background background.embg";
+    ab_buf m;
+    ab_buf_init(&m, c);
+    int have = 0;
+    if (ab_out_exists(c, "scene_snow/scene.txt")) {
+        ab_view t = ab_read_out(c, "scene_snow/scene.txt");
+        size_t ls = 0;
+        for (size_t k = 0; k <= t.n; k++)
+            if (k == t.n || t.p[k] == '\n') {
+                size_t len = k - ls;
+                const char *l0 = (const char *)t.p + ls;
+                /* Python splitlines also splits at \r; the manifests use \n only */
+                if (len == strlen(line) && !memcmp(l0, line, len))
+                    have = 1;
+                if (!(len >= 11 && !memcmp(l0, "background ", 11)) && !(k == t.n && len == 0)) {
+                    ab_put(&m, l0, len);
+                    ab_put_u8(&m, '\n');
+                }
+                ls = k + 1;
+            }
+    }
+    if (!have) {
+        ab_puts(&m, line);
+        ab_put_u8(&m, '\n');
+        ab_write_buf(c, "scene_snow/scene.txt", &m);
+    }
+}
+
+/* ---- font: assets/font.emfn (export_font.py's layout) from module 0's resource slots 0 (tall)
+   and 1 (small), which the boot loads with 001FF1E0(0) ---- */
+
+static int tall_advance(int code)   /* func_001CBE10, by raw character code */
+{
+    static const unsigned char adv[][2] = {
+        { 0x20, 5 }, { 0x21, 4 }, { 0x27, 4 }, { 0x28, 8 }, { 0x29, 8 }, { 0x2C, 6 }, { 0x2E, 5 },
+        { 0x2F, 8 }, { 0x3A, 7 }, { 0x3B, 8 }, { 0x49, 4 }, { 0x4A, 7 }, { 0x4D, 12 }, { 0x57, 12 },
+        { 0x5B, 8 }, { 0x5C, 8 }, { 0x5D, 8 }, { 0x60, 5 }, { 0x66, 8 }, { 0x69, 4 }, { 0x6A, 6 },
+        { 0x6C, 4 }, { 0x6D, 12 }, { 0x72, 9 }, { 0x77, 12 }, { 0x82, 6 }, { 0x84, 8 }, { 0x8B, 9 },
+        { 0x91, 6 }, { 0x92, 6 }, { 0x93, 8 }, { 0x94, 8 }, { 0x9B, 9 }, { 0xA1, 4 }, { 0xA6, 6 },
+    };
+    for (size_t i = 0; i < sizeof adv / sizeof adv[0]; i++)
+        if (adv[i][0] == code)
+            return adv[i][1];
+    return 9;
+}
+
+static void part_font(ab_ctx *c)
+{
+    enum { SHEET_W = 512, TALL_W = 12, TALL_H = 20, TALL_BYTES = 30, SMALL_W = 16, SMALL_H = 16, SMALL_BYTES = 32 };
+    ab_block b = ab_top_block(c, 0);
+    uint32_t ti = b.count + b.b_count, t[3] = { 0, 0, 0 };
+    int seen[3] = { 0, 0, 0 };
+    for (uint32_t i = 0; i < b.files; i++) {
+        size_t at = 0x20 + 8 * (size_t)ti + 4 * i;
+        if (at + 4 > b.room)
+            ab_fail(c, "module 0: pointer table runs past the block");
+        uint32_t w = ab_rd_u32(b.raw + at);
+        if (w >> 24 < 3) {
+            t[w >> 24] = w & 0xFFFFFF;
+            seen[w >> 24] = 1;
+        }
+    }
+    if (!seen[0] || !seen[1] || !seen[2] || !(t[0] < t[1] && t[1] < t[2]))
+        ab_fail(c, "module 0: font slots out of order");
+    ab_view region = ab_data_read(c, (uint64_t)b.offset + b.resident + t[0], t[2] - t[0]);
+    const uint8_t *tall = region.p, *small = region.p + (t[1] - t[0]);
+    int tall_count = (int)((t[1] - t[0]) / TALL_BYTES), small_count = (int)((t[2] - t[1]) / SMALL_BYTES);
+    int prt = SHEET_W / TALL_W, prs = SHEET_W / SMALL_W;
+    int small_y0 = (tall_count + prt - 1) / prt * TALL_H;
+    int sheet_h = small_y0 + (small_count + prs - 1) / prs * SMALL_H;
+    uint8_t *sheet = ab_alloc(c, (size_t)SHEET_W * sheet_h * 4);
+    memset(sheet, 0, (size_t)SHEET_W * sheet_h * 4);
+    ab_buf g;
+    ab_buf_init(&g, c);
+    for (int i = 0; i < tall_count; i++) {
+        int u = (i % prt) * TALL_W, v = (i / prt) * TALL_H;
+        const uint8_t *raw = tall + (size_t)i * TALL_BYTES;
+        for (int r = 0; r < 20; r++) {
+            const uint8_t *q = raw + (r / 2) * 3;
+            uint32_t bits = r % 2 == 0 ? (uint32_t)q[0] | (uint32_t)(q[1] & 0xF) << 8 : (uint32_t)(q[1] >> 4) | (uint32_t)q[2] << 4;
+            for (int x = 0; x < TALL_W; x++) {
+                uint8_t *o = sheet + (((size_t)(v + r) * SHEET_W + u + x) * 4);
+                o[0] = o[1] = o[2] = 0xFF;
+                o[3] = (bits >> x) & 1 ? 0xFF : 0;
+            }
+        }
+        ab_put_u16(&g, (unsigned)u);
+        ab_put_u16(&g, (unsigned)v);
+        ab_put_u8(&g, TALL_W);
+        ab_put_u8(&g, TALL_H);
+        ab_put_u8(&g, (uint8_t)tall_advance(i + 0x20));
+        ab_put_u8(&g, 0);
+    }
+    for (int i = 0; i < small_count; i++) {
+        int u = (i % prs) * SMALL_W, v = small_y0 + (i / prs) * SMALL_H;
+        const uint8_t *raw = small + (size_t)i * SMALL_BYTES;
+        for (int r = 0; r < 16; r++) {
+            uint32_t bits = (uint32_t)raw[r * 2] | (uint32_t)raw[r * 2 + 1] << 8;
+            for (int x = 0; x < SMALL_W; x++) {
+                uint8_t *o = sheet + (((size_t)(v + r) * SHEET_W + u + x) * 4);
+                o[0] = o[1] = o[2] = 0xFF;
+                o[3] = (bits >> x) & 1 ? 0xFF : 0;
+            }
+        }
+        ab_put_u16(&g, (unsigned)u);
+        ab_put_u16(&g, (unsigned)v);
+        ab_put_u8(&g, SMALL_W);
+        ab_put_u8(&g, SMALL_H);
+        ab_put_u8(&g, SMALL_W);
+        ab_put_u8(&g, 0);
+    }
+    ab_buf o;
+    ab_buf_init(&o, c);
+    ab_put(&o, "EMFN", 4);
+    uint32_t hdr[13] = { 1, SHEET_W, (uint32_t)sheet_h, 2, (uint32_t)(tall_count + small_count),
+                         0, (uint32_t)tall_count, TALL_W, TALL_H, (uint32_t)tall_count, (uint32_t)small_count, SMALL_W, SMALL_H };
+    for (int i = 0; i < 13; i++)
+        ab_put_u32(&o, hdr[i]);
+    ab_put(&o, g.p, g.n);
+    ab_put(&o, sheet, (size_t)SHEET_W * sheet_h * 4);
+    ab_write_buf(c, "font.emfn", &o);
+}
+
+void step_disc_textures(ab_ctx *c)
+{
+    ab_view ov = ab_extract(c, "OVERLAY/AREA11.BIN");
+    ab_discstate s;
+    ab_first_frame(c, &s);
+    part_font(c);
+    part_interaction(c, &s, ov);
+    part_background(c, &s);
+}

@@ -99,3 +99,16 @@ long ab_gs_find_image_block(const uint8_t *d, size_t n, size_t nbytes, size_t st
     }
     return -1;
 }
+
+void ab_gs_clut256(const uint8_t *lm, uint32_t cbp, uint8_t out[1024])
+{
+    uint8_t lin[1024];
+    const uint8_t *src = lm + (size_t)cbp * 256;
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++)
+            memcpy(lin + (y * 16 + x) * 4, src + ab_gs_psmct32_word(x, y, 1) * 4, 4);
+    for (int dst = 0; dst < 256; dst++) {
+        int i = dst & 31, from = (i >= 8 && i < 16) ? dst + 8 : (i >= 16 && i < 24) ? dst - 8 : dst;
+        memcpy(out + dst * 4, lin + from * 4, 4);
+    }
+}

@@ -18,6 +18,11 @@ ab_gsimg ab_gs_copy(ab_ctx *c, const ab_gsimg *g);
 /* 00200830(buf): the VIF1 source chain at the start of buf, its DIRECT GIF data applied */
 void ab_gs_upload(ab_ctx *c, ab_gsimg *g, ab_view buf);
 
+/* one buffer replayed into GS memory with no coverage model (export_level._bg_gs_upload) */
+void ab_gs_upload_raw(ab_ctx *c, uint8_t *lm, ab_view buf);
+/* export_level.background_disc_localmem: the area's own uploads into empty GS memory */
+uint8_t *ab_gs_area_localmem(ab_ctx *c, int area, int sub);
+
 /* the loaders' steps (FirstLevel) */
 void ab_fl_library(ab_ctx *c, ab_gsimg *g);                 /* 001FF1E0(0x1B)'s sections */
 void ab_fl_library_slot(ab_ctx *c, ab_gsimg *g);            /* 00200830(D_0028A564), slot 0x35 */

@@ -160,6 +160,47 @@ void ab_gs_upload(ab_ctx *c, ab_gsimg *g, ab_view buf)
     }
 }
 
+void ab_gs_upload_raw(ab_ctx *c, uint8_t *lm, ab_view buf)
+{
+    gs_upload(c, section_chain(c, buf), lm, NULL, NULL);
+}
+
+/* export_level.background_disc_localmem: an area's level-load uploads alone (001FFCD0 states
+   2/4/7 and, for a nested block, 8/11) into empty GS memory, no coverage model */
+uint8_t *ab_gs_area_localmem(ab_ctx *c, int area, int sub)
+{
+    uint8_t *lm = ab_alloc(c, AB_GS_LOCALMEM);
+    memset(lm, 0, AB_GS_LOCALMEM);
+    ab_view top = ab_index_descriptor(c, area + 4);
+    for (int pass = 0; pass < 2; pass++) {
+        const uint8_t *d;
+        size_t room;
+        if (pass == 0) {
+            d = top.p;
+            room = 0x800;
+        } else {
+            if (!ab_rd_u32(top.p + 0x18))
+                break;
+            if (0x100 + 0x70 * (size_t)(sub + 1) > 0x800 || sub < 0)
+                ab_fail(c, "nested block %d is outside the descriptor", sub);
+            d = top.p + 0x100 + 0x70 * sub;
+            room = 0x70;
+        }
+        uint32_t off = ab_rd_u32(d + 4), first = ab_rd_u16(d + 0x0C), count = ab_rd_u16(d + 0x0E);
+        uint32_t nb = ab_rd_u32(d + 0x10), pos = ab_rd_u32(d + 0x14);
+        for (uint32_t k = first; k < first + count + nb; k++) {
+            if (0x20 + 8 * (size_t)k + 8 > room)
+                ab_fail(c, "descriptor entry %u is outside the block", k);
+            uint32_t size = ab_rd_u32(d + 0x24 + 8 * k);
+            uint32_t at = k < first + count ? ab_rd_u32(d + 0x20 + 8 * k) : pos;
+            ab_gs_upload_raw(c, lm, ab_data_read(c, (uint64_t)off + at, size));
+            if (k >= first + count)
+                pos += size;
+        }
+    }
+    return lm;
+}
+
 /* the sections of a block (module_sections / area_sections) uploaded in order */
 static void upload_block(ab_ctx *c, ab_gsimg *g, const ab_block *b, int area)
 {
