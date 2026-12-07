@@ -2912,6 +2912,12 @@ test-spu2-effect-output:
 test-spu2-core-gameplay:
 	$(QUIET) python3 tools/test_spu2_core_gameplay_reference.py
 
+# The stream backend's voices against the original's core 0 voice sum over AREA18
+# (docs/SPU2_OUTPUT.md "Core 0's stream voices"): 103,306 samples, the stream's DMAs rebuilt.
+.PHONY: test-spu2-stream-voices
+test-spu2-stream-voices:
+	$(QUIET) python3 tools/test_spu2_stream_voices_reference.py
+
 # The port's SFX voices against the original's core 1 voice sums and ENVX over AREA11
 # (docs/SPU2_OUTPUT.md "The envelope steps first"): 199,402 samples, 24,528 ENVX reads.
 .PHONY: test-spu2-sfx-voices

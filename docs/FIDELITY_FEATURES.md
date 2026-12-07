@@ -1779,7 +1779,12 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   all 199,402 samples of an AREA11 window and every one of 24,528 ENVX reads
   (`make test-spu2-sfx-voices`, `SPU2_OUTPUT.md` "The envelope steps first");
   before, a fast attack's decay ran one LSB high (1,060 samples). Not yet
-  covered there: core 0's stream voices, loops, releases, the sustain's steps.
+  covered there: loops, releases, the sustain's steps. Since lane SOUND-6 the
+  music stream's voices step their envelope first too, and the stream
+  backend's voices equal the original's core 0 voice sum on all 103,306
+  samples of an AREA18 window (`make test-spu2-stream-voices`, `SPU2_OUTPUT.md`
+  "Core 0's stream voices"; the stream's attack lies in its silent start, so
+  the order is not visible there).
   **The non-loop end (in the Original output since 2026-12-07, lane SOUND-3):**
   a non-looping SFX voice ends (ENVX 0) when its source index reaches its
   length minus 16, from the fork's per-voice end events over AREA18's 0x7E6

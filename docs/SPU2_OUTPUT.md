@@ -413,6 +413,35 @@ sustain phase's steps (voice 25 holds 32,767 at rate 0x7F for 18,500 samples, un
 32,768), core 0 (its stream voices sound from before the window), loops, releases, the command
 timing (the IOP tick phase).
 
+**Core 0's stream voices (lane SOUND-6, 2026-12-07; in the Original output).** The stream
+backend's own voices (`em_iop_stream.c` `spu_key_on` / `spu_sample`, the live music producer's
+SPU2 side) equal the original's core 0 voice sum sample for sample. Capture:
+`capture_sound_original.py g42_area18_area14 0 130 --spu --iop-ticks --events --stages
+--spu-ram 0x5010:0x8000` (decomp `build/sndpics/orig/g42_area18_area14/spu_stream_r0_130`,
+kept; `--spu-ram` is new: a span of SPU2 memory at every vsync, `spuram.tbl`). It replays the
+same machine as `spu_fx_r0_130` (the tap and event log are byte-identical). Core 0 is silent
+until the music stream's key-on inside the window (core 0 voices 0 and 1, tap sample 14,816),
+which makes it a silent-start window for core 0. The stream's data is not in the event log: the
+driver DMAs it through core 1's transfer address into word 0x2808..0x6808 (each voice's two
+0x1000-word halves, voice 0 at 0x2808 and voice 1 at 0x4808, pitch 0x1000, looping over both
+halves), one half about every 14,400 samples. The test rebuilds each DMA at the sample its
+transfer ends (ATTR's transfer bits back to 0), with the bytes of the first vsync row after it,
+after checking that every change between rows lies in a DMA's span and each span holds until the
+next DMA to it (16 DMAs). Driven with the window's register state, the event log's VOL writes and
+key-ons and those DMAs, the backend's frame equals core 0's `voices_dry` on all 103,306 samples
+(86,778 sounding), and core 0's `voices_wet` is 0 throughout: its VMIXEL/R (0xFFF0) keep voices
+0..3 out of the effect, so **the streams play dry only** (`make test-spu2-stream-voices`,
+`tools/test_spu2_stream_voices_reference.py`, `tests/spu2_stream_voices.c`, about 3 s). The
+truncating decode (`EM_IOP_MUTATE_TRUNCATE`: 85,498 samples) and the plain decoded sample
+without the Gaussian (`EM_IOP_MUTATE_NO_GAUSS`: 86,617) must fail. One live change: the
+backend's envelope now steps before the sample it scales, the SFX voices' measured rule ("The
+envelope steps first"); this window cannot see the order (`EM_IOP_MUTATE_ENV_LATE` passes too):
+the stream's first 1,635 samples after the key-on are silent data, and its exponential attack
+(ADSR1 0x8080) and fast exponential sustain increase (ADSR2 0x808A) reach 32,767 inside them.
+Not covered: the backend's own disc reads, buffer fills and tick timing (the DMA bytes and the
+key-on sample come from the capture; `IOP_STREAM.md` has the command-level proofs), volume
+sweeps.
+
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the
 wake ~32,989 output samples after its key-on and off at the next (~33,184). AREA18's 0x7E6
@@ -490,8 +519,8 @@ voice (`spu_key_on`, `spu_sample`) and `em_spu2_voice` over the same ADPCM in SP
 filter and shift, a loop start, a repeating end, a non-repeating end) at pitches 0x1000, 0xEB3 and
 0x2000 with a held envelope: 0 of 12,400 samples differ, and the model's window one sample
 earlier is caught in every case (3,985 / 3,958 / 3,990 / 332 differences).
-**Not proven:** the stream path has no isolated stream voice on the fork (it equals the proven
-model, but not on a stream capture of its own); the envelope's curves on the live paths; pitches other than 0xEB3, envelope curves, the attack's
+**Not proven:** ~~the stream path has no isolated stream voice on the fork~~ (proven on a stream
+capture of its own by lane SOUND-6: "Core 0's stream voices"); the envelope's curves on the live paths; pitches other than 0xEB3, envelope curves, the attack's
 first samples (the measured voice's first block is silent) and the core stage.
 
 **State of the output today.** The live render has no core stage, so the Original

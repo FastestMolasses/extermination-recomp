@@ -154,8 +154,13 @@ static void adpcm_decode(const uint8_t *b, int32_t *s1, int32_t *s2, int16_t *ou
         int32_t x;
         if (nib > 7)
             nib -= 16;
+#ifndef EM_IOP_MUTATE_TRUNCATE
         x = nib * (1 << (12 - shift)) +
             ((*s1 * ADPCM_COEF[filter][0] + *s2 * ADPCM_COEF[filter][1] + 32) >> 6);
+#else
+        x = nib * (1 << (12 - shift)) +
+            ((*s1 * ADPCM_COEF[filter][0] + *s2 * ADPCM_COEF[filter][1]) >> 6);
+#endif
         if (x < -32768)
             x = -32768;
         if (x > 32767)
@@ -241,7 +246,11 @@ static int16_t volume_q15(uint16_t word)
 
 /* One 48 kHz output sample of every keyed voice: the SPU2 Gaussian over the
  * current decoded sample and the three after it, at the pitch counter's
- * fraction, then ENVX and the voice volume as floored Q15 products
+ * fraction, then ENVX (stepped first: output frame n since the key-on uses
+ * ENVX after n + 1 steps, the SFX voices' measured rule, docs/SPU2_OUTPUT.md
+ * "The envelope steps first"; until 2026-12-07 after the sample, which the
+ * stream capture cannot see: its attack lies inside the stream's silent
+ * start) and the voice volume as floored Q15 products
  * (em_spu2_gauss.h; measured over an isolated original voice,
  * docs/SPU2_OUTPUT.md "Voice path"; the window one sample earlier is refused
  * there). The streams run at pitch 0x1000, so the fraction is 0: the
@@ -271,11 +280,23 @@ static void spu_sample(EmIopStream *s, float *l, float *r)
                 int at = (int)p->pos + k;
                 window[k] = at < 28 ? p->block[at] : p->ahead[at - 28];
             }
+#ifndef EM_IOP_MUTATE_ENV_LATE
+            em_sfx_envelope_step(&p->env);
+#endif
+#ifndef EM_IOP_MUTATE_NO_GAUSS
             x = em_spu2_q15(em_spu2_interp4(window, p->counter), (int16_t)p->env.level);
+#else
+            x = em_spu2_q15(window[0], (int16_t)p->env.level);
+#endif
             sum[0] += em_spu2_q15(x, volume_q15(p->vol[0]));
             sum[1] += em_spu2_q15(x, volume_q15(p->vol[1]));
         }
+#ifndef EM_IOP_MUTATE_ENV_LATE
+        else
+            em_sfx_envelope_step(&p->env);
+#else
         em_sfx_envelope_step(&p->env);
+#endif
         step = p->pitch > 0x3FFF ? 0x3FFFu : p->pitch;
         p->counter += step;
         while (p->counter >= 0x1000u && p->on) {

@@ -1953,6 +1953,10 @@ still required on main" list is the rest of the work.
    write inside it (247 memory reads, 395,598 samples): a register write takes effect from its
    event-log sample, EVOL scaling the return as it is mixed (`em_spu2_reverb_return`). Left for
    wiring: core 0's stream voices, the startup and movie routing, MVOL writes (none captured).
+   **Lane SOUND-6 (2026-12-07): the stream voices equal the original's core 0 sum** over the
+   AREA18 window, core 0 silent until the stream's key-on, its DMA'd buffers captured per vsync
+   (`make test-spu2-stream-voices`: 103,306 samples; the streams are dry only). One live change:
+   the stream envelope steps first, as the SFX one (this window cannot see the order).
 5. Update `FIDELITY_FEATURES.md` (three entries say "no reverb or core master volumes in the
    Original output") and `LAUNCHER_OPTIONS.md` with the evidence.
 
