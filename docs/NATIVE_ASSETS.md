@@ -160,6 +160,7 @@ fields (nothing in `src/` reads them):
 | `area13/sub0/level/level.json`, `area15/sub*/level/level.json` | `background_asset/log` (its last line) | export_level.export_background prints the path of the scratch asset it wrote under the port's `build/`; the native step writes no scratch file and names the same place beside its own output folder |
 | the area "assets" steps' `level/level.json` (AREA14, AREA17, AREA18, AREA21) | `background_asset/log`'s last line | it names the scratch scene file the Python writes beside the output tree (`<root>/build/<lane>/assets/scratch/<target>/background/<capture>/background.embg`); the native line names the same path beside its own output folder, so it is identical in a recipe run (`<root>/assets`) and differs in a test tree (`build/native_assets/out`) |
 | the area "assets" steps' `tables.json`, `level/level.json` (`area00/sub2`, `area01/sub1`, `area02/sub2`, `levels/03/sub0`, `area06/sub1`, `area07/sub*`, `area08/sub*`, `area14` .. `area21`) and their place records (`sub<s>.json`, `area07.json`, ...) | `excluded_captures`; the records: the hashes of the reports that differ | the Python lists the recorded capture folders whose area bytes leave the target (it reads the recordings' files even on the disc path); a player's machine has no recordings, so the native list is `[]`. Each place record hashes every file of the sub, so it differs exactly where those reports do |
+| the split records `area13/reload/reload.json`, `area19/reload/reload.json`, `area15/area15.json`, `area19s1/sub1.json` | the `sha256` / `bytes` entries of the placed reports that differ in the fields above (`cells.json`, `level.json`, `tables.json`) | each record hashes every file it places or compares, so it differs exactly where those reports do; key order, the identical / differing / added sets and every binary's word diffs are identical |
 | `scene_snow/opening_media.json`, `scene_snow/roger/media.json` | the keys later steps add (`records[].text`, `skew`, `timing_address`, ...) | proved "fresh": identical to the step's own Python output |
 | `scene_snow/panel/source.json` | `texels`, `capture_sha256`, `terminal_message` (main's tree only) | main's file was made by an older exporter from the BATTERY page capture (no `texels` key, the capture's digest, a `terminal_message` block the exporter no longer writes: tools/export_message_data.py owns that line now); the disc path, Python (`EM_DISC_ONLY=1`) or native, writes `texels` = `disc (FirstLevel.world() + page 0x21)`, `capture_sha256` = `null` and no `terminal_message` |
 
@@ -253,6 +254,7 @@ same as the disc-only Python path.
 | 33 | panel | `steps/misc_steps.c` (`ab_battery_emba` over the first level's world plus page 0x21, `ab_emsc_write`) | fresh (`EM_DISC_ONLY=1`): 4/4; against main's tree 3/4 (`source.json`, below) |
 | 41 | shadow_receivers | `steps/misc_steps.c` (`ab_shadow_emsr_bank`, split out of `ab_shadow_emsr` in `steps/level_shadows.c`) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
 | 44 | actor_collision_export | `steps/misc_steps.c` (`ab_cell_directory`) | ref and fresh (`EM_DISC_ONLY=1`): 1/1 |
+| 119, 133, 137, 144, 148 | area03x_split, area13x_split, area15_split, area19x_split, area19s1_split | `steps/splits_areas.c` (each builds its scratch tree in the memory folder: `ab_level_tree`, `ab_tables_tree`, `ab_sfx_tree` and, for area03x, the three level texture tools per sub; then places it: `levels/03/sub1`, `03/sub2`, `04/sub1`; `area13/reload/` + `reload.json`; `area15/` + `area15.json`; `area19/reload/` + `reload.json`; `area19s1/` + `sub1.json`); `ab_out_list` / `ab_path_sort` (`ab_core.c`: an earlier step's folder listed over the output and reference trees, in `sorted(Path.rglob())` order) | fresh (`EM_DISC_ONLY=1`, after the recipe's `_level`, `_tables`, `_sfx`, `_textures` Python steps rebuilt `build/<tree>/assets/tree/`): 148/168, every binary identical; `cells.json` the collision log's paths, `level.json` / `tables.json` `excluded_captures` and the background log's scratch path, the records only the hashes and sizes of those reports (below); the same 168 files as the Python places. Against main's tree every binary identical, the reports' capture fields. Native 2.0 + 0.3 + 0.4 + 0.3 + 0.2 s with their trees, vs the Python chains' 80, 6, 10, 6 and 6 s |
 
 ## What remains, by class
 
@@ -283,11 +285,6 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
 - **Scratch outputs under `build/` are not written.** A recipe output outside `assets/` (step 4's
   `build/disc_textures/first_level_gs.bin`, the GS memory as a PCSX2 freeze blob) only feeds later
   Python steps; the game never reads it, and native steps rebuild the same memory in memory.
-  The per-area scratch trees are the exception while their `_split` steps run in Python: the
-  `area03x` / `area13x` / `area15` / `area19x` / `area19s1` `_sfx` steps write
-  `build/<name>/assets/tree/...` as the Python does, through the output path `../build/...` (the
-  port's `build/` beside `assets/`; `ab_write` accepts that one prefix). `compare_native.py`
-  compares them with the Python's `build/` files and removes its own scratch copy.
 - **The table steps' scratch trees are computed in memory.** `area03x` / `area13x` / `area15` /
   `area19x` / `area19s1` `_tables` write only `build/<name>/assets/tree/...` in Python; natively the
   step runs the whole export (every check of the disc path) and keeps nothing, and
@@ -301,7 +298,10 @@ the native steps rebuild the same memory with `ab_fl_world()` instead of reading
   the **memory folder**: an output path starting `mem:` (`AB_MEM`) is kept in the step's
   arena (`ab_writev`, `ab_read_out`, `ab_out_exists`, `ab_mem_list`), never on disk;
   `mem:X` stands for the port's `build/X` where a report names it. `check:levels_split`
-  writes the trees' level and sfx parts out under `checks/` to compare them.
+  writes the trees' level and sfx parts out under `checks/` to compare them. The five `_split` steps
+  (`steps/splits_areas.c`) build their whole tree there (level, tables, sfx and, for area03x, the
+  textures part) and place it; the Python split's removal of stale files from its output folders
+  has no native counterpart (the builder writes into its output folder and removes nothing).
 - **The texture census is embedded.** `tools/texture_census.json` (numbers and capture names:
   each recorded capture's library / resource / face bindings, page keys and texture packet, and
   each output's key digest) is compiled in by `gen_data.py`, as the disc-only Python reads it; the
