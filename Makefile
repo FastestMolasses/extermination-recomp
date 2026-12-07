@@ -436,6 +436,12 @@ em-assets: build/em_assets
 assets: build/em_assets
 	build/em_assets --disc "$(DISC)" --out assets $(if $(ELF),--elf "$(ELF)")
 
+# Fails when a Python exporter the recipe runs changed after its native step was last proven
+# (tools/assetbuild/exporter_pins.json; docs/NATIVE_ASSETS.md "Proof"). Under a second.
+.PHONY: test-asset-parity
+test-asset-parity:
+	python3 tools/assetbuild/check_exporter_pins.py
+
 .PHONY: test-startup test-movie-export test-startup-audio test-movie-field
 
 # The blocking movie 00203350 on the field clock (em_movie_field.h) against

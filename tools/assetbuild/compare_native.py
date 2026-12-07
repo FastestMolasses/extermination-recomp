@@ -66,8 +66,9 @@ def check_table() -> int:
     if unknown:
         print('ab_step_list.h binds unknown steps:', unknown)
         return 1
-    print(f'step table matches the recipe ({len(recipe)} steps, {len(native_names())} native)')
-    return 0
+    print(f'step table matches the recipe ({len(recipe)} steps, {len(native_names())} native)', flush=True)
+    # every exporter as its native step was proven (make test-asset-parity)
+    return subprocess.run([sys.executable, str(ROOT / 'tools/assetbuild/check_exporter_pins.py')]).returncode
 
 
 def json_diff(a, b, path='') -> list[str]:

@@ -105,6 +105,13 @@ Python recipe made: its 912 binaries are byte-identical to a fresh disc-only run
 and compares every file each step wrote. `--check-table` checks the step table against
 `tools/asset_recipe.json`.
 
+**Exporter pins.** `tools/assetbuild/exporter_pins.json` records, per step, a digest of each Python
+script the step runs, as it was when the native step was last proven; `make test-asset-parity`
+(also run by `--check-table`) fails when one has changed since, so an exporter edit cannot leave its
+native step behind unnoticed. After proving a step again: `python3
+tools/assetbuild/check_exporter_pins.py --update <step>`. Only the scripts themselves are pinned, not
+the modules they import (a shared module's edit shows at the next fresh-run proof).
+
 Two kinds of proof appear below:
 
 - **ref**: every file the step writes is byte-identical to the main checkout's finished tree.
@@ -239,10 +246,10 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 | 59 | area00_runtime_tables | `steps/effect_tables.c` | ref and fresh: 1/1 (`effect_tables.emet`, the 164 ELF windows in the exporter's order) |
 | 65, 85, 228 | module_loader, module_loader_final, level_module_pack_final | `steps/module_loader.c`, `ab_restab.c` | ref and fresh: 6/6 (the two EMML packs, 238 MB and 222 MB, written straight from the image, and their receipts) |
 | 42, 43, 236-244 | player_shadow, roger_shadow, npc2a_shadow .. npc34_shadow | `steps/model_banks.c`, `ab_anim.c` | ref and fresh: 11/11 |
-| 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; main's tree has no `spu2/` |
+| 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; against main's tree (exported 2026-12-07) `effects.emrv` identical, `effects.json` its `method` (below) |
 | 35 | status_models | `steps/disc_textures.c` (step 4's part alone) | ref: 23/23 |
 | 62, 79 | player_model, player_model_variants | `steps/status_player.c` | fresh (disc path: `--no-verify` / `EM_DISC_ONLY=1`): 2/2, 5/5; against main's tree the `.emom` files are identical, the reports differ in their capture fields (`verified`, `snapshots`: empty natively, as on the disc path) |
-| 63 | status_pages | `steps/status_pages.c`, `ab_status.c` | ref and fresh: the `.emsp` identical; `status_pages_source.json` differs only in `output` (the Python writes its own output path; the native report names it repo-relative) |
+| 63 | status_pages | `steps/status_pages.c`, `ab_status.c` (with the boot screen module 0x28's GS step since 2026-12-07, the card check's screens) | ref and fresh: the `.emsp` identical; `status_pages_source.json` differs only in `output` (the Python writes its own output path; the native report names it repo-relative) |
 | 64 | status_map | `steps/status_map.c` | ref and fresh: 23/23 |
 | 78 | item_root | `steps/status_item_root.c`, `ab_panel.c` (`ab_item_root_trails`) | fresh: 2/2; against main's tree the `.emir` is identical, the report differs in `texels` / `capture_sha256` (main's predates the disc path and was made with the capture) |
 | 80 | status_coat | `steps/status_coat.c` | ref and fresh: 2/2 |
