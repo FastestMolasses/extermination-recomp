@@ -2892,3 +2892,9 @@ test-spu2-stream-voice:
 	./build/spu2_stream_voice_test
 	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -ffp-contract=off -Isrc -DEM_SPU2_MUTATE_WINDOW tests/spu2_stream_voice_test.c src/game/em_stream_lanes_original.c src/game/em_sfx_bank.c src/game/em_spu2_voice.c src/game/em_spu2_dsp.c -o build/spu2_stream_voice_mutant
 	./build/spu2_stream_voice_mutant
+
+# The effect input downsampler against the original's effect memory (docs/SPU2_OUTPUT.md
+# "Step 3: the input path"): every bounded step of seven tick intervals; the floored sum must fail.
+.PHONY: test-spu2-effect-input
+test-spu2-effect-input:
+	$(QUIET) python3 tools/spu2_effect_input.py

@@ -1736,7 +1736,10 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   walk equals that proven model over the same memory (`make
   test-spu2-stream-voice`: loops, a non-repeating end, three pitches), but no
   stream voice has an isolated capture of its own. Still not in the
-  Original output: the core stage (reverb, effect return, master volumes).
+  Original output: the core stage (reverb, effect return, master volumes);
+  of the reverb, the input downsampler is now matched to the original's
+  effect memory on every step of seven intervals (`make
+  test-spu2-effect-input`), the output path is not.
 
 **The disc drive: host speed by default, the recorded PS2 drive as a switch**
 

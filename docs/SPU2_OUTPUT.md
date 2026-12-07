@@ -209,7 +209,8 @@ its own effect return arrives) by `em_spu2_voice` (new, comparison-only) and the
    start. ENVX snapshots come from the lazily mixed SPU2 ("The non-loop end" below), so their sample
    times are bounds, not samples.
 
-**Step 3: the input path, solved from the effect memory (lane SOUND, 2026-12-07; not matched).**
+**Step 3: the input path, solved from the effect memory (lane SOUND, 2026-12-07; matched by lane
+SOUND-2 the same day: see the end of this paragraph).**
 Over the tick interval with the key-on (`fx.tbl` rows 192 -> 193, cursor 468 found by the
 zero-input search over rows 191 -> 192, which matches word for word with 801 frames), each step
 writes a same-side and a cross reflection whose previous word and reflected word are known, so
@@ -225,7 +226,20 @@ against 10246, 16384, 10246; taps 16 / 22: -2976 / -3063 against -2960). So the 
 voices' wet sum through a half-band filter of this family, but its taps or its precision
 differ from the model's: the next step is to test candidate filters against these exact
 bounds (more intervals, louder ones later in the sound), then the output filter and EVOL from
-the tap minus the proven dry path.
+the tap minus the proven dry path. **Matched (lane SOUND-2):** over the key-on interval and the six
+after it (fx rows 192..199, inputs up to 5,067; each later interval's cursor is its tap distance
+from row 192's, confirmed by the two reflections agreeing on every step) the downsampler is the
+model's 39-tap half-band FIR with **each tap's product rounded half up** (`(x f + 16384) >> 15`)
+and the products summed: inside the bounds on all 5,572 bounded steps, both channels. Flooring the
+summed products (the model before) is inside on 2,043, rounding the sum on 2,165, truncating each
+product on 1,235, rounding each half away from zero on 5,569; a frame offset of +-1 fails almost
+every step, and a 41-tap least-squares fit over the same steps returns the model's taps within a
+few units (residual rms 1.17, the per-product rounding's noise). `em_spu2_reverb.c` `filter_down`
+implements it; `make test-spu2-effect-input` (`tools/spu2_effect_input.py`, `tests/
+spu2_effect_input.c`, about 1 s) checks the C filter on every step and that the floored sum
+(`EM_SPU2_MUTATE_DOWNSAMPLE`) fails. vLIN = -32768 is exact negation. Not yet measured: the output
+path (the upsampler, which still floors the summed products, and EVOL) and the core 0 / core 1
+effect hand-over.
 
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the

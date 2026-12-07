@@ -1914,7 +1914,10 @@ still required on main" list is the rest of the work.
    **Lane SOUND-2 (2026-12-07): the two live differences are fixed in the Original output**
    (section 37): every ADPCM decode the port plays from rounds, every live renderer uses the
    Gaussian over i..i+3 with Q15 products, and the live SFX path equals the tap over the
-   isolated voice (with the core chain added, which is not live yet).
+   isolated voice (with the core chain added, which is not live yet). **The input downsampler is
+   matched**: each tap's product rounded half up, then summed, is inside the original's bounds on
+   all 5,572 steps of seven intervals (`make test-spu2-effect-input`). Left for step 3: the output
+   path (upsampler, EVOL) from the tap minus the proven dry path.
 4. Compare against the original: the fork's SPU2 tap over the kept recordings (per stage where
    the tap allows, whole mix otherwise), then wire the core stage into the Original output and
    drop the dry mix. Re-measure the two result rows that were withdrawn with the code.
@@ -2111,6 +2114,11 @@ against decodes written with the same formula), and the tests updated.
 
 `make test-spu2-stream-voice`: the stream backend's voice walk equals the proven voice model over
 the same memory (loops, a non-repeating end, three pitches; 0 of 12,400 samples differ).
+
+**The reverb's input downsampler is matched** (comparison-only, the reverb is not live): each
+tap's product rounded half up, then summed, is inside the bounds the original's effect memory puts
+on every step, 5,572 of 5,572 over seven tick intervals (`make test-spu2-effect-input`; the old
+floored sum: 2,043).
 
 **Still open in S01**: no isolated stream voice on the fork (the stream path equals the proven
 model, not a stream capture); the core stage (step 4: reverb with its input downsampler and output path, EVOL, the
