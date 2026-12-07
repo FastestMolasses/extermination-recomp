@@ -562,3 +562,131 @@ The JSON files differ only in fields that name captures or verification results:
 Nothing in src/ reads these files. Run beside the real decomp, the ten steps give the same
 outputs as before (the same byte-identical binaries, JSON differing only by `ram_source`
 and the collision log's decomp path).
+
+## disc-areas-b
+
+Steps: `area01s1_assets`, `area03_assets`, `area03x_split`, `area08_assets`, `area13_level`,
+`area13_tables`, `area13x_split`, `area15_split`, `area19_level`, `area19_tables`,
+`area19s1_split`, `area19x_split`, `area21_ending_background`, `second_half_all`, and the
+producers the split steps copy from (not yet in tools/asset_exporters.json; they write
+the ignored build/<area>/assets/tree/ that the split copies):
+
+| Producer commands (in this order) | Before step |
+|---|---|
+| `export_area03x_level.py`, `export_area03x_tables.py`, `export_area03x_sfx.py` | `area03x_split` |
+| `export_area13x_level.py`, `export_area13x_tables.py`, `export_area13x_sfx.py` | `area13x_split` |
+| `export_area15_level.py`, `export_area15_tables.py`, `export_area15_sfx.py` | `area15_split` |
+| `export_area19s1_level.py`, `export_area19s1_tables.py`, `export_area19s1_sfx.py` | `area19s1_split` |
+| `export_area19x_level.py`, `export_area19x_tables.py`, `export_area19x_sfx.py` | `area19x_split` |
+
+All are `python3 tools/<name>` with no arguments. `export_area03x_textures.py --profile
+03x|04x` (the world textures, shadow receivers and player texture packets of AREA03 subs 1/2
+and AREA04 sub 1, copied by the split but not in its output list) still needs captures:
+it runs export_level_world_textures, whose texture page is read from a capture's GS
+memory (level_texture_page.Page.captured). It belongs with the `level_world_textures@*`
+steps.
+
+**The fallback.** Every pipeline here runs through the AREA13 lane's modules
+(export_area13_common / _level / _tables / _sfx, export_area15_level), so the fallback lives
+there:
+- `export_area13_common.captures(target)` returns `[DiscCapture(area, sub,
+  pinned_cursor(area, sub, target.profile))]` when no folder of `capture_paths()` holds an
+  eeMemory.bin, or with `EM_DISC_ONLY=1`. `Target(profile=)` names the cursor row:
+  13 / 19 by default, `13x`, `19x`, `19s1` set by those installs (the other targets take
+  the table default of their area and sub, which is their own profile).
+  `level_asset_profiles.area03` treats a missing snapshot folder as disc only.
+- `export_area13_level.export_target`, `export_area15_level.export_dynamic` and
+  `export_area13_tables.export_target` run every RAM comparison over
+  `C.recorded(caps)` and take pointer words from `caps[0]`: load-map bytes, display-list
+  kicks and their GS state, the grid ids, the GS-freeze texture compares, the cell hulls
+  (001A2370 / 0x219F50 / 0019C6F0 derivations), drums, collision `--verify-ram`, the ctx
+  room block (and AREA03 / 08's retained-colour oracle, which reads a capture), roster,
+  spawn, door, script and overlay-data run-time words, messages, world-model owners, the
+  AREA19X creature nodes.
+- Not modelled and not needed: D_0028A5A4 (id 0x45) and, for AREA18, D_0028A594 keep the
+  PREVIOUS area's word at run time (no descriptor relocates them); they reach no output.
+  Without captures level.json reports them as null.
+- `sfx_disc_rule.captures_or_none` treats a captures() list made only of DiscCaptures as
+  no captures, so the sound exporters take the disc rule.
+- The pinned-capture-name checks of the 13x / 19x / 19s1 / 15 / 19 tools run only with
+  captures. `loaded_sub_proof.json` without captures names each disc image with
+  "not compared: disc only".
+
+**The backgrounds** (`assets/area13/sub0`, `area14`, `area15/sub0`, `area15/sub1`, `area17`,
+`area18`, `area21/sub0/background.embg`, and AREA21's ending
+`background_20076C0121323740.embg`). The header is run-time state: TEX0 at ctx +0x1D0, the
+colour at ctx +0x1C0, and CLAMP_1 / TEX1_1 / TEST_1 / ZBUF_1 from render channel 3's list.
+`export_disc_state.area_background(cap, elf, ending)` builds that state by running the
+original code over the DiscCapture image:
+1. 001D0F20, the boot render builder;
+2. 001C1DC0, whose 001C1F50 arms flags 0x20 / 0x21 for the area key and stores the
+   area's TEX0 and colour;
+3. for the ending only, 001D2830(0x24, 1), the flag on which 001C1D00 passes the ending
+   TEX0;
+4. 001D1AE0, the frame's packet buffers;
+5. 001C1D00 through 001E0CF0's 001E1E60. The run stops when 001E0CF0 returns or enters
+   its next builder 001E1AD0, whose list follows the background list's closing tag.
+
+`export_area13_level.export_background` then runs the decomp's unchanged
+`export_level.export_background` over that image. Boundaries (held, printed): on the
+flag-0x23 path (area key 0x1500, AREA21) 001E1E60 projects a world point (001D72D0) and
+appends a sprite (001D75E0) after the background's MSCAL. Both read the run-time camera
+and use VU0 VMINI, which the measured model does not define. 001D72D0 returns -1 and
+001D75E0 appends nothing; neither touches the GS state of the background kick.
+
+Without the stop, 001C1D00's next call 001D5370 reaches VMINI in AREA15 sub 0, 17 and 21; in
+13, 14, 15 sub 1 and 18 the full 001C1D00 gives the same asset as the stopped run.
+
+All eight background files are byte-identical to the capture-built ones. The state
+does not depend on D_0028A73C.
+
+**Proof (2026-12-07, sandbox decomp without build/).** Main's assets were cloned and the
+outputs of all steps below deleted first (556 files, the producer trees included). The steps
+then ran in recipe order, with the producers just before their split:
+`area00s2_assets`, `area01s1_assets`, `area02s2_assets`, `area03_assets`, the 03x producers,
+`area03x_split`, `area06s1_assets`, `area08_assets`, `area13_level`, `area13_tables`, the 13x
+producers, `area13x_split`, the 15 producers, `area15_split`, `area19_level`, `area19_tables`,
+the 19s1 producers, `area19s1_split`, the 19x producers, `area19x_split`,
+`area21_ending_background`, `second_half_all`.
+
+Every step returned rc 0 (about 3 min in all). Every binary output is byte-identical to
+main's installed file: the EMDLs, EMSCs, EMCLs, cells, EMRO / EMSP / EMMD / EMWM, sound
+banks and registries, the eight backgrounds. So are the `.gsmat.json` and `scene.txt`
+files. Only report JSONs differ, and nothing in src/ reads them:
+- `level.json`: the verification fields (`kicks`, `distinct_level_refs`,
+  `load_map_bytes_equal`, `descriptor_buffer`, `background`, `ctx_room_block`,
+  `texture_comparisons_with_captures`, `static_bank.grid`, `captures`,
+  `excluded_captures`, `background_asset` log / captures_equal / texels_equal_gs_freeze,
+  `load_info.rambuf`), the stale previous-area words (`stale_d_0028a5a4.*`,
+  `dynamic_list.previous_value`), and the new `ram_source`;
+- `cells.json`: `cells.captures`, `drums`, `flag_calls`, `moved_uids`, `collision.log`;
+- `tables.json`: the `captures` fields, `run_time_words`, `world_models.verified`,
+  `roster.ambiguous_sources`, `ram_source`, and for AREA18 `messages.stale_word` /
+  `d_0028a594` (the previous load's word, null);
+- `world_models.json`: `verified`, `explicit_models`, and per model
+  `captured_behaviours` / `record_params_of_those_behaviours`;
+- `banks.json`: `captures`, `slots`;
+- `creature.json`: `captures`, `nodes`;
+- `loaded_sub_proof.json`: the disc image named, not compared;
+- the manifests that hash those reports (`areaNN.json`, `sub1.json` / `sub2.json`,
+  `reload.json`, `area15.json`).
+
+Two manifest differences come from the order, not the disc:
+- `area21.json` also lists `background_20076C0121323740.embg`, because
+  `area21_ending_background` runs before `second_half_all` in the recipe order; main's
+  file predates the ending asset.
+- `area19s1/sub1.json` has no `same_as_sub0.world_models.emwm`, because
+  `area19s1_split` runs before `area19x_split` and that file had been deleted. Moving
+  `area19x_split` (and its producers) before `area19s1_split` restores it.
+
+`area02/sub2/sfx/sfx_registry.json` and `banks.json` differ in the refusal wording of
+group 3 slot 0 (the disc rule's facts). That is the disc-areas-a step.
+
+**With captures** (this worktree beside the real decomp, every step in the same order, no
+outputs deleted first): every binary output and every JSON is identical to main except
+`collision.log` / `background_asset.log` (they name the decomp's current path),
+`ctx_room_block.emrc_bytes_equal` (the global render_context.emrc changed since), the
+manifests that hash those files, and `area21.json` (the order note above). Every
+capture check passed. `area13_tables` also works again with captures (18 of 18
+identical): its `export_world_models` call was broken by disc-foundation's signature
+change.
