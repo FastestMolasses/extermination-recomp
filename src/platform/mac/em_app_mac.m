@@ -1,0 +1,438 @@
+/* em_app_mac.m — the macOS application shell (em_app.h): the first-launch
+ * setup window, the headless setup, and the "game stopped" alert.
+ * docs/MACOS_APP.md. Cocoa only, manual reference counting (no ARC), like
+ * em_platform_mac.m.
+ *
+ * The setup window runs as a modal session before the game window exists;
+ * the build runs on a background thread (em_data_install) and reports to the
+ * window through the main queue.
+ */
+#import <Cocoa/Cocoa.h>
+#include "em_app.h"
+#include "em_data_install.h"
+#include "em_data_root.h"
+#include "em_disc_check.h"
+#include "em_platform.h"
+#include "platform/mac/em_mac_shell.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static NSString *ns(const char *s) { return [NSString stringWithUTF8String:s ? s : ""]; }
+
+/* The last lines of the log (redirected in the player's build). */
+static NSString *log_tail(int lines)
+{
+    const char *path = em_data_root_log_path();
+    if (!path) return nil;
+    NSString *text = [NSString stringWithContentsOfFile:ns(path) encoding:NSUTF8StringEncoding error:nil];
+    if (!text) return nil;
+    NSArray *all = [text componentsSeparatedByString:@"\n"];
+    NSMutableArray *keep = [NSMutableArray array];
+    for (NSInteger i = (NSInteger)all.count - 1; i >= 0 && (int)keep.count < lines; --i) {
+        NSString *l = all[(NSUInteger)i];
+        if (l.length) [keep insertObject:l atIndex:0];
+    }
+    return [keep componentsJoinedByString:@"\n"];
+}
+
+static void reveal(const char *path)
+{
+    if (!path || !path[0]) return;
+    NSURL *url = [NSURL fileURLWithPath:ns(path)];
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ url ]];
+}
+
+/* ---- the setup window ------------------------------------------------- */
+enum { SETUP_QUIT = 0, SETUP_DONE = 1 };
+
+/* The content view takes a disc image dropped on the window. */
+@interface EmDropView : NSView
+@property(nonatomic, assign) id owner;   /* EmSetup, which outlives the view's use */
+@end
+
+@interface EmSetup : NSObject <NSWindowDelegate>
+@property(nonatomic, retain) NSWindow *window;
+@property(nonatomic, retain) NSTextField *intro, *discField, *status, *stepLabel;
+@property(nonatomic, retain) NSProgressIndicator *bar;
+@property(nonatomic, retain) NSButton *chooseButton, *buildButton, *quitButton, *logButton, *folderButton;
+@property(nonatomic, copy) NSString *disc;
+@property(nonatomic) BOOL building, discOK;
+@end
+
+static EmSetup *s_setup;
+
+@implementation EmDropView
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
+{
+    NSArray *urls = [info.draggingPasteboard readObjectsForClasses:@[ [NSURL class] ]
+                                                           options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
+    return urls.count == 1 && !s_setup.building ? NSDragOperationCopy : NSDragOperationNone;
+}
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info
+{
+    NSArray *urls = [info.draggingPasteboard readObjectsForClasses:@[ [NSURL class] ]
+                                                           options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
+    if (urls.count != 1 || s_setup.building) return NO;
+    [self.owner performSelector:@selector(useDisc:) withObject:((NSURL *)urls[0]).path];
+    return YES;
+}
+@end
+
+static void setup_open_handler(const char *path)
+{
+    if (s_setup && !s_setup.building && path) [s_setup performSelector:@selector(useDisc:) withObject:ns(path)];
+}
+
+static void setup_quit_handler(void)
+{
+    EmSetup *s = s_setup;
+    if (!s) return;
+    if (s.building && !em_mac_shell_confirm_quit("The game data is being made; quitting stops it. "
+                                                 "The next launch starts it again."))
+        return;
+    if (s.building) exit(0);   /* the builder's helper process is stopped at exit */
+    [NSApp stopModalWithCode:SETUP_QUIT];
+}
+
+static NSTextField *label(NSRect r, NSString *text, CGFloat size, BOOL bold)
+{
+    NSTextField *t = [NSTextField wrappingLabelWithString:text];
+    t.frame = r;
+    t.font = bold ? [NSFont boldSystemFontOfSize:size] : [NSFont systemFontOfSize:size];
+    t.selectable = YES;
+    return t;
+}
+
+static NSButton *button(NSRect r, NSString *title, id target, SEL action)
+{
+    NSButton *b = [NSButton buttonWithTitle:title target:target action:action];
+    b.frame = r;
+    return b;
+}
+
+@implementation EmSetup
+- (instancetype)initWithCheck:(const EmAssetsCheck *)check
+{
+    if (!(self = [super init])) return nil;
+    const CGFloat W = 620, H = 380;
+    NSWindow *w = [[[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
+                                               styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
+                                                 backing:NSBackingStoreBuffered
+                                                   defer:NO] autorelease];
+    w.title = @"Extermination Setup";
+    w.delegate = self;
+    w.releasedWhenClosed = NO;
+    self.window = w;
+    EmDropView *drop = [[[EmDropView alloc] initWithFrame:NSMakeRect(0, 0, W, H)] autorelease];
+    drop.owner = self;
+    [drop registerForDraggedTypes:@[ NSPasteboardTypeFileURL ]];
+    w.contentView = drop;
+    NSView *v = w.contentView;
+
+    [v addSubview:label(NSMakeRect(24, H - 52, W - 48, 26), @"Make the game data from your disc", 17, YES)];
+
+    char what[512];
+    em_data_root_status_text(check, what, sizeof what);
+    NSString *why = check->status == EM_ASSETS_MISSING ? @"" : [ns(what) stringByAppendingString:@"\n\n"];
+    NSString *intro = [NSString stringWithFormat:
+        @"%@This app contains no game data. It makes it once from your own copy of Extermination "
+        @"(PlayStation 2, USA release SCUS-97112): choose a disc image (.iso) of your disc, or drop it on "
+        @"this window. The image is only read, never changed, and is not needed after setup. The game data (about 1.2 GB) "
+        @"and your saves are kept in %@.",
+        why, ns(em_data_root_path())];
+    self.intro = label(NSMakeRect(24, H - 170, W - 48, 110), intro, 13, NO);
+    [v addSubview:self.intro];
+
+    self.discField = label(NSMakeRect(24, H - 214, W - 230, 34), @"No disc image chosen.", 12, NO);
+    self.discField.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    self.discField.maximumNumberOfLines = 2;
+    [v addSubview:self.discField];
+    self.chooseButton = button(NSMakeRect(W - 200, H - 210, 176, 32), @"Choose Disc Image…", self,
+                               @selector(choose:));
+    [v addSubview:self.chooseButton];
+
+    self.status = label(NSMakeRect(24, H - 282, W - 48, 60), @"", 12, NO);
+    [v addSubview:self.status];
+
+    NSProgressIndicator *bar = [[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(24, 92, W - 48, 20)]
+        autorelease];
+    bar.style = NSProgressIndicatorStyleBar;
+    bar.indeterminate = NO;
+    bar.minValue = 0;
+    bar.maxValue = 1;
+    bar.hidden = YES;
+    self.bar = bar;
+    [v addSubview:bar];
+    self.stepLabel = label(NSMakeRect(24, 64, W - 48, 22), @"", 11, NO);
+    self.stepLabel.textColor = NSColor.secondaryLabelColor;
+    self.stepLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    self.stepLabel.maximumNumberOfLines = 1;
+    [v addSubview:self.stepLabel];
+
+    self.folderButton = button(NSMakeRect(20, 16, 170, 32), @"Show Data Folder", self, @selector(showFolder:));
+    [v addSubview:self.folderButton];
+    self.logButton = button(NSMakeRect(194, 16, 110, 32), @"Show Log", self, @selector(showLog:));
+    self.logButton.hidden = YES;
+    [v addSubview:self.logButton];
+    self.quitButton = button(NSMakeRect(W - 290, 16, 100, 32), @"Quit", self, @selector(quit:));
+    self.quitButton.keyEquivalent = @"\033";
+    [v addSubview:self.quitButton];
+    self.buildButton = button(NSMakeRect(W - 186, 16, 166, 32), @"Make Game Data", self, @selector(build:));
+    self.buildButton.keyEquivalent = @"\r";
+    self.buildButton.enabled = NO;
+    [v addSubview:self.buildButton];
+
+    /* The image the last build used, when it is still there. */
+    if (check->disc[0] && [[NSFileManager defaultManager] fileExistsAtPath:ns(check->disc)])
+        [self useDisc:ns(check->disc)];
+    [w center];
+    return self;
+}
+
+- (void)dealloc
+{
+    [_window release];
+    [_intro release];
+    [_discField release];
+    [_status release];
+    [_stepLabel release];
+    [_bar release];
+    [_chooseButton release];
+    [_buildButton release];
+    [_quitButton release];
+    [_logButton release];
+    [_folderButton release];
+    [_disc release];
+    [super dealloc];
+}
+
+- (void)setStatusText:(NSString *)text error:(BOOL)error
+{
+    self.status.stringValue = text ? text : @"";
+    self.status.textColor = error ? NSColor.systemRedColor : NSColor.labelColor;
+}
+
+- (void)useDisc:(NSString *)path
+{
+    self.disc = path;
+    self.discField.stringValue = path;
+    EmDiscInfo info;
+    const char *elf = getenv("EM_DISC_ELF");
+    self.discOK = em_disc_check(path.fileSystemRepresentation, elf, &info) == EM_DISC_OK;
+    [self setStatusText:ns(info.message) error:!self.discOK];
+    self.buildButton.enabled = self.discOK;
+    self.logButton.hidden = YES;
+}
+
+- (void)choose:(id)sender
+{
+    (void)sender;
+    NSOpenPanel *p = [NSOpenPanel openPanel];
+    p.title = @"Choose your Extermination disc image";
+    p.message = @"Choose the .iso disc image of your Extermination (USA) disc (or drop it on the setup window).";
+    p.canChooseDirectories = NO;
+    p.allowsMultipleSelection = NO;
+    if ([p runModal] == NSModalResponseOK && p.URL) [self useDisc:p.URL.path];
+}
+
+- (void)showFolder:(id)sender
+{
+    (void)sender;
+    [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:ns(em_data_root_path())]];
+}
+
+- (void)showLog:(id)sender
+{
+    (void)sender;
+    reveal(em_data_root_log_path());
+}
+
+- (void)quit:(id)sender
+{
+    (void)sender;
+    setup_quit_handler();
+}
+
+- (BOOL)windowShouldClose:(NSWindow *)sender
+{
+    (void)sender;
+    setup_quit_handler();
+    return NO;
+}
+
+static void on_progress(int done, int total, const char *step, void *ud)
+{
+    (void)ud;
+    NSString *s = ns(step);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        EmSetup *me = s_setup;
+        if (!me) return;
+        me.bar.maxValue = total > 0 ? total : 1;
+        me.bar.doubleValue = total > 0 ? done : 0;
+        me.stepLabel.stringValue = total > 0 && done < total
+            ? [NSString stringWithFormat:@"Step %d of %d: %@", done + 1, total, s]
+            : s;
+    });
+}
+
+- (void)build:(id)sender
+{
+    (void)sender;
+    if (!self.discOK || self.building) return;
+    self.building = YES;
+    self.buildButton.enabled = NO;
+    self.chooseButton.enabled = NO;
+    self.logButton.hidden = YES;
+    self.bar.hidden = NO;
+    self.bar.doubleValue = 0;
+    [self setStatusText:@"Making the game data. This takes a while; you can leave it running." error:NO];
+    NSString *disc = [[self.disc copy] autorelease];
+    [NSThread detachNewThreadWithBlock:^{
+        char err[1024] = {0};
+        const int rc = em_data_install(disc.fileSystemRepresentation, on_progress, NULL, err, sizeof err);
+        NSString *e = ns(err);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            EmSetup *me = s_setup;
+            if (!me) return;
+            me.building = NO;
+            if (rc == 0) {
+                me.bar.doubleValue = me.bar.maxValue;
+                me.stepLabel.stringValue = @"";
+                [me setStatusText:@"Done. Starting the game…" error:NO];
+                [NSApp stopModalWithCode:SETUP_DONE];
+            } else {
+                me.bar.hidden = YES;
+                me.stepLabel.stringValue = @"";
+                [me setStatusText:e error:YES];
+                me.logButton.hidden = em_data_root_log_path() == NULL;
+                me.chooseButton.enabled = YES;
+                me.buildButton.enabled = me.discOK;
+                me.buildButton.title = @"Try Again";
+            }
+        });
+    }];
+}
+@end
+
+/* EM_SETUP_SNAPSHOT=<file.png>: draw the setup window into a PNG without
+ * showing it (the window is never ordered in), then quit. For checking the
+ * layout headlessly; EM_SETUP_SNAPSHOT_DISC=<image> chooses that image first. */
+static int snapshot(EmSetup *s, const char *png)
+{
+    const char *disc = getenv("EM_SETUP_SNAPSHOT_DISC");
+    if (disc && disc[0]) [s useDisc:ns(disc)];
+    /* EM_SETUP_SNAPSHOT_STATE=progress: the window as a build shows it. */
+    const char *state = getenv("EM_SETUP_SNAPSHOT_STATE");
+    if (state && !strcmp(state, "progress")) {
+        s.bar.hidden = NO;
+        s.bar.maxValue = 244;
+        s.bar.doubleValue = 97;
+        s.stepLabel.stringValue = @"Step 98 of 244: export_area13_world";
+        [s setStatusText:@"Making the game data. This takes a while; you can leave it running." error:NO];
+        s.buildButton.enabled = NO;
+        s.chooseButton.enabled = NO;
+    }
+    const char *dark = getenv("EM_SETUP_SNAPSHOT_DARK");
+    s.window.appearance = [NSAppearance appearanceNamed:dark && dark[0] == '1' ? NSAppearanceNameDarkAqua
+                                                                               : NSAppearanceNameAqua];
+    NSView *v = s.window.contentView.superview ? s.window.contentView.superview : s.window.contentView;
+    [v layoutSubtreeIfNeeded];
+    [v displayIfNeeded];
+    NSBitmapImageRep *rep = [v bitmapImageRepForCachingDisplayInRect:v.bounds];
+    [v cacheDisplayInRect:v.bounds toBitmapImageRep:rep];
+    NSData *data = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    const int ok = [data writeToFile:ns(png) atomically:YES];
+    printf("setup: snapshot %s %s\n", png, ok ? "written" : "FAILED");
+    return ok ? 0 : 1;
+}
+
+static int run_setup_window(const EmAssetsCheck *check)
+{
+    @autoreleasepool {
+        const char *png = getenv("EM_SETUP_SNAPSHOT");
+        const int snap = png && png[0];
+        em_mac_shell_install(!snap);
+        s_setup = [[EmSetup alloc] initWithCheck:check];
+        int code;
+        if (snap) {
+            code = snapshot(s_setup, png) == 0 ? SETUP_QUIT : -1;
+        } else {
+            em_mac_shell_set_quit_handler(setup_quit_handler);
+            em_mac_shell_set_open_handler(setup_open_handler);
+            [NSApp activateIgnoringOtherApps:YES];
+            [s_setup.window makeKeyAndOrderFront:nil];
+            code = (int)[NSApp runModalForWindow:s_setup.window];
+            em_mac_shell_set_quit_handler(NULL);
+            em_mac_shell_set_open_handler(NULL);
+            [s_setup.window orderOut:nil];
+        }
+        EmSetup *s = s_setup;
+        s_setup = nil;
+        [s release];
+        return code;
+    }
+}
+
+/* ---- em_app.h ----------------------------------------------------------- */
+static void print_progress(int done, int total, const char *step, void *ud)
+{
+    (void)ud;
+    printf("setup: [%d/%d] %s\n", done < total ? done + 1 : done, total, step ? step : "");
+}
+
+int em_app_setup_headless(const char *disc)
+{
+    char err[1024] = {0};
+    if (em_data_install(disc, print_progress, NULL, err, sizeof err) != 0) {
+        fprintf(stderr, "setup: FAILED: %s\n", err);
+        return 1;
+    }
+    printf("setup: done: %s/assets\n", em_data_root_path());
+    return 0;
+}
+
+int em_app_ensure_data(void)
+{
+    if (em_data_root_kind() == EM_DATA_ROOT_CHECKOUT) return 0;
+    EmAssetsCheck c;
+    char what[512];
+    const char *disc = getenv("EM_SETUP_DISC");
+    const char *png = getenv("EM_SETUP_SNAPSHOT");
+    if (em_data_root_check(NULL, 1, &c) == EM_ASSETS_OK && !(png && png[0])) return 0;
+    if (c.status != EM_ASSETS_OK)
+        fprintf(stderr, "data: %s: %s\n", em_data_root_path(), em_data_root_status_text(&c, what, sizeof what));
+    if (disc && disc[0]) return em_app_setup_headless(disc) == 0 ? 0 : -1;
+    if (png && png[0]) return run_setup_window(&c) == SETUP_QUIT ? 1 : -1;
+    if (em_headless()) {
+        fprintf(stderr, "data: a headless run cannot show the setup; set EM_SETUP_DISC=<disc image>\n");
+        return -1;
+    }
+    const int code = run_setup_window(&c);
+    if (code != SETUP_DONE) return 1;
+    return em_data_root_check(NULL, 1, &c) == EM_ASSETS_OK ? 0 : -1;
+}
+
+void em_app_report_stop(const char *reason)
+{
+    if (em_data_root_kind() == EM_DATA_ROOT_CHECKOUT || em_headless()) return;
+    @autoreleasepool {
+        em_mac_shell_install(1);
+        NSAlert *a = [[[NSAlert alloc] init] autorelease];
+        a.alertStyle = NSAlertStyleWarning;
+        a.messageText = @"Extermination stopped";
+        NSString *why = reason && reason[0]
+            ? ns(reason)
+            : @"The port reached something it cannot yet run exactly as the original does, so it "
+              @"stopped instead of guessing (a fail-stop). Please report it with the log.";
+        NSString *tail = log_tail(6);
+        const char *log = em_data_root_log_path();
+        a.informativeText = [NSString stringWithFormat:@"%@%@%@%@", why,
+                             log ? @"\n\nLog: " : @"", log ? ns(log) : @"",
+                             tail ? [@"\n\n" stringByAppendingString:tail] : @""];
+        [a addButtonWithTitle:@"Quit"];
+        if (log) [a addButtonWithTitle:@"Show Log"];
+        [NSApp activateIgnoringOtherApps:YES];
+        if ([a runModal] == NSAlertSecondButtonReturn) reveal(log);
+    }
+}

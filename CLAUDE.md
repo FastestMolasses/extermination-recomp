@@ -306,6 +306,8 @@ message and the relevant doc.
 - macOS / Linux: `make` then `make run`. No external tools beyond the platform
   compiler and system frameworks.
 - Windows: MSVC/clang-cl project (added when the D3D12 backend lands).
+- macOS app (the player's build: data folder, first-launch setup from the disc
+  image): `make app`, `make test-app`, `make app-zip` (docs/MACOS_APP.md).
 - iOS (iPhone, game controller only): `tools/ios/build.sh run` (docs/IOS.md).
   The app bundle contains the user's disc data: never share or commit it.
 - Assets: `python3 tools/setup_assets.py --disc <iso>` makes every file the game

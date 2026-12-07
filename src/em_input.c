@@ -55,6 +55,12 @@ static uint16_t key_to_button(int key)
 void em_input_handle_event(const EmEvent *ev)
 {
     if (!ev) return;
+    if (ev->type == EM_EVENT_FOCUS_LOST) {
+        /* The key-ups of keys held now go to another window: release them
+         * all, as the player's hands did (the gamepad overlay is separate). */
+        memset(&s_in, 0, sizeof s_in);
+        return;
+    }
     if (ev->type != EM_EVENT_KEY_DOWN && ev->type != EM_EVENT_KEY_UP) return;
 
     const int down = (ev->type == EM_EVENT_KEY_DOWN);
