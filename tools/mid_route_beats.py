@@ -105,6 +105,8 @@ G20_ROUTE = 'guided-20261117/s87/route_g20'
 # beat: (start card, route recording, beat folder). A group's first beat
 # starts from the group's arrival card; a01u_s1 starts where a01u_00 does.
 BEATS = {
+    # lane FIN-CAPS (R12 / K10): AREA01's third conversation 0x82A660 played, not skipped
+    'a01_s7': ('a01_s7', 's87/route_a01', 'a01_s7_npc_third_talk'),
     'a22_00': ('area22', 's87/route_a22', 'a22_00_door7'),
     'a22_01': ('a22_01', 's87/route_a22', 'a22_01_corridor'),
     'a22_02': ('a22_02', 's87/route_a22', 'a22_02_progression_exit'),
