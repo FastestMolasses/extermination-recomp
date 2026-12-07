@@ -329,6 +329,25 @@ timing.
   run uncapped (`EM_UNCAPPED=1`), so host pacing is
   not measured by any test.
 
+**The boot's card check screen and logos follow the original's flow**
+
+From power-on the card check screen, the three logos (their 300-tick
+countdowns, fades and screen-module and bank loads) and the hand-off to the
+title follow the original boot task frame for frame.
+
+- How: `em_startup.c`'s boot flow (001AB7E0 with 001AB9D0, 001ABC60,
+  001ABE10); the task table's reset 001AB650 is `em_task_init`.
+- Evidence: `make test-boot-screens-reference` (2026-12-07): the original
+  boot task's instructions run frame by frame, every callee hooked, against
+  em_startup on the same scripted inputs (fade state, loader flag, card check
+  answer): the calls and their arguments, the screen drawn and the
+  countdowns equal on every frame to the hand-off (EM_TEST_FULL=1: 18 input
+  scripts, 17,166 frames); the task table reset byte for byte.
+- Status: **PARTIAL**. The card check screen's own picture (module 0x28's
+  draws) is not drawn (the screen stays black there), and the title flow's
+  teardown before the intro movie (001AC3B0) is not compared yet
+  (`FINISH_LINE.md` 8.1).
+
 **Movies play on the game's own field clock**
 
 The intro, the New Game movie and Roger's departure movie take exactly the

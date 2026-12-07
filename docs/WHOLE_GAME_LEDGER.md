@@ -40,10 +40,10 @@ the title's OPTIONS, and no game formats a float or calls calloc.
 | 0x001AAE40 | boot | 924 | frame_main | verified-unbound | em_main_loop_and_gap.c em_mlg_001AAE40_init / em_mlg_001AAE40_frame (and em_mlg_001AB140, the vblank handler); the live main loop is the native em_frame_run (main.c, em_frame.c steps A..W) | `make test-main-loop-and-gap-reference`: the original start-up and one loop frame executed over captured route RAM, every worker call, hardware access and written field compared, and the frame's call sites against the original's frame traces |
 | 0x001AB1E0 | boot | 400 | frame_main | boundary | main.c em_stream_live_boot (streams.emst) and the host audio thread | The IOP reboot, six IRX loads (the sound driver) and the four IOP audio buffers: the PS2 IOP the port does not have; the buffers' role is em_stream_live's (docs/IOP_STREAM.md) |
 | 0x001AB370 | boot | 192 | frame_main | boundary | the native renderer (em_gfx); em_frame.c clears to the colour 001AB370 sets; em_scene_state holds the screen offset 0x70003B94 / 96 and centre 0x70003B70 / 72 it zeroes / sets | VU1 and DMAC reset and the GS double-buffer set-up: hardware the native renderer replaces (FIRST_LEVEL_CENSUS section 4's renderer boundary) |
-| 0x001AB650 | boot | 80 | frame_main | unverified | em_task.c em_task_init (called by em_frame_init) | Zeroes the three 0x20-byte frame-task slots at D_0028A750; em_task_init clears the native table and the current-slot pointer. No original-instruction run |
-| 0x001AB9D0 | boot | 652 | frame_main | unverified | em_startup.c boot_tick major 2 (first screen, module 0x28, the card check, logo A) | The original's six states mapped one to one (fade full, module 0x28 load, fade in, the card check 0022A460 as EM_STARTUP_CARD_CHECK, fade out to 2, the 300-tick logo countdown); `make test-startup` is a sanitizer fixture, not an original run |
-| 0x001ABC60 | boot | 428 | frame_main | unverified | em_startup.c boot_tick major 3 (module 0x29, logo B, bank 0x1B) | As above |
-| 0x001ABE10 | boot | 380 | frame_main | unverified | em_startup.c boot_tick major 4 (logo C, bank 0x1C) | As above |
+| 0x001AB650 | boot | 80 | frame_main | live | em_task.c em_task_init (called by em_frame_init) | Zeroes the three 0x20-byte frame-task slots at D_0028A750; em_task_init clears the native table and the current-slot pointer. `make test-boot-screens-reference` part 2 (2026-12-07): the original over random records, every record byte against em_task_init's, nothing else written |
+| 0x001AB9D0 | boot | 652 | frame_main | live | em_startup.c boot_tick major 2 (first screen, module 0x28, the card check, logo A) | The original's six states mapped one to one (fade full, module 0x28 load, fade in, the card check 0022A460 as EM_STARTUP_CARD_CHECK, fade out to 2, the 300-tick logo countdown). `make test-boot-screens-reference` (2026-12-07): the original boot task 001AB7E0 from step 1 frame by frame against em_startup on the same scripted inputs, the calls, the screen drawn and the countdowns equal to the hand-off; it moved three screen frames to the original's (FINISH_LINE 8.1). The card screen's picture (module 0x28's draws) is not drawn by the frontend |
+| 0x001ABC60 | boot | 428 | frame_main | live | em_startup.c boot_tick major 3 (module 0x29, logo B, bank 0x1B) | As above (test-boot-screens-reference) |
+| 0x001ABE10 | boot | 380 | frame_main | live | em_startup.c boot_tick major 4 (logo C, bank 0x1C) | As above (test-boot-screens-reference) |
 | 0x001AC3B0 | boot | 196 | frame_main | unverified | em_startup.c movie_tick (001AC070 state 1: sound stop, the E900 movie, its skip) | As above; em_frontend's begin_movie plays it (docs/STARTUP.md) |
 | 0x001ACA20 | boot | 1104 | frame_main | live | em_sf_001ACA20 (em_scene_task.c), run by em_scene_attract_001ACA20 from em_frontend's attract_tick (lane PORT-DEMO) | The attract demo (001AC070 state 3 after 1200 idle ticks, alternating with the intro movie): AREA06, AREA13 entry 8 or AREA03 sub 1 by D_00275BD4, 0xE10 records of module 0x36's recorded pads (001B5BC0). `make test-scene-task-reference` executes the original over every arm (616 runs); `make test-attract-demo` compares demo 0 with the original's capture (records 1..300 equal, CROSS exit); with `EM_TEST_FULL=1` all three demos are 3600/3600 equal to it (lane PORT-DEMO2: demo 0's stale weapon view in 0016B790's 001607D0, demo 1's 00183AC0 +0x9F read, coat packet and render stamp; docs/ATTRACT_DEMO.md section 4). All three are live |
 | 0x001ACE70 | boot | 80 | frame_main | live | em_sf_001ACE70 (em_scene_task.c) | The demo's per-record exit test (001ACA20 state 4 sub 1); executed inside 001ACA20 by `make test-scene-task-reference` and run every record of the live demos |
@@ -90,10 +90,12 @@ already tested.
 2. **The attract demo (001ACA20, 001ACE70)** is ported (lane PORT-DEMO,
    docs/ATTRACT_DEMO.md) and all three demos are live and 3600/3600 equal to
    the original's capture (lane PORT-DEMO2).
-3. The boot logos (001AB9D0, 001ABC60, 001ABE10) and the movie state
-   (001AC3B0) are translated without an original run: an oracle in the style
-   of test-title-menu-reference (which runs 001AC480 against em_startup) would
-   make them verified. The same oracle could execute 0022A460 against
+3. The boot logos (001AB9D0, 001ABC60, 001ABE10) are verified since
+   2026-12-07 (test-boot-screens-reference, the original boot task against
+   em_startup). The movie state 001AC3B0 is still translated without an
+   original run: em_startup folds its four states into a stop and the movie
+   request, so its oracle needs the frame machine's movie phase on both sides
+   (FINISH_LINE 8.1). The same kind of oracle could execute 0022A460 against
    em_memcard's answers.
 
 ## 4. Lane GAP-1 (2026-11-18): list (A) and the small (B) groups
