@@ -465,7 +465,7 @@ em_camera_live.c (`aim_map`, `aim_call`) serves:
 | Range | Owner |
 |---|---|
 | the camera block, the pool | this module's canonical bytes (section 3) |
-| D_008102B0 +0..+0x31F | the camera's player view; a store into +A0..+A8 (the copies of 0x70003040 by 00197D20 / 00198650 / 00197490, 00183010's push) goes to the binder's `place` (the port's placement g.pos) when the call leaves, +B0..+BC stays in the view (what the render context reads after the camera stage, D_00810360), any other store faults |
+| D_008102B0 +0..+0x31F | the camera's player view; a store into +A0..+A8 (the copies of 0x70003040 by 00197D20 / 00198650 / 00197490, 00183010's push) goes to the binder's `place` (the port's placement g.pos) when the call leaves, +B0..+BC stays in the view (what the render context reads after the camera stage, D_00810360), any other store faults. The view is a copy taken at the camera stage: the render context's 0015D2F0 (001D1C50, before the camera stage) reads the live record through its own worker instead (FINISH_LINE section 68) |
 | 0x700038A0..0x70003A3F, 0x70003400, 0x70003600, 0x70003630, 0x700031B0 | this module's scratch (section 3) |
 | 0x70003040 | **new, this module's**: the placement at the aim's start; only 00197D20 / 00198650 / 00197870 / 00197490 address it (the boot ELF), and the specials' view loads and stores it |
 | 0x70003610 | new, this module's: 00198440's bone offset (its 001026A0 / 00103230 store it before every read) |

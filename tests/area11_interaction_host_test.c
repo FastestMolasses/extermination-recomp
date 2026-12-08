@@ -63,8 +63,8 @@ static const EmCameraLiveHost camera_host = {NULL, camera_player, camera_hip, ca
                                              camera_no_timeline,
                                              /* the aim camera's views: not reached here */
                                              NULL, NULL, NULL,
-                                             /* the area camera worker (AREA01 only) */
-                                             NULL};
+                                             /* the area camera worker (AREA01 only), the area request */
+                                             NULL, NULL};
 const float kLocoTierSpeed[4] = {0};
 static unsigned uploads, triangles, sounds, resumes, indicators, status_requests;
 static unsigned background_steps, background_frames;
@@ -552,7 +552,7 @@ static void rcl_bind_fixture(void)
         {0x0028A5A0u, 4u, rcl_bank_word},
     };
     static const EmRclWorkers workers = {NULL, rcl_unreached, rcl_sdk_sqrt, rcl_sdk_tan,
-                                         rcl_unreached_block};
+                                         rcl_unreached_block, NULL};
     assert(em_rcl_bind(views, sizeof views / sizeof views[0], &workers) == 0);
 }
 
