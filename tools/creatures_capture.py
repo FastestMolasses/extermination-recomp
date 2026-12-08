@@ -2086,6 +2086,11 @@ def run(job):
                     r.note(f"rand log from tick {c.call('state').get('tick')}")
                 for pc in filter(None, os.environ.get('CREATURES_PROBES', '').split(',')):   # scouting: a call log per PC
                     c.call('probe_add', pc=int(pc, 16), action='log', path=f'probe_{int(pc, 16):08x}.bin')
+                for w in filter(None, os.environ.get('CREATURES_MEMWATCH', '').split(',')):
+                    # lane FIN-CAPS round 15 (scouting): CREATURES_MEMWATCH=<hex addr>:<hex len>,... logs every write
+                    # that changes those bytes from control (the fork's memwatch; memwatch.json: its records)
+                    a, n = (int(v, 16) for v in w.split(':'))
+                    c.call('memwatch_add', start=a, len=n, access='w', onchange=True, description=w)
                 r.note('closed-loop pad from control')
                 control_n = r.n
                 gs_frames = spec.get('gs', ())
@@ -2143,6 +2148,8 @@ def run(job):
             meta['steps'], meta['log'], meta['events'] = r.n, r.log, policy.events
             if os.environ.get('CREATURES_RANDLOG') or os.environ.get('CREATURES_PROBES'):
                 c.call('probe_remove', all=True)
+            if os.environ.get('CREATURES_MEMWATCH'):
+                (out / 'memwatch.json').write_text(json.dumps(c.call('memwatch_log', max=20000, symbols=False)))
             for t in ('fa', 'cr'):
                 c.call('table_remove', name=t)
             rop.disarm(c, s.root, out)
