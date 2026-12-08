@@ -3532,6 +3532,12 @@ recording one pi/8 turn step ahead: the tool fed a guided take's pad one tick ea
   (night vision 6,233 of 6,235), but those three cards' LOAD GAME ends on the other frame
   index in the original, so the scene's glows under the copy passes differ (105 to 2,668
   pixels): not yet a same-index pixel comparison.
+- Night vision, DELTA and the interceptor on the same index (lane FIN-SWEEP round 12,
+  2026-12-07; FINISH_LINE.md section 68): captures whose LOAD GAME ends on the port's frame
+  index (decomp build/gspics/orig/fc_k4h_sight_*): the port's fields equal the fork's finished
+  buffers at rows 100 / 170 / 297 of all three (0 pixels), and the port's GS streams equal the
+  original's lists in every primitive's colour after a fix (the render context's 0015D2F0 now
+  reads the live player record, so night vision's fog preset is kept on the original's frame).
 - On the picture (lane PORT-SLOT1-2D, 2026-11-18): the Original profile
   draws a world frame's slot-1 segment after the world and the chain page,
   as the original's 001D2300 kicks it (docs/GS_EXACT.md section 9 "Slot
@@ -3539,8 +3545,9 @@ recording one pi/8 turn step ahead: the tool fed a guided take's pad one tick ea
   0.5) the pixels the sight draws equal the original's displayed field
   (64,975 of 64,976, 65,507 of 65,509, 65,301 of 65,453; the rest is the
   port's world under the scope's glass), relative to PCSX2's software GS.
-- Status: **PARTIAL**. The zoom scope and the missile launcher are verified on the
-  picture; night vision, DELTA and the interceptor on their overlays and lists (above).
+- Status: **PARTIAL**. All five sights are verified on the picture (the zoom scope's
+  slot 1, the other four's whole fields); night vision in a dark room is not captured (no
+  recording takes the scope).
   00199770's lock mark 001DD170 (the missile launcher with a class-2 target
   in range) is translated and bound (oracle-verified, vf23 measured); live
   it is not reached yet (a class-2 entry's record is not served) and its

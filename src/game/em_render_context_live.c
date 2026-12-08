@@ -331,12 +331,14 @@ static int w_001B0070(void *ctx, uint32_t *flags)
     return 0;
 }
 
-/* 0015D2F0(): em_player_equipment_0015D2F0 over the player record. */
+/* 0015D2F0(): em_player_equipment_0015D2F0 over the live player record (the
+ * binder's player_record; the bound view when it supplies none). */
 static int w_0015D2F0(void *ctx, int32_t *result)
 {
     (void)ctx;
-    if (!R.ext[X_8102B0]) return -1;
-    return em_player_equipment_0015D2F0(R.ext[X_8102B0], result);
+    const uint8_t *p = R.host.player_record ? R.host.player_record(R.host.ctx) : R.ext[X_8102B0];
+    if (!p) return -1;
+    return em_player_equipment_0015D2F0(p, result);
 }
 
 static int w_0022EBE0(void *ctx, int32_t *result)

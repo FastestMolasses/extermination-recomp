@@ -3052,6 +3052,15 @@ static int rcl_tan(void *ctx, uint32_t x, uint32_t *out)
     return 0;
 }
 
+/* The live D_008102B0 for the render context's 0015D2F0 (the camera's view
+ * of the record is refreshed at the camera stage only). */
+static const uint8_t *rcl_player_record(void *ctx)
+{
+    (void)ctx;
+    const EmPlayerLiveActor *a = player_states_actor();
+    return a ? a->bytes : NULL;
+}
+
 static int rcl_weather(void *ctx, uint32_t block)
 {
     (void)ctx;
@@ -3088,7 +3097,7 @@ static int rcl_bind(void)
         {0x008102B0u, 0x320u, (uint8_t *)(uintptr_t)em_camera_live_player_bytes()},
         {0x0028A5A0u, 4u, bank_word},
     };
-    static const EmRclWorkers workers = {NULL, rcl_point_light, rcl_sqrt, rcl_tan, rcl_weather};
+    static const EmRclWorkers workers = {NULL, rcl_point_light, rcl_sqrt, rcl_tan, rcl_weather, rcl_player_record};
     /* The static-object bank and 001E1E60's upload block (the area's
      * static world, docs/STATIC_WORLD.md): fail-stop without the export. */
     /* AREA04 sub 0 delivers a dynamic list at slot 0x45 too (54 entries,

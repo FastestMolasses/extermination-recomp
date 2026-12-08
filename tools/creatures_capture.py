@@ -851,6 +851,12 @@ for _card in ('sight_night', 'sight_delta', 'sight_interceptor', 'sight_missile'
     JOBS['fc_k4g_' + _card] = dict(dir='fincaps', card=_card, pad='policy', policy='route', play=340, records=(),
                                    kinds='0', wait=0, delay=3, shift=0, route=SIGHT_ROUTE, gs=(100, 170, 297),
                                    gsdump=True)
+# lane FIN-SWEEP round 12, K4: the three whose LOAD GAME ended one tick before the missile card's (so on the other frame
+# index D_00810E80 than the port's): the same jobs with two more idle ticks on the card screen (card_idle 62). The load's
+# end is quantized by its disc reads: one more tick (61) is absorbed (control on the same tick), two end it three ticks
+# later, on the port's index (scouts of section 68)
+for _card in ('sight_night', 'sight_delta', 'sight_interceptor'):
+    JOBS['fc_k4h_' + _card] = dict(JOBS['fc_k4g_' + _card], card_idle=62)
 
 
 # lane FIN-CAPS round 2: constructed captures. A job's `pokes` [(frame from control, field, value)] and `heal`
@@ -1646,6 +1652,8 @@ def run(job):
             c.call('table_add', name='cr', path='cr.tbl', trigger='tick',
                    spans=fc.cr_spans(spec['records'], spec.get('span')))
             r = fa2.Run(s, out)
+            r.card_idle = int(os.environ.get('CREATURES_CARD_IDLE') or spec.get('card_idle', 60))   # lane FIN-SWEEP
+            # round 12: the card screen's idle ticks (CREATURES_CARD_IDLE: a scouting override)
             try:
                 r.boot_load()
                 if os.environ.get('CREATURES_RANDLOG'):   # scouting: every rand() call (00122BB8) from control
@@ -1657,6 +1665,8 @@ def run(job):
                 control_n = r.n
                 gs_frames = spec.get('gs', ())
                 gs_dir = DECOMP / 'build/gspics/orig' / job        # lane FIN-CAPS round 4: the job's GS stops (kept)
+                if scout:   # lane FIN-SWEEP round 12: a scouting run never writes over the kept capture's GS stops
+                    gs_dir = Path(scout) / 'gspics' / job
                 shift = fa2.LATENCY - 1 - spec.get('delay', 0)
                 for k in range(spec['play'] + shift):
                     f = k + shift
