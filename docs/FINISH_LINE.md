@@ -2700,3 +2700,28 @@ sub 1 entries 2, 3, 6; AREA21 entries 1, 2, 4; AREA22 entries 3, 4. Next, by kin
 **Not reached this round:** L15's pixel proof, K3, K7, K20, K17, K23 and K24's status variant (section 42's
 next steps stand). No port code changed this round, so the whole guided chain was not run again; section 42's
 1463 of 1463 stands for this branch's port code.
+
+## 47. Lane SOUND-7 (2026-12-07): the rest of L09
+
+Order: L09 5.2-5.4, the AREA16 / AREA21 / credits windows, the envelope gaps (a voice past its loop end,
+slow and exponential releases); AREA17's 0x411 stays as decided (lane SOUND-6: the port keeps the common
+outcome of a same-exchange key-off, `LAUNCHER_OPTIONS.md`).
+
+- **5.4, the bank handle (fixed).** The original's boot leaves +0x22 / +0x24 / +0x26 of every voice record 0
+  (owner +0x06 0xFFFF); only 00118EC0's reap writes 0xFFFF there. `em_sfx_driver_init` wrote 0xFFFF, so the
+  stream voices (state 1) did not hold handle 0 and a bank free of handle 0 would not have been refused.
+  `compare_sound_ticks.py` now compares the stream voices' bank handle (SOUND_SECOND_HALF.md 5.4).
+- **5.2, the music refill read phase (classed: hardware timing).** The fork times every NAX read of the
+  driver's scan: 8 to 13 samples after its wake (the thread first runs its ring), about where it keyed the
+  stream (9.3); the port keys and scans at the wake. Only a NAX half crossing within an ADPCM block of the
+  wake can then be seen a tick apart: three of g42's 22 crossings, one every ~197 counters, and g42's two
+  lane differences are 197 counters apart and follow such a crossing by the refill chain's 20 ticks
+  (SOUND_SECOND_HALF.md 5.2).
+- **Envelope gaps.** A new fork window (g42 rows 200..600, ENVX reads only: core 0 carries the music and
+  core 1 two loops keyed before the window) holds five rate-14 releases and six SFX voices playing past
+  their loop ends: all 55,794 ENVX reads equal the model, and they settle the key-off rule (a key-off empties
+  the rate counter; `EM_SFX_MUTATE_KOFF_CARRY` puts 87 reads off). A loop pass's samples are exact by
+  construction (the exporter refuses a loop body whose third pass differs from its second); exponential
+  releases occur nowhere (no registry entry sets the mode bit; the stream releases linearly). `make
+  test-spu2-sfx-voices` now asks each mutation to fail on some window (SPU2_OUTPUT.md "Slow releases and
+  loop passes").

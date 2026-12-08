@@ -198,6 +198,30 @@ comparison and each first visible in every area (the first level included):
    refill reads follow the tick a little later than the fitted wake (the
    wakes' late spread, or the transfer completion model); g77 keeps 12.
    Not settled.
+   **Classed 2026-12-07 (lane SOUND-7): the driver thread's run time before
+   its NAX read, hardware timing.** A refill starts when the IOP stream's
+   cursor passes half its buffer, and the cursor moves when the driver's scan
+   (0x20C8) finds the SPU2 voice's NAX past half its SPU buffer, so each lane
+   event inherits the tick in which one NAX half crossing was first seen.
+   The fork's event log of g42 rows 200..600 (`--event-reads`, decomp
+   `build/sndpics/orig/g42_area18_area14/spu_reads_r200_600`, kept) times
+   every NAX read: the driver reads it 8 to 13 samples after its wake (median
+   9: the thread first runs every command of its ring), and it keyed the
+   stream voices 9.3 samples after theirs. The port keys and reads at the
+   wake itself, so relative to the stream's key-on its read sits where the
+   original's median read does, and only the original's read jitter (a few
+   samples, by how many commands came first) is unmodelled. Of the window's
+   22 half crossings of stream voice 0 (one every 14,336 samples), 19 land
+   36 to 176 samples before the wake that sees them and three within one
+   ADPCM block of it (8.2, 10.8 and 12.2 samples before: samples 56,146,
+   156,496 and 256,848, one every ~100,350 samples, about 197 counters);
+   only there can a read a few samples later or earlier see the crossing a
+   tick apart. g42's two lane differences (419825 and 420022) are 197
+   counters apart, and 420022 follows the crossing at 56,146 (counter
+   ~420002) by the refill chain's 20 ticks: they are these boundary cases.
+   Hardware timing (the IOP's execution time), not the code; not reproduced
+   (PORT_PROFILES.md). The other windows' lane ticks (g40 4, g77 12) were not
+   timed on the fork.
 3. **D_00281F30's inactive records.** The ten delayed-cue records hold the
    gains of the last cue each slot played, long after (cue -1). Slot 1
    (sounds 0x19F..0x1A1) holds 3499 / 2782 where the original holds 3498 /
@@ -213,6 +237,14 @@ comparison and each first visible in every area (the first level included):
    temporary print in the continuous run from the title to AREA16): every
    001195A8 call frees handle 3, 4, 5, 6 or 7 (375 calls), never 0. Harmless
    on that route; not proven for every route.
+   **Fixed 2026-12-07 (lane SOUND-7).** The original captures show the boot
+   state of the records: owner +0x06 = 0xFFFF, +0x4E = 0x78 and +0x22 / +0x24
+   / +0x26 = 0, the stream voices 0..3 with state 1 and kind 3 (every row of
+   all eleven windows), and the never-keyed records of g02 the same with state
+   0; only a record 00118EC0 has reaped holds 0xFFFF there. `em_sfx_driver_init` now leaves the bank handle 0 (it wrote
+   0xFFFF, 00118EC0's value), so a bank free of handle 0 is refused while the
+   stream voices hold it, as in the original, and `compare_sound_ticks.py`
+   now compares the stream voices' bank handle (it was left out).
 5. **The voice numbers, serials and cursor differ from the title on**: the
    original's title keys sounds through the driver; the port's SFX side
    starts at the New Game's registry load. Normalised (section 2).

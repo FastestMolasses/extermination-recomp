@@ -387,7 +387,9 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    rate-0x7F sustain steps -5 about every 32,768 samples, from ENVX snapshots only). **Since
    lane SOUND-6:** releases, the rate-0x7F steps (the first 30,720 samples into the sustain) and
    28 pitch values are proven on two windows ("Loops, releases and the sustain"); a SFX loop
-   wrap is still not captured.
+   wrap is still not captured. **Since lane SOUND-7:** slow releases and the key-off's counter
+   on AREA18's ENVX reads, loop passes by construction and their ENVX ("Slow releases and loop
+   passes"); a loop pass's sum stays uncompared, exponential releases do not occur.
 5. **Comparison.** The stage against the fork's tap over isolated sounds (done, the title
    voice), then real gameplay windows: AREA18 done on the fork's own per-core sums ("Step 4 on
    gameplay"); next the port's own producers' sums against the same columns, then windows with
@@ -544,6 +546,28 @@ and must fail: 4,885 + 783 samples one LSB off, 496 + 121 reads 5 high). The cha
 unmeasured: every release in these windows steps every sample (AREA11's game writes ADSR 0 / 0
 before its key-offs, a release at rate 0; AREA17's ADSR2 0x5FCB releases at rate 0x2C, -8 a
 sample), so a carried counter would not show (a build that keeps it passes both windows).
+
+**Slow releases and loop passes (lane SOUND-7, 2026-12-07; nothing changed in the output).** A
+third window, `capture_sound_original.py g42_area18_area14 200 600 --spu --iop-ticks --events
+--event-reads --stages` (decomp `build/sndpics/orig/g42_area18_area14/spu_reads_r200_600`, kept),
+holds AREA18's five key-offs of a looping sound at ADSR2 0x5FCE (release rate 14 << 2 = 56: -8
+every 8 samples) and six of its own SFX voices that play on past their loop ends (the fork's
+`endx` events with the voice still sounding; two more are among the voices keyed before it). Its voice sums cannot be compared: core 0 carries the
+music throughout and core 1 two looping voices keyed before the window, which the model cannot
+know. Its ENVX reads can: all 55,794 reads of the window's own voices equal the model, and they
+settle the key-off rule left open above: **a key-off empties the rate counter** (a build that keeps
+it, `EM_SFX_MUTATE_KOFF_CARRY`, puts 87 reads off; the earlier windows cannot see it). The test
+now asks each mutation to fail on some window, not on every one (`make test-spu2-sfx-voices`).
+- **Past the loop end:** the sample data after a loop jump is exact by construction: the
+  registry exporter decodes the loop body a second and a third time with the ADPCM history
+  carried over the jump and refuses a sample whose third pass differs from its second
+  (`sample_pcm`, "loop body does not settle"), so the one stored body is what the SPU2 decodes on
+  every later pass; the six voices' ENVX reads show they sound on, unchanged by the jump. The
+  sum over a loop pass is not compared (no window has a looping SFX voice on a core free of
+  unknown voices).
+- **Exponential releases** do not occur: no audible entry of the 34,500-entry registry sets
+  ADSR2's release mode bit (0x20), and the stream backend's voices release linearly (ADSR2
+  0x808A). The model's exponential decrease is the decay phase's, proven above.
 
 Not covered: no voice in either window plays past its loop end (the three looping samples are
 keyed off at most 30,322 of 43,428 source samples in), so the SFX side's loop wrap is unproven
