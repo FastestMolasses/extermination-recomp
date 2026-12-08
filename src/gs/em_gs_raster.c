@@ -138,13 +138,19 @@ static void stq_grad(const StqSetup *s, StqAttr *a, const double v[3])
     a->gx = ax + bx;
     a->gy = ay + by;
 }
-/* the attribute at the row's first drawn pixel xd of row y */
-static float stq_start(const StqSetup *s, const StqAttr *a, int xd, int y)
+/* the attribute at the row's first drawn pixel xd of row y, less h (the
+ * affine rule's half texel; 0 for the others) taken from the base vertex's
+ * value first: f32(f32(f32(Vb - h) + f32(d/dy (y - Yb))) + f32(d/dx (xd - Xb))) */
+static float stq_start_h(const StqSetup *s, const StqAttr *a, int xd, int y, double h)
 {
     const int b = 16 * y < s->Y[s->m] ? s->t : s->lb;
     const float ty = (float)(16 * y - s->Y[b]) * 0.0625f, tx = (float)(16 * xd - s->X[b]) * 0.0625f;
-    const float py = a->gy * ty, r1 = (float)a->v[b] + py, px = a->gx * tx;
+    const float py = a->gy * ty, r1 = (float)(a->v[b] - h) + py, px = a->gx * tx;
     return r1 + px;
+}
+static float stq_start(const StqSetup *s, const StqAttr *a, int xd, int y)
+{
+    return stq_start_h(s, a, xd, y, 0.0);
 }
 typedef struct {
     int B, shift, xr, blk;
@@ -174,9 +180,12 @@ static void stq_row_init(StqRow *r, int B, const StqSetup *su, const StqAttr pl[
  * when Q is equal at the three vertices the reference does not divide per
  * pixel. Each vertex's coordinate in texels is f32(S / Q) * 2^TW (T and
  * 2^TH: stq_texels), and U, V are stepped as the UV sprite's columns
- * (uv_cols_init): 16.16 fixed point, W0 = trunc((U0 - h) * 2^16) at the
- * row's first drawn pixel (U0 the binary32 row start of stq_start over the
- * texel values; h = 0.5 bilinear, 0 nearest), groups of four aligned to
+ * (uv_cols_init): 16.16 fixed point, W0 = trunc(U0 * 2^16) at the row's
+ * first drawn pixel, U0 the binary32 row start (stq_start_h) over the texel
+ * values with h = 0.5 (bilinear; 0 nearest) taken from the base vertex's
+ * value before the sums (lane GS-MODEL round 6, probe 22: the sums round at
+ * the magnitude of U - h, which differs from U's just above a power of
+ * two), groups of four aligned to
  * window x mod 4, the group step trunc(dU/dx * 2^18), the lane offsets
  * trunc(f32(k dU/dx) * 2^16), k = -3 .. 3 (dU/dx stq_grad's binary32
  * gradient); the 1/16-texel coordinate is floor(W / 2^12), plus 8 for
@@ -189,8 +198,8 @@ static void stq_row_init_aff(StqRow *r, const StqSetup *su, const StqAttr pa[2],
     r->axb = xd - r->ar;
     const double h = bil ? 0.5 : 0.0;
     for (int a = 0; a < 2; a++) {
-        const float e32 = stq_start(su, &pa[a], xd, y), d = pa[a].gx;
-        r->aw0[a] = (int64_t)(((double)e32 - h) * 65536.0);     /* C: toward zero */
+        const float e32 = stq_start_h(su, &pa[a], xd, y, h), d = pa[a].gx;
+        r->aw0[a] = (int64_t)((double)e32 * 65536.0);           /* C: toward zero */
         r->ag4[a] = (int64_t)((double)d * 262144.0);           /* exact product */
         for (int k = -3; k <= 3; k++) {
             const float kd = (float)k * d;

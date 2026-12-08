@@ -3618,6 +3618,21 @@ and the UV planes are gone. The GPU packer takes its row spans and colour starts
 hands UV triangles to the CPU model as it does STQ triangles (GS_GPU_DESIGN.md 18.2). Cost: a few binary32 operations
 per row instead of a 128-bit division per attribute; four binary32 divisions per Gouraud or fogged triangle.
 
+**The five Q-equal tests (task item 3): the half texel comes off first** (GS_EXACT.md 4.5). All 8 words sat where U
+is just above 256 and the reference read W one unit lower: the affine rule's row start takes h (1/2 bilinear) off the
+base vertex's value before its binary32 sums, so they round at the magnitude of U - h, not U's (W0 = trunc(f32(f32(
+f32(UB - h) + y term) + x term) 2^16) instead of trunc((f32 start - h) 2^16)). p5_s's four and p16 `tq4_1` exact,
+nothing else changes (906: 799 -> 803; 1,158: 1,034 -> 1,038). Then the flip probe in U, designed and captured after
+the rule (probe 22, decomp `build/gs_model6_capture/probe_aff.py`, kept in `build/fork_refs/pixels/b16/gscap22`,
+test part J; software renderer, the fork's own session): 125 affine triangles whose U crosses a step along a slanted
+line at 0.2 .. 6 units of 2^-16 texel a pixel, so each row's flip names W to a unit; U - 1/2 just below 128 / 256 /
+512 with U above (p22_pow), dU/dx a binary32 whose f32(3 dU/dx) rounds across a unit (p22_lane), general ones
+(p22_gen). All exact with the rule; as C mutations, round 5's start fails 529 rows in 39 tests, h off after the y term
+352 rows, the x term first 22, the lane offsets from the exact 3 dU/dx (no binary32 product) 50 rows in 19 tests, lanes
+floored 47 / rounded 37 rows, the group step 4 trunc(dU/dx 2^16) 1,096 rows; W0 floored ties here and fails
+GSCAP `persp_0`. So W0, the lane offsets and the group step are each pinned. Not separated: h off every vertex value
+before the setup (differs only for U below about 2^-8).
+
 **Left, with the next step:** g61_water 400's 10 (the Z start above); g40_costume_close 2700's one pixel (13, 195),
-max 4, last written by a blended STQ sprite (0x056); the 8 words in five Q-equal tests (task item 3: the flip probe
-in U, below); the Gouraud lines (8.5, 9 values; a binary32 line attribute tried, lines_y 4 -> 3 only).
+max 4, last written by a blended STQ sprite (0x056); the Gouraud lines (8.5, 9 values; a binary32 line attribute
+tried, lines_y 4 -> 3 only).
