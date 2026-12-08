@@ -29,6 +29,8 @@
 #include "game/em_status_pages_live.h"
 #include "game/em_status_runtime.h"
 #include "game/em_render_context_live.h"
+#include "game/em_status_gs_page.h"
+#include "game/em_title_gs.h"
 #include "game/em_pad_actuator.h"
 #include "game/em_player.h"
 #include "game/em_game_internal.h"
@@ -640,6 +642,19 @@ static uint32_t attract_player_word(unsigned offset)
 
 static int attract_rc = -100; /* this frame's 001ACA20 result; -100: no call */
 
+/* EM_GS_DUMP_AT (comparison only) on the title's frames: a title menu frame
+ * drawn by the GS model draws no world, so the render frame's after-frame
+ * hook never sees it; its field is read here, after step V's kick
+ * (em_start_at_gs_dump's c<counter> items). EM_START_AT runs keep their own
+ * tail (the title is not drawn there before the load). */
+static int title_dump_frame;
+static void title_dump_tail(void)
+{
+    if (!title_dump_frame) return;
+    title_dump_frame = 0;
+    em_start_at_gs_dump();
+}
+
 /* The frame tail (em_frame_set_frame_tail): the row of this frame's call,
  * after the frame's fade step, as the capture reads it at the loop top. */
 static void attract_row_tail(void)
@@ -1117,6 +1132,15 @@ static void notify(void *unused, const EmStartupEvent *event)
         ready = boot_resources();
         break;
     case EM_STARTUP_SCREEN_MODULE:
+        /* 001FF080(0, module)'s GS upload (the logos' 0x28 / 0x29, the
+         * title's 1): onto the Original profile's GS model, which draws the
+         * title menu (em_title_gs). */
+        if (em_title_gs_module(em_frame_gfx(), (unsigned)event->id) < 0) {
+            fail("a screen module's GS upload");
+            break;
+        }
+        ready = f.screens[0] != NULL && f.screens[5] != NULL;
+        break;
     case EM_STARTUP_RESOURCE_BANK:
     case EM_STARTUP_TITLE_RESOURCES:
         /* The synchronous native export/preload has already resolved these
@@ -1183,6 +1207,9 @@ static void notify(void *unused, const EmStartupEvent *event)
          * step 1 (em_frontend_movie_request). */
         if (event->id != 0 && load_report()) load_test_block("read");
         card_close();
+        /* The title's blocks stay in the GS model's memory, as in the
+         * original's; their file is read again when the title comes back. */
+        em_title_gs_free();
         if (event->id != 0) {
             /* A loaded game (state 5's 00225AC0(0) returned 2): the same
              * 001AB790(001ACEC0) with D_00275BE0 = 1, whose chain enters the
@@ -2409,6 +2436,78 @@ void em_frontend_load_test_before_frame(void)
     }
 }
 
+/* The title menu's frame through the GS model (docs/FINISH_LINE.md section
+ * 78): 001AC480 called 001AC7F0 this tick with the cursor byte `cursor`.
+ * With the GS frame on and module 1 on the GS model, the frame's slot 1
+ * takes 001AC7F0's sprites (em_title_gs) and 001AC070's tail 001D2830(3, 1)
+ * selects the black clear; the transition fade appends its REF after them
+ * and step V draws the list (em_sgp_kick). 1, or 0 (the overlay draws the
+ * composed picture: the GPU renderer, or an install without
+ * screen_modules.emsb). */
+static int title_gs_frame(unsigned cursor)
+{
+    if (!em_title_gs_ready() || em_sgp_title_claim() != 1) return 0;
+    if (em_rcl_001D2830(3, 1) < 0) {
+        fail("001AC070's 001D2830(3, 1) under the title");
+        return 0;
+    }
+    if (!em_title_gs_001AC7F0(cursor)) {
+        fail("001AC7F0's packets (the title menu)");
+        return 0;
+    }
+    return 1;
+}
+
+/* EM_TITLE_PAD=<frame>:<hex>[,...] (comparison only, with EM_GS_DUMP_AT; the
+ * decomp-side capture is tools/boot_card_capture.py titlemenu): each entry
+ * holds the EM_PAD_* buttons <hex> for the two frames from the first title GS
+ * frame + <frame>, then releases them, as that capture presses the original's
+ * pad two ticks from its D + offset. The fork's pad set before tick n is read
+ * by the game's step C in tick n + 2 (measured there: a Down set before tick
+ * P moves the cursor byte at loop top P + 3), so the port's step C reads the
+ * press in the frames first + <frame> + 2 and + 3. Not a game feature. */
+static struct {
+    int n, done;
+    unsigned base, have_base;
+    unsigned at[8];
+    uint16_t buttons[8];
+} tpad;
+
+/* Read EM_TITLE_PAD (em_frontend_install, with EM_GS_DUMP_AT only). */
+static void title_pad_parse(void)
+{
+    const char *v = getenv("EM_TITLE_PAD");
+    while (v && *v && tpad.n < 8) {
+        char *end = NULL;
+        const unsigned long at = strtoul(v, &end, 10);
+        if (!end || *end != ':') break;
+        const unsigned long b = strtoul(end + 1, &end, 16);
+        tpad.at[tpad.n] = (unsigned)at;
+        tpad.buttons[tpad.n++] = (uint16_t)b;
+        v = end && *end == ',' ? end + 1 : NULL;
+    }
+    if (tpad.n) printf("startup: EM_TITLE_PAD: %d presses from the first title GS frame\n", tpad.n);
+}
+
+static void title_pad_step(int title_gs)
+{
+    if (!tpad.n || tpad.done) return;
+    if (!tpad.have_base) {
+        if (!title_gs) return;
+        tpad.base = em_frame_counter();
+        tpad.have_base = 1;
+    }
+    const unsigned next = em_frame_counter() + 1u - tpad.base;
+    uint16_t b = 0;
+    for (int i = 0; i < tpad.n; ++i)
+        if (next == tpad.at[i] + 2u || next == tpad.at[i] + 3u) b = tpad.buttons[i];
+    load_test_pad(b);
+    if (next > tpad.at[tpad.n - 1] + 4u) {
+        load_pad_release();
+        tpad.done = 1;
+    }
+}
+
 static void startup_task(void)
 {
     if (em_startup_audio_tick() != 0) fail("startup audio event queue overflow");
@@ -2519,18 +2618,30 @@ static void startup_task(void)
     }
     EmGfx *gfx = em_frame_gfx();
     const float black[4] = {0, 0, 0, 1};
+    /* 001AC7F0 in the Original profile: its sprites into slot 1 and the
+     * frame through the GS model (em_title_gs); otherwise the composed
+     * picture below, through the overlay. */
+    const int title_gs = view.title_drawn && title_gs_frame(view.title_cursor);
+    title_dump_frame = title_gs;
+    title_pad_step(title_gs);
     /* The demo's world frame draws itself (001AE5E0 / 001AE6B0). The black
      * frame is the overlay pass's bottom fill, under the backdrop quads:
      * the load screen's and the OPTIONS' 0020A7A0 background draws there
-     * (an overlay rect would cover it; docs/OPTIONS.md section 4.5). */
-    if (!f.attract_serial)
+     * (an overlay rect would cover it; docs/OPTIONS.md section 4.5). A
+     * title frame drawn by the GS model shows its field instead. */
+    if (!f.attract_serial && !title_gs)
         em_gfx_overlay_backdrop_fill(gfx, black);
     int screen = -1;
     if (view.screen >= EM_STARTUP_SCREEN_LOGO_A && view.screen <= EM_STARTUP_SCREEN_LOGO_C)
         screen = view.screen - EM_STARTUP_SCREEN_LOGO_A;
     else if (view.screen == EM_STARTUP_SCREEN_TITLE)
         screen = 3 + (int)view.cursor;
-    if (screen >= 0 && f.screens[screen]) {
+    if (title_gs) {
+        if (em_frame_transition()->substate == 0) {
+            const char *names[] = {"title_0", "title_1", "title_2"};
+            capture(1u << (4u + view.title_cursor), names[view.title_cursor]);
+        }
+    } else if (screen >= 0 && f.screens[screen]) {
         if (f.texture_screen != screen) {
             if (!em_gfx_overlay_texture_set(gfx, EM_GFX_OVERLAY_TEX_UI,
                                            f.screens[screen], SCREEN_W, SCREEN_H))
@@ -2647,6 +2758,10 @@ void em_frontend_install(void)
     f.capture_dir = getenv("EM_STARTUP_CAPTURE_DIR");
     f.test = getenv("EM_STARTUP_TEST");
     if (attract_test()) em_frame_set_frame_tail(attract_row_tail);
+    else if (getenv("EM_GS_DUMP_AT")) {
+        em_frame_set_frame_tail(title_dump_tail);
+        title_pad_parse();
+    }
     f.load_test = f.test && strcmp(f.test, "loadgame") == 0;
     /* Test input only (EM_STARTUP_TEST runs, and a replay, whose saves must
      * not reach the player's card): the host card folder for the whole run,
@@ -2780,6 +2895,7 @@ void em_frontend_shutdown(void)
         free(f.screens[i]);
         f.screens[i] = NULL;
     }
+    em_title_gs_free();
 }
 
 int em_frontend_failed(void) { return f.failed; }

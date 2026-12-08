@@ -234,6 +234,8 @@ static void movie_tick(EmStartup *s, const EmStartupInput *in)
 static void title_draw(EmStartup *s)
 {
     s->screen = EM_STARTUP_SCREEN_TITLE;
+    s->title_drawn = 1;               /* 001AC7F0 draws with +0xF as it is now */
+    s->title_cursor = s->cursor;
     if (s->aux == 0) {              /* 001AC7F0 first draw, not first idle frame */
         s->aux = 1;
         cue(s, 0x5DC);
@@ -437,6 +439,7 @@ int em_startup_complete(EmStartup *s, uint32_t serial, int result)
 void em_startup_tick(EmStartup *s, const EmStartupInput *in)
 {
     if (!s || !in || s->failed || s->handed_off) return;
+    s->title_drawn = 0;
     if (s->flow == FLOW_BOOT) boot_tick(s, in);
     else title_tick(s, in);
 }
@@ -469,5 +472,7 @@ EmStartupView em_startup_view(const EmStartup *s, const EmStartupInput *in)
     view.failed = s->failed;
     view.pending_serial = s->pending_serial;
     view.pending_kind = s->pending_kind;
+    view.title_drawn = s->title_drawn;
+    view.title_cursor = s->title_cursor;
     return view;
 }

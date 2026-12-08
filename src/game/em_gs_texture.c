@@ -426,6 +426,41 @@ static void block_packet(uint8_t *out, uint32_t block, const uint8_t *bytes, int
             memcpy(out + sizeof q + 4u * (y * 8u + x), bytes + 4u * ct32_word(x, y, 1), 4);
 }
 
+int em_gs_texture_runs_chain(const uint8_t *runs, size_t size, uint8_t **chain, size_t *chain_size)
+{
+    if (!runs || size < 4 || !chain || !chain_size)
+        return 0;
+    const uint32_t count = rd32(runs);
+    uint64_t blocks = 0;
+    size_t at = 4;
+    for (uint32_t r = 0; r < count; ++r) {
+        if (size - at < 8)
+            return 0;
+        const uint32_t first = rd32(runs + at), n = rd32(runs + at + 4);
+        if (first >= BLOCKS || n > BLOCKS - first || (size - at - 8) / 256u < n)
+            return 0;
+        blocks += n;
+        at += 8 + (size_t)n * 256;
+    }
+    const size_t per = 16u * (1u + 0x17u);
+    uint8_t *out = blocks ? malloc((size_t)blocks * per) : NULL;
+    if (!out)
+        return 0;
+    size_t n = 0;
+    uint64_t k = 0;
+    const uint8_t *p = runs + 4;
+    for (uint32_t r = 0; r < count; ++r) {
+        const uint32_t first = rd32(p), c = rd32(p + 4);
+        p += 8;
+        for (uint32_t b = 0; b < c; ++b, ++k, n += per)
+            block_packet(out + n, first + b, p + (size_t)b * 256, k + 1 == blocks);
+        p += (size_t)c * 256;
+    }
+    *chain = out;
+    *chain_size = n;
+    return 1;
+}
+
 int em_gs_texture_step_chain(const EmGsTexture *gs, unsigned step, uint8_t **chain, size_t *size)
 {
     if (!gs || !chain || !size)
@@ -433,31 +468,7 @@ int em_gs_texture_step_chain(const EmGsTexture *gs, unsigned step, uint8_t **cha
     for (unsigned i = 0; i < gs->step_count; ++i) {
         if (gs->steps[i].id != step)
             continue;
-        const uint8_t *p = gs->steps[i].data;
-        const uint32_t runs = rd32(p);
-        uint64_t blocks = 0;
-        for (uint32_t r = 0, at = 4; r < runs; ++r) {
-            const uint32_t count = rd32(p + at + 4);
-            blocks += count;
-            at += 8 + count * 256;
-        }
-        const size_t per = 16u * (1u + 0x17u);
-        uint8_t *out = blocks ? malloc((size_t)blocks * per) : NULL;
-        if (!out)
-            return 0;
-        size_t n = 0;
-        uint64_t k = 0;
-        p += 4;
-        for (uint32_t r = 0; r < runs; ++r) {
-            const uint32_t first = rd32(p), count = rd32(p + 4);
-            p += 8;
-            for (uint32_t b = 0; b < count; ++b, ++k, n += per)
-                block_packet(out + n, first + b, p + (size_t)b * 256, k + 1 == blocks);
-            p += (size_t)count * 256;
-        }
-        *chain = out;
-        *size = n;
-        return 1;
+        return em_gs_texture_runs_chain(gs->steps[i].data, gs->steps[i].size, chain, size);
     }
     return 0;
 }

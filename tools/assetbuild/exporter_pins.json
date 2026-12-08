@@ -1,6 +1,6 @@
 {
  "startup_screens": {
-  "decomp:tools/export_startup.py": "634cc0b62bf9535b"
+  "decomp:tools/export_startup.py": "0d0e84050cf29039"
  },
  "movie_intro": {
   "tools/export_movie.py": "fef35f944026754a"

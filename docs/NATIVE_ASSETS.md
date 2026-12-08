@@ -226,7 +226,7 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 
 | # | step | native in | proof |
 |---|------|-----------|-------|
-| 1 | startup_screens | `steps/startup_screens.c` | ref: 7/7 (6 emui + manifest.json) |
+| 1 | startup_screens | `steps/startup_screens.c` | ref: 8/8 (6 emui + manifest.json + screen_modules.emsb) |
 | 2, 71, 229-235 | movie_intro, movie_e001, movie_e006s1 .. movie_e64s5 | `steps/movie.c` | ref: 9/9 .mov |
 | 3 | startup_audio | `steps/startup_audio.c` | ref: 4/4 |
 | 5 | message_data | `steps/message_data.c` | ref: 2/2 (EMMD + EMMP) |

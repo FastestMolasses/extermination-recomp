@@ -2662,6 +2662,17 @@ head alone), since step 3g the hub's DATABASE page's and since step 3h
 the SPR4 page's with its part pages; the hub and the other pages are
 still drawn by the GPU renderer.
 
+**The title menu (2026-12-08, FINISH_LINE.md section 78).** The title's
+frames take the same list path before any area is loaded. The render context
+is loaded from the first iteration but bound only at the area load, so
+`em_sgp_title_claim` lets one frame's slot-1 builders run on the loaded
+context. 001AC7F0's packets (em_title_gs), 001D2830(3, 1)'s clear and the
+fade's REF are kicked at step V and drawn whole by the model. The textures
+are screen module 1's upload, sent to the model's memory at 001AC480's
+module request (`assets/startup/screen_modules.emsb`). The Metal backdrop
+fill is skipped on those frames, because it would cover the field. Every
+captured title field equals the fork's buffers (0 pixels, 65 stops).
+
 ## 10. The fb2 reference frames and the pixel harness
 
 The decomp's 19 software-renderer frame points (`build/s87/c7cap/fb2/<point>/`,

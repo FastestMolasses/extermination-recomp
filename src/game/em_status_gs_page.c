@@ -55,6 +55,8 @@ static struct {
     /* the GS field of the bound pages (Original profile) */
     int field_on;          /* the GS frame draws the bound pages */
     int field;             /* this frame is drawn by the GS model */
+    int boot;              /* this frame is the boot title's (em_sgp_title_claim): the builders and the
+                            * screen effects' REFs write slot 1 before the area's render-context bind */
     int slot1_off;         /* EM_SLOT1_FIELD=0: world frames leave slot 1 undrawn */
     uint8_t *vif, *gif;    /* the kicked list's VIF stream and its GIF data */
     size_t vif_cap, gif_cap;
@@ -156,7 +158,7 @@ static int trig(void *ctx, int cosine, uint32_t bits, uint32_t *result)
 
 static int active(void)
 {
-    return G.installed && em_rcl_bound();
+    return G.installed && (em_rcl_bound() || (G.boot && em_rcl_loaded()));
 }
 
 /* A fresh EmUip over the live context for one call. */
@@ -716,6 +718,14 @@ int em_sgp_field_claim_hub(void)
     return 1;
 }
 
+int em_sgp_title_claim(void)
+{
+    if (!G.installed || !G.field_on || G.fault || !em_rcl_loaded()) return 0;
+    G.boot = 1;
+    G.field = 1;
+    return 1;
+}
+
 int em_sgp_field_frame(void)
 {
     return G.field;
@@ -931,7 +941,8 @@ int em_sgp_kick(EmGfx *gfx)
         return refuse("no draw environment for the kicked buffer", NULL);
     size_t bytes = 0;
     if (list_gif(chain, &bytes) < 0) return -1;
-    kick_dump(bytes);
+    if (!G.boot) kick_dump(bytes);   /* the status pages' frames; the boot title's are not dumped, so
+                                      * the title route's static state stays the New Game switch's */
     if (em_gfx_gs_gif_frame(gfx, G.gif, bytes, frame, scissor) < 0)
         return refuse("the GS frame refused the status page's list", em_gfx_gs_world_fault(gfx));
     G.in_field_serial = em_frame_serial();   /* its slot 1, the 2D layer, drawn with it */
@@ -1276,6 +1287,7 @@ void em_sgp_frame_begin(void)
 {
     G.frame_page = G.frame_any = G.frame_item = G.frame_pages = G.frame_hub = G.bg_seen = 0;
     G.field = 0;
+    G.boot = 0;
     G.run_2d_count = 0;
     G.runs_2d_over = 0;
     G.effect_refs = 0;

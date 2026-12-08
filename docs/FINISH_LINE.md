@@ -70,7 +70,7 @@ row's status cell starts with its state and its evidence section, the older text
 | Captures (section 7) | the short original takes | 24 | 24 (K1-K24; optional parts left on K3, K6, K7, K15, K17, K18, K20) | 0 | | |
 
 Open items that are not rows (the Appendix A row 001AC3B0, the return visit's snow pictures) and the optional
-captures are listed in section 75; the first two are closed in section 77 (the title's drawn field stays a GS item). History: before the consolidation this table counted only lane FIN-SWEEP's rows
+captures are listed in section 75; the first two are closed in section 77 (the title's drawn field, a GS item, is closed in section 78). History: before the consolidation this table counted only lane FIN-SWEEP's rows
 (14 / 13 / 9 closed, L10 and L18 open).
 
 ## 3. Critical
@@ -433,8 +433,8 @@ not seen. Those rows were settled by reading the tests: their lane entries, dire
 cases and coverage assertions.
 
 Next: none for the rows. 001AC3B0 is oracle-proven (section 77); the title's drawn
-field is a GS item, not a row (section 77: the port draws the title screen from a
-composed picture, not through the GS model).
+field was a GS item, not a row, and is closed (section 78: the title is drawn through
+the GS model, every captured field 0 pixels).
 
 ## 9. Re-running this list
 
@@ -4860,7 +4860,7 @@ section 77):
 
 | Item | What is left | Next step | Needs an original capture |
 |---|---|---|---|
-| 001AC3B0 (Appendix A, section 8.1's one open row: the title flow's teardown before the intro movie) | **Closed** (section 77): test-boot-screens-reference part 4 runs the original's 001AC3B0 under the movie phase against em_startup (it found the D_00282157 wait, fixed). The title's first drawn field is compared (decomp `build/gspics/orig/boot_title`): not GS-exact, because the port draws a composed picture through the overlay | a GS item, not a row: draw 001AC7F0 (001ABF90 + three 00207E40 sprites) through the GS model and compare against `boot_title` | no (made) |
+| 001AC3B0 (Appendix A, section 8.1's one open row: the title flow's teardown before the intro movie) | **Closed** (section 77): test-boot-screens-reference part 4 runs the original's 001AC3B0 under the movie phase against em_startup (it found the D_00282157 wait, fixed). The title's first drawn field is compared (decomp `build/gspics/orig/boot_title`): GS-exact since section 78 (001AC7F0 through the GS model; every captured title field, the cursor states and the idle fade-out 0 pixels) | none | no (made) |
 | AREA11's return-visit snow (found by section 72's fix) | **Closed** (section 77): g49 rows 300 and 2400 pixel-exact (114,688 of 114,688) after two fixes: the flag-0x30 manager's D_008106C8 published before 001C1DC0 / 001FAE70 (a second weather node), and the weather clamp's gate read from the byte 0x70003B8D | - | no (made) |
 
 **Optional captures** (each row is closed by an oracle or a constructed capture; a lane can make these without the
@@ -5016,10 +5016,75 @@ the GS model, so the port's GS field holds no title at all. The composed picture
 the original's field (rows 1344 and 1398, either buffer): 65.7 % of the pixels equal, 74 % within 2, mean
 difference 5.2. The text and cursor line up; the difference is the logo art's sampling. The original draws 001AC7F0
 into the 224-line field: 001ABF90's four quadrant TEX0 words, then three 00207E40 sprites of 256 x 128 with the
-cursor's TEX0. **Next step (open, a GS item, not a row):** draw 001AC7F0 through the GS model, as the card screens'
+cursor's TEX0. **Next step (done, section 78):** draw 001AC7F0 through the GS model, as the card screens'
 pages are (R08), and compare against `boot_title` with the scratch pairing above (the port's c<counter> dumps
 against each stop and buffer).
 
 **Not done this round (optional, section 75):** K3 (an area change while latched, with a sound capture), K20 (a
 large creature's fall while it holds the player), K7 00222AD0 (a pending hit while hanging) and K6 (whether a
 skippable scene has a line that waits for CROSS).
+
+## 78. Lane TITLE-GS (2026-12-08): the title screen through the GS model, every captured field pixel-exact
+
+Section 77's open GS item, closed. The port drew the title as a composed 512 x 448 picture
+(`title_<cursor>.emui`) through the overlay, so its GS field held no title (65.7 % of the pixels equal).
+
+**What changed.** The title menu's frames now go through the Original profile's GS model the way the original
+draws them (`src/game/em_title_gs.{h,c}`, STARTUP.md "The title in the GS field"):
+- Screen module 1's PSMCT32 upload (chunk01, blocks 0x2A00..0x2FFF) is sent to the GS model's memory when
+  001AC480 sub 0 requests it. The logos' modules 0x28 / 0x29 are sent at their own requests too. The blocks come
+  from a new asset, `assets/startup/screen_modules.emsb`: per module, the GS blocks its upload writes. It is
+  written by the decomp's `tools/export_startup.py` and by the native `startup_screens` step, identical; the
+  step's pin was renewed.
+- Each tick that 001AC480 calls 001AC7F0 (sub 2, 3, 4), the frame's slot 1 takes 001AC7F0's packets through the
+  status page's builders: 001ABF90's 00207D00(1, 0) and four 256 x 256 sprites, then 00207D00(1, 0) and the
+  three menu sprites. Their TEX0 words come from the decomp's byte-matched `func_001AC7F0.c`, selected by the
+  cursor byte +0xF.
+- 001AC070's tail 001D2830(3, 1) selects the black clear, and the fade 001AEE70 appends its REF. Step V kicks
+  the list and `em_sgp_kick` draws it whole.
+- The render context is loaded from the first iteration but bound only at the area load. So the status page's
+  builders take a boot claim (`em_sgp_title_claim`): one frame's builders and screen-effect REFs write slot 1
+  before the bind. After a death or quit the bound path draws it.
+- The Metal backdrop fill and the composed picture are skipped on those frames. The overlay picture stays as
+  the fallback: the GPU renderer, or an install without `screen_modules.emsb`.
+
+**Evidence (0 pixels on every captured field, both buffers).**
+- The first drawn field and the fade-in: `boot_card_capture.py titlegs` (decomp `build/gspics/orig/boot_title`,
+  D = 1282) against port dumps at `EM_GS_DUMP_AT=c<counter>` (port counter c is original row c + 150; the port's
+  first title draw is engine frame 1132).
+  - Loop tops 1284..1288, 1299..1301, 1345..1347 and 1399..1401: 14 of 14 stops, 114,688 of 114,688 pixels
+    equal. This covers row 1282, the first drawn field, and the fade-in from f3 to 00.
+  - Loop top 1283 (row 1281) has no port title frame, as expected: nothing is drawn yet, and both of the
+    original's buffers are black there.
+- The cursor states and the idle fade-out: a new job, `boot_card_capture.py titlemenu` (decomp
+  `build/gspics/orig/boot_title_menu`, `build/fork_refs/boot_card/titlemenu`).
+  - The job presses Down at D + 150, 200, 250 (the third is clamped at 2) and Up at D + 300, each for two ticks.
+    It stops at rows P + 0..2 and P + 20, then at the idle fade-out (sub 4, F = 2787) rows F + 0..32.
+  - The port side is `EM_TITLE_PAD=150:40,200:40,250:40,300:10` (a comparison aid in em_frontend.c, with
+    EM_GS_DUMP_AT only).
+  - 51 of 51 distinct stops are 114,688 of 114,688 equal: cursor 0 -> 1 -> 2 -> (clamped) -> 1, the frames
+    around each change, and the fade-out from 08 to 90.
+- The pad timing the comparison needs was measured on the fork: a pad set before tick n is read in tick n + 2,
+  and the cursor byte moves at loop top P + 3. Pressing two frames early or late moves each cursor change's 2
+  fields and every fade-out field (max 8 / 12: the 1200-tick timer runs from the last press).
+
+**Gates.**
+- `make -j8 INC=1` builds with 0 warnings. test-newgame-control gives 9.599849.
+- These pass: test-boot-screens-reference, test-title-menu-reference, test-startup, test-attract-demo,
+  test-movie-field, test-asset-parity.
+- test-new-game-switch passes after three changes:
+  - The title route's state image now holds the title's slot-1 packets in the arena (175 words; the original's
+    buffers hold them at New Game too). The switch draws no title, so the test accepts arena words only where
+    the switch's word is 0, and prints the count.
+  - G.packets, a diagnostic count since the boot, joins the reviewed DWELL words.
+  - em_title_gs's file is freed at the New Game handoff, and the status kick dump skips the boot title's frames.
+    Neither leaves host state behind.
+- A quit to the title from g74 (`EM_START_AT_MENU=quit`, the reload fixture) draws the bound path's title
+  through the GS model and passes `reload: PASS`.
+
+**Left.**
+- The confirm fade-out (sub 3, after CROSS) is not captured. It is the same 001AC7F0 draw and the same fade REF
+  as the compared idle fade-out (sub 4); only the fade's cause differs.
+- The title after a death or quit (the bound render context) is drawn through the GS model but not compared with
+  an original capture.
+- The card check's two screens are still drawn by the overlay (FIDELITY_FEATURES "The boot").

@@ -68,5 +68,10 @@ int em_gs_texture_word(const EmGsTexture *gs, uint32_t address, uint32_t *value)
  * DBW 1, in 001CCE80's packet shape; DMA tags CNT, the last END). *chain is
  * malloc'd (the caller frees it). 1, or 0 (no such step, no memory). */
 int em_gs_texture_step_chain(const EmGsTexture *gs, unsigned step, uint8_t **chain, size_t *size);
+/* The same chain for block runs given directly (`runs`, `size` bytes: u32
+ * run count, then per run u32 first block, u32 block count and the blocks'
+ * 256-byte images; the step format above, which the title's screen modules
+ * use too, em_title_gs). 1, or 0 (malformed, or no memory). */
+int em_gs_texture_runs_chain(const uint8_t *runs, size_t size, uint8_t **chain, size_t *chain_size);
 
 #endif
