@@ -924,6 +924,17 @@ gauge no longer faults through `unsunk`. em_status_gs_page's sink gained
      (`c04_heal_bg35131_clock`): the port's field c35133 (the frame that
      starts from that state; FRAME_1 0x38 in both) is **0 of 114,688
      pixels** off the original's displayed field (row 2800's list, s2).
+  **Correction (lane FIN-SWEEP round 7, FINISH_LINE.md section 50).**
+  The background write was not a difference of the port's: this chain
+  started D_002655A0 from the ELF's .data (the card-source defect fixed in
+  round 6; 3j's correction, where the background now equals the
+  original's with no write). The clock's 3 steps are not explained by it
+  and were not re-measured: the unlatched chain's UI+0x20 runs 32, 34, 35,
+  36 after c35127, c35129, c35130, c35131 (the original's latched capture
+  holds 33 at loop top 2801), so the pairing of port frames with that
+  capture's loop tops, not the module loads, is the first thing to check;
+  it needs the latched port run (the private FINB_POKES build of
+  FINISH_LINE.md section 35).
 **Comparison aids (new).** EM_GS_DUMP_AT's json carries `ui_clock`
 (UI+0x20 after the frame) next to `bg`. A `c<n>` dump's field is the list
 the frame before built (the field is presented one frame after its list,
@@ -1038,6 +1049,19 @@ original has -35.26 for 39). The host's walk now takes the hub's vitals
      section 8).
   Before the vitals fix the same frames were about 98,000 pixels off (the
   menu player's pose and tint, and the background).
+- **Correction (lane FIN-SWEEP round 7, FINISH_LINE.md section 50): the
+  background was the comparison aid's, not the loads'.** Chain g16's card
+  source (g58's end.p2s) has no RAM image in its take folder, so until
+  round 6 guided_chain never set EM_START_AT_STATUS_BG and D_002655A0
+  started from the ELF's .data; the module loads were not the cause. With
+  the round-6 aid (the source take's end RAM from the route tree) the
+  port's D_002655A0 after c35228 equals the original's at loop top 2901
+  byte for byte, with no write, and against the plain capture
+  `g66_heal_hub` (r2900, nothing constructed) the port's field c35228 is 7
+  pixels off loop top 2902's displayed field and c35230 6 pixels off loop
+  top 2903's, each by one level (GS-model residue). The constructed
+  `g66_hub_bg35228` is no longer needed as evidence (kept: captures are
+  never deleted).
 
 **Comparison aids (new).** EM_GS_DUMP_AT's json carries `trail` (the 256
 bytes of D_00821300) and `trail_cursor`, and each dump writes `<name>.pool`
@@ -1186,7 +1210,12 @@ EM_START_AT_FIELD=0, so the port's field parity is the capture's) against
 `g60_hub_bg3860/r325` stop 3: **5 pixels, each one level**; the replay of
 that capture's own stream gives the port's field exactly (0 pixels), so
 the 5 are GS-model residue (Gouraud line strips, PRIM 0x04A: GS_EXACT.md
-8.5).
+8.5). **Correction (round 7):** the background write was needed only because
+the chain started D_002655A0 from .data (the card-source defect fixed in
+round 6, 3j's correction); now the port's background after c3859 equals
+the original's at loop top 325 (g60_hub r324's RAM) byte for byte, and
+c3859 / c3860 against the plain `g60_hub` r324 are 5 and 6 pixels off,
+each one level, with no constructed write.
 
 **The hub's transitions (0020EE50 state 3).** Capture
 `g60_hub_trans` (24 loop tops around the open, the ITEM child, its page and

@@ -85,6 +85,10 @@ JOBS = {
     # (decomp build/gspics/orig/<job>/r<R>/, tools/compare_gs_frame.py), under the software renderer.
     'h_a04c_idle': dict(card='a04c_00', pad='idle', play=2420, records=(21, 22), kinds='1becc0',
                         span=(0x1F0, 0x40), gs=(2180, 2250, 2330)),
+    # lane FIN-SWEEP round 7 (FINISH_LINE.md L10, the held face): h_a04c_idle again with the fork's GS dump at
+    # two of its rows, for the replay split (the original's GS stream through the port's CPU GS model)
+    'h_a04c_gs': dict(card='a04c_00', pad='idle', play=2260, records=(21, 22), kinds='1becc0',
+                      span=(0x1F0, 0x40), gs=(2180, 2250), gs_dump=True),
     # FIN-H: AREA13 sub 9 (card a13c_03, the route beat "blast"), stand still: the player drifts into the
     # blast effect 0x828F40 [31] whose +0x34 contact word is the empty 0x828F30 (001A8660 calls it)
     'h_a13c_idle': dict(card='a13c_03', pad='idle', play=900, records=(31,), kinds='828f40'),
@@ -168,6 +172,12 @@ def run(job):
                             field = c.call('gs_field', path=f'gsp_{R}_{k}.png', timeout=120)
                             os.replace(s.root / rel, d / f's{k}.vram')
                             os.replace(s.root / f'gsp_{R}_{k}.png', d / f's{k}.png')
+                            # lane FIN-SWEEP round 7: `gs_dump` also keeps the fork's GS dump of three fields from
+                            # loop top R + 1 (s1.gs.zst, capture_gs_original.py --gs-dump's rule: the replay split)
+                            if spec.get('gs_dump') and k == 1:
+                                c.call('gs_dump', path=f'gsp_{R}', frames=3, timeout=120)
+                            if spec.get('gs_dump') and k == 3 and (s.root / f'gsp_{R}.gs.zst').exists():
+                                os.replace(s.root / f'gsp_{R}.gs.zst', d / 's1.gs.zst')
                             (d / f's{k}.json').write_text(json.dumps(dict(
                                 row=R + k, stop=k, tick=r.n - n0, on_take=True, regs=field.get('regs'),
                                 renderer=field.get('renderer'), psm=field.get('psm')), indent=1) + '\n')
