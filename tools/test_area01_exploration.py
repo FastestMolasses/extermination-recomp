@@ -191,6 +191,8 @@ RECORDED_CLAIMS = {
     'a01_s3': ['fire-damage'], 'a01_s4': ['east-room', 'save-terminal-decline'],
     'a01_s5': ['vent-crawl', 'duct-pickup'],
     'a01_s6': ['raised-bridge-boundary'], 'a01_s7': ['npc-third-talk'],
+    # the burn, then the medicine from the menu (a309efcb): the burn is the observable claim
+    'a01_s8': ['fire-damage'],
 }
 for _phase, _beat in (MAIN_BEATS | SIDE_BEATS).items():
     CASES[_phase] = dict(phase=_phase, claims=RECORDED_CLAIMS[_phase], description=_beat)
