@@ -71,6 +71,9 @@ void em_gfx_overlay_rect_sub_before_text(EmGfx *gfx, float x, float y, float w, 
 void em_input_init(void) {}
 void em_input_handle_event(const EmEvent *ev) { (void)ev; }
 void em_input_pad(EmPadState *out) { memset(out, 0, sizeof *out); rec("input_pad"); }
+/* the controller stays attached (em_frame.c pad_presence: no pull-out in the audit) */
+int em_input_gamepad_attached(void) { return 1; }
+int em_input_keyboard_active(void) { return 0; }
 const char *em_pad_button_name(int bit_index) { (void)bit_index; return "?"; }
 void em_pad_raw(const EmPadState *pad, uint8_t raw[8]) { (void)pad; memset(raw, 0, 8); rec("pad_raw"); }
 uint16_t em_pad_swap(uint16_t mask) { return mask; }

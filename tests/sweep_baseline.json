@@ -1,1 +1,7 @@
-{}
+{
+ "far_light_readback": {
+  "owner": "lane GS-MODEL (rounds 1-5 of 2026-12-07, 32b5afe8..5fa139b8)",
+  "reason": "g76_area21_prep against its pins: 6 transfers more than one LSB off (pinned 8) and 2 with another depth decision (pinned 0); g75 unchanged; deterministic (same counts in two runs). Not bisected: the likely cause is the GS model's STQ rounds of 2026-12-07, which changed the CPU rasterizer after the pins were set; whether the 2 new decisions are a regression or the pins take the new counts is the GS lane's call (tools/test_far_light_readback_reference.py PINNED)",
+  "status": "FAIL"
+ }
+}

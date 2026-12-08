@@ -96,6 +96,7 @@ C = A22.configure()
 E1.install()
 import test_area01_assets_reference as T01  # noqa: E402
 from reference_mode import FULL, MODE  # noqa: E402
+import capture_facts as CF  # noqa: E402
 
 L, T, S = E1.L, E2.T, E3.S
 A = Path(os.environ.get('EM_AREA22_ASSETS') or A22.OUT).resolve()
@@ -145,6 +146,41 @@ def key(cap):
 
 def sub_path(rel):
     return A / 'sub0' / rel
+
+
+# ---------------------------------------------------------------------------
+# Capture fields of sub0/cells.json (tools/capture_facts.py); tables.json
+# records no run-time word here (window_problems)
+
+_CAPTURE_FIELDS = {}
+
+
+def derive_capture_fields(K, caps):
+    """The capture fields a capture-built export writes into sub0/cells.json
+    (export_area22_level check_cells), derived here over `caps` from the
+    disc directory bytes, and each capture's moved set checked against
+    tests/capture_facts.json."""
+    E1.install()
+    table = C.u32(K.first.spad, L.SPAD_CELLS)
+    hit = K.image.locate(table)
+    disc = K.image.read(table, hit[0] + hit[3] - table)
+    disc = disc[:L.cell_directory(disc, 0)[2]]
+    rows, problems = L.verify_cell_directory(K.elf, disc, caps)
+    _CAPTURE_FIELDS.clear()
+    _CAPTURE_FIELDS.update(cells=CF.cells_fields(rows))
+    facts = {cap.name: dict(moved=next((r['moved_hulls'] for r in rows if r['capture'] == cap.name), None))
+             for cap in caps}
+    return problems + CF.check('area22', facts)
+
+
+def report(rel, text):
+    """sub0/cells.json as a test reads it: a disc-built report (no capture
+    list) must carry empty capture fields and gets the derived ones; a
+    capture-built one is used as written."""
+    rec = json.loads(text)
+    for p in CF.fill_cells(rec, _CAPTURE_FIELDS['cells'], rel):
+        check(False, p)
+    return rec
 
 
 # ---------------------------------------------------------------------------
@@ -631,7 +667,7 @@ def run_checks(K, caps):
     """Every real check over the export tree A; returns (problems, summary)."""
     P, V = [], {}
     cells = sub_path('area22_cells.bin').read_bytes()
-    record = json.loads(sub_path('cells.json').read_text())
+    record = report('sub0/cells.json', sub_path('cells.json').read_text())
     P += load_problems(K, caps, len(cells))
     p, V['level'] = level_problems(K, caps)
     P += p
@@ -821,7 +857,7 @@ def canary_plants(K, cap, tree, tag):
     want['registry'] = f'{tag}: sub0/sfx/sfx_registry.emsr differs'
     # the matrix of the first hull this capture shows re-transformed by a
     # live pickup (cells.json), one byte flipped
-    rec = json.loads(sub_path('cells.json').read_text())
+    rec = report('sub0/cells.json', sub_path('cells.json').read_text())
     moved = next((r['moved_hulls'] for r in rec['cells']['captures'] if r['capture'] == key(cap)), [])
     for uid in moved:
         owner = next((a for _s, a in T.pool_nodes(ram) if ram[a + 0x0F] == int(uid)
@@ -887,7 +923,7 @@ def canary(K, lib, cap):
     plant('sub0/level/00_a_extra.emdl', (real / f'sub0/level/{zones[0]}').read_bytes())
     want['zone count'] = f'sub0: {len(zones) + 1} zone files for {len(zones)} source files'
     want['zone name'] = 'sub0/00_a_extra.emdl: zone name'
-    rec = json.loads((real / 'sub0/cells.json').read_text())
+    rec = report('sub0/cells.json', (real / 'sub0/cells.json').read_text())
     row = next(r for r in rec['cells']['captures'] if r['capture'] == key(cap))
     row['moved_hulls'] = row['moved_hulls'][:-1]
     plant('sub0/cells.json', json.dumps(rec).encode())
@@ -993,7 +1029,7 @@ def controls(K, caps, lib):
     by_name = {c.name: c for c in caps}
     first = caps[0]
     later = by_name.get('a22_s1_ladder_reader') or caps[-1]
-    record = json.loads((A / 'sub0/cells.json').read_text())
+    record = report('sub0/cells.json', (A / 'sub0/cells.json').read_text())
     cells = (A / 'sub0/area22_cells.bin').read_bytes()
     count = C.u32(cells, 0)
     table = C.u32(first.spad, L.SPAD_CELLS)
@@ -1356,6 +1392,9 @@ def controls(K, caps, lib):
     bad = json.loads(json.dumps(record))
     bad['cells']['moved_uids'] = bad['cells']['moved_uids'][:-1]
     expect_text(cells_problems(K, cells, [first], bad), 'is not the union of its rows', 'cells.json moved_uids')
+    # the capture-fact pins and a disc-built report's empty capture fields (tools/capture_facts.py)
+    expect(CF.check('area22', {first.name: dict(moved=[])}, update=False), 'a changed capture fact against its pin')
+    expect(CF.empty_problems('sub0/cells.json', {'moved_uids': [1]}), 'a disc-built cells.json carrying a moved uid')
     clean = [ram_copy(c, f'clean {c.name}') for c in (first, later)]
     expect(cells_problems(K, cells, clean, record), 'clean copies (cells)', accept=True)
     expect(tables_problems(K, clean), 'clean copies (tables)', accept=True)
@@ -1423,6 +1462,8 @@ def main():
             w5a4 = struct.unpack('<I', f.read(4))[0]
         check((w594, w5a4) == (STALE[E1.D_0028A594], STALE[E1.D_0028A5A4]),
               f'{STALE_SOURCE.name}: D_0028A594 / D_0028A5A4 {w594:#x} / {w5a4:#x} are not the AREA22 values')
+    for p in derive_capture_fields(K, caps):
+        check(False, p)
     lib = T01.build_loaders()
     loaded, message_rc = check_loaders(lib, A)
     for name, ok in loaded.items():

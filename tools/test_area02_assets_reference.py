@@ -94,6 +94,7 @@ import export_area02_level as E1  # noqa: E402
 import export_area02_tables as E2  # noqa: E402
 import export_area02_sfx as E3  # noqa: E402
 from reference_mode import FULL, MODE  # noqa: E402
+import capture_facts as CF  # noqa: E402
 
 L, T, S = E1.L, E2.T, E3.S
 A = Path(os.environ.get('EM_AREA02_ASSETS') or A2.OUT).resolve()
@@ -140,6 +141,59 @@ def sub_of(cap):
 
 def sub_path(sub, rel):
     return A / f'sub{sub}' / rel
+
+
+# ---------------------------------------------------------------------------
+# Capture fields of the reports (tools/capture_facts.py)
+
+_CAPTURE_FIELDS = {}
+
+
+def derive_capture_fields(K, caps_by_sub):
+    """The capture fields a capture-built export writes (export_area02_level
+    check_cells per sub, export_area02_tables window_export), derived here
+    over the run's captures from the disc directory and window bytes, and
+    each capture's facts checked against tests/capture_facts.json."""
+    problems, cells, facts = [], {}, {}
+    caps = [c for s in sorted(caps_by_sub) for c in caps_by_sub[s]]
+    ov = A2.read_overlay()
+    olo, ohi = E2.overlay_data_window(ov)
+    odisc = ov[olo - C.OVERLAY_ARENA:ohi - C.OVERLAY_ARENA]
+    records = E2.chain_records(odisc, olo)
+    slo, shi = E2.scripts_window(ov)
+    words, p = CF.window_words(caps, {'scripts': (ov[slo - C.OVERLAY_ARENA:shi - C.OVERLAY_ARENA], slo),
+                                      'overlay_data': (odisc, olo)}, E2.run_time_words, records)
+    problems += p
+    for sub, sc in sorted(caps_by_sub.items()):
+        table = C.u32(K.first[sub].spad, L.SPAD_CELLS)
+        hit = K.image[sub].locate(table)
+        disc = K.image[sub].read(table, hit[0] + hit[3] - table)
+        disc = disc[:L.cell_directory(disc, 0)[2]]
+        rows, p, calls = E1.verify_directory(K.elf, disc, sc)
+        problems += p
+        cells[sub] = CF.cells_fields(rows, calls)
+        for cap in sc:
+            facts[cap.name] = dict(moved=next((r['moved_hulls'] for r in rows if r['capture'] == cap.name), None),
+                                   calls=[list(c) for c in calls.get(cap.name, ())],
+                                   scripts=words['scripts'].get(cap.name, []),
+                                   overlay=words['overlay_data'].get(cap.name, []))
+    _CAPTURE_FIELDS.clear()
+    _CAPTURE_FIELDS.update(cells=cells, words=words, captures=[f'{c.name} (sub {sub_of(c)})' for c in caps])
+    return problems + CF.check('area02', facts)
+
+
+def report(rel, text):
+    """sub<N>/cells.json / tables.json as a test reads them: a disc-built
+    report (no capture list) must carry empty capture fields and gets the
+    derived ones (derive_capture_fields); a capture-built one is used as written."""
+    rec = json.loads(text)
+    if rel.endswith('cells.json'):
+        problems = CF.fill_cells(rec, _CAPTURE_FIELDS['cells'][int(rel[3])], rel)
+    else:
+        problems = CF.fill_tables(rec, _CAPTURE_FIELDS['captures'], _CAPTURE_FIELDS['words'])
+    for p in problems:
+        check(False, p)
+    return rec
 
 
 # ---------------------------------------------------------------------------
@@ -434,7 +488,7 @@ def tables_problems(K, caps_by_sub, files=None):
         for name, layout in (('spawn_table.emsp', T01.spawn_layout), ('door_destinations.emsp', T01.doors_layout)):
             out += T01.emsp_problems(name, read(name), caps, layout(T01.disc_reader()))[0]
         out += spawn_entry_problems(caps)
-        rec = json.loads(read('tables.json'))
+        rec = report('tables.json', read('tables.json'))
         ov = A2.read_overlay()
         olo, ohi = E2.overlay_data_window(ov)
         odisc = ov[olo - C.OVERLAY_ARENA:ohi - C.OVERLAY_ARENA]
@@ -515,7 +569,7 @@ def run_checks(K, caps_by_sub):
     P, V = [], {}
     for sub, sc in sorted(caps_by_sub.items()):
         cells = sub_path(sub, 'area02_cells.bin').read_bytes()
-        record = json.loads(sub_path(sub, 'cells.json').read_text())
+        record = report(f'sub{sub}/cells.json', sub_path(sub, 'cells.json').read_text())
         P += load_problems(K, sub, sc, len(cells))
         p, V[f'level{sub}'] = level_problems(K, sub, sc)
         P += p
@@ -699,7 +753,7 @@ def canary_plants(K, cap, tree, tag):
     want['uid word'] = f'{tag}: directory bytes differ at'
     # the matrix of the first hull this capture shows re-transformed by a
     # live owner (cells.json), one byte flipped
-    rec = json.loads(sub_path(sub, 'cells.json').read_text())
+    rec = report(f'sub{sub}/cells.json', sub_path(sub, 'cells.json').read_text())
     moved = next((r['moved_hulls'] for r in rec['cells']['captures'] if r['capture'] == key(cap)), [])
     for uid in moved:
         owner = next((a for _s, a in E1.pool(ram) if ram[a + 0x0F] == int(uid)
@@ -772,7 +826,7 @@ def canary(K, lib, caps_by_sub):
     want['zone count'] = f'sub0: {len(zones0) + 1} zone files for {len(zones0)} source files'
     want['zone name'] = 'sub0/00_a_extra.emdl: zone name'
     cap0 = caps_by_sub[0][0]
-    rec = json.loads((real / 'sub0/cells.json').read_text())
+    rec = report('sub0/cells.json', (real / 'sub0/cells.json').read_text())
     row = next(r for r in rec['cells']['captures'] if r['capture'] == key(cap0))
     row['moved_hulls'] = row['moved_hulls'][:-1]
     plant('sub0/cells.json', json.dumps(rec).encode())
@@ -786,7 +840,7 @@ def canary(K, lib, caps_by_sub):
     sc = (real / 'area02_scripts/scripts.emsc').read_bytes()
     plant('area02_scripts/scripts.emsc', mutate(sc, len(sc) - 1))
     want['scripts file'] = 'scripts differs from the disc overlay'
-    tab = json.loads((real / 'tables.json').read_text())
+    tab = report('tables.json', (real / 'tables.json').read_text())
     words = tab['overlay_data']['run_time_words'].get(key(cap0), [])
     tab['overlay_data']['run_time_words'][key(cap0)] = words[1:] if words else ['0x825680']
     plant('tables.json', json.dumps(tab).encode())
@@ -879,7 +933,7 @@ def controls(K, caps_by_sub):
     cap1 = caps_by_sub[1][0]
     live = by_name.get('a02_01_switch') or caps_by_sub[0][0]     # the car live, no call made
     after = by_name.get('a02_02_ladder_escape') or caps_by_sub[0][-1]   # calls made, the car freed
-    record = json.loads((A / 'sub0/cells.json').read_text())
+    record = report('sub0/cells.json', (A / 'sub0/cells.json').read_text())
     cells = (A / 'sub0/area02_cells.bin').read_bytes()
     count = C.u32(cells, 0)
     table = C.u32(live.spad, L.SPAD_CELLS)
@@ -985,7 +1039,7 @@ def controls(K, caps_by_sub):
     for name, bad in (('first byte', mutate(od, 20)), ('last byte', mutate(od, len(od) - 1)),
                       ('base moved', T01.emsc_blob(od, base_shift=4, cut_head=4))):
         expect(tables_problems(K, {0: [live]}, {'overlay_data.emsc': bad}), f'overlay data {name}')
-    tab = json.loads((A / 'tables.json').read_text())
+    tab = report('tables.json', (A / 'tables.json').read_text())
     words = tab['scripts']['run_time_words'][key(live)]
     swapped = dict(tab['scripts']['run_time_words'])
     swapped[key(live)] = [hex(int(words[0], 16) + 4)] + words[1:]
@@ -1163,6 +1217,11 @@ def controls(K, caps_by_sub):
     bad = json.loads(json.dumps(record))
     bad['cells']['moved_uids'] = bad['cells']['moved_uids'][:-1]
     expect_text(cells_problems(K, 0, cells, [live], bad), 'is not the union of its rows', 'cells.json moved_uids')
+    # the capture-fact pins and a disc-built report's empty capture fields (tools/capture_facts.py)
+    expect(CF.check('area02', {live.name: dict(moved=[], calls=[], scripts=[], overlay=[])}, update=False),
+           'a changed capture fact against its pin')
+    expect(CF.empty_problems('sub0/cells.json', {'moved_uids': [1], 'flag_calls': {}}),
+           'a disc-built cells.json carrying a moved uid')
     bad = json.loads(json.dumps(record))
     if key(after) in bad['cells']['flag_calls']:
         bad['cells']['flag_calls'][key(after)] = bad['cells']['flag_calls'][key(after)][:-1]
@@ -1228,6 +1287,8 @@ def main():
         K.lmap[sub], K.info[sub] = C.build_load_map(first)
         K.image[sub] = C.LoadedImage(K.lmap[sub])
     A2.configure(0)
+    for p in derive_capture_fields(K, caps_by_sub):
+        check(False, p)
     lib = T01.build_loaders()
     loaded, cells_rc = check_loaders(lib, A)
     for name, ok in loaded.items():
