@@ -313,6 +313,13 @@ packet chain over R.pc).
     Result (EM_TEST_FULL=1): g77 3523 in phase, 2986 byte-exact, 213 one Z
     LSB off, 324 more (the GS model's open Z items, GS_EXACT.md "Not
     exact"), **every decision and coverage equal**; g75 and g76 unchanged.
+  - **Z exact (lane GS-MODEL round 7, 2026-12-07; GS_EXACT.md 3.3,
+    FINISH_LINE.md section 67).** With Z from the binary32 STQ setup every
+    in-phase transfer's Z is byte-exact: g75 1251, g76 1546, g77 3523
+    (EM_TEST_FULL=1); the pins for one LSB / more are 0. g76's 2 transfers
+    with another decision (ticks 3973 and 6450, blocks at (511, 0) and
+    (508, 0): the original's Z 0xFFFFFF, the port's 0) are not the GS model
+    (a bisect puts them at merge 525241e2, HEALING drawn as the GS field, STATUS_FIELD.md 3i); their pin stays 0 (tests/sweep_baseline.json).
 
 ## Grid (lane PORT-A21-GRID, 2026-11-18, branch `a21grid`)
 

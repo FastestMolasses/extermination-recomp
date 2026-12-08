@@ -18,6 +18,11 @@
  *   0  an ordinary frame (D_00821058 != 1 in the original)
  *   1  the task dispatch arms the movie and the movie pump finishes at once
  *   2  the task dispatch arms the movie and the pump plays two more steps
+ *
+ * mlg_movie_exchanges (tools/test_movie_exchange_order.py): a run of steps
+ * around one movie, logging each loop top, each sound field (one exchange)
+ * and which pump call queued what, so the test can place every queued
+ * command on the exchange that carries it.
  */
 #include "em_gamepad.h"
 #include "em_gfx.h"
@@ -83,9 +88,28 @@ int em_pad_unpack(EmPadUnpack *u, const uint8_t raw[8], unsigned port, int analo
 /* ---- game modules -------------------------------------------------------- */
 
 void em_task_init(void) {}
+/* mlg_movie_exchanges' state: the step that arms the movie, the pump calls
+ * so far, the movie's pump calls, and the commands queued since the last
+ * exchange (a bit per kind). */
+static int s_mx_on, s_mx_arm_top, s_mx_tops, s_mx_calls, s_mx_movie_calls, s_mx_queued;
+static int s_mx_log[512], s_mx_len;
+
+static void mx(int event)
+{
+    if (s_mx_len < (int)(sizeof s_mx_log / sizeof s_mx_log[0])) s_mx_log[s_mx_len++] = event;
+}
+
 void em_task_dispatch(void)
 {
     rec("task_dispatch");
+    if (s_mx_on) {
+        mx(-1);                                   /* a loop top */
+        if (s_mx_tops++ == s_mx_arm_top) {
+            em_frame_set_movie_active(1);
+            s_mx_queued |= 1;                     /* the prologue (001FBC50 / 001F9B20) */
+        }
+        return;
+    }
     if (s_scenario != 0) em_frame_set_movie_active(1);
 }
 
@@ -103,7 +127,16 @@ int em_screen_fade_tick(EmScreenFade *f, uint8_t r, uint8_t s)
 { (void)f; (void)r; (void)s; rec("screen_fade_tick"); return 0; }
 
 static int message_tick(void *ctx) { (void)ctx; rec("message_tick"); return 0; }
-static int sound_field(void *ctx) { (void)ctx; rec("field"); return 0; }
+static int sound_field(void *ctx)
+{
+    (void)ctx;
+    rec("field");
+    if (s_mx_on) {
+        mx(s_mx_queued);                          /* one exchange and what it carries */
+        s_mx_queued = 0;
+    }
+    return 0;
+}
 static int sound_step_h(void *ctx) { (void)ctx; rec("step_h"); return 0; }
 static void message_render(void *ctx, EmGfx *gfx) { (void)ctx; (void)gfx; rec("message_render"); }
 
@@ -111,6 +144,17 @@ static int movie_pump(void *user)
 {
     (void)user;
     rec("movie_pump");
+    if (s_mx_on) {
+        /* pump call j queues kind bit 2 + j (j = 0: the arming step, the
+         * first 001009C8 wait's period); the last call returns 0 and
+         * queues the epilogue (001F9BF0, bit 1) */
+        const int j = s_mx_calls++;
+        s_mx_queued |= 4 << j;
+        if (s_mx_calls < s_mx_movie_calls) return 1;
+        s_mx_queued |= 2;
+        em_frame_set_movie_active(0);
+        return 0;
+    }
     if (s_movie_steps > 0) { s_movie_steps--; return 1; }
     return 0;
 }
@@ -134,7 +178,7 @@ static void pad_head_stable(void)
 const char *mlg_audit_run(int scenario)
 {
     static EmFrameMessageService service = { message_tick, message_render, NULL };
-    static EmFrameSoundService sound = { sound_field, sound_step_h, NULL };
+    static EmFrameSoundService sound = { sound_field, sound_step_h, NULL, NULL };
     s_scenario = scenario;
     s_movie_steps = scenario == 2 ? 2 : 0;
     em_frame_init(NULL, NULL);
@@ -152,4 +196,34 @@ const char *mlg_audit_run(int scenario)
     if (em_frame_parity() != parity) rec("parity^1");
     if (em_frame_counter() == counter + 1) rec("counter+1");
     return s_log;
+}
+
+/* Steps around one movie: `before` ordinary iterations, the movie armed in
+ * the next one's task dispatch and played for `movie_calls` pump calls
+ * (2..27), then `after` ordinary iterations. Fills `out` with the events
+ * in order: -1 a loop top (the task dispatch), else one exchange with the
+ * bits of what it carries (1 the prologue, 2 the epilogue, 4 << j what
+ * pump call j queued). Returns the count. */
+int mlg_movie_exchanges(int before, int movie_calls, int after, int *out, int cap)
+{
+    static EmFrameMessageService service = { message_tick, message_render, NULL };
+    static EmFrameSoundService sound = { sound_field, sound_step_h, NULL, NULL };
+    if (movie_calls < 2 || movie_calls > 27) return -1;
+    s_scenario = 0;
+    s_movie_steps = 0;
+    em_frame_init(NULL, NULL);
+    pad_head_stable();
+    em_frame_set_message_service(&service);
+    em_frame_set_sound_service(&sound);
+    em_frame_set_movie_pump(movie_pump, NULL);
+    s_mx_on = 1;
+    s_mx_arm_top = before;
+    s_mx_tops = s_mx_calls = s_mx_queued = s_mx_len = 0;
+    s_mx_movie_calls = movie_calls;
+    for (int i = 0; i < 4096 && s_mx_tops < before + 1 + after; i++) em_frame_step();
+    s_mx_on = 0;
+    em_frame_set_movie_active(0);
+    int n = s_mx_len < cap ? s_mx_len : cap;
+    memcpy(out, s_mx_log, (size_t)n * sizeof *out);
+    return n;
 }

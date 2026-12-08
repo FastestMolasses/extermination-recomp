@@ -34,10 +34,8 @@ void em_gfx_begin_frame(EmGfx *gfx, float r, float g, float b, float a)
     frame_draws = 0;
 }
 void em_gfx_gs_world_drop(EmGfx *gfx) { (void)gfx; }
-/* The frame step's present tag and its GS display release (em_frame.c): no
- * presenter here. */
-void em_gfx_present_tag(EmGfx *gfx, uint64_t tag) { (void)gfx; (void)tag; }
 void em_gfx_gs_display_release(EmGfx *gfx) { (void)gfx; }
+void em_gfx_present_tag(EmGfx *gfx, uint64_t tag) { (void)gfx; (void)tag; }
 void em_gfx_end_frame(EmGfx *gfx) { (void)gfx; ++presents; }
 void em_gfx_overlay_canvas(EmGfx *gfx, float w, float h)
 {
@@ -176,7 +174,10 @@ static int movie_pump(void *user)
 {
     assert(user == &movie_calls);
     ++movie_calls;
-    assert(task_calls == 1 && audio_calls == 0 && field_calls == movie_calls);
+    /* One field per movie vblank, and the arming step's second one (the
+     * first 001009C8 wait's exchange, after the movie's prologue) before the
+     * first pump call (SOUND_SECOND_HALF.md 5 item 11). */
+    assert(task_calls == 1 && audio_calls == 0 && field_calls == movie_calls + 1);
     assert(em_frame_counter() == 0 && em_frame_parity() == 0);
     assert(em_frame_transition()->level == 4); /* G ran just once */
     if (movie_calls == 2)
@@ -204,7 +205,7 @@ static void pad_head_stable(void)
 
 static void reset_frame(void)
 {
-    static const EmFrameSoundService sound = {sound_field, sound_step_h, NULL};
+    static const EmFrameSoundService sound = {sound_field, sound_step_h, NULL, NULL};
     task_calls = audio_calls = field_calls = movie_calls = presents = frame_draws = 0;
     arm_movie = expected_frame = event_pending = 0;
     em_frame_init(NULL, NULL);
@@ -252,17 +253,20 @@ static void test_frame_phases(void)
     assert(movie_calls == 2 && presents == 2 && frame_draws == 0);
     em_frame_step();
     assert(movie_calls == 3 && presents == 3);
-    assert(task_calls == 1 && audio_calls == 0 && field_calls == 3);
+    assert(task_calls == 1 && audio_calls == 0 && field_calls == 4);
     assert(em_frame_counter() == 1 && em_frame_parity() == 1);
     assert(em_frame_transition()->level == 8); /* completion tick O */
     assert(frame_draws == 1 && draws[0].add == 1);
     expected_frame = 1;
-    em_frame_step();
+    em_frame_step();   /* no field: the movie's last vblank's exchange was its own */
     assert(task_calls == 2 && audio_calls == 1 && field_calls == 4 && movie_calls == 3);
     assert(em_frame_transition()->level == 12);
     assert(em_frame_counter() == 2 && em_frame_parity() == 0);
+    expected_frame = 2;
+    em_frame_step();   /* the field at the top again */
+    assert(task_calls == 3 && field_calls == 5);
     em_frame_request_quit();
-    assert(!em_frame_step() && presents == 4);
+    assert(!em_frame_step() && presents == 5);
 }
 
 int main(void)

@@ -74,16 +74,28 @@ channel values on both).
 
 | capture set (decomp `build/b16/`) | tests | bit-exact | colour values off | Z values off |
 |---|---|---|---|---|
-| gscap (GSCAP lane: layout, raster, shade, texture, pixel, frame, probe2) | 252 | 235 | 2 | 3,308 |
-| gscap3 (p3_start, p3_z, p3_stq) | 102 | 81 | 7 | 1,662 |
-| gscap4 (p4_rcp, p4_z, p4_misc) | 48 | 47 | 0 | 22 |
+| gscap (GSCAP lane: layout, raster, shade, texture, pixel, frame, probe2) | 252 | 252 | 0 | 0 |
+| gscap3 (p3_start, p3_z, p3_stq) | 102 | 102 | 0 | 0 |
+| gscap4 (p4_rcp, p4_z, p4_misc) | 48 | 48 | 0 | 0 |
 | gscap5 (p5_s, p5_q) | 78 | 78 | 0 | 0 |
-| gscap6 (p6_cov, p6_tfx, p6_z) | 61 | 45 | 0 | 220 |
-| gscap7 (p7_lvl, p7_wrap, p7_z, p7_zc, p7_scope, p7_flush) | 218 | 170 | 0 | 11,356 |
+| gscap6 (p6_cov, p6_tfx, p6_z) | 61 | 61 | 0 | 0 |
+| gscap7 (p7_lvl, p7_wrap, p7_z, p7_zc, p7_scope, p7_flush) | 218 | 218 | 0 | 0 |
 | gscap8 (p8_span, p8_class, p8_misc, p8_gif, p8_more, p8_gif2) | 147 | 147 | 0 | 0 |
-| **all** | **906** | **803** | **9** | **16,568** |
+| **all** | **906** | **906** | **0** | **0** |
 
-Since 2026-12-07 (lane GS-MODEL round 6) the table is the one above: three
+Since 2026-12-07 (lane GS-MODEL round 7) every conformance test is
+bit-exact, 1,158 of 1,158 with the repeat capture. Two rules closed the
+last 103 tests: triangle Z from the binary32 setup factors (3.3; the
+16,568 Z values of 100 tests) and the lines' per-pixel binary32
+accumulation (3.6; the 9 colour values of `lines_x`, `lines_y` and
+`gouraud_line`). Before round 7 the table read 803 / 9 / 16,568 (gscap
+235 / 2 / 3,308, gscap3 81 / 7 / 1,662, gscap4 47 / 0 / 22, gscap6 45 / 0 /
+220, gscap7 170 / 0 / 11,356). A held-out capture designed after both
+rules (probe 24, section 7 part L) confirmed them, settled three choices
+the suite could not separate, and found one more rule (3.3: no step along
+the row when the vertex Z are equal in binary32); what it leaves is 8.1.
+
+Round 6's table (before round 7) was reached this way: three
 rules settled from the same binary32 setup as round 5's (section 4.5) took
 11 more tests exact and 36 colour values (and one Z value) off: the colour
 and fog weight's row start (3.2: gscap `gouraud_rand_3`, `gouraud_strip`'s
@@ -98,7 +110,7 @@ The same round then took the half texel of the affine rule off the base
 vertex's value before the row start's sums (4.5): the five Q-equal STQ
 tests (p5_s, 7 values; and p16 `tq4_1`, 1 word, part H) are exact, 799 /
 16 -> 803 / 9 (1,034 -> 1,038 of 1,158 with the repeat). What is left of
-the colour values: the Gouraud lines (8.5, 9 values).
+the colour values: the Gouraud lines (8.5, 9 values; closed in round 7).
 
 Round 5 (section 4.5's binary32 setup and row start for STQ triangles)
 made it 788 / 52 / 16,569: 52 more tests
@@ -134,6 +146,11 @@ fault (section 6).
   the reference's arithmetic to an eighth of a binary32 ulp), all 21 of
   probe 16's Q-equal triangle tests and the 125 affine triangles of probe
   22 (each row names the 16.16 U to a unit);
+- Z in triangles, from the binary32 setup (3.3, since round 7): every
+  value of the suite and of probe 24's slivers, far-vertex and general
+  triangles (Z32, Z24, Z16); and colour, fog weight and Z along lines (3.6,
+  since round 7), probe 24's 470 line tests included (Z: 52 one-ulp
+  values open, 8.1);
 - the STQ vertex grid and the span it depends on (3.7, 4.5): every span
   boundary the model uses is measured, or strict mode faults where an
   unmeasured one could change a pixel (section 6);
@@ -163,13 +180,10 @@ fault (section 6).
   every one of the 2,048 sprites of the four designed column probes (one of
   them held out: captured after the rule was derived).
 
-**Not exact:**
-- Z: 16,568 of the 1,884,160 Z values (0.9 %). 14,694 of them are one LSB
-  off; GSCAP `z_interp_z32` has 1,874 off by 2..120 (Z32 values above
-  2^24) (8.1; `z_range16`'s value off by 16,383 was a coverage pixel,
-  closed in round 6). Most of gscap7's Z count
-  is the level-class Z repeated across its variants.
-- 9 values of Gouraud lines (8.5).
+**Not exact:** nothing in the conformance suite. Probe 24's designed
+near-integer Z32 planes and lines leave 3,168 Z words in 193 of its 1,090
+tests one LSB high in the reference (8.1: one-ulp binary64 rounding at Z
+values of 2^31 and more; the game draws Z24).
 
 Section 8 has the exact counts and what is known about each. The game's
 **level class** is the most important case for the Original profile: a
@@ -177,8 +191,8 @@ fogged, Gouraud, perspective T8 + CLUT tristrip with MODULATE, alpha test
 and Z. Five original tests cover it
 (gscap `level_class`, p3_stq `level_0..3`): its colour is exact (since
 round 5's binary32 setup; 3 values in 36,864 before; p7_lvl's variants
-since round 6's fog start). Its Z is off by one LSB on 0.8-4.8 % of pixels
-(8.1).
+since round 6's fog start), and its Z since round 7 (0.8-4.8 % of pixels
+one LSB off before, 8.1).
 
 ## 2. Local memory, GIF and transfers
 
@@ -434,24 +448,60 @@ Evidence (the rule before round 6; still exact):
 
 ### 3.3 Z in triangles
 
-- **Row start.** Taken from the **top vertex** (least Y, then least X) with
-  the gradients' exact numerators times the **binary32 reciprocal of the
-  area**:
-  `Zs = z_top + (xd − x_top) * Nx * f32(1/A) + (y − y_top) * Ny * f32(1/A)`,
-  in double.
-- **In the row:** `z(x) = floor(Zs + (x − xd) * dZ/dx)` with the exact
-  gradient.
+Settled 2026-12-07 (lane GS-MODEL round 7; `z_setup`, `z_start`, `z_row`,
+`z_pix` in `em_gs_raster.c`). Z uses the **same binary32 setup as STQ**
+(4.5: vertices sorted by Y, stable; e1 = m - t, e2 = b - t; det and the
+four factors fa = f32(e2y / det), fb = f32(-e1y / det), fc = f32(-e2x /
+det), fd = f32(e1x / det), each a binary32 operation), with everything
+after the factors in binary64:
+- **Gradients.** With the vertex Z differences exact (e1v = Zm - Zt, e2v =
+  Zb - Zt), dZ/dx = e1v fa + e2v fb and dZ/dy = e1v fc + e2v fd (binary64
+  products and sum).
+- **Row start** at the row's first drawn pixel xd, from the per-half base
+  vertex B of 4.5 (the top vertex above the middle vertex's Y, from it on
+  the middle one, or the left one of a top-tied pair):
+  `z0 = (ZB + dZ/dy (y - YB)) + dZ/dx (xd - XB)`.
+- **In the row:** 4-pixel blocks aligned to window x mod 4 (jd = xd mod 4).
+  Lane j of the start block holds `v = z0 + f32(f32(j - jd) * f32(dZ/dx))`
+  (a binary32 lane offset); each next block adds `4 dZ/dx` to every lane
+  (binary64, once per block). The pixel's Z is `floor(v)`.
+- **Vertex Z equal in binary32.** When the three vertex Z round to the same
+  binary32 value (Z32 values within its ulp of each other, above 2^24),
+  there is no step along the row: every pixel of a row takes the row start
+  (which still has dZ/dx's share from the base vertex's column).
 - **Clamp.** Values beyond the format clamp to its maximum. Z24 keeps the
   stored top byte.
-- Evidence:
-  - **p4_z** (24 tests, dZ/dx = 1/512 exactly, so each row shows its start
-    to 1/512). With the f32(1/A) factor 22 values in 1 test are off. With
-    the exact reciprocal, 27,239 values in 15 tests are off.
-  - The top-vertex origin makes the model independent of vertex order, as
-    the reference is (probe2 `gouraud_order_*`, p6_z's four orders per
-    triangle give equal counts).
+- Evidence (numpy over the recorded register writes first, then the C
+  model; the suite's 100 Z tests, 1,884,160 values):
+  - the rule: 0 values off (the rule before, the top vertex and f32(1/A),
+    16,563; with the in-game g61_water row 400's sliver, 8.1);
+  - its parts, each changed alone (values off in the suite): the vertex Z
+    differences rounded to binary32 23,271; the gradient in binary32
+    42,986 (with binary32 products 41,771); the factors in binary64 41,772,
+    or f32(1 / det) times the edge 14,060; the base vertex always the top
+    10,383; the base Z in binary32 9,903; the in-row step exact
+    1,772; the lane offsets exact 1,772 or rounded once 166; the block step
+    in binary32 9,508; the lanes aligned to the block start 1,789;
+  - probe 24 (section 7 part L, designed and captured after the rule,
+    chosen where the alternatives draw differently): 120 far-vertex
+    slivers, 100 triangles with a vertex 300 .. 2,900 px away and 100
+    general ones (Z32, Z24, Z16), all exact; it separated what the suite
+    could not: the factors from the binary32 determinant (an exact
+    determinant leaves 18,233 values in 100 slivers and far triangles; 0
+    in the suite), the block step added once per block after the lane
+    offset (on the designed planes: the product kb * 4 dZ/dx, the rule
+    before, leaves 8,152 values, the block steps added before the lane
+    3,192, the rule 3,116) and the row start's order (the x term first:
+    87 more values);
+  - the equal-binary32 rule: the 12 random probe-24 triangles whose
+    vertex Z round to one binary32 value had 3,605 values off without it,
+    0 with it (the designed planes' 71 such triangles 31,773 -> 0); the
+    same rule for any equal pair breaks the suite (31,551);
+  - the top-vertex rule of 2026-09-27 was exact on p4_z but one triangle
+    (dZ/dx = 1/512 exactly); its p4_z numbers are kept in git history.
   - Z24 / Z16 clamping: measured (GSCAP `z_range`).
-- Not exact: section 8.1.
+- Not exact: probe 24's one-ulp residue at designed Z32 values of 2^31
+  and more (8.1).
 
 ### 3.4 Sprites
 
@@ -666,14 +716,38 @@ Evidence (the rule before round 6; still exact):
   counts as inside when its minor offset is negative.
 - **Before the start.** The pixel just before the start is lit only when
   the start lies inside its diamond.
-- **Attributes:** colour and F at `floor(128 * exact)` along the major axis.
-  Z is the floor of exact.
+- **Attributes** (settled 2026-12-07, lane GS-MODEL round 7; `LineAcc`,
+  `line_attr`): stepped along the major axis one pixel at a time from the
+  first pixel drawn (the pixel before the start, or the start), with len
+  the major extent in pixels and s the pixel's major distance from v0
+  (negative for the pixel before the start):
+  - colour and F in binary32: `g = f32(f32(c1 - c0) / f32(len))`, the
+    first pixel `v = f32(c0 + f32(g * f32(s)))`, each next pixel
+    `v = f32(v + g)`; the 8.7 value is `floor(128 v)`. Flat lines take v1's
+    colour, F still steps;
+  - Z in binary64: `gz = (z1 - z0) / len`, the first pixel `z0 + gz s`,
+    each next pixel `z + gz`; `floor`.
 - Evidence:
   - Coverage: 136 lines and 1,931 pixels, 0 mismatches (decomp
     GS_CONFORMANCE.md 5.2).
-  - Attributes: p4_misc `line_exact_0..2` and `line_ymajor` (gradients of
-    k/512 and k/16 exactly) are exact.
-- Residuals: section 8.5.
+  - Attributes in the suite (numpy over the recorded writes, then C): the
+    rule leaves 0 of the 9 colour values the rule before left
+    (`floor(128 * exact)`: p3_start `lines_x` 3, `lines_y` 4, GSCAP
+    `gouraud_line` 2); the binary32 product from v0 at every pixel leaves 8,
+    the binary64 value 9. Z: per-pixel binary64 steps 0; the product from v0
+    5, a binary32 gradient 15, the gradient times f32(1 / len) 49.
+  - Probe 24 (section 7 part L, held out): 150 Gouraud lines with Z32 Z
+    (short, and long ones crossing the buffer from up to 2,500 px away),
+    120 fogged lines (XYZF2, both IIP) and 200 tests of 8 short lines read
+    at their first pixel: every colour and F value exact. Each alternative
+    is killed there (tests with a colour value off): the start as one
+    rounding `f32(c0 + g s)` 40, the gradient as `dc * f32(1 / len)` 55,
+    the product from v0 at every pixel 166, the binary64 value 164. Z (the
+    rule leaves 52 words, below): a binary32 gradient 10,072 words in 350
+    more tests, the reciprocal 62 words, the product from v0 at every pixel
+    114 (fewer at the short lines' first pixels, 23 against 46, more along
+    the long ones).
+- Not exact: 52 Z words of probe 24 one LSB high in the reference (8.1).
 
 ### 3.7 The span: queued primitives and the constant-Z decision
 
@@ -816,7 +890,7 @@ Evidence (decomp `build/b16/gscap7`, `gscap8`; probes
   without it 151..2,116 values per test are off.
 
 All p7 and p8 tests are exact apart from the 8.2 residue of 1-2 values in
-the perspective triangles, the level Z of 8.1, the UV half strips of
+the perspective triangles, the level Z of 8.1 (closed 2026-12-07), the UV half strips of
 p8_span `rev_prim_fst` (section 8.7) and the two p8_gif values (2.1).
 
 ### 3.8 The scissor: per pixel, no whole-primitive rejection
@@ -1430,9 +1504,48 @@ span fault, as the port's fail-stop rule requires.
   (`STQ18_OPEN` empty).
 - **J.** STQ triangles with Q varying and the setup's vertex order (4.5;
   round 5): probes 20 and 21 (`gscap20`, `gscap21`), 223 tests, all
-  bit-exact.
+  bit-exact; probe 22 (round 6), the affine rule's U to a unit.
+- **K.** Coverage of the short edge below the middle vertex (3.1; round 6):
+  probe 23 (`gscap23`), 400 tests, all bit-exact.
+- **L.** Triangle Z and line attributes (3.3, 3.6; round 7): probe 24
+  (decomp `build/gs_model7_capture/probe_z.py`, captured with the fork's
+  software renderer after both rules were settled from the suite; kept in
+  `fork_refs/pixels/b16/gscap24`). Its 1,090 tests were chosen offline
+  where the C model with one of the rules' alternatives (mutants of
+  `z_setup`, `z_start`, `z_pix` and the line accumulator) draws a
+  different buffer, plus controls: `p24_zsliv`
+  (120 slivers 0.06 .. 3 px wide crossing the buffer, far vertices up to
+  2,900 px away), `p24_zfar` (100, one vertex 300 .. 2,900 px away),
+  `p24_zgen` (100 general, Z32 / Z24 / Z16), `p24_zint` / `p24_zintf` (300
+  triangles at pixel-centre vertices whose Z32 plane has small rational
+  gradients over 2.6e9 .. 3.6e9, so the computed Z sits within rounding of
+  an integer and the floor reads the order of the sums), `p24_line` (150
+  Gouraud lines with Z32 Z), `p24_fog` (120 fogged lines, both IIP) and
+  `p24_lstart` (200 tests of 8 short lines; 10,200 candidates in all, 21
+  mutants). Colour is bit-exact in all;
+  Z in all but the pinned open item `Z24_OPEN` (8.1: 3,168 words in 193
+  tests, each batch's count and a digest of its per-test counts).
 - The open items are recorded with their exact counts (`OPEN`, 203 tests
-  in 2026-09; 118 since round 5), so any change of a count fails.
+  in 2026-09; 118 since round 5; empty since round 7), so any change of a
+  count fails.
+
+Re-run on 2026-12-07 (lane GS-MODEL round 7): 906 of 906 bit-exact (1,158
+of 1,158 in full mode), `OPEN` empty; H, I, J, K exact; L at its pins.
+Mutation check of round 7's rules (a scratch copy, each change alone;
+values off in the suite / more Z words in probe 24, against its pinned
+3,168): the lane offsets exact 3,183 / 20,034, or rounded once 166 /
+3,120; the block step in binary32 11,598 / 39,131; the vertex Z
+differences in binary32 24,136 / 45,376; the gradient in binary32 47,481 /
+75,033; the base vertex always the top 12,897 / 46,921; the base Z in
+binary32 11,614 / 213,354; the exact determinant 0 / 18,233; the step as a
+product kb * 4 dZ/dx 0 / 4,944 (the lane after it, the rule before, 0 /
+5,101); the lane after the block steps 0 / 76; the x term first 0 / 87;
+the equal-binary32 rule off 0 / 35,377, or for any equal pair 31,551 /
+110,293; the lines' Z gradient in binary32 15 / 10,020, its reciprocal 0 /
+10, the product from v0 5 / 62; the lines' colour (tests off in probe 24)
+start in one rounding 0 / 40, reciprocal gradient 0 / 55, product from v0
+10 / 166, binary64 11 / 164. All 21 are killed, 9 of them only by probe
+24.
 
 Result on 2026-09-27 (fix round):
 - 703 of 906 tests bit-exact. The other 203 are all recorded as open, with
@@ -1628,59 +1741,62 @@ the original (decomp `build/gspics/{orig,gsdump}/<take>/r<R>/`, made by
   start (8.1; round 5: 28 in 11; round 4: 178). Quick mode runs g42_l10b
   1498, g61_water 400 and h_a04c_gs 2250. What is left is 8.2's round-6
   list.
+- Since round 7 (2026-12-07) the tool also compares each dump's Z buffer
+  (ZBUF_1 of the field's last draw state) with `s3.vram`: the Z words that
+  differ are pinned beside the pixels (`PINS`: folder, row, pixels, max,
+  Z). The pins since round 7: every dump 0 pixels, max 0 and 0 Z words
+  (g61_water 400's 10 pixels and the 3,191 Z words of the rule before
+  closed by 3.3; 8.1).
 
 ## 8. Open items (exact counts, 2026-09-27)
 
-### 8.1 Z starts (16,568 values in 100 tests; in game g61_water 400's 10 pixels)
+### 8.1 Z (closed in the suite and in game 2026-12-07; open: probe 24's one-ulp residue, 3,168 Z words)
 
-The top-vertex / f32(1/A) start is exact on p4_z except one triangle, and
-makes the model independent of vertex order. 14,694 of the values are one
-LSB off:
-- where the triangle's apex is at the top: p6_z has 220 values off in 16
-  of 24 tests; p4_z `z24_7ff000_u2` has 22;
-- where gradients are very large: GSCAP `z_interp_z24` 390, `z_interp_z32`
-  14; p3_z `z32_c1` 253;
-- in general triangles: probe2 `gouraud_order_*` 61 or 90 each.
-- **The level class:**
-  - p3_stq `level_0..3` have 390, 253, 134 and 254 values off of 8,192;
-  - GSCAP `level_class` has 34 of 4,096;
-  - p7_lvl repeats these for each of its nine variants.
+**Closed** (lane GS-MODEL round 7): the 16,568 Z values of 100 suite tests
+and g61_water row 400's 10 pixels. Z takes the STQ setup's binary32
+factors with binary64 after them (3.3); the old top-vertex / f32(1/A)
+start is gone. The round-6 record of the sliver that cost g61_water 400
+its pixels ((263.1, 5.6), (263.9, 5.3) and a far vertex at (2296, -1914);
+the reference's 17,734 at (264, 5) against the model's 17,706.9) is
+exactly what the binary32 factors give: the setup's determinant and
+factors round at the far vertex's distance, and the reference's Z follows
+them. The in-game replay (`gs_replay_residue.py`, section 7) now also
+compares each dump's Z buffer: 0 Z words off in all 15 dumps (3,191 with
+the rule before: g42_l10 1500 43, g42_l10b 1498 44, g61_water 40 / 200 /
+400 122 / 49 / 52, g40_costume_close 2700 / 3400 331 / 1,727, g73 2700 /
+3500 27 / 16, the haze frames 28 / 26, g16 6148 / 6150 92 / 489, g15 3238
+38, h_a04c_gs 2250 107). Earlier records of this item (the p4_z / p6_z
+counts, the leads tried) are in git history.
 
-Larger differences: GSCAP `z_interp_z32` has 1,874 more values off by
-2..120 (Z32 values above 2^24, where binary32 has no integer resolution);
-`z_range16`'s value off by 16,383 was a coverage pixel (closed by 3.1's
-binary32 edges, 2026-12-07).
-
-In game (2026-12-07, lane GS-MODEL round 6, 8.2): g61_water row 400's 10
-pixels are a Z start. A sliver with a far vertex (PRIM 0x03B, vertices
-(263.1, 5.6), (263.9, 5.3), (2296, -1914); Z 17,535, 17,538, 938,209)
-reads 17,734 in the reference's Z buffer at (264, 5) where the model gives
-17,706.9 (and +27 at (265, 4), -31 at (268, 5)), so the reference draws it
-over a pixel the model keeps. Neither form fits it: round 5's binary32
-setup applied to Z gives 17,782.6 (+75) and breaks p4_z (55,443 values);
-the same with the gradients in double and the per-half base, or the model's
-f32(1/A) start from the per-half base (15,393 Z values in all, better in
-some sets and worse in others), do not reach both. The 52 in-game Z words
-that differ in that dump are 47 one-LSB values and these 5.
-
-Measured facts:
-- the needed start offsets stay within ±0.05 LSB of the exact value;
-- the in-row step is the exact gradient;
-- the exact reciprocal fits the apex-top and general cases better
-  (p6_z 112, probe2 552, `z_interp_z24` 202, the p3_stq levels 759) but
-  breaks the flat-top ones (p4_z 27,239, p3_z 2,717). So the reference's
-  start is neither form;
-- no float32 setup variant tried explains both (sorted or unsorted
-  vertices, binary32 products and differences, binary32 gradients).
-- A lead from the review: taking the start from vertex 0 instead of the top
-  vertex lowers the total to 15,784 (`level_class` 34 -> 22,
-  `gouraud_order_0_2` 90 -> 53) but loses two bit-exact tests and makes
-  the result depend on vertex order, which the reference's does not. The
-  reference's origin or tie-break is probably neither.
-
-Next capture: apex-top and general triangles with dZ/dx = k/512 exactly,
-each vertex's Z varied alone, to separate the vertex, gradient and edge
-terms.
+**Open: probe 24's designed planes and lines** (3,168 Z words in 193 of
+its 1,090 tests, pinned in `Z24_OPEN`): `p24_zint` 1,747 in 79 tests,
+`p24_zintf` 1,369 in 62, `p24_line` 6 in 6, `p24_lstart` 46 in 46. Every
+one is the reference one LSB higher where the model's binary64 value lies
+an ulp or a few below an integer. The designed planes put Z32 values of
+2.6e9 .. 3.6e9 (binary64 ulp 2^-21) within rounding of an integer at every
+r-th pixel; the lines step Z32 values up to 4e9. Measured:
+- at the row's first pixel (11,544 rows of the triangle sets), the
+  reference is one higher in 185 rows, every one a row whose model start
+  is exactly one ulp below an integer; of the rows one ulp below, 185 go up
+  and 329 do not; none two ulps below goes up, and none goes down. In one
+  triangle the up rows alternate with the row's parity;
+- no form tried moves those 185 rows: the start's sum orders and fused
+  multiply-adds (11 forms, three gradient forms), base vertices (top,
+  middle, bottom, vertex 0), the start evaluated exactly with the binary64
+  gradients or the exact ones (919), the start stepped by dZ/dy per row,
+  per band of 2 .. 16 rows or per stride of 2 .. 16 rows (186 .. 742), and
+  a fixed bias of 1 or 2 ulps (329, 541);
+- in the row, adding the block step to the lanes once per block (3.3)
+  took the designed planes from 8,152 to 3,116; the rest follows the
+  starts;
+- lines: one Z word in each of 52 tests; the product from v0 at every
+  pixel halves the short lines' count (23) and breaks the long ones (114
+  in all), so the reference's line Z is neither form exactly.
+The game draws Z24 (binary64 ulp 2^-29 or finer at those values), where no
+dump shows it. Next: a capture whose planes put the start at one ulp below
+an integer in many rows of known parity and base (to see whether the
+reference's row start comes from the row before), and lines whose first
+pixel and step are read separately.
 
 ### 8.2 Perspective STQ residue (since round 6: 0 colour values in the designed sets, 0 in-game pixels; round 5 left 8 + 2 and 28 in-game pixels, round 4 653, p5_q 91 and 178)
 
@@ -1862,16 +1978,18 @@ looks for the change that makes the field exact:
   vertices (263.1, 5.6), (263.9, 5.3) and a far vertex at (2296, -1914),
   Z 17,535 / 17,538 / 938,209) with a Z 27 higher than the model's 17,706
   (the next pixels: +27 at (265, 4), -31 at (268, 5)), so it passes GEQUAL
-  where the model's fails. That is 8.1's Z start, not texture; the
-  setup of 4.5 applied to Z gives +75 (and breaks p4_z), the model's rule
-  0. Next: 8.1's capture (below), with a far-vertex sliver among its
-  triangles.
+  where the model's fails. That is 8.1's Z start, not texture (round
+  6's note: the setup of 4.5 applied to Z gave +75 then, and broke p4_z).
+  Closed in round 7: Z from the binary32 setup factors with binary64
+  after them (3.3) draws the sliver as the reference does, and the 10
+  pixels and the dump's 52 Z words are exact.
 - g40_costume_close 2700's last pixel (13, 195), max 4, under three
   additive STQ sprites (0x056): the sprites add the same in both; the
   pixel below them is a coverage pixel of a fogged STQ triangle whose
   short edge passes exactly through it (3.1: the short edge restarts at
   the middle vertex's Y as the long edge does; probe 23).
-- Left in game: g61_water 400 10 (the Z above), nothing else.
+- Left in game: nothing (since round 7; g61_water 400's 10 were the Z
+  above).
 
 ### 8.3 Colour starts at edge-exact rows (closed 2026-12-07)
 
@@ -1901,11 +2019,13 @@ two pixels are covered twice and one by neither. GSCAP `gouraud_strip`
 (3, 9) is a similar case. The 288 single triangles of p6_cov with the same
 slopes are exact.
 
-### 8.5 Gouraud lines (9 values)
+### 8.5 Gouraud lines (closed 2026-12-07)
 
-These are p3_start `lines_x` (3) and `lines_y` (4) and GSCAP
-`gouraud_line` (2). They are values within 0.002 of an integer, off in
-both directions. Lines with exact k/512 gradients are exact.
+The 9 colour values (p3_start `lines_x` 3 and `lines_y` 4, GSCAP
+`gouraud_line` 2: values within 0.002 of an integer, off in both
+directions) were the binary32 per-pixel accumulation of 3.6 (lane
+GS-MODEL round 7); probe 24's 470 line tests confirm it (colour and F
+exact). What lines leave is 52 Z words (8.1).
 
 In game (2026-12-07, FINISH_LINE.md section 49): the status hubs' Gouraud
 line strips (PRIM 0x04A) once counted as 8.5 / 8.3 pixels draw exactly: the
@@ -3092,7 +3212,9 @@ sizes) instead of the measurement. The fork's E001 iteration takes 4,752
 vblanks against the port's 4,740: its 12 more are before the gate, the
 emulated disc and IOP set-up of the opening (from the gate to the end both
 take 4,735); likewise 21 vblanks between 002036E0's entry and the gate's
-call in the New Game movie. They are not reproduced (host speed).
+call in the New Game movie. They are not reproduced (host speed). In E007 and E010 the teardown's
+stream stop (00203C90's loop on 00113CD0) takes one field more as well. The split between
+code and disc time: SOUND_SECOND_HALF.md 5 item 13 (lane SOUND-9, 2026-12-07).
 
 **The START skip.** 002036E0 honours START once the decoder's picture count
 (D_002DF740 +8) is 11 (`EM_MOVIE_FIELD_SKIP_COUNT`); pictures 0..11 show.

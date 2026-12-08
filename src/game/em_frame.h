@@ -321,7 +321,9 @@ void em_frame_loop_top(uint16_t *d810E80, uint16_t *d810E88, uint64_t *vblanks);
 void em_frame_flip_field(void);
 
 /* The sound service: `field` runs at the top of every em_frame_step (one
- * NTSC field: the vblank handler's D_00810E90 and the IOP's field work),
+ * NTSC field: the vblank handler's D_00810E90 and the IOP's field work;
+ * around a movie: once more in the arming step, after the movie's start,
+ * and not in the step after the movie: SOUND_SECOND_HALF.md 5 item 11),
  * `step_h` at main-loop step H (0x1AAF64, 001FB100's lane service 001F9CF0),
  * after the transition (G) and before step I, skipped while D_00821058 == 1
  * (em_frame_movie_active). The game installs em_stream_live's; -1 is a
@@ -330,6 +332,11 @@ typedef struct {
     int (*field)(void *context);
     int (*step_h)(void *context);
     void *context;
+    /* Optional: the step after a movie runs no field (the arming step ran
+     * the first 001009C8 wait's exchange after the movie's prologue; every
+     * movie step's field is its own vblank's), so its loop-top sound sample
+     * is taken by this instead (em_stream_live_top_sample). */
+    int (*top)(void *context);
 } EmFrameSoundService;
 void em_frame_set_sound_service(const EmFrameSoundService *service);
 

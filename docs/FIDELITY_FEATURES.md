@@ -1317,9 +1317,13 @@ only shows that field.
 
 - How: `src/gs/em_gs_raster` is the clean-room GS model (GS_EXACT.md
   sections 1..8: 906 designed conformance tests drawn by PCSX2's software
-  renderer, 788 bit-exact since 2026-12-07 (703 at first), the open items
-  counted; perspective STQ triangles from the reference's binary32 setup,
-  GS_EXACT.md 4.5, exact in every row of the designed probes 18 to 21); `src/gs/em_gs_world`
+  renderer, all 906 bit-exact since 2026-12-07 (703 at first; 788 after
+  round 5, 803 after round 6): perspective STQ triangles and Z from the
+  reference's binary32 setup, GS_EXACT.md 4.5 and 3.3, exact in every row
+  of the designed probes 18 to 23 and, held out, in probe 24's 1,090 Z and
+  line tests but for 3,168 one-ulp Z32 words pinned as an open item
+  (8.1); in game, 15 kept dumps of the original 0 pixels and 0 Z words
+  off); `src/gs/em_gs_world`
   records each world frame's register writes, the original state blocks
   its lists REF (read from the boot builder's GS blocks), the kicked list's
   draw environment and clear, and runs them at the kick on worker threads
@@ -1662,10 +1666,14 @@ Claude's guided run, from the title to the credits.
   SOUND-8 the movie player's sound prologue and epilogue (001F9B20 and
   001F9BF0: the stream voices freed, both cores' masters and effect mode,
   the lanes' initial state again) run at every movie, and each movie end's
-  exchange equals the original's command for command.
-- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 item 10);
+  exchange equals the original's command for command. Since lane SOUND-9
+  the movie player's own commands (00206210's set-up, 00206520's key-on,
+  the tail's master mute, 00206320's stop) are sent too, and each exchange
+  around a movie belongs to the same field as in the original (the
+  epilogue no longer leaves one row early).
+- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 items 10-12);
   `tools/test_sound_second_half_reference.py`; `make
-  test-movie-sound-reference`.
+  test-movie-sound-reference`; `make test-movie-exchange-order`.
 - Status: **PARTIAL**. The EE command boundary only: the mixed output (IOP
   driver, SPU2 voices, reverb, the cores) is not compared
   (`SPU2_OUTPUT.md`); the open items are listed in `SOUND_SECOND_HALF.md`.
