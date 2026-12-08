@@ -464,6 +464,8 @@ def main(argv):
                         help='lane HEAVY: the last take (--until) is replaced by tools/heavy_capture.py JOB\'s '
                         'original capture (the take replayed to a tick, then the job\'s pad); output '
                         'build/guided_chain/heavy_JOB/ and the trace lists the job\'s kinds')
+    parser.add_argument('--poke-shift', type=int, default=0,
+                        help='with --branch: move the job\'s constructed writes by this many chain frames')
     parser.add_argument('--no-drive-replay', dest='drive_replay', action='store_false',
                         help='play with the drive model instead of the original\'s recorded per-read drive timing '
                         '(tools/record_drive_replay_guided.py tables, EM_PS2_DRIVE_REPLAY with EM_START_AT_COUNTER0; '
@@ -548,6 +550,15 @@ def main(argv):
         (out / 'branch.json').write_text(json.dumps(dict(job=args.branch, take=takes[-1], start=starts[-1], cut=cut)) + '\n')
         print(f'branch {args.branch}: chain frame {cut} on ({takes[-1]} row {cut - starts[-1]}); no rand feed after it',
               flush=True)
+        # lane FIN-CAPS round 13 (K23): the job's constructed writes (heavy_capture's 'arm' steps, capture.json's
+        # `writes`, each before the take's row `row`), as FINB_POKES keyed on the chain frame: t<n> writes at the frame
+        # end before script frame n (tools/finb_poke.patch: run with EM_MID_ROUTE_BIN=<the poke build>)
+        writes = json.loads((heavy / 'capture.json').read_text()).get('writes') or []
+        if writes:
+            pokes = ','.join(f"t{starts[-1] + w['row'] + args.poke_shift}:{w['field']}:{w['value']}" for w in writes)
+            args.set.append(f'FINB_POKES={pokes}')
+            print(f'branch {args.branch}: {len(writes)} constructed write(s): FINB_POKES={pokes} (the poke build: '
+                  f'{mrb.BIN})', flush=True)
     print(f'{args.chain}: card {card}, {" -> ".join(takes)}: {len(rows)} frames; load anchors '
           f'{files[5]}', flush=True)
     if not args.compare_only:

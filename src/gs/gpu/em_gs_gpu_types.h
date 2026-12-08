@@ -45,7 +45,7 @@ typedef struct {
  * tab[tab_u + x - x0], V16 per row at tab[tab_v + y - y0]); kind 1: a
  * triangle (rows y0..y1 at rows[tab_u + y - y0]). */
 typedef struct {
-    u64 zstep;              /* triangle: the model's binary64 dZ/dx              */
+    u64 zg4;                /* triangle: the model's binary64 Z block step (4 dZ/dx) */
     u64 ra, rv;             /* triangle STQ: the area's reciprocal (Recip)       */
     i64 unx, uny, vnx, vny, area;   /* triangle UV: the planes' numerators, A    */
     u32 kind, state;
@@ -60,11 +60,12 @@ typedef struct {
     u32 vsc;                /* 3 bits each: sign, class                          */
     u32 nonfinite;          /* bit c: channel c has a non-finite vertex value    */
     i32 ua0, va0;
+    u32 zl[7];              /* triangle: the Z lane offsets d = -3..3 (binary32 bits) */
     u32 pad[2];
 } GPrim;
 
 /* One row of a triangle: lo..hi drawn (lo > hi: none), the colour and fog
- * row starts (their low 32 bits), the model's binary64 Z row start. */
+ * row starts (their low 32 bits), the model's binary64 Z row start at lo. */
 typedef struct {
     u64 zrow;
     i32 lo, hi;

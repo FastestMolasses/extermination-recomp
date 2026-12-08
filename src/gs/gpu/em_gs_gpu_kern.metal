@@ -192,12 +192,11 @@ static void shade(device uint *mem, device const uint *clut, device const long *
     const uint scan = (s.tests >> 9) & 3u;
     if ((scan == 2u && (y & 1) == 0) || (scan == 3u && (y & 1) != 0)) return;
     Frag fr;
-    int k = 0;
     device const GRow &rw = rows[p.kind == 1u ? p.tab_u + (uint)(y - p.y0) : 0u];
     if (p.kind == 1u) {
         if (x < rw.lo || x > rw.hi) return;
-        k = x - rw.lo;
-        fr.z = fx_zpix(rw.zrow, p.zstep, (u32)k);
+        const int zxr = rw.lo & ~3, zjd = rw.lo - zxr;
+        fr.z = fx_zpix(rw.zrow, p.zg4, (u32)((x - zxr) >> 2), p.zl[((x - zxr) & 3) - zjd + 3]);
     } else {
         fr.z = p.z;
     }
