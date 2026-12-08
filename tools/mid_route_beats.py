@@ -62,6 +62,7 @@ if os.environ.get('EM_MID_ROUTE_RENDER') != '1':
 # alone). A player who died stops the script's clock.
 STALL = None
 END_RADIUS = 4.0
+PAD_MAX = 65536
 BLOCK, SIZE = 0x810700, 0x640
 # The block bytes a loaded game or the run's clock owns (see the docstring).
 OWNED = set(range(0x10, 0x30)) | set(range(0x50, 0x54)) | {0x0F, 0x63F}
@@ -395,7 +396,8 @@ def prepare(name, beats):
         path += rows_path
         marks.append(off + t['frames'])
     last = marks.pop()
-    assert rows and len(rows) <= 4096 and all(0 <= f <= last for f, *_ in rows), name
+    # PAD_MAX: em_start_at.c's row limit (65536 since the guided chains; g78 sends 7,501 changes)
+    assert rows and len(rows) <= PAD_MAX and all(0 <= f <= last for f, *_ in rows), name
     pad = pads / f'{name}.pad'
     pad.write_text('\n'.join([f'EMA1 1 {last} 1'] + [f'{f} {b:x} {lx} {ly}' for f, b, lx, ly in rows]) + '\n')
     path_file = pads / f'{name}.path'
@@ -681,6 +683,21 @@ def run(name, card, beats, timeout):
     return results, seconds, log_path
 
 
+# Beats whose run from their own card cannot reach the recording's end, with the evidence
+# (docs/FINISH_LINE.md section 83). They still FAIL; the note says why, so that a lane does not
+# chase them as a regression. The same beats are row-exact from New Game
+# (tools/test_level_smoke_area01r.py --run --until a06_05: every row and the end block equal).
+CARD_LIMITS = {
+    'a06_04': 'the card restarts the cable 0x823B50 at another phase (its +0x1F8 / +0x1F4 are 2 / 0x43 at script '
+              'frame 0; the source state has 1 / 0xE2; RAM, not save data): from script frame 102 the player is '
+              'held at (-353.7, -608.7) under it and its sparks take health 80 -> 0; the game over '
+              'returns to the title. Same result 2026-11-20 (aaa50ba1), 2026-12-06 (6f123884) and on main',
+    'a06_05': "the recording's second hit (row 570: health 72 -> 60, infection 90 -> 100, the turn byte "
+              'D_00810707) does not come in the card run, whose room objects start at their load state, not '
+              "a06_04's end; it ends at 72 / 90. Same result 2026-11-20 (aaa50ba1), 2026-12-06 (6f123884) and "
+              'on main',
+}
+
 # A chain: one run from its card through these beats in recorded order
 # (the creatures, the RNG from control and the camera evolve as in the
 # recording from the group's arrival; the side beats run alone).
@@ -766,6 +783,8 @@ def main(argv):
             total += 1
             passed += not problems
             print(f'  {b}: {"PASS" if not problems else "FAIL"}')
+            if problems and beats == (b,) and card == BEATS[b][0] and b in CARD_LIMITS:
+                print(f'    known (its card): {CARD_LIMITS[b]}')
             verbose = os.environ.get('EM_VERBOSE') == '1' or os.environ.get('V') == '1'
             for p in (problems if verbose else problems[:3]):
                 print(f'    {p if verbose else p[:300]}')

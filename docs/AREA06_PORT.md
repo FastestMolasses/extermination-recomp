@@ -105,6 +105,13 @@ Where AREA06 stands (2026-10-30, after the second pass):
 - **From their own cards**: a06_02 and a06_03 pass. a06_04 and a06b_00 meet
   the cable 0x823B50 at another phase (a card restarts it; its phase is RAM,
   not save data), so `tools/mid_route_beats.py a06b` chains from the arrival.
+  Measured 2026-12-08 (FINISH_LINE.md section 83): on a06_04's card the cable
+  starts at phase 2, counter 0x43 (the source state: 1, 0xE2), holds the player
+  under it from script frame 102 and its sparks empty the health (a game over).
+  a06_05's card misses the recording's second hit (72 / 90 at the end, not
+  60 / 100). Both fail the same way since 2026-11-20 at least, and both are
+  row-exact from New Game (`test_level_smoke_area01r.py --run --until a06_05`);
+  `mid_route_beats.py` prints the reason under the FAIL (`CARD_LIMITS`).
 - **The streak program's operand fault** (a06_01's card, table 0x230800)
   no longer shows on this build at either script timing. On the merged
   checkpoint it reproduced; there the packet's rows are finite and the
