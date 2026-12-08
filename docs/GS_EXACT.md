@@ -74,17 +74,19 @@ channel values on both).
 
 | capture set (decomp `build/b16/`) | tests | bit-exact | colour values off | Z values off |
 |---|---|---|---|---|
-| gscap (GSCAP lane: layout, raster, shade, texture, pixel, frame, probe2) | 252 | 227 | 20 | 3,309 |
+| gscap (GSCAP lane: layout, raster, shade, texture, pixel, frame, probe2) | 252 | 228 | 16 | 3,309 |
 | gscap3 (p3_start, p3_z, p3_stq) | 102 | 78 | 19 | 1,662 |
 | gscap4 (p4_rcp, p4_z, p4_misc) | 48 | 45 | 3 | 22 |
-| gscap5 (p5_s, p5_q) | 78 | 46 | 184 | 0 |
+| gscap5 (p5_s, p5_q) | 78 | 48 | 348 | 0 |
 | gscap6 (p6_cov, p6_tfx, p6_z) | 61 | 45 | 0 | 220 |
 | gscap7 (p7_lvl, p7_wrap, p7_z, p7_zc, p7_scope, p7_flush) | 218 | 152 | 28 | 11,356 |
 | gscap8 (p8_span, p8_class, p8_misc, p8_gif, p8_more, p8_gif2) | 147 | 140 | 18 | 0 |
-| **all** | **906** | **733** | **272** | **16,569** |
+| **all** | **906** | **736** | **432** | **16,569** |
 
-Since 2026-12-07 (lane GS-MODEL, section 4.5's row stepping) the table is the
-one above; before it, 703 tests were bit-exact with 1,874 colour values off
+Since 2026-12-07 (lane GS-MODEL round 4, section 4.5's affine rule for Q-equal
+triangles) the table is the one above: 3 more tests exact, 160 more colour
+values, every one of them p5_s s_gen_1's (8.2); before that rule 733 / 272
+(gscap 227 / 20, gscap5 46 / 184). Before the row stepping (lane GS-MODEL), 703 tests were bit-exact with 1,874 colour values off
 (gscap 228 / 18, gscap3 77 / 21, gscap5 41 / 1,734, gscap7 124 / 83, gscap8
 143 / 15).
 
@@ -134,8 +136,8 @@ fault (section 6).
   off; GSCAP `z_interp_z32` has 1,874 off by 2..120 (Z32 values above
   2^24) and `z_range16` one off by 16,383 (8.1). Most of gscap7's Z count
   is the level-class Z repeated across its variants.
-- Texture coordinates of perspective triangles: 229 colour values in the
-  STQ tests (one 1/16 texel at isolated pixels; 8.2). Before the row
+- Texture coordinates of perspective triangles: 389 colour values in the
+  STQ tests (226 of them p5_s s_gen_1, the affine rule's open gradient) (one 1/16 texel at isolated pixels; 8.2). Before the row
   stepping of 4.5 (2026-12-07) up to 2.0 % of the pixels of the varying-Q
   triangles were off.
 - UV (FST 1) triangles: 24 values in 5 tests, one 1/16 texel or texel
@@ -810,6 +812,46 @@ See 3.4.
   PCSX2's software renderer's arithmetic rather than the GS's (whose
   internal precision is not documented); the Original profile measures
   against that reference.
+- **When Q is equal at the three vertices: the affine rule** (since
+  2026-12-07, lane GS-MODEL round 4; it replaces the B = 8 stepping
+  above, which stays only for a Q-equal triangle whose vertex texels fail
+  stq_texels' range). The reference does not divide per pixel: it steps
+  the texel coordinates as the UV sprite's columns (3.4). Each vertex's
+  coordinate in texels is u = f32(S / Q) * 2^TW (v: T and 2^TH), after the
+  vertex grid; U and V are the exact planes of those values. At the row's
+  first drawn pixel xd, W0 = trunc((f32(U(xd, y)) - h) * 2^16), toward
+  zero (h = 0.5 bilinear, 0 nearest; the plane rounded to binary32 once);
+  the pixels go in groups of four aligned to window x mod 4, lane L of the
+  group holding xd (r = xd mod 4) is W0 + L_(L - r) with L_k =
+  trunc(f32(k * f32(dU/dx)) * 2^16), k = -3 .. 3, and each next group adds
+  G = trunc(f32(dU/dx) * 2^18). The 1/16-texel coordinate is
+  floor(W / 2^12), plus 8 for bilinear. 16.16 fixed point, groups of four
+  and truncation toward zero are the UV sprite's column rule; a fixed-point
+  W of 32 bits would also explain 8.9's overflow at 2^15 texels.
+  - Found with a numpy harness over the designed captures (p5_s, p16_tri_q,
+    p18, p19: 197 Q-equal triangles), then the C model: colour words off
+    in those sets 11,768 -> 653 (p16_tri_q 928 -> 55, p19_row 10,528 ->
+    238, p19_row2 159 -> 72, p18_row2 60 -> 31; p18_row stays 0; p5_s 93
+    -> 257: s_gen_1 12 -> 226, below, the other p5_s tests 81 -> 31). Each part is pinned by the per-row
+    W0 intervals (every pixel of a row bounds W0 once the steps are known):
+    with G and L as above every row of 196 of the 197 triangles has a
+    consistent W0; a group step rounded to nearest leaves 123 rows
+    inconsistent, floored 256, groups of eight (in fixed point) turn
+    p16_tri_q 55 into 387, a step 4 * trunc(dU/dx * 2^16) 21,694 words,
+    S instead of U in fixed point (2^-24 .. 2^-30) 1,898 at best.
+  - All 906 tests: 733 -> 736 bit-exact (GSCAP persp_0 and p5_s s_v1000_4,
+    s_vhalf_4 now exact); colour values off 272 -> 432, all of the rise
+    s_gen_1's (+214). Mutations the test kills: the rule off (12
+    failures), G rounded (4), the start not rounded to binary32 (27), the
+    groups aligned to xd instead of window x (6).
+  - In game the game's Q-equal STQ triangles are few: g61_water row 400
+    23 -> 20 pixels, haze +6500 16 -> 14; every other kept dump unchanged
+    (tools/gs_replay_residue.py).
+  - Open (8.2): the start is one binary32 step off in 106 of 1,746 rows
+    whose W0 the readings pin, and s_gen_1 needs G one unit larger than
+    trunc gives (4 dU/dx 2^16 = -88,851.98 needs -88,852: a gradient two
+    binary32 ulps larger than the exact one rounded; no binary32 setup
+    tried gives it, every other test excludes floor or round).
 - **The texel coordinate** is `floor(f32(S / Q) * size * 16)` in 1/16
   texel: the quotient is rounded to binary32 before the scale. Nearest uses
   >> 4; bilinear uses − 8 as in 4.2. Coordinates beyond 2^40 are clamped
@@ -1390,7 +1432,7 @@ Next capture: apex-top and general triangles with dZ/dx = k/512 exactly,
 each vertex's Z varied alone, to separate the vertex, gradient and edge
 terms.
 
-### 8.2 Perspective STQ residue (229 colour values in the STQ tests, 928 in probe 16, 5,751 in probes 18 / 19, 2026-12-07)
+### 8.2 Perspective STQ residue (Q-equal: 653 colour values in the designed sets after round 4's affine rule; Q varying: p5_q 91 and the in-game pixels)
 
 Before 2026-12-07: p5 1,734; p3_stq 5; GSCAP texture 9; p7 1-2 per
 perspective test, read as a relative noise of about 2^-19 with no
@@ -1468,6 +1510,49 @@ part I):
   a block and S in several binades (the drift's rounding as a function of
   the step's fraction and of S's exponent), then the start below the middle
   vertex (probe 18's rl1_o0 geometry at Q 1, 2 and 4).
+
+Round 4 (2026-12-07, lane GS-MODEL-4; FINISH_LINE.md section 57). **The
+Q-equal triangles are not stepped in binary32: they take the affine rule
+(4.5), U and V in 16.16 fixed point in groups of four**, as the UV
+sprites' columns. The fixed-point "lead" of round 3 was this rule in the
+wrong variable (S, not U = f32(S / Q) * 2^TW) with the wrong group (8, not
+4). Probe 19's designed step fractions were not needed: the existing p16,
+p18 and p19 rows already pin each row's start once the steps are known.
+Left of 8.2 after it:
+- **Q-equal (the affine rule's start):** 653 colour words in the designed
+  sets (p16_tri_q 55, p19_row 238, p19_row2 72, p18_row2 31, p5_s 257 of
+  which s_gen_1 226). The start is f32(U(xd, y)) in 1,640 of the 1,746 rows
+  the readings pin; in the other 106 the reference took the next binary32
+  value, by an error of up to 1.6 units of 2^-16 texel before the rounding
+  (p19 ra0 row 15). Ruled out with the pinned rows: the plane from vertex
+  0, 1, 2, the top or the left vertex in three sum orders with binary32
+  products, with exact, binary32-divided or reciprocal gradients and with
+  the gradient up to 6 ulps either way (p19 ra0, rl6, rsc0: no combination
+  fits all rows of one test); a plane constant at the window or the
+  primitive origin; a left-edge walk, multiplied or accumulated per row,
+  per triangle half or not; the start at the group's aligned column. In
+  rsc0 (xd fixed at the scissor's column 37) the needed error steps from
+  about +0.6 to -0.6 units between rows 3 and 6, where the triangle's
+  middle vertex lies (y 5.125): the start depends on the half, as rl1_o0's
+  rows below the middle vertex did. s_gen_1's group step needs -88,852
+  where trunc(4 f32(dU/dx) 2^16) gives -88,851 (the exact quotient is
+  -88,851.98): a gradient set up with an error of about 2 binary32 ulps
+  (an approximate reciprocal would do it; the fork runs on ARM, whose
+  estimate instructions are documented). Next: per-half setups and an
+  approximate reciprocal for the gradient, scored on the same pinned rows
+  (the scratch harness's method: the readings bound W0 per row, so a start
+  hypothesis is checked in milliseconds).
+- **Q varying (the binary32 S, T, Q stepping, B 4):** unchanged, p5_q
+  sq_gen 70 and the GSCAP / p7 perspective tests; it is every in-game pixel
+  left (the game's perspective triangles rarely have equal Q). Not studied
+  this round; the method above (pin per-row unknowns once the steps are
+  known) applies once a probe reads S at Q varying.
+- **The haze frames' residue traced** (tools/gs_replay_residue.py -v):
+  +6480's 8 and +6500's 14 pixels are, under the field-wide blend sprites
+  (PRIM 0x156 over TBP 0x2580), the ring's refraction triangles (PRIM 0x05C:
+  STQ, blended, texture the copy buffer at TBP 0x2580) at x 275..283, rows
+  0..3, over scene STQ triangles (0x03C, 0x07D); the rest are scene STQ
+  triangles (0x03C, fogged; 0x01C) at isolated points. All 8.2.
 
 ### 8.3 Colour starts at edge-exact rows (5 values), and one more
 

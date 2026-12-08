@@ -65,13 +65,13 @@ PINS = {
     'g42_l10b:1498': ('orig/g42_l10b', 1498, 15, 57),
     'g61_water:40': ('orig/g61_water', 40, 3, 3),
     'g61_water:200': ('orig/g61_water', 200, 2, 1),
-    'g61_water:400': ('orig/g61_water', 400, 23, 5),
+    'g61_water:400': ('orig/g61_water', 400, 20, 5),
     'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 14, 4),
     'g40_costume_close:3400': ('orig/g40_costume_close', 3400, 69, 3),
     'gsdump_g73:2700': ('gsdump/g73_area04_area20', 2700, 3, 4),
     'gsdump_g73:3500': ('gsdump/g73_area04_area20', 3500, 4, 171),
     'haze_sw:6480': ('orig/fc_l15c_g47_haze_face_sw', 6480, 8, 1),
-    'haze_sw:6500': ('orig/fc_l15c_g47_haze_face_sw', 6500, 16, 1),
+    'haze_sw:6500': ('orig/fc_l15c_g47_haze_face_sw', 6500, 14, 1),
 }
 QUICK = ('g42_l10:1500', 'g61_water:400', 'haze_sw:6500')
 
