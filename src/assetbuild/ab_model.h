@@ -31,6 +31,10 @@ typedef struct {
 /* export_native.load_mesh_sections (the raw-blob form: header word 0 < 0x1000 and the first
    UNPACK at +0x48) */
 void ab_mesh_skinned(ab_ctx *c, ab_mesh *m, ab_view d);
+/* the same with strip_order (load_mesh_sections(..., strip_order=True), export_native.py
+   --strip-order): every triangle as the strip kicks it, the last three vertices oldest first, with
+   no winding swap on odd strip positions (the shadow proxies: FINISH_LINE.md L15) */
+void ab_mesh_skinned_order(ab_ctx *c, ab_mesh *m, ab_view d, int strip_order);
 /* export_props.build_placed_mesh(d, {id: [IDENT34]}) over a library directory */
 void ab_mesh_placed(ab_ctx *c, ab_mesh *m, ab_view lib, uint32_t id);
 /* export_props.build_office0_door_mesh(d, offset): node-local, bone = the record's slot */
