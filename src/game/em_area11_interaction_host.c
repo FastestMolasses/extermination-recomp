@@ -805,9 +805,9 @@ static int models_light(void *context, int32_t mode, const EmOwnerServicesOwner 
  * library spans). The other menu-player variants (D_0028A584 / 588 / 58C /
  * 590 = D_0028A490[0x3D..0x40], the costumes and C04's infected model) load
  * from their raw exports (tools/export_player_model_variants.py) into the
- * same bank at the table's addresses. A record whose glow sprite (001CD520)
- * is walked keeps the frame on the GPU path (em_status_models
- * units_complete): its place in the list is not compared yet. */
+ * same bank at the table's addresses. The infected variant's glow sprite
+ * (001CD520) goes to the render bucket the frame kicks after the list, the
+ * original's place (STATUS_FIELD.md 3l). */
 static uint32_t le32(const uint8_t *p)
 {
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;

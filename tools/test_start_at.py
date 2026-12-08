@@ -85,6 +85,7 @@ COMPATIBLE = {
     'EM_GS_BANDS', 'EM_GS_EARLY_OPS', 'EM_GS_EARLY_PARSE', 'EM_GS_LIST', 'EM_GS_SPEC', 'EM_GS_SPEC_CHECK',
     'EM_GS_GPU',  # an experiment: the GPU GS model draws the frames (the same bytes)
     'EM_GS_STREAM_DIR', 'EM_GS_STREAM_EVERY', 'EM_GS_STREAM_FIRST', 'EM_GS_STREAM_MAX',  # comparison only: frame stream dumps
+    'EM_GS_STREAM_ALL',  # comparison only: the stream dumps also write the frames with their own CLUT loads (version 2)
     'EM_GS_TEXCACHE', 'EM_GS_THREADS',                                    # the GS head (the same bytes)
     'EM_HUD_FORCE', 'EM_HUD_HOVER', 'EM_AIM_FIRE_TABLES',                 # presentation; a data path
     'EM_SLOT1_FIELD',                                                     # the A/B of slot 1's draw (pictures only)

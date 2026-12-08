@@ -18,9 +18,9 @@ step 3h (section 3h) the SPR4 page's with its part pages, since step
 3i (section 3i) HEALING's, since step 3j (section 3j) the hub's (the
 count-up hub: its 2D layer and its model units) and since step 3k
 (section 3k) MAP's, with its map models; the page transitions draw the
-head alone, black, as the original's (3k). The rest
-of this section is the state before them, which still holds for the
-hub's frames that draw the infected glow (3k). Those status frames have no GS field in the port: they are drawn
+head alone, black, as the original's (3k, 3l), and since 3l every hub
+frame (the costumes and the infected glow included). The rest
+of this section is the state before them. Those status frames had no GS field in the port: they were drawn
 whole by the GPU renderer
 (em_status_runtime_render: em_battery_ui, em_item_ui, em_status_hub_ui,
 em_page_draw, em_status_models), at host resolution, from the leaf calls
@@ -1153,10 +1153,9 @@ table's addresses (0xFC01C0, 0x10029C0, 0x104A9C0, 0x10991C0, the words
 D_0028A490 holds). The host's unit hook now builds them through the same
 001CB4F0 unit as D_0028A57C, so a costume's hub frame takes the GS field.
 The infected variant's 001F4BF0 also draws a glow sprite (001CD520); where
-that sprite stands in the original's slot list is not compared, so a walk
-that drew a glow keeps the frame on the GPU path
-(`em_status_models_units_complete`). Not compared by pixels: a costume's
-hub frame (no capture with a costume equipped) and the glow frames.
+that sprite stands in the original's slot list was not compared then, so a
+walk that drew a glow kept the frame on the GPU path. Both are compared in
+section 3l (a costume's hub and the glow frames), and that fallback is gone.
 
 **Compare recipe.** `tools/compare_gs_frame.py`'s field read over a capture's
 buffers (`vram_field(vram, frame_1)`) and the port's `c<n>.gsfield` with the
@@ -1165,6 +1164,79 @@ top n + 1. A frame the port presents without a GS field (the present log's
 `gpu`) leaves the GS model's memory as it was: compare its present hash
 (EM_PRESENT_PX) instead; an all-black 1920 x 1440 target (the headless
 960 x 720 at a backing scale of 2) hashes to f35eea7f4c6c0325.
+
+## 3l. Step 3, tenth part: the MAIN hub, its transitions, a costume, the glow (2026-12-07)
+
+FINISH_LINE.md L18's remainder, section 44. Every frame compared here is a
+GS field the port presents and an original buffer of a capture, read with
+the compare recipe of 3k. The split of section 41 says which pixels are the
+port's: the original's own GS stream (the fork's dump at stop 1, field 0)
+replayed through the CPU GS model draws the field the fork displays at stop
+3 except the model's residue (GS_EXACT.md section 8), so a pixel where the
+port equals that replay is not the port's.
+
+**The MAIN hub, away from the count-up.** A new original capture: START
+pressed from a card start. The guided chain g60 (card g59, AREA06 /
+AREA16) presses START at row 311; decomp `build/gspics/orig/g60_hub`
+(rows 314 / 324 / 347, RAM and GS dump) and the constructed
+`g60_hub_bg3860` (the port's D_002655A0 background record from c3860 written
+at the original's loop top 326, `capture_gs_original.py --write`). The hub
+frames are port counters 3851..3883 (rows 316..348). Port c3862 (run with
+EM_START_AT_FIELD=0, so the port's field parity is the capture's) against
+`g60_hub_bg3860/r325` stop 3: **5 pixels, each one level**; the replay of
+that capture's own stream gives the port's field exactly (0 pixels), so
+the 5 are GS-model residue (Gouraud line strips, PRIM 0x04A: GS_EXACT.md
+8.5).
+
+**The hub's transitions (0020EE50 state 3).** Capture
+`g60_hub_trans` (24 loop tops around the open, the ITEM child, its page and
+the close) against the port's present log (EM_PRESENT_PX: each presented
+picture's hash; a tag t is the buffer the original completes at loop top
+t + 2): every captured loop top agrees black for black and picture for
+picture.
+- Open: the port presents its last two world fields again at tags
+  3847 / 3848 (the original shows loop tops 3847 / 3848's buffers again),
+  black at tags 3849 / 3850, the first hub field at tag 3851.
+- Hub to ITEM: black at tags 3884..3905. ITEM to its page (EQUIPMENT):
+  black at tags 3946..3966.
+- Close: black at tags 4266..4270 (4270 is a GS field whose whole field is
+  zero, equal by hash), then the world.
+The world frames on both sides are not hash-equal: they carry the world's
+own GS-model residue.
+
+**A costume's hub.** The guided chain `g40` (new in tools/guided_chain.py:
+the g18 route from the g40 card, `--steer g40`) reaches AREA14, whose area
+flag sets D_00810C60 = 2 at the placement (001B07C0), so the hub's menu
+player is the costume model D_0028A58C. Capture `g40_hub_costume2b` (row
+2225, background record written at row 2226). Port c4250 (EM_START_AT_FIELD
+=1) against stop 3's buffer 0x38: **4 pixels, one level each**; the replay
+gives the port's field (0 pixels): residue (8.5, and one Gouraud strip
+pixel, 8.3). The frames were aligned by the menu player's yaw (pool
+record +0xC4): the port's state after c4247 is the original's loop top
+2225.
+
+**The infected glow (001CD520).** 001F4BF0 draws the infected latch's glow
+as a sprite on the render bucket kicked last; its colour comes from rand().
+Capture `g60_hub_latched` (the latch written at row 165, D_008104DC =
+0x7042, and the background record at row 326) against the port run with
+the same latch (a private build's poke at c3699, never committed) and the
+original's rand word at row 326 seeded (EM_START_AT_RANDS): the port draws
+the glow as the frame's last primitive (PRIM 0x076, TEX0 0x20045B0599421EF0,
+the original's box and Z), and c3862 is **6 pixels off, one level each**,
+0 off the replay. So the GPU fallback for a walk that drew a glow
+(`walk_glows`) is removed: `em_status_models_units_complete` no longer looks
+at glows, and every hub frame takes the GS field.
+
+**Captures that did not work, kept for the record.** Writing D_00810C60 or
+the infected byte in the middle of an area (`g60_hub_costume1`,
+`g60_hub_infected`) makes the port fail-stop: the player's texture packet
+(00200890) is chosen at loads, so the new model reads GS memory no upload
+wrote in the port, which the original fills with leftovers from its own
+history (TEX0 0x20038C559D421C20). Natural states (the AREA14 suit, the
+pending infection's latch) were used instead. The same applies to the
+original's 00214570, which can change D_00810C60 from 1 to 2 in an area
+(item 0x19): a rare path not reached by any recording (FINISH_LINE.md
+section 44).
 
 ## 4. The captures (decomp, ignored)
 
@@ -1272,15 +1344,15 @@ not commit to the decomp).
    translated 002082B0 arcs; (done, section 3j) the hub's 2D layer
    (00209DF0 with 00208750's ribbon) and its model units through
    em_object_unit; (done, section 3k) MAP with 00208040's flat triangle
-   and 001CB480's clip units on slot 1. Still to bind (FINISH_LINE.md
-   L18): the hub's frames that draw the infected glow (001CD520's sprite,
-   section 3k "The hub's variants"). DRAW_OTHER needs nothing: the live
+   and 001CB480's clip units on slot 1; (done, section 3l) the hub's
+   frames that draw the infected glow (001CD520's sprite) and a costume's
+   hub. DRAW_OTHER needs nothing: the live
    game sets no other-page hooks, so only the fixtures reach it (section
    3j). The page transitions (0020EE50 state 3's module-load frames, the
    page core's module loads and reloads around SPR4 and DATABASE, the
    frames after a Circle: the original's lists there are the head alone,
    section 3h): measured at the MAP take's open and close (section 3k:
-   black frame for black frame), not yet around the hub;
+   black frame for black frame) and around the hub (section 3l);
    then the video comparison's segments 8 and 14 are compared again. The ITEM root's lit frames by pixels: a designed capture
    that also writes the port's trail ring (D_00821300, D_00275C90) and
    hover byte, or an input schedule aligned to the root's trail reset as

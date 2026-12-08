@@ -93,8 +93,8 @@ section "Live".
   nodes as oracle cases.
 - A start before the area change (card g60) needs AREA06 sub 1 exported
   (AREA06_ASSETS.md "Known gaps" 1).
-- 001DB480's packets now run live (section "Effects"), but no capture
-  compares them: the water oracle proves the function over g60's context,
+- 001DB480's packets now run live (section "Effects"); a capture compares
+  them since FIN-SWEEP round 5 (below). Before that: the water oracle proves the function over g60's context,
   not the live chain the page consumer walks. With the picture on (no
   EM_NO_RENDER) the chain faulted the page walk at AREA16's first frame
   (A+D FRAME_1: 001D6B10's render-to-texture environment); since lane
@@ -103,8 +103,16 @@ section "Live".
   GPU renderer walks over it (no water texture in Enhanced). g60 rows 1650 /
   1720 (the corridor, water not in view) against the original's GS fields:
   the same picture by eye, compare_gs_frame 49.7 % / 51.3 % exact at its
-  default alignment (best alignment 93.3 % at 1720): not settled, and no
-  water view (g61) has been compared.
+  default alignment (best alignment 93.3 % at 1720): not settled then.
+  Since FIN-SWEEP round 5 (FINISH_LINE.md section 44) the water view is
+  compared: chain g16 to g61 with EM_START_AT_FIELD=0 (the capture's field
+  parity), port rows 42 / 202 / 402 against decomp
+  `build/gspics/orig/g61_water` rows 40 / 200 / 400 (GS dumps, stop 3):
+  the grid's 1,922 triangles (31 strips of 62, PRIM 0x01C sampling the
+  render target at TBP 0x2580) are in each frame, and the port's field is
+  0 pixels off the original's own GS stream replayed through the CPU GS
+  model at all three (5 / 22 / 27 pixels, at most 5 levels, off the fork's
+  picture: GS-model residue).
 - 0x823580's group records: the +0x94 values they carry.
 
 ## Live (lane PORT-LIVE-A16, 2026-11-17)

@@ -184,7 +184,9 @@ struct EmGsWorld {
     void *gpu;                       /* EM_GS_GPU=1: the GPU model (em_gs_world_gpu), which owns mem */
     char *stream_dir;
     uint32_t stream_every, stream_max, stream_count, stream_first;
+    int stream_all;                  /* EM_GS_STREAM_ALL=1: also the frames with their own CLUT loads */
     uint64_t stream_seq;
+    uint64_t stream_tail_seq;        /* seq + 1 of the last frame written (its tail is appended) */
     int stream_pending;
     uint8_t *stream_before;
     EmGs *stream_gs;                 /* [2]: the parser as each job's parse began */
@@ -1262,7 +1264,8 @@ EmGsWorld *em_gs_world_create_raster(int raster)
             const char *sd = getenv("EM_GS_STREAM_DIR");
             if (sd && sd[0]) {
                 const char *se = getenv("EM_GS_STREAM_EVERY"), *sm = getenv("EM_GS_STREAM_MAX");
-                const char *sf = getenv("EM_GS_STREAM_FIRST");
+                const char *sf = getenv("EM_GS_STREAM_FIRST"), *sa = getenv("EM_GS_STREAM_ALL");
+                w->stream_all = sa && sa[0] == '1';
                 w->stream_every = se && atoi(se) > 0 ? (uint32_t)atoi(se) : 600u;
                 w->stream_max = sm && atoi(sm) > 0 ? (uint32_t)atoi(sm) : 16u;
                 w->stream_first = sf && atoi(sf) > 0 ? (uint32_t)atoi(sf) : 0u;
@@ -2254,14 +2257,15 @@ static uint64_t pixels_drawn(const EmGsWorld *w)
 /* Hands job[rec] to the workers and makes the other job the recorded one. */
 /* EM_GS_STREAM_DIR: the frame about to be handed to the workers is one to
  * dump: local memory as it is now (the frame before is drawn). A frame
- * whose parse already drew spans of its own (own_drain) is passed over. */
+ * whose parse already drew spans of its own (own_drain) is passed over,
+ * unless EM_GS_STREAM_ALL=1 (then it is written as version 2). */
 static void stream_begin(EmGsWorld *w, const Job *j)
 {
     if (!w->stream_dir || !w->parse_once) return;
     const uint64_t n = w->stream_seq++;
     w->stream_pending = 0;
     if (w->stream_count >= w->stream_max || n < w->stream_first || (n - w->stream_first) % w->stream_every) return;
-    if (j->p.own_waits) return;
+    if (j->p.own_waits && !w->stream_all) return;
     memcpy(w->stream_before, w->mem, EM_GS_MEM_BYTES);
     w->stream_pending = 1;
 }
@@ -2271,7 +2275,7 @@ static void stream_end(EmGsWorld *w, const Job *j)
 {
     if (!w->stream_pending) return;
     w->stream_pending = 0;
-    if (j->p.own_waits) return;
+    if (j->p.own_waits && !w->stream_all) return;
     char path[1024];
     snprintf(path, sizeof path, "%s/k%06llu.gsstream", w->stream_dir, (unsigned long long)(w->stream_seq - 1));
     FILE *f = fopen(path, "wb");
@@ -2284,7 +2288,10 @@ static void stream_end(EmGsWorld *w, const Job *j)
     } h;
     memset(&h, 0, sizeof h);
     memcpy(h.magic, "EMGSSTRM", 8);
-    h.version = 1; h.gs_bytes = (uint32_t)sizeof(EmGs); h.env_bytes = (uint32_t)j->env_bytes;
+    /* version 2 (EM_GS_STREAM_ALL): the frame's parse drew spans of its own
+     * before the hand-off (own_drain), so the memory "before" is not the
+     * frame's starting memory; its ops and the memory after are whole */
+    h.version = j->p.own_waits ? 2u : 1u; h.gs_bytes = (uint32_t)sizeof(EmGs); h.env_bytes = (uint32_t)j->env_bytes;
     h.clear_bytes = (uint32_t)j->clear_bytes; h.height = j->height; h.list = (uint32_t)j->list;
     h.workers = w->workers; h.op_bytes = (uint32_t)sizeof(Op);
     h.seq = w->stream_seq - 1; h.op_count = j->op_count; h.gif_bytes = j->gif_used; h.frame = j->frame;
@@ -2298,6 +2305,7 @@ static void stream_end(EmGsWorld *w, const Job *j)
     ok = ok && fwrite(w->stream_before, EM_GS_MEM_BYTES, 1, f) == 1 && fwrite(w->mem, EM_GS_MEM_BYTES, 1, f) == 1;
     fclose(f);
     if (ok) w->stream_count++;
+    w->stream_tail_seq = ok ? h.seq + 1u : 0;
     fprintf(stderr, "em_gs_world: EM_GS_STREAM_DIR: frame %llu -> %s%s (comparison only)\n",
             (unsigned long long)h.seq, path, ok ? "" : " (write failed)");
 }
@@ -2807,6 +2815,18 @@ int em_gs_world_tail(EmGsWorld *w, const void *gif, size_t bytes)
     if (!j || j->list || !w->busy) return fail(w, "a world frame's tail without the world frame kicked before it", bytes);
     /* the frame's body is drawn first (the workers and the memory are one) */
     if (em_gs_world_wait(w) < 0) return -1;
+    if (w->stream_dir && w->stream_tail_seq && w->stream_tail_seq == w->stream_seq) {
+        /* EM_GS_STREAM_DIR: the written frame's tail (the slot-1 stream with
+         * transfers, em_sgp_world_tail) as raw GIF data beside it */
+        char path[1024];
+        snprintf(path, sizeof path, "%s/k%06llu.gstail", w->stream_dir,
+                 (unsigned long long)(w->stream_tail_seq - 1u));
+        FILE *f = fopen(path, "ab");
+        if (f) {
+            if (fwrite(gif, 1, bytes, f) != bytes) fprintf(stderr, "em_gs_world: %s: write failed\n", path);
+            fclose(f);
+        }
+    }
     const double t0 = now_ns(), c0 = cpu_now_ns();
     uint64_t prims = 0, pixels = 0;
     if (gif_direct(w, gif, bytes, "world frame's tail", &prims, &pixels) < 0) return -1;
