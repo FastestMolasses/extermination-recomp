@@ -1021,6 +1021,12 @@ int em_player_stage_tail(EmPlayerLiveActor *a, const EmPlayerStageWorkers *w)
 {
     if (!a || !w) return -1;
     em_live_set_u32(a, 0xBC, 0x3F800000u);
+    return em_player_stage_kill_stop(a, w);
+}
+
+int em_player_stage_kill_stop(EmPlayerLiveActor *a, const EmPlayerStageWorkers *w)
+{
+    if (!a || !w) return -1;
     uint8_t major = em_live_u8(a, 4);
     if (major != 6 && (major != 2 || em_live_u8(a, 5) != 0x16) && em_live_f32(a, 0xB4) < -200.0f) {
         em_live_set_u8(a, 4, 6);

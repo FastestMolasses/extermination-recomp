@@ -18,6 +18,7 @@
 #include "game/em_player.h"
 #include "game/em_ee_float.h"
 #include "game/em_effect_color.h"
+#include "game/em_glue_original.h"
 #include "game/em_player_closure_live.h"
 #include "game/em_player_floor.h"
 #include "game/em_player_heading.h"
@@ -353,6 +354,7 @@ static struct {
     uint8_t loaded3B8F;           /* 3B8F as the scene view last loaded it */
     uint8_t loaded3B8D;           /* 3B8D as the scene view last loaded it */
     int port_ran;                 /* this stage: a port callback (legacy idle/walk or a stand-in) ran */
+    int vitals_ran;               /* this stage: 0015CF90 ran at its place in 0015BCF0 */
     /* The next stage is 0015BA50's +4 = 0 call (player_states_stage_rebuild):
      * its switch runs 0015C420 alone. */
     int rebuild;
@@ -453,6 +455,11 @@ static int stage_engaged(void)
 int player_states_stage_live(void)
 {
     return stage_engaged();
+}
+
+int player_states_vitals_ran(void)
+{
+    return live.vitals_ran;
 }
 
 static uint8_t live_contact(void) { return em_live_u8(&live.a, 0xA); }
@@ -1251,6 +1258,7 @@ void player_states_stage(void)
      * the frame and the camera frame reads). */
     *em_area11_boxes_carry31F0() = 0;
     live.port_ran = 0;
+    live.vitals_ran = 0;
     /* While the takeover holds the player (00174A50 + 00182D70 acquired it)
      * the record is the scripted owner's: the port's idle/walk mirrors are
      * not loaded over +1F0 and its neighbours (the admission's +1F0 = 0x41
@@ -1340,33 +1348,47 @@ void player_states_stage(void)
     if (live.scene.spad3B8F != live.loaded3B8F) em_scene_state()->spad3B8F = live.scene.spad3B8F;
     /* 00183250's exit (+4 = 5's walk-out) clears 0x70003B8D through the view. */
     if (live.scene.spad3B8D != live.loaded3B8D) em_scene_state()->spad3B8D = live.scene.spad3B8D;
-    /* 0015BCF0 after 0015BA50: +BC, the -200 check and the loop-sound stop. */
+    /* 0015BCF0 after 0015BA50, in its order: +BC = 1.0, the skeleton
+     * step, 0015CF90, 0015CBA0, 00187350, then the -200 check and the
+     * loop-sound stop (the strict oracle test_level14_player_frame_reference
+     * runs the original wrapper against this order). */
     for (unsigned axis = 0; axis < 3; ++axis) em_live_set_f32(&live.a, 0xB0 + 4 * axis, g.pos[axis]);
-    if (em_player_stage_tail(&live.a, &live.b.stage) < 0) {
-        live_fault("0011A070 worker fault");
-        return;
-    }
-    /* 0015BCF0's 0015CBA0: the state byte +1F0 -> the action code +230 the
-     * camera dispatches on (em_camera_leftovers' translation; it reads +1F0,
-     * +1F1, +236 and +0D, none of which the tail writes). */
-    if (em_camleft_0015CBA0(&live.a) < 0) {
-        live_fault("0015CBA0 fault");
-        return;
-    }
-    /* 0015BCF0's animate step (after +BC = 1.0, which the tail writes; the
-     * -200 check and the loop-sound stop touch none of its inputs): the
-     * record's skeleton at its +B0 / +C4. */
+    em_live_set_u32(&live.a, 0xBC, 0x3F800000u);
+    /* The animate step: the record's skeleton at its +B0 / +C4. */
     em_live_set_f32(&live.a, 0xC4, g.yaw);
     if (player_pose_animate() < 0) {
         live_fault("0015BCF0 skeleton evaluation fault");
         return;
     }
-    /* 0015BCF0's 00187350 after the evaluation (its 0015CF90 runs in
-     * em_player_0015BCF0; neither reads what the other writes): the step
-     * sounds and surface effects from the record's clip clock, +1F0's
-     * mailbox and nodes 17 / 18 (census L12). */
+    /* 0015CF90 (em_glue_0015CF90): the record's vitals into the progress
+     * bytes D_00810706 / D_00810707, D_00810858 / D_0081085C and the B9
+     * latch. em_player_0015BCF0 does not run it again this frame. */
+    {
+        EmSceneState *scene = em_scene_state();
+        const EmGlueVitals vitals = {em_scene_progress_at(scene, 0x00810706u, 1),
+                                     em_scene_progress_at(scene, 0x00810707u, 1),
+                                     (uint8_t *)&scene->d810858, (uint8_t *)&scene->d81085C,
+                                     &scene->req[EM_SCENE_REQ_B9]};
+        if (em_glue_0015CF90(live.a.bytes, &vitals) < 0) {
+            live_fault("0015CF90 fault");
+            return;
+        }
+        live.vitals_ran = 1;
+    }
+    /* 0015CBA0: the state byte +1F0 -> the action code +230 the camera
+     * dispatches on (em_camera_leftovers' translation). */
+    if (em_camleft_0015CBA0(&live.a) < 0) {
+        live_fault("0015CBA0 fault");
+        return;
+    }
+    /* 00187350: the step sounds and surface effects from the record's clip
+     * clock, +1F0's mailbox and nodes 17 / 18 (census L12). */
     if (loco_live() && em_player_closure_live_footstep(&live.a) < 0) {
         live_fault("00187350 worker fault");
+        return;
+    }
+    if (em_player_stage_kill_stop(&live.a, &live.b.stage) < 0) {
+        live_fault("0011A070 worker fault");
         return;
     }
     stage_position_publish();

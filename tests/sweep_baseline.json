@@ -1,22 +1,7 @@
 {
-  "make:area-load-reference": {
-    "owner": "port orchestrator (New Game / area-load lane)",
-    "reason": "replay_chain: at tick 9 (state 1 sub 0, callee 001AD230) the native run writes D_00810CA7 = 7 and the original 001ACEC0 replay does not (tools/test_area_load_reference.py compares all 208 snapshot bytes; 0x810CA7 is the only difference). The oracle stubs the callee, so either the native 001AD230 path now writes the equipment byte earlier than the original or the stub boundary lost a write. Not bisected (last known passing: before the 2026-11-18 snapshot-layout growth 7ca4757e, unverified)",
-    "status": "FAIL"
-  },
   "make:fb2-pixels": {
-    "owner": "lane GS-MODEL (rounds 1-5 of 2026-12-07, 32b5afe8..5fa139b8)",
-    "reason": "first_control exact-match fraction 0.0095476 (1,095 of 114,688 pixels) is one pixel under its floor 0.0095564 (1,096); deterministic; the point is camera-not-exact and its floor was set before the 2026-12-07 GS model rounds changed the CPU rasterizer. Not bisected; the floor is the GS lane to re-measure or the pixel to restore (tools/test_fb2_pixels.py FLOORS). Not lowered here",
-    "status": "FAIL"
-  },
-  "make:level14-player-frame-strict": {
-    "owner": "lane PLAYER-STATES (the strict 0015BCF0 oracle, docs/LEVEL_ORACLE_AUDIT.md section on level14 player frame)",
-    "reason": "by design: the strict oracle exits nonzero (1,384 of 1,384 cases) until main applies the proposal; the Makefile says it is opt-in and in no aggregate. The gating check is make:level14-player-frame-reference (the expected-failure check)",
-    "status": "FAIL"
-  },
-  "make:spu2-a2-tools": {
-    "owner": "lane SOUND (docs/SPU2_OUTPUT.md \"Exact observation patch for main\")",
-    "reason": "tools/prepare_spu2_observer.py applies the diff documented in docs/SPU2_OUTPUT.md to a copy of src/; 2 of 9 hunks fail in src/game/em_iop_stream.c (frame_end observer after the voice sum; sd_set_param EVOLL/EVOLR). The context moved when e6cbc9e5 (SOUND-6 item 3, SPU2 core stage) and 4704aafb (S01 Gaussian) changed that file. The documented patch must be regenerated against current main; not a test-side fix",
+    "owner": "lane GS-MODEL / user (the floor was their 2026-10-16 decision)",
+    "reason": "first_control: exact 1,095 of 114,688 against the pinned floor 1,096 (tools/test_fb2_pixels.py FLOORS, the user's 2026-10-16 reset). Bisected: first bad commit 32b5afe8 (GS model: STQ stepped along triangle rows in binary32 blocks; 1,096 at its parent). Not a closer-to-the-original result at this point, so the floor was not re-pinned: against the original capture 10 pixels of the field moved by 1 LSB (4 nearer, 5 further, one exact pixel (y 195, x 421) lost), total absolute channel error 6,505,713 -> 6,505,718 of 6.5 M, mean channel error 18.91 both. The point is camera-not-exact, so this pixel count cannot show GS closeness; the same commit took the GS conformance reference from 703 to 733 bit-exact tests (colour values off 1,874 -> 272). Open decision for the GS lane or the user: re-pin the floor to 1,095 on the conformance evidence, or pick a camera-exact point as the floor's measure. Deterministic.",
     "status": "FAIL"
   },
   "make:spu2-output-compare": {

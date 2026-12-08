@@ -501,18 +501,21 @@ static void player_hit_mailbox(void)
  *     port's one storage of both: the record's vitals view loads them
  *     before every stage and stores them after it, so the copy is the
  *     identity there), then the B9 latch when +0x220 <= 0.0 on the EE
- *     compare. It runs after the whole stage where the original runs it
- *     before 0015CBA0 and 00187350, which read and write none of these
- *     bytes. A frame whose stage did not run (the legacy struggle, a
- *     scene without an original world) publishes the port's vitals into
- *     the record first (player_states_vitals_publish).
+ *     compare. The live stage runs it at its original place, after the
+ *     skeleton step and before 0015CBA0 (player_states_vitals_ran). A
+ *     frame whose stage did not run (the legacy struggle, a scene without
+ *     an original world) publishes the port's vitals into the record and
+ *     runs it here.
  * The bindings call this in both variants (the opening's scripted frames
  * included since chain C8b OPENING). */
 int em_player_0015BCF0(void)
 {
     player_hit_mailbox();
+    const int staged = g.pd_state != 2 && player_states_stage_live();
     actor_update();          /* func_0015BCF0 — player actor update   */
-    player_pose_finish_palette(); /* original hip/Euler scratch publication */
+    /* original hip/Euler scratch publication; the live stage's record holds
+     * the Euler the original publishes */
+    player_pose_finish_palette(staged ? player_states_actor() : NULL);
     player_struggle_tick();  /* legacy bug-latch struggle (mash CROSS) */
     EmSceneState *scene = em_scene_state();
     /* 0015BCF0's tail: 0x70003B50 = the player's +0xC0, which the area
@@ -538,6 +541,8 @@ int em_player_0015BCF0(void)
     const EmPlayerLiveActor *record = player_states_actor();
     if (!record)
         return -1;
+    if (staged && player_states_vitals_ran())
+        return 0;
     if (g.pd_state == 2 || !player_states_stage_live())
         player_states_vitals_publish();
     const EmGlueVitals vitals = {em_scene_progress_at(scene, 0x00810706u, 1),

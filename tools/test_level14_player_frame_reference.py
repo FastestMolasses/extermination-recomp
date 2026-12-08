@@ -31,7 +31,7 @@ from test_player_floor_reference import NativeStage, StageWorkers, ADVANCE_TIME
 
 ENTRY = 0x15BCF0
 PLAYER = 0x8102B0
-NODE = 0x1000000
+NODE = 0x7D5840   # the player's +110 word 0 (EM_PLAYER_POSE_NODE_ADDRESS)
 BOUNDARIES = (0x15BA50, 0x1C6DA0, 0x1C68C0, 0x1C6960,
               0x15CF90, 0x15CBA0, 0x187350, 0x11A070)
 OBSERVE = C.CFUNCTYPE(None, C.c_uint32, C.POINTER(C.c_uint8), C.c_int32)

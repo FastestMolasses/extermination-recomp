@@ -12,12 +12,35 @@ Two files:
     step in a worktree on a real copy of assets/ (`map` rebuilds it from such
     a run's step reports).
   assets/.freshness.json (ignored, local): per installed asset, the step that
-    made it, the sha256 of that step's code (its tool and every tools module
-    it imports, port and decomp, transitively), the last commit touching that
-    code, and the input hashes (the pinned ELF; the disc image's size and
+    made it, the sha256 of that step's code (below), the last commit touching
+    that code, and the input hashes (the pinned ELF; the disc image's size and
     mtime), stamped when it was made (`record`) or confirmed (`stamp`).
 
-check (default, ~2 s; run by tools/test_sweep.py as a warning):
+The step's code is what the step can run, not every file its imports name
+(lane ASSET-REFRESH, 2026-12-08: the whole-file import closure held 90-135
+modules per step, test and level-smoke modules among them, and flagged 962
+files after edits no export calls; a re-export changed no binary). From the
+step's script, the code reached: every module-level statement of each module
+it loads (they run on import; a module's `if __name__ == '__main__'` block
+only for the script itself), and each top-level function or class a reached
+line names (a bare name, a from-import, `module.attr`, a string equal to a
+definition's name), whole. Loads outside import statements count too: a
+string naming a tools script (`'tools/x.py'`, `'x.py'`, a call's
+`'audio_export'`; not docstrings or help= texts), and the constant prefix of
+an `importlib.import_module` / `__import__` argument (every module starting
+with it), each reached in the definitions any reached line names as an
+attribute (`mod = load(...); mod.f()`). `globals()`/`vars()`,
+`getattr(module, <not a string>)` and `from m import *` take every
+definition. A split step also reaches the producer scripts the recipe runs
+before it (build_asset_recipe.py PRODUCERS, EXTRA_BEFORE). A data file of a
+tools folder that a reached string names (`sfx_disc_facts.json`) counts
+whole. Each reached part is hashed as its tokens (comments and layout are not
+code). A stamp made by the old whole-file rule still counts while the old
+rule's hash is unchanged (`stamp --fresh` moves such stamps to this rule).
+Not seen: a name built at run time and looked up on a path-loaded module
+(`getattr(mod, name)` with mod not an import name).
+
+check (default, ~4 s; run by tools/test_sweep.py as a warning):
   an asset whose stamp matches the file is STALE when its step's code
   hash or an input changed, or when an earlier step of a chain made it last
   (e.g. export_level_world_textures without export_player_texture_variants
@@ -31,6 +54,7 @@ Usage (port root, macOS arm64, pure Python):
   python3 tools/asset_freshness.py [check] [--strict] [--verbose]
   python3 tools/asset_freshness.py record <step> [-- <command ...>]   # run the step, stamp what it wrote
   python3 tools/asset_freshness.py stamp [<step> ...]    # the installed files are this code's output
+  python3 tools/asset_freshness.py stamp --fresh         # restamp the fresh files (old-rule stamps)
   python3 tools/asset_freshness.py map <steps dir>       # rebuild asset_exporters.json from a run
 """
 from __future__ import annotations
@@ -38,11 +62,14 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import io
 import json
 import os
+import re
 import subprocess
 import sys
 import time
+import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,16 +89,25 @@ def module_file(name: str) -> Path | None:
 
 
 _IMPORTS: dict = {}
+_TREES: dict = {}
+
+
+def parse(p: Path):
+    """(source, tree or None when it does not parse), once per run."""
+    if p not in _TREES:
+        src = p.read_text(errors='replace')
+        try:
+            _TREES[p] = (src, ast.parse(src))
+        except SyntaxError:
+            _TREES[p] = (src, None)
+    return _TREES[p]
 
 
 def imports_of(p: Path) -> list[Path]:
     """The tools modules one file imports (cached per run)."""
     if p not in _IMPORTS:
         found = []
-        try:
-            tree = ast.parse(p.read_text(errors='replace'))
-        except SyntaxError:
-            tree = None
+        tree = parse(p)[1]
         for node in ast.walk(tree) if tree else ():
             names = []
             if isinstance(node, ast.Import):
@@ -126,22 +162,301 @@ def code_name(f: Path) -> str:
     return str(f.relative_to(ROOT.parent))
 
 
+TOOL_DIRS = (ROOT / 'tools', DECOMP / 'tools')
+_TOOL_FILES: dict = {}
+
+
+def tool_files(stem: str) -> list[Path]:
+    """Every tools script of that name, port and decomp (which one a load finds depends on how it
+    is run, so both count)."""
+    if stem not in _TOOL_FILES:
+        _TOOL_FILES[stem] = [p for p in (base / f'{stem}.py' for base in TOOL_DIRS) if p.is_file()]
+    return _TOOL_FILES[stem]
+
+
+_STEMS: list = []
+
+
+def tool_stems() -> list[str]:
+    if not _STEMS:
+        _STEMS.extend(sorted({p.stem for base in TOOL_DIRS if base.is_dir() for p in base.glob('*.py')}))
+    return _STEMS
+
+
+def is_main_block(node) -> bool:
+    t = getattr(node, 'test', None)
+    return (isinstance(node, ast.If) and isinstance(t, ast.Compare) and isinstance(t.left, ast.Name)
+            and t.left.id == '__name__' and len(t.comparators) == 1
+            and isinstance(t.comparators[0], ast.Constant) and t.comparators[0].value == '__main__')
+
+
+def tokens(src: str) -> str:
+    """Source without comments and layout: its tokens, with line and block structure kept."""
+    out = []
+    try:
+        for t in tokenize.generate_tokens(io.StringIO(src).readline):
+            if t.type in (tokenize.COMMENT, tokenize.NL, tokenize.ENDMARKER):
+                continue
+            out.append({tokenize.NEWLINE: '\n', tokenize.INDENT: '>', tokenize.DEDENT: '<'}.get(t.type, t.string))
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return src
+    return ' '.join(out)
+
+
+DATA_SUFFIXES = ('.json', '.txt', '.csv', '.tsv', '.toml')
+_DATA: dict = {}
+
+
+def tool_data(s: str) -> list[Path]:
+    """The tools folders' data files (a recorded-facts table, a scene list) a string names by file
+    name: an exporter that reads one depends on its bytes."""
+    if not _DATA:
+        for base in TOOL_DIRS:
+            for f in (base.iterdir() if base.is_dir() else ()):
+                if f.suffix in DATA_SUFFIXES and f.is_file():
+                    _DATA.setdefault(f.name, []).append(f)
+        _DATA.setdefault('', [])
+    return _DATA.get(s.rsplit('/', 1)[-1], []) if s.endswith(DATA_SUFFIXES) else []
+
+
+def string_loads(s: str, call_arg: bool) -> list[Path]:
+    """The tools scripts a string names: 'x.py' anywhere in it, or (passed straight to a call) a
+    bare module name, as in load_decomp_module('audio_export')."""
+    stems = re.findall(r'([A-Za-z_]\w*)\.py\b', s) if '.py' in s else []
+    if call_arg and s.isidentifier():
+        stems.append(s)
+    return [q for stem in stems for q in tool_files(stem)]
+
+
+DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+PROSE = ('help', 'description', 'epilog')
+
+
+class Module:
+    """One tools module: its top-level definitions, import-time statements, import names, and
+    what each of its reached parts names (the edges of the reach graph)."""
+
+    def __init__(self, path: Path):
+        self.path, self.key = path, code_name(path)
+        src, tree = parse(path)
+        self.lines = src.splitlines(keepends=True)
+        self.defs, self.body, self.main = {}, [], []
+        self.mods, self.names, self.star = {}, {}, []
+        self.digests = {}
+        if tree is None:
+            self.whole = file_sha(path)      # unparsable: the whole file is the code
+            return
+        self.whole = None
+        for node in tree.body:
+            if isinstance(node, DEFS):
+                self.defs.setdefault(node.name, []).append(node)
+            elif is_main_block(node):
+                self.main.append(node)
+            elif not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+                      and isinstance(node.value.value, str)):
+                self.body.append(node)
+        # import names over the whole file, any scope (a name bound twice keeps both meanings)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for a in node.names:
+                    top = a.name.split('.')[0]
+                    for m in tool_files(top):
+                        self.mods.setdefault(a.asname or top, []).append(m)
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                for m in tool_files(node.module.split('.')[0]):
+                    for a in node.names:
+                        if a.name == '*':
+                            self.star.append(m)
+                        else:
+                            self.names.setdefault(a.asname or a.name, []).append((m, a.name))
+
+    def digest(self, node) -> bytes:
+        if id(node) not in self.digests:
+            first = min([node.lineno] + [d.lineno for d in getattr(node, 'decorator_list', [])])
+            src = ''.join(self.lines[first - 1:node.end_lineno])
+            self.digests[id(node)] = hashlib.sha256(tokens(src).encode()).digest()
+        return self.digests[id(node)]
+
+    def edges(self, node) -> tuple[list, set]:
+        """The reach items one part names: (module path, top-level name | None for the module's
+        import-time code | '*' for every definition | '?' for a module loaded by a path string),
+        and the attribute names the part uses (what it can call on a module loaded that way)."""
+        out, skip, attrs = [], set(), set()    # skip: docstrings and help= texts (prose, not loads)
+        p = self.path
+        for n in ast.walk(node):         # breadth first: a docstring's or keyword's owner comes first
+            if isinstance(n, DEFS):
+                b = n.body
+                if b and isinstance(b[0], ast.Expr) and isinstance(b[0].value, ast.Constant):
+                    skip.add(id(b[0].value))
+            elif isinstance(n, ast.keyword):
+                if n.arg in PROSE:
+                    skip.update(id(c) for c in ast.walk(n.value))
+            elif isinstance(n, ast.Name):
+                if n.id in self.defs:
+                    out.append((p, n.id))
+                out.extend(self.names.get(n.id, ()))
+                out.extend((q, None) for q in self.mods.get(n.id, ()))
+            elif isinstance(n, ast.Attribute):
+                attrs.add(n.attr)
+                if isinstance(n.value, ast.Name):
+                    out.extend((q, n.attr) for q in self.mods.get(n.value.id, ()))
+            elif isinstance(n, ast.Constant):
+                v = n.value
+                if isinstance(v, str) and id(n) not in skip:
+                    if v in self.defs:
+                        out.append((p, v))
+                    out.extend((q, '?') for q in string_loads(v, False))
+                    out.extend((f, '#') for f in tool_data(v))
+            elif isinstance(n, ast.Call):
+                for a in n.args:
+                    if isinstance(a, ast.Constant) and isinstance(a.value, str) and id(a) not in skip:
+                        out.extend((q, '?') for q in string_loads(a.value, True))
+                f = n.func
+                fname = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ''
+                if fname in ('globals', 'vars', 'locals'):
+                    out.append((p, '*'))
+                elif fname in ('import_module', '__import__') and n.args and not isinstance(n.args[0], ast.Constant):
+                    consts = [c.value for c in ast.walk(n.args[0])
+                              if isinstance(c, ast.Constant) and isinstance(c.value, str)]
+                    if consts and consts[0]:
+                        out.extend((q, '?') for stem in tool_stems() if stem.startswith(consts[0])
+                                   for q in tool_files(stem))
+                elif fname == 'getattr' and len(n.args) >= 2 and isinstance(n.args[0], ast.Name):
+                    a1 = n.args[1]
+                    name = a1.value if isinstance(a1, ast.Constant) and isinstance(a1.value, str) else '*'
+                    out.extend((q, name) for q in self.mods.get(n.args[0].id, ()))
+        return out, attrs
+
+
+_MODULES: dict = {}
+
+
+def module(p: Path) -> Module:
+    if p not in _MODULES:
+        _MODULES[p] = Module(p)
+    return _MODULES[p]
+
+
+_ITEMS: dict = {}
+
+
+def item(it) -> tuple:
+    """(the parts one reach item takes, the items it leads to, the attribute names they use),
+    once per run."""
+    if it not in _ITEMS:
+        p, name = it
+        m = module(p)
+        if m.whole is not None:
+            _ITEMS[it] = ((), (), frozenset())
+            return _ITEMS[it]
+        nxt, attrs = [], set()
+        if name == '?':
+            nodes = []
+            nxt.append((p, None))
+        elif name is None or name == '__main__':
+            nodes = m.body + (m.main if name == '__main__' else [])
+            nxt += [(q, '*') for q in m.star]
+        else:
+            nxt.append((p, None))
+            if name == '*':
+                nodes = [d for ds in m.defs.values() for d in ds]
+            else:
+                nodes = m.defs.get(name, [])
+                nxt += m.names.get(name, ())           # a name the module re-exports
+        for node in nodes:
+            e, a = m.edges(node)
+            nxt += e
+            attrs |= a
+        _ITEMS[it] = (tuple((m, node) for node in nodes), tuple(dict.fromkeys(nxt)), frozenset(attrs))
+    return _ITEMS[it]
+
+
+def reach_hash(script: Path, extra=()) -> tuple[str, list[Path]]:
+    """The step's code hash over the parts its script reaches, and the files they are in. A module
+    loaded by a path string is reached in the definitions any reached part names as an attribute
+    (`mod = load(...); mod.f()`), found to a fixed point."""
+    todo, done, parts, whole = [(s, '__main__') for s in (script, *extra)], set(), {}, set()
+    loaded, attrs, data = set(), set(), set()
+    while todo:
+        while todo:
+            it = todo.pop()
+            if it in done:
+                continue
+            done.add(it)
+            if it[1] == '#':
+                data.add(it[0])
+                continue
+            m = module(it[0])
+            if m.whole is not None:
+                whole.add(m)
+                continue
+            if it[1] == '?':
+                loaded.add(m)
+            took, nxt, used = item(it)
+            for mm, node in took:
+                parts[id(node)] = (mm.key, node.lineno, mm, node)
+            todo.extend(nxt)
+            attrs |= used
+        todo = [(m.path, a) for m in loaded for a in attrs.intersection(m.defs) if (m.path, a) not in done]
+    h = hashlib.sha256()
+    for m in sorted(whole, key=lambda m: m.key):
+        h.update(m.key.encode() + b'\0' + m.whole)
+    for f in sorted(data, key=code_name):
+        h.update(code_name(f).encode() + b'\0' + file_sha(f))
+    last = None
+    for key, _line, m, node in sorted(parts.values(), key=lambda x: (x[0], x[1])):
+        if key != last:
+            h.update(key.encode() + b'\0')
+            last = key
+        h.update(m.digest(node))
+    files = sorted({m.path for m in whole} | {v[2].path for v in parts.values()} | data)
+    return h.hexdigest()[:16], files
+
+
+def producers() -> dict:
+    """step script -> the scripts the recipe runs just before it, whose build/ tree it reads
+    (tools/build_asset_recipe.py PRODUCERS and EXTRA_BEFORE: the area splits); their code is the
+    step's code too."""
+    try:
+        import build_asset_recipe as R
+    except ImportError:
+        return {}
+    steps, out = load(MAP, {}).get('steps', {}), {}
+    for name in set(R.PRODUCERS) | set(R.EXTRA_BEFORE):
+        if name in steps:
+            out[step_script(steps[name]['cmd'])] = [(ROOT / s).resolve() for s in R.PRODUCERS.get(name, [])] + \
+                [step_script(e['cmd']) for e in R.EXTRA_BEFORE.get(name, [])]
+    return out
+
+
 class Code:
     """Per-step code hash and last commit, cached for one run."""
 
     def __init__(self):
         self.cache = {}
+        self.producers = None
 
     def of(self, cmd: list[str]) -> dict:
         key = tuple(cmd)
         if key not in self.cache:
             script = step_script(cmd)
-            files = closure(script) if script else []
-            h = hashlib.sha256()
-            for f in files:
-                h.update(code_name(f).encode() + b'\0' + file_sha(f))
-            self.cache[key] = dict(code=h.hexdigest()[:16], files=files)
+            if self.producers is None:
+                self.producers = producers()
+            extra = [p for p in self.producers.get(script, []) if p and p.is_file()]
+            code, files = reach_hash(script, extra) if script else (hashlib.sha256().hexdigest()[:16], [])
+            self.cache[key] = dict(code=code, files=files, script=script)
         return self.cache[key]
+
+    def legacy(self, cmd: list[str]) -> str:
+        """The old rule's hash (every file of the import closure, whole): a stamp made under it
+        still counts while it is unchanged."""
+        c = self.of(cmd)
+        if 'legacy' not in c:
+            h = hashlib.sha256()
+            for f in closure(c['script']) if c['script'] else []:
+                h.update(code_name(f).encode() + b'\0' + file_sha(f))
+            c['legacy'] = h.hexdigest()[:16]
+        return c['legacy']
 
     def commit(self, cmd: list[str]) -> tuple[int, str]:
         """The newest commit touching the step's code (time, 'hash subject'); git is slow, so lazily."""
@@ -210,6 +525,13 @@ def stamp_files(stamps: dict, step: str, cmd: list[str], files, code: Code, ins:
                                stamped=time.strftime('%Y-%m-%d %H:%M'))
 
 
+def save_stamps(stamps: dict):
+    """Write the stamps atomically (worktrees that link assets/ share the file)."""
+    tmp = STAMPS.with_name(STAMPS.name + f'.{os.getpid()}.new')
+    tmp.write_text(json.dumps(stamps, indent=0, sort_keys=True) + '\n')
+    os.replace(tmp, STAMPS)
+
+
 def owners(steps: dict) -> dict:
     """asset path -> the steps that write it, in run order (the last one made the file)."""
     o = {}
@@ -219,40 +541,51 @@ def owners(steps: dict) -> dict:
     return o
 
 
+def verdict(rel: str, names: list, steps: dict, stamps: dict, code: Code, ins: dict) -> tuple:
+    """('unstamped', None) | ('stale', (step, why)) | ('fresh', True when the stamp is the old
+    whole-file rule's) for one installed asset."""
+    st = stamps.get(rel)
+    # a file rewritten with the same bytes (a test that re-exports in place) keeps its stamp
+    if not (st and (st.get('file') == file_key(rel) or st.get('sha') == content(rel))):
+        return 'unstamped', None
+    c = code.of(steps[st['step']]['cmd']) if st['step'] in steps else None
+    if c is None:
+        return 'stale', (st['step'], 'step no longer in the map')
+    if st['step'] != names[-1] and st['step'] in names:
+        return 'stale', (names[-1], f"last made by {st['step']}; {names[-1]} must run after it")
+    legacy = c['code'] != st['code']
+    if legacy and code.legacy(steps[st['step']]['cmd']) != st['code']:
+        return 'stale', (st['step'], f"code changed since {st['commit'] or 'its stamp'} "
+                                     f"(now {code.commit(steps[st['step']]['cmd'])[1]})")
+    if st.get('inputs') != ins:
+        return 'stale', (st['step'], 'an input changed (ELF or disc image)')
+    return 'fresh', legacy
+
+
 def check(args) -> int:
     steps = load(MAP, {}).get('steps', {})
     if not steps:
         print('asset_freshness: no tools/asset_exporters.json')
         return 0
     stamps, code, ins = load(STAMPS, {}), Code(), inputs()
-    stale, unstamped, missing, checked = {}, {}, 0, 0
+    stale, unstamped, missing, checked, old_rule = {}, {}, 0, 0, 0
     for rel, names in owners(steps).items():
-        p = ROOT / rel
-        if not p.is_file():
+        if not (ROOT / rel).is_file():
             missing += 1
             continue
         checked += 1
-        st, why = stamps.get(rel), None
-        # a file rewritten with the same bytes (a test that re-exports in place) keeps its stamp
-        if st and (st.get('file') == file_key(rel) or st.get('sha') == content(rel)):
-            c = code.of(steps[st['step']]['cmd']) if st['step'] in steps else None
-            if c is None:
-                why = (st['step'], 'step no longer in the map')
-            elif st['step'] != names[-1] and st['step'] in names:
-                why = (names[-1], f"last made by {st['step']}; {names[-1]} must run after it")
-            elif c['code'] != st['code']:
-                why = (st['step'], f"code changed since {st['commit'] or 'its stamp'} "
-                                   f"(now {code.commit(steps[st['step']]['cmd'])[1]})")
-            elif st.get('inputs') != ins:
-                why = (st['step'], 'an input changed (ELF or disc image)')
-        else:
+        kind, why = verdict(rel, names, steps, stamps, code, ins)
+        if kind == 'unstamped':
             unstamped.setdefault(names[-1], []).append(rel)
-        if why:
+        elif kind == 'stale':
             stale.setdefault(why[0], []).append((rel, why[1]))
+        else:
+            old_rule += why
     n = sum(len(v) for v in stale.values())
     print(f'asset_freshness: {checked} installed assets in {len(steps)} export steps, '
           f'{n} stale in {len(stale)} steps, {sum(len(v) for v in unstamped.values())} unstamped'
-          + (f', {missing} mapped paths not installed' if args.verbose else ''))
+          + (f', {missing} mapped paths not installed' if args.verbose else '')
+          + (f'; {old_rule} fresh by the old whole-file rule (`stamp --fresh` restamps them)' if old_rule else ''))
     for step, rows in sorted(stale.items()):
         print(f'  STALE {step:34} {len(rows):4} files, e.g. {rows[0][0]}: {rows[0][1][:90]}')
         if args.verbose:
@@ -283,7 +616,7 @@ def record(args) -> int:
         return rc
     stamps = load(STAMPS, {})
     stamp_files(stamps, args.step, cmd, wrote, Code(), inputs())
-    STAMPS.write_text(json.dumps(stamps, indent=0, sort_keys=True) + '\n')
+    save_stamps(stamps)
     new = sorted(set(wrote) - set(steps.get(args.step, {}).get('outputs', [])))
     print(f'asset_freshness: {args.step} wrote {len(wrote)} files, stamped'
           + (f'; {len(new)} not in the map (e.g. {new[0]}): run `map` or add them' if new else ''))
@@ -293,12 +626,18 @@ def record(args) -> int:
 def stamp(args) -> int:
     steps = load(MAP, {}).get('steps', {})
     stamps, code, ins = load(STAMPS, {}), Code(), inputs()
-    want = set(args.steps) or set(steps)
+    want, n = set(args.steps) or set(steps), 0
     for rel, names in owners(steps).items():
-        if names[-1] in want:
-            stamp_files(stamps, names[-1], steps[names[-1]]['cmd'], [rel], code, ins)
-    STAMPS.write_text(json.dumps(stamps, indent=0, sort_keys=True) + '\n')
-    print(f'asset_freshness: {len(stamps)} assets stamped')
+        if names[-1] not in want:
+            continue
+        # --fresh: only files the check calls fresh (an old-rule stamp gets this rule's hash)
+        if args.fresh and not ((ROOT / rel).is_file()
+                               and verdict(rel, names, steps, stamps, code, ins)[0] == 'fresh'):
+            continue
+        stamp_files(stamps, names[-1], steps[names[-1]]['cmd'], [rel], code, ins)
+        n += 1
+    save_stamps(stamps)
+    print(f'asset_freshness: {n} assets stamped ({len(stamps)} stamps)')
     return 0
 
 
@@ -329,6 +668,8 @@ def main(argv=None) -> int:
     r.add_argument('cmd', nargs=argparse.REMAINDER)
     s = sub.add_parser('stamp')
     s.add_argument('steps', nargs='*')
+    s.add_argument('--fresh', action='store_true', help='restamp only files the check calls fresh '
+                   '(moves old-rule stamps to this rule; never vouches for a stale or hand-made file)')
     m = sub.add_parser('map')
     m.add_argument('dir')
     a = ap.parse_args(argv)
