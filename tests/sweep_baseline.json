@@ -1,9 +1,4 @@
 {
-  "make:area-load-reference": {
-    "owner": "port orchestrator (New Game / area-load lane)",
-    "reason": "replay_chain: at tick 9 (state 1 sub 0, callee 001AD230) the native run writes D_00810CA7 = 7 and the original 001ACEC0 replay does not (tools/test_area_load_reference.py compares all 208 snapshot bytes; 0x810CA7 is the only difference). The oracle stubs the callee, so either the native 001AD230 path now writes the equipment byte earlier than the original or the stub boundary lost a write. Not bisected (last known passing: before the 2026-11-18 snapshot-layout growth 7ca4757e, unverified)",
-    "status": "FAIL"
-  },
   "make:fb2-pixels": {
     "owner": "lane GS-MODEL (rounds 1-5 of 2026-12-07, 32b5afe8..5fa139b8)",
     "reason": "first_control exact-match fraction 0.0095476 (1,095 of 114,688 pixels) is one pixel under its floor 0.0095564 (1,096); deterministic; the point is camera-not-exact and its floor was set before the 2026-12-07 GS model rounds changed the CPU rasterizer. Not bisected; the floor is the GS lane to re-measure or the pixel to restore (tools/test_fb2_pixels.py FLOORS). Not lowered here",
