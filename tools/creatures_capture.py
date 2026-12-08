@@ -888,6 +888,43 @@ JOBS = {
                                   watchb=(P + 0x1F0, P + 0xF), cells=(46,), stall=60,
                                   route=[('control',), ('walk', 129.0, 40.0, 0.8, 1), ('ladder', 0.0, 128, 800),
                                          ('idle', 900)]),
+    # (fc_k7g kept, unfinished: the run stalled in the emulator call after the ladder grab and was stopped after 550 s.)
+    # Again with the car's words logged instead of a record table: [32]'s +0xC (uid in +0xF's byte), +0xB0 / +0xB8
+    'fc_k7h_a02_ladder_car': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=900, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, cells=(46,), stall=60,
+                                  watchb=(P + 0x1F0, P + 0xF),
+                                  watchw=(POOL + 32 * REC + 0xC, POOL + 32 * REC + 0xB0, POOL + 32 * REC + 0xB8),
+                                  route=[('control',), ('walk', 129.0, 40.0, 0.8, 1), ('ladder', 0.0, 128, 800),
+                                         ('idle', 900)]),
+    # (fc_k7h kept: on this card [32] is not the car (a record at (240, -16)); the pool order differs from the route
+    # recording's.) The car found by its behaviour and kind each tick, with its hull's bounds
+    'fc_k7i_a02_ladder_car': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=900, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, stall=60, track=((0x00823930,), 0xD, 7),
+                                  watchb=(P + 0x1F0, P + 0xF),
+                                  route=[('control',), ('walk', 129.0, 40.0, 0.8, 1), ('ladder', 0.0, 128, 800),
+                                         ('idle', 900)]),
+    # (fc_k7i kept: no record ran 0x823930 with +0xD 7; the dispatcher hands kind 4 to 0x824020.) Both behaviours
+    'fc_k7j_a02_ladder_car': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=900, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, stall=60, track=((0x00823930, 0x00824020), 0xD, 7),
+                                  watchb=(P + 0x1F0, P + 0xF),
+                                  route=[('control',), ('walk', 129.0, 40.0, 0.8, 1), ('ladder', 0.0, 128, 800),
+                                         ('idle', 900)]),
+    # (fc_k7j kept: no car either. In the port's trace of the same card (equal on all 899 ticks) the two 0x823930
+    # records are [83] (-80.2, 0, 5.2), kind 0xB, and [84] at (210.9, 0, 9.1), kind 0xA, standing: a LOAD GAME with
+    # D_00810761 set places the car at its stop, so no a02_02-card capture (round 12's three included) has a running
+    # car.) The car's own run: card a02_01 (before the switch), the beat a02_01's path to the switch [31] at (140, 0, -25)
+    # walking south (facing -z), Use (Cross), the script 0x826780 to its end (the player at (121, 0.1, 12)), then north to
+    # the ladder and held on it at the foot (the climb, +0x1F0 0x17) while the car passes
+    'fc_k7k_a02_01_car_ladder': dict(dir='fincaps', card='a02_01', pad='policy', policy='route', play=1500, records=(),
+                                     kinds='0', wait=0, delay=3, shift=0, stall=60,
+                                     track=((0x00823930, 0x00824020), 0xD, 7), watchb=(P + 0x1F0, P + 0xF, 0x8107E1),
+                                     route=[('control',), ('walk', 33.8, -130.0, 2.0), ('walk', 31.5, -80.0, 2.0),
+                                            ('walk', 31.2, -66.5, 2.0), ('walk', 40.4, -36.1, 2.0),
+                                            ('walk', 59.6, -10.8, 2.0), ('walk', 88.7, 0.1, 2.0),
+                                            ('walk', 118.7, 2.9, 2.0), ('walk', 140.5, -8.0, 1.5),
+                                            ('walk', 140.5, -19.0, 0.6, 1), ('idle', 10), ('press', 0x4000, 2),
+                                            ('idle', 40), ('control',), ('walk', 129.0, 40.0, 0.8, 1),
+                                            ('ladder', 0.0, 128, 700), ('idle', 1500)]),
     # (fc_k13az kept: the door step stood 10.1 from the door's Use point, the middle of its leaf (door x - 5 cos yaw,
     # z + 5 sin yaw), so the Use was never taken; the 'doorat' step's 7th item now aims at the leaf.) Again
     'fc_k13bd_a0001_door3s': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=2400, records=(),
@@ -1408,6 +1445,24 @@ class Route:
             if self.last.get(('cell', uid)) != key:
                 self.last[('cell', uid)] = key
                 self.events.append((k, 'cell', uid, hex(w), [round(v, 3) for v in bb], j, [round(v, 3) for v in q]))
+        if self.spec.get('track'):   # lane FIN-CAPS round 13 (K7): (behaviours, byte offset, value): the live records
+            beh, off, val = self.spec['track']   # of those behaviours with that byte (AREA02's car: 0x824020, +0xD 7),
+            raw = s.read(POOL, 0x100 * REC)      # their position, yaw +0xC4 and 001A2370's uid (+0xE's high byte), and
+            base = struct.unpack('<I', s.read(0x70003250, 4))[0]   # that uid's hull bounds, logged on change
+            for j in range(0x100):
+                if raw[j * REC] and struct.unpack_from('<I', raw, j * REC + 0x10)[0] in beh and raw[j * REC + off] == val:
+                    uid = raw[j * REC + 0xF]
+                    q = struct.unpack_from('<3f', raw, j * REC + 0xB0)
+                    yaw = struct.unpack_from('<f', raw, j * REC + 0xC4)[0]
+                    bb = ()
+                    if uid != 0xFF:
+                        w = struct.unpack('<I', s.read(base + 4 + 4 * uid, 4))[0]
+                        bb = struct.unpack('<6f', s.read(base + w, 24)) if w else ()
+                    key = (j, uid, tuple(round(v, 1) for v in q), round(yaw, 3), tuple(round(v, 1) for v in bb))
+                    if self.last.get(('track', j)) != key:
+                        self.last[('track', j)] = key
+                        self.events.append((k, 'track', j, uid, [round(v, 3) for v in q], round(yaw, 4),
+                                            [round(v, 3) for v in bb]))
         steps = self.spec['route']
         while self.i < len(steps):
             st = steps[self.i]
