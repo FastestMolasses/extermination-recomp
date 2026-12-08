@@ -40,6 +40,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -59,7 +60,12 @@ ROUTES = ('guided-20261117/s87/route_g49',)   # tools/capture_from_take.py
 
 
 def recorded_captures():
+    """The guided captures of AREA11 sub 0 per (mode, costume) pair. With EM_DISC_ONLY=1 none: the
+    disc-only path (setup_assets, the native step) has no recordings, so cross_checked stays empty
+    as export_player_texture_variants leaves it."""
     out = {}
+    if os.environ.get('EM_DISC_ONLY') == '1':
+        return out
     for route in ROUTES:
         root = refs.capture(route)
         if not root.is_dir():

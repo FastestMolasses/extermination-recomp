@@ -53,9 +53,15 @@ EXTRA_BEFORE = {
 # then does not list the ending file, as on the installed tree)
 MOVE_AFTER = {'area03x_split': 'area04_tables', 'area21_ending_background': 'second_half_all'}
 # outputs a step writes that asset_exporters.json does not list yet
+_TEXTURE_FILES = (['player_texture_variants.json', 'world_texture_catalog.json']
+                  + [f'world_textures_mode{m}_costume{c}.emot' for m in (0, 1) for c in (0, 1, 2)]
+                  + ['world_textures_mode2_costume0.emot'])
 EXTRA_OUTPUTS = {
     'area03x_split': [f'assets/levels/{a}/sub{s}/shadow_receivers.{e}'
-                      for a, s in (('03', 1), ('03', 2), ('04', 1)) for e in ('emsr', 'json')],
+                      for a, s in (('03', 1), ('03', 2), ('04', 1)) for e in ('emsr', 'json')]
+                     # the three subs' texture files (area03x_textures@*, copied by the split)
+                     + [f'assets/levels/{a}/sub{s}/{f}' for a, s in (('03', 1), ('03', 2), ('04', 1))
+                        for f in _TEXTURE_FILES],
 }
 EXTRA = [
     ('game_over', {'name': 'ending_screens', 'cwd': 'port',
