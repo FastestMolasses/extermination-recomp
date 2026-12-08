@@ -43,6 +43,12 @@ section 3.7) and compares:
      Where PCSX2 2.6.3's evidence capture of the same packets exists
      (build/b16/gscap9), the model must differ from it in exactly the
      tests where the fork does (24: the primitives 2.6.3 dropped whole).
+  H. STQ sprites and Q-equal STQ triangles (sections 4.4, 4.5; lane
+     GS-MODEL round 2): the fork's capture of probe 16 (build/fork_refs/
+     pixels/b16/gscap16, in both EM_REFERENCE modes): 30 STQ sprite tests
+     (S or T varying, Q 1, 0.75, 1.5, 3, 0.4) bit-exact, and 20 STQ
+     triangle tests with Q equal at the three vertices at their pinned
+     counts (STQ16_OPEN: the open row start of section 8.2).
 
 A refusal or a span fault in any capture packet fails.
 
@@ -94,6 +100,17 @@ SCISSOR_FORK = refs.FORK / 'pixels/b16' / SCISSOR_SET[0]
 SCISSOR_V263 = refs.v263('b16/' + SCISSOR_SET[0], 'the evidence that part G discriminates: the rule 2.6.3 '
                          'did not follow (decomp PCSX2_FORK_GS_DIFF.md 3.3)')
 SCISSOR_V263_DIFFER = 24
+# Part H: STQ sprites and Q-equal STQ triangles (GS_EXACT.md 4.4, 4.5; lane GS-MODEL round 2,
+# 2026-12-07): the fork's capture of the lane's probe (decomp build/gs_model2_capture/probe_stq2.py,
+# kept in build/fork_refs/pixels/b16/gscap16), the reference in both EM_REFERENCE modes.
+STQ16_SET = ('gscap16', ['p16_spr_s', 'p16_spr_t', 'p16_tri_q'])
+STQ16_FORK = refs.FORK / 'pixels/b16' / STQ16_SET[0]
+# colour words off per test (the open row start of GS_EXACT.md 8.2); every other p16 test is exact
+STQ16_OPEN = {
+    'tq0_0': 115, 'tq0_1': 11, 'tq0_2': 21, 'tq0_3': 12, 'tq1_0': 50, 'tq1_1': 43, 'tq1_2': 24, 'tq1_3': 31,
+    'tq2_0': 80, 'tq2_1': 11, 'tq2_2': 1, 'tq2_3': 71, 'tq3_0': 57, 'tq3_1': 48, 'tq3_2': 8, 'tq3_3': 47,
+    'tq4_0': 94, 'tq4_1': 78, 'tq4_2': 61, 'tq4_3': 65,
+}
 FREEZE_VRAM, LOCALMEM, PAGE = 425, 4 << 20, 8192
 PSM = {"CT32": 0x00, "CT24": 0x01, "CT16": 0x02, "CT16S": 0x0A, "T8": 0x13, "T4": 0x14,
        "Z32": 0x30, "Z24": 0x31, "Z16": 0x32, "Z16S": 0x3A}
@@ -732,6 +749,7 @@ def check_bands(lib, sets) -> int:
     # every capture set's packets, and part G's (the fork's probe 9)
     roots = [(set_name, B16 / set_name, batches) for set_name, batches in sets]
     roots.append((SCISSOR_SET[0], SCISSOR_FORK, SCISSOR_SET[1]))
+    roots.append((STQ16_SET[0], STQ16_FORK, STQ16_SET[1]))
     for set_name, cap, batches in roots:
         for name in batches:
             path = cap / name / 'packet.bin'
@@ -764,6 +782,29 @@ def check_bands(lib, sets) -> int:
             packets += 1
     print(f'  bands: {packets} packets, {len(configs)} band configurations and {len(range_configs)} row-range '
           f'configurations, {fails} differ')
+    return fails
+
+
+def check_stq16(lib, maps) -> int:
+    """H: STQ sprites (S or T varying, Q constant: the UV sprite rules from each corner's binary32
+    quotient, GS_EXACT.md 4.4) bit for bit, and STQ triangles with Q equal at the three vertices
+    (8-wide row blocks, 4.5) at their pinned counts, against the fork's probe-16 capture."""
+    set_name, batches = STQ16_SET
+    if not (STQ16_FORK / batches[0] / 'snap/gs.bin').exists():
+        print(f'  stq16: FAIL no fork capture at {STQ16_FORK} (decomp build/gs_model2_capture/probe_stq2.py)')
+        return 1
+    fails = 0
+    for name in batches:
+        r = run_batch(lib, STQ16_FORK, name, maps)
+        got = {k: v['colour'] for k, v in r['tests'].items() if v['colour'] or v['z']}
+        want = {k: v for k, v in STQ16_OPEN.items() if k in r['tests']}
+        bad = got != want or r['uploads_bad'] or r['fence_bad'] or not r['consumed'] or r['refusals'] or r['span_faults']
+        print(f"  stq16 {set_name}/{name:10s} tests {len(r['tests']):3d} exact {len(r['tests']) - len(got):3d} "
+              f"(the fork){'  FAIL ' + str({k: (got.get(k, 0), want.get(k, 0)) for k in set(got) | set(want) if got.get(k, 0) != want.get(k, 0)}) if bad else ''}")
+        if bad:
+            fails += 1
+            if r['refusals'] or r['span_faults']:
+                print(f"      FAIL strict refusals {r['refusals']:#x} ({r['reason']}) span faults {r['span_faults']}")
     return fails
 
 
@@ -857,6 +898,7 @@ def main() -> int:
     fails += check_strict(lib)
     fails += check_bands(lib, sets)
     fails += check_scissor_edge(lib, maps)
+    fails += check_stq16(lib, maps)
     (OUT / 'last_run.json').write_text(json.dumps(summary, indent=1) + '\n')
     print(f'{exact}/{total} tests bit-exact; {fails} failures; {time.monotonic() - t0:.1f} s')
     return 1 if fails else 0

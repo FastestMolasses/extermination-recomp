@@ -2018,16 +2018,37 @@ static inline int wy(const EmGsContext *c, int32_t y) { return y - (int)bits(c->
  * column; 2026-10-20): the sum is (uL - h) + p d. */
 static inline float uv_texels(uint32_t q4) { return (float)q4 * 0.0625f; }   /* 1/16 texel -> texel: exact */
 
+/* STQ sprites take the same two rules (measured 2026-12-07, lane GS-MODEL round 2: decomp
+ * build/gs_model2_capture probe_stq2.py p16_spr_s / p16_spr_t, the fork's software renderer,
+ * 240 sprites with S or T varying and Q 1, 0.75, 1.5, 3 and 0.4, corners in either order, starts
+ * left of or above a scissor at 37: every one of 29,554 decoded columns and 14,835 decoded rows;
+ * docs/GS_EXACT.md section 4.4). Each corner's coordinate in texels is its quotient rounded to
+ * binary32 times the texture size, f32(S / Q) * 2^TW (T and TH for rows), after the vertex grid,
+ * with the second vertex's Q for both corners; the rules then run from those corners. The exact
+ * affine S / Q per pixel (the rule before) leaves 137 columns and 160 rows off. A sprite with Q
+ * not positive and finite, or a corner beyond 2^20 texels, keeps the rule before on that axis
+ * (stq_div's clamp; not measured). */
+static inline int stq_texels(double s, double q, unsigned size_log2, float *out)
+{
+    if (!(q > 0.0) || !isfinite(q) || !isfinite(s))
+        return 0;
+    const float r = (float)s / (float)q;
+    const float t = r * (float)(1u << (size_log2 & 15));   /* exact: a power of two */
+    if (!(fabsf(t) < 0x1p20f))
+        return 0;
+    *out = t;
+    return 1;
+}
+
 /* The row rule above for one sprite: the start value v at ys (the first
- * row drawn) and the step d, for corners (q0, Y0), (q1, Y1) as given (V in
- * 1/16 texel, Y in 12.4 window), bilinear or not. Each binary32 operation
+ * row drawn) and the step d, for corners (t0, Y0), (t1, Y1) as given (V in
+ * texels, binary32; Y in 12.4 window), bilinear or not. Each binary32 operation
  * is its own statement: never contracted into a fused multiply-add. */
-static float uv_row_start(uint32_t q0, uint32_t q1, int Y0, int Y1, int ys, int bil, float *step)
+static float uv_row_start(float t0, float t1, int Y0, int Y1, int ys, int bil, float *step)
 {
     const int top = Y0 <= Y1;
-    const uint32_t qT = top ? q0 : q1, qB = top ? q1 : q0;
     const int YT = top ? Y0 : Y1, YB = top ? Y1 : Y0;
-    const float vT = uv_texels(qT), vB = uv_texels(qB);
+    const float vT = top ? t0 : t1, vB = top ? t1 : t0;
     const float yT = (float)YT * 0.0625f, yB = (float)YB * 0.0625f;
     const float span = yB - yT, rise = vB - vT;
     const float d = rise / span;
@@ -2053,26 +2074,25 @@ typedef struct {
     int xb, r, bil, flat;
 } UvCols;
 
-/* The rule's state from xs (the first column drawn) for corners (q0, X0),
- * (q1, X1) as given (U in 1/16 texel, X in 12.4 window), bilinear or not.
+/* The rule's state from xs (the first column drawn) for corners (u0, X0),
+ * (u1, X1) as given (U in texels, binary32; X in 12.4 window), bilinear or not.
  * Each binary32 operation is its own statement: never contracted into a
  * fused multiply-add. */
-static void uv_cols_init(UvCols *c, uint32_t q0, uint32_t q1, int X0, int X1, int xs, int bil)
+static void uv_cols_init(UvCols *c, float u0, float u1, int X0, int X1, int xs, int bil)
 {
     const int left = X0 <= X1;
-    const uint32_t qL = left ? q0 : q1, qR = left ? q1 : q0;
+    const float uL = left ? u0 : u1, uR = left ? u1 : u0;
     const int XL = left ? X0 : X1, XR = left ? X1 : X0;
     c->bil = bil;
     c->flat = XL == XR;
     c->r = xs & 3;
     c->xb = xs - c->r;
     if (c->flat) {
-        c->w0 = (int64_t)qL << 12;
+        c->w0 = (int64_t)(uL * 65536.0f);        /* a UV corner: exactly its 1/16 texels << 12 */
         c->step4 = 0;
         memset(c->lane, 0, sizeof c->lane);
         return;
     }
-    const float uL = uv_texels(qL), uR = uv_texels(qR);
     const float xL = (float)XL * 0.0625f, xR = (float)XR * 0.0625f;
     const float span = xR - xL, rise = uR - uL;
     const float d = rise / span;
@@ -2264,10 +2284,15 @@ static void draw_sprite(EmGs *gs, const Draw *d, const EmGsVertex *v0, const EmG
     /* UV: the row coordinate accumulated in binary32 from the first row
      * drawn (above); every band takes every step, so the bands draw what
      * one EmGs draws */
+    /* STQ: the corners in texels for the UV rules (stq_texels), or the rule before */
+    float su0 = 0, su1 = 0, tv0 = 0, tv1 = 0;
+    const int stq_cols = d->tme && !d->fst && stq_texels(s0, qq, d->tw, &su0) && stq_texels(s1, qq, d->tw, &su1);
+    const int stq_rows = d->tme && !d->fst && stq_texels(t0, qq, d->th, &tv0) && stq_texels(t1, qq, d->th, &tv1);
     float vrow = 0.0f, vstep = 0.0f;
-    const int vacc = d->tme && d->fst && Y1 != Y0;
+    const int vacc = d->tme && (d->fst || stq_rows) && Y1 != Y0;
     if (vacc)
-        vrow = uv_row_start(v0->v, v1->v, Y0, Y1, py0, d->mmag, &vstep);
+        vrow = d->fst ? uv_row_start(uv_texels(v0->v), uv_texels(v1->v), Y0, Y1, py0, d->mmag, &vstep)
+                      : uv_row_start(tv0, tv1, Y0, Y1, py0, d->mmag, &vstep);
     /* The column coordinate depends on x and the primitive only, so it is
      * computed once per column, by the same expression as per pixel (the
      * same bits), on the first row this band draws (a band that draws no
@@ -2276,13 +2301,18 @@ static void draw_sprite(EmGs *gs, const Draw *d, const EmGsVertex *v0, const EmG
     int64_t ucol[2048];
     int ucol_ready = 0;
     UvCols ucols;
-    uv_cols_init(&ucols, v0->u, v1->u, X0, X1, px0, d->mmag);   /* px0: xs, the first column drawn; FST 1 only */
+    if (d->fst)
+        uv_cols_init(&ucols, uv_texels(v0->u), uv_texels(v1->u), X0, X1, px0, d->mmag);   /* px0: xs, the first column drawn */
+    else
+        uv_cols_init(&ucols, su0, su1, X0, X1, px0, d->mmag);
     for (int y = py0; y <= py1; y++, vrow += vstep) {
         if (!own_row(gs, y))
             continue;
         if (d->tme) {
             if (d->fst) {
                 fr.V16 = vacc ? uv_row_v16(vrow, d->mmag) : (int64_t)v0->v;
+            } else if (vacc) {
+                fr.V16 = uv_row_v16(vrow, d->mmag);
             } else {
                 double t = (Y1 == Y0) ? 0.0 : (double)(16 * y - Y0) / (double)(Y1 - Y0);
                 fr.V16 = stq_div(t0 + (t1 - t0) * t, qq, (int)d->th);
@@ -2292,6 +2322,8 @@ static void draw_sprite(EmGs *gs, const Draw *d, const EmGsVertex *v0, const EmG
                     int64_t U16;
                     if (d->fst) {
                         U16 = (X1 == X0) ? (int64_t)v0->u : uv_cols_u16(&ucols, x);
+                    } else if (stq_cols && X1 != X0) {
+                        U16 = uv_cols_u16(&ucols, x);
                     } else {
                         double t = (X1 == X0) ? 0.0 : (double)(16 * x - X0) / (double)(X1 - X0);
                         U16 = stq_div(s0 + (s1 - s0) * t, qq, (int)d->tw);
@@ -2918,10 +2950,14 @@ static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw
             qq = stq_trunc_q(qq, E);
         }
     }
+    float su0 = 0, su1 = 0, tv0 = 0, tv1 = 0;   /* draw_sprite's */
+    const int stq_cols = !d->fst && stq_texels(s0, qq, d->tw, &su0) && stq_texels(s1, qq, d->tw, &su1);
+    const int stq_rows = !d->fst && stq_texels(t0, qq, d->th, &tv0) && stq_texels(t1, qq, d->th, &tv1);
     float vrow = 0.0f, vstep = 0.0f;
-    const int vacc = d->fst && Y1 != Y0;
+    const int vacc = (d->fst || stq_rows) && Y1 != Y0;
     if (vacc)
-        vrow = uv_row_start(v0->v, v1->v, Y0, Y1, py0, d->mmag, &vstep);   /* draw_sprite's */
+        vrow = d->fst ? uv_row_start(uv_texels(v0->v), uv_texels(v1->v), Y0, Y1, py0, d->mmag, &vstep)
+                      : uv_row_start(tv0, tv1, Y0, Y1, py0, d->mmag, &vstep);
     SpK k;
     sp_k(d, &k);
     /* plot_dst's Z clamped to the format (Z32 or Z24 where Z is read or written) */
@@ -2938,7 +2974,10 @@ static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw
     int32_t col_a[2048], col_b[2048];
     uint8_t col_f[2048];
     UvCols ucols;
-    uv_cols_init(&ucols, v0->u, v1->u, X0, X1, px0, d->mmag);   /* px0: xs, the first column drawn; FST 1 only */
+    if (d->fst)
+        uv_cols_init(&ucols, uv_texels(v0->u), uv_texels(v1->u), X0, X1, px0, d->mmag);   /* px0: xs, the first column drawn */
+    else
+        uv_cols_init(&ucols, su0, su1, X0, X1, px0, d->mmag);
     int ready = 0;
     uint64_t zfail = 0, samples = 0, drawn = 0;
     for (int y = py0; y <= py1; y++, vrow += vstep) {
@@ -2947,6 +2986,8 @@ static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw
         int64_t V16;
         if (d->fst) {
             V16 = vacc ? uv_row_v16(vrow, d->mmag) : (int64_t)v0->v;
+        } else if (vacc) {
+            V16 = uv_row_v16(vrow, d->mmag);
         } else {
             double t = (Y1 == Y0) ? 0.0 : (double)(16 * y - Y0) / (double)(Y1 - Y0);
             V16 = stq_div(t0 + (t1 - t0) * t, qq, (int)d->th);
@@ -2956,6 +2997,8 @@ static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw
                 int64_t U16;
                 if (d->fst) {
                     U16 = (X1 == X0) ? (int64_t)v0->u : uv_cols_u16(&ucols, x);
+                } else if (stq_cols && X1 != X0) {
+                    U16 = uv_cols_u16(&ucols, x);
                 } else {
                     double t = (X1 == X0) ? 0.0 : (double)(16 * x - X0) / (double)(X1 - X0);
                     U16 = stq_div(s0 + (s1 - s0) * t, qq, (int)d->tw);
