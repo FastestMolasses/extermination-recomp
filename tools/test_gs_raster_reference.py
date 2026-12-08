@@ -49,6 +49,11 @@ section 3.7) and compares:
      (S or T varying, Q 1, 0.75, 1.5, 3, 0.4) bit-exact, and 20 STQ
      triangle tests with Q equal at the three vertices at their pinned
      counts (STQ16_OPEN: the open row start of section 8.2).
+  I. STQ triangles with designed S planes (section 8.2; lane GS-MODEL
+     round 3): the fork's captures of probes 18 and 19 (build/fork_refs/
+     pixels/b16/gscap18, gscap19): each row's reading names its S to about
+     an ulp; 133 of the 139 triangle tests bit-exact, the rest at pinned counts
+     (STQ18_OPEN).
 
 A refusal or a span fault in any capture packet fails.
 
@@ -111,6 +116,16 @@ STQ16_OPEN = {
     'tq2_0': 80, 'tq2_1': 11, 'tq2_2': 1, 'tq2_3': 71, 'tq3_0': 57, 'tq3_1': 48, 'tq3_2': 8, 'tq3_3': 47,
     'tq4_0': 94, 'tq4_1': 78, 'tq4_2': 61, 'tq4_3': 65,
 }
+# Part I: STQ triangles with designed S planes (lane GS-MODEL round 3, 2026-12-07; GS_EXACT.md 4.5, 8.2):
+# the fork's captures of decomp build/gs_model3_capture/probe_stq4.py (p18) and probe_stq5.py (p19), kept in
+# build/fork_refs/pixels/b16/gscap18 / gscap19, the reference in both EM_REFERENCE modes. Every row's S crosses
+# the 1/16-texel grid once, so the row's reading names its S to about a binary32 ulp: dyadic dS/dx (p18) is
+# exact; a full-mantissa dS/dx a little off the grid (p19) is exact in 69 of 76 tests. The open counts are the
+# 8.2 rule left (rows below the middle vertex at Q = 2; a step whose fraction of an ulp the binary32 block sum
+# drops: rl6 4,956).
+STQ18_SETS = [('gscap18', ['p18_row', 'p18_row2']), ('gscap19', ['p19_row', 'p19_row2'])]
+STQ18_OPEN = {'p18_row2/rl1_o0': 60, 'p19_row/ra0_o0': 308, 'p19_row/ra0_o2': 308, 'p19_row/rl6_o0': 4956,
+              'p19_row/rl6_o2': 4956, 'p19_row2/rsc0': 159}
 FREEZE_VRAM, LOCALMEM, PAGE = 425, 4 << 20, 8192
 PSM = {"CT32": 0x00, "CT24": 0x01, "CT16": 0x02, "CT16S": 0x0A, "T8": 0x13, "T4": 0x14,
        "Z32": 0x30, "Z24": 0x31, "Z16": 0x32, "Z16S": 0x3A}
@@ -808,6 +823,25 @@ def check_stq16(lib, maps) -> int:
     return fails
 
 
+def check_stq18(lib, maps) -> int:
+    """I: STQ triangles with designed S planes (probes 18 and 19) at their pinned counts."""
+    fails = 0
+    for set_name, batches in STQ18_SETS:
+        root = refs.FORK / 'pixels/b16' / set_name
+        if not (root / batches[0] / 'snap/gs.bin').exists():
+            print(f'  stq18: FAIL no fork capture at {root} (decomp build/gs_model3_capture)')
+            return 1
+        for name in batches:
+            r = run_batch(lib, root, name, maps)
+            got = {f'{name}/{k}': v['colour'] for k, v in r['tests'].items() if v['colour'] or v['z']}
+            want = {k: v for k, v in STQ18_OPEN.items() if k.startswith(name + '/')}
+            bad = got != want or r['uploads_bad'] or r['fence_bad'] or not r['consumed'] or r['refusals'] or r['span_faults']
+            print(f"  stq18 {set_name}/{name:9s} tests {len(r['tests']):3d} exact {len(r['tests']) - len(got):3d} "
+                  f"(the fork){'  FAIL ' + str({k: (got.get(k, 0), want.get(k, 0)) for k in set(got) | set(want) if got.get(k, 0) != want.get(k, 0)}) if bad else ''}")
+            fails += bool(bad)
+    return fails
+
+
 def check_scissor_edge(lib, maps) -> int:
     """G: the half-pixel scissor edge (GS_EXACT.md 3.8) against the fork's
     probe-9 capture, bit for bit, and the discrimination against 2.6.3's."""
@@ -899,6 +933,7 @@ def main() -> int:
     fails += check_bands(lib, sets)
     fails += check_scissor_edge(lib, maps)
     fails += check_stq16(lib, maps)
+    fails += check_stq18(lib, maps)
     (OUT / 'last_run.json').write_text(json.dumps(summary, indent=1) + '\n')
     print(f'{exact}/{total} tests bit-exact; {fails} failures; {time.monotonic() - t0:.1f} s')
     return 1 if fails else 0

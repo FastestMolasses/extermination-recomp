@@ -1359,7 +1359,7 @@ Next capture: apex-top and general triangles with dZ/dx = k/512 exactly,
 each vertex's Z varied alone, to separate the vertex, gradient and edge
 terms.
 
-### 8.2 Perspective STQ residue (229 colour values in the STQ tests and 928 in probe 16, 2026-12-07)
+### 8.2 Perspective STQ residue (229 colour values in the STQ tests, 928 in probe 16, 5,751 in probes 18 / 19, 2026-12-07)
 
 Before 2026-12-07: p5 1,734; p3_stq 5; GSCAP texture 9; p7 1-2 per
 perspective test, read as a relative noise of about 2^-19 with no
@@ -1396,6 +1396,47 @@ Next capture: rows designed so the start's ulp position is known (S planes
 whose row start lands within one ulp of a 1/16 boundary at varied x
 offsets from each vertex), read through the p5 address texture; with the
 row start known, s_gen_2's drift past S = 0.5.
+
+Round 3 (2026-12-07, lane GS-MODEL-3; FINISH_LINE.md section 54). Designed
+captures read the row's S to about an ulp (decomp build/gs_model3_capture,
+kept in build/fork_refs/pixels/b16/gscap17..19; test_gs_raster_reference
+part I):
+- **The start is exact where the products are.** Probe 18: S planes
+  S = a + b x + c y with b = m 2^-14 + s 2^-27 and c = n 2^-14 + r ulp
+  (|r| < 1/2), every pixel on the 1/16-texel grid but for a residue that
+  grows 1/8 ulp a pixel, so each row's reading flips once where the
+  reference's S crosses the grid. With vertex Z distinct (no vertex grid),
+  Q = 1, three geometry classes, three vertex orders and scissor-clipped
+  starts: all 49 tests bit-exact with the current rule (row start = the
+  plane rounded once). Q = 2 (S in [1, 2)): 16 of 17; the 17th (rl1_o0,
+  60 words) is off only in rows below the middle vertex, where the left
+  edge changes.
+- **The stepping is open too, not only the start.** Probe 19 (the same
+  with a full-mantissa dS/dx, residue 0.04..0.16 ulp a pixel): 69 of 75
+  exact; rl6 (dS/dx = -2 2^-14 + 0.05 ulp) is off 4,956 words, from
+  x 141 of every row on: the block step 8 dS/dx is -16 2^-14 + 0.4 ulp, the
+  binary32 block sum drops the 0.4 every block, and the reference does not
+  (it reads S at or above the exact plane there). In the conformance tests
+  the needed correction of tq0_0 is equally well a start offset (a
+  sawtooth of 0..27 ulps by row) or a per-row drift: the moire of a fast
+  dS/dx cannot separate them; probe 19 can.
+- **Ruled out on these data** (scratch numpy harness, every count over
+  p16 + p5_s + p18 + p19): start from the top vertex, vertex 0 or the last
+  vertex, in three sum orders, with exact, binary32-divided or binary32
+  reciprocal gradients, origin offsets of 1024; a plane constant at the
+  window origin; a left-edge walk (edge slope from the plane or the
+  vertices); stepping from column 0, the bounding box or 8..64-aligned
+  starts; directed rounding of the block sums (RZ, RU, RD); per-pixel or
+  per-block multiplication instead of accumulation (p19 10,528 -> 1,356,
+  but p16 928 -> 1,047 and p19_row2 159 -> 2,026); a uniform relative
+  change of dS/dx. Closest so far: S accumulated in fixed point with 26
+  fraction bits and the step truncated toward zero (p19 10,528 -> 790,
+  p16 928 -> 783, but p5_s 93 -> 173, p19_row2 159 -> 212): a lead, not
+  the rule.
+- Next: probe 19's design with dS/dx residues of both signs around 0.5 ulp
+  a block and S in several binades (the drift's rounding as a function of
+  the step's fraction and of S's exponent), then the start below the middle
+  vertex (probe 18's rl1_o0 geometry at Q 1, 2 and 4).
 
 ### 8.3 Colour starts at edge-exact rows (5 values), and one more
 
@@ -1476,6 +1517,36 @@ blend that passes its Z test in a whole-line field (OFY 1936.0;
 open_wide_t0720 is one, but no blend reaches a pixel there). The rule
 predicts it; a capture of such a frame (a cutscene frame of the other
 field parity) would confirm it.
+
+**AREA17's haze frames (round 3, 2026-12-07).** FINISH_LINE.md section 53
+put 38,028 / 38,788 / 38,377 pixels of `fc_l15b_g47_haze_face` on the UV
+sprite passes. Every stop of that capture was read under the hardware
+renderer (s1..s3.json `renderer` 17), so its "finished buffer" is not the
+pixel reference. The same job under the software renderer
+(`fc_l15c_g47_haze_face_sw`, decomp build/gspics/orig, kept) leaves 8 and
+16 pixels (max 1) at +6480 / +6500 (+6520's stream was not kept: the
+fork's GS read timed out), as few as the other scenes' residue (their
+last writers not traced yet; x 275..283 at rows 0..9 lie at the ring's
+refraction strips, PRIM 0x05C, STQ). The tens of thousands were the
+renderer, not a rule the model lacks. Captures whose stops say `renderer` 17 cannot be
+compared pixel for pixel.
+
+### 8.9 STQ coordinates of 2^15 and more (measured 2026-12-07, not modelled)
+
+Probes 17 and 18 (`p17_mag`, `p18_mag`: constant S per column, Q 1, 2 and
+0.75, TW 10, 8, 6, 4 and 2, REPEAT): the reading is
+floor(f32(S / Q) * 2^(TW + 4)) only while that value is below 2^15. From
+2^15 the reference's coordinate keeps fewer low bits (one bit lost at TW
+10 in [2^15, 2^16), two in [2^16, 2^17), ...; the count depends on TW and
+Q, not on the coordinate alone; at Q 0.75 some readings fit no
+truncation), and from 2^19 (32,768 texels) every column reads texel 0,
+fraction 0, at every TW: an integer overflow's signature. The model keeps
+the exact floor (and clamps at 2^40). In game no STQ vertex reaches it in
+the kept dumps (largest U16 2,815: g42, g40, g61, g73, the haze frames);
+a texture repeated more than 2^11 / size times would. Not a strict-mode
+refusal yet (it would fail-stop the Original profile on a value the game
+may send); a rule needs a sweep of the coordinate's low bits by TW, Q and
+magnitude.
 
 ## 9. Binding: how the Original profile renders through the model
 
