@@ -4453,3 +4453,11 @@ picture must still apply their lists to its model of GS local memory; a later lo
 reads what the clear and the slot-1 draws (a fade's far Z) wrote. A bisect can land on a commit that removed an
 accident (a stale frame that happened to agree) rather than one that added a bug: read what the failing read
 actually reads before fixing the bisected change.
+
+**Gates** (each commit, and again after merging port main 2c0a65c9): `check_no_disassembly.py --staged` clean;
+`make -j8 INC=1` zero warnings; far_light_readback PASS (tools/test_far_light_readback_reference.py run directly: another lane's sweep held the
+shared sweep lock; no baseline entry);
+test-status-field-reference, test-status-gs-page, test-status-hub-ui-reference, test-status-pages-reference,
+test-gs-replay-residue, test-newgame-control (9.599849) PASS. No emulator run: the original's side is the kept
+software-renderer recording (decomp `build/fork_refs/far_light_readback/g76_area21_prep.json`) and the kept status
+captures read above.
