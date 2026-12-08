@@ -477,9 +477,10 @@ ADMA writes and the movie's PCM on core 1's input, it equals the fork's output o
 samples up to the title's first key-on (7,698,879 sounding; `make test-spu2-movie-route`,
 `tools/test_spu2_movie_route_reference.py`, `tests/spu2_movie_route.c`, about 15 s). The input
 without the 0x7FFF factor (`EM_SPU2_MUTATE_INPUT_UNITY`) gives 4,697,491 differences, and the
-masters held through the tail's mute 4,092 (the movie's last 85 ms, which the port plays today:
-the mute is not sent; since lane SOUND-8 the port does send 001F9BF0's 0x28 that sets the masters
-back to 0x3FFF at the movie's end). Whether the 0x7FFF comes from the game's IOP side or the SPU2 is
+masters held through the tail's mute 4,092 (the movie's last 85 ms; since lane SOUND-9,
+2026-12-07, the port sends the mute, 002036E0's two 0x28 with zero masters when its feed loop
+ends (SOUND_SECOND_HALF.md 5 item 12), and since lane SOUND-8 001F9BF0's 0x28 that sets the
+masters back to 0x3FFF at the movie's end; the port's samples around them are not compared). Whether the 0x7FFF comes from the game's IOP side or the SPU2 is
 not separable on this capture; the port applies it in the stage. Measured on E900 only: the other
 movies' silent start and tail are assumed the same.
 
@@ -658,9 +659,10 @@ first samples (the measured voice's first block is silent) and the core stage.
 
 **State of the output today (since 2026-12-07, lane SOUND-6).** The live render runs the core
 stage ("The stage in the Original output"): the Original profile plays the SPU2 reverb, the
-effect return, the master volumes and the core routing. Not reproduced yet: the movie wrapper's
-master mute at a movie's tail (MVOL 0 on both cores six fields before the movie's end, then core
-1's BVOL 0 and ADMA off; the port sends neither) and the movies' silent first 6,144 PCM frames.
+effect return, the master volumes and the core routing. Not reproduced yet: core 1's BVOL 0 and
+ADMA off at a movie's end (the untranslated PCM input path) and the movies' silent first 6,144
+PCM frames. The movie wrapper's master mute at a movie's tail (MVOL 0 on both cores six fields
+before the movie's end) is sent since lane SOUND-9 (2026-12-07).
 The movie's end itself is sent since lane SOUND-8 (2026-12-07): 001F9BF0's 0x28 (both masters
 0x3FFF) and 0x15 (effect mode 4, EVOL 0 until the next 0x16; IOP_STREAM.md). The fork's event log
 shows 0x15 turning the effect off and on again within 2 samples around the mode's registers; the

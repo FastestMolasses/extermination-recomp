@@ -79,6 +79,8 @@ static struct {
     uint64_t movie_sound;       /* PCM frames the movie's fields sounded */
     uint64_t movie_sound_base[3]; /* em_movie_sound_counters at the movie's start */
     uint32_t movie_sound_first; /* the first sounding field's vblank (em_frame_vblanks), or UINT32_MAX */
+    uint8_t movie_setup_sent;   /* 00206210 (002034C0's set-up) queued */
+    uint8_t movie_keyon_sent;   /* 00206520 (the gate's key-on) queued */
     unsigned menu_ticks;
     unsigned menu_wait;  /* EM_STARTUP_MENU_WAIT (fixtures only) */
     unsigned load_dwell; /* EM_START_AT_DWELL (comparison only) */
@@ -388,6 +390,8 @@ static void begin_movie(uint32_t serial, int new_game, unsigned selector)
     f.movie_steps = 0;
     f.movie_sound = 0;
     f.movie_sound_first = UINT32_MAX;
+    f.movie_setup_sent = 0;
+    f.movie_keyon_sent = 0;
     em_movie_sound_counters(&f.movie_sound_base[0], &f.movie_sound_base[1], &f.movie_sound_base[2]);
     f.texture_screen = -1;
     em_frame_set_movie_active(1);
@@ -428,6 +432,20 @@ static int movie_pump(void *unused)
     if (em_startup_audio_tick() != 0) fail("startup audio event queue overflow");
     ++f.movie_steps;
     EmMovieField *mf = &f.movie_field;
+    /* The movie player's own sound commands, queued in the period after the
+     * vblank whose wait returned (this step's: the movie vblank hook ran
+     * before the step's exchange), so they leave with the next field's
+     * exchange: 002034C0's 00206210 once the second opening wait has
+     * returned, 00206520 once 002061B0(1) opened the gate. */
+    if (!f.failed && !f.movie_setup_sent && mf->phase != EM_MOVIE_FIELD_WAIT_SYNC2) {
+        f.movie_setup_sent = 1;
+        if (em_stream_live_00206210() < 0) fail("00203350: 002034C0's 00206210 (the movie's sound set-up)");
+    }
+    if (!f.failed && !f.movie_keyon_sent && mf->gate) {
+        f.movie_keyon_sent = 1;
+        if (em_stream_live_00206520() < 0) fail("00203350: 002036E0's 00206520 (the movie's sound key-on)");
+    }
+    const int was_feeding = mf->feeding, was_ended = mf->ended;
     /* The decoder thread's part of this vblank's period. */
     em_movie_field_decode(mf);
     /* The picture the display shows: each one in display order, decoded
@@ -486,6 +504,13 @@ static int movie_pump(void *unused)
         em_startup_movie_input(&f.flow, held, skip_ready);
     }
     const int playing = !f.failed && em_movie_field_main(mf, f.movie_skip);
+    /* 002036E0 after its feed loop: 00119978(0 / 1, 0, 0), both cores'
+     * masters zero (the tail's mute); at the play loop's end 00206200, then
+     * 00206320 (the movie sound's stop). */
+    if (!f.failed && was_feeding && !mf->feeding && em_stream_live_002036E0_tail_mute() < 0)
+        fail("00203350: 002036E0's 00119978 (the movie's tail mute)");
+    if (!f.failed && !was_ended && mf->ended && em_stream_live_00206320() < 0)
+        fail("00203350: 002036E0's 00206320 (the movie's sound stop)");
     if (playing) return 1;
     uint64_t pushed = 0, overruns = 0, bad_rate = 0;
     em_movie_sound_counters(&pushed, &overruns, &bad_rate);

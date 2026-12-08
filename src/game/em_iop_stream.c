@@ -1489,6 +1489,17 @@ int em_iop_stream_drv_command(EmIopStream *s, const uint32_t c[4])
         s->sd.set_param(s->sd.ctx, (uint16_t)((c[1] & 0xFFFF) | 0x980), (uint16_t)c[2]);
         s->sd.set_param(s->sd.ctx, (uint16_t)((c[1] & 0xFFFF) | 0xA80), (uint16_t)c[3]);
         break;
+    case 0x46: case 0x47: case 0x48: case 0x49: case 0x4A:
+    case 0x4B: case 0x4C: case 0x4D: case 0x4E:
+        /* The driver's PCM input path: the movie player's own commands
+         * (00206210's set-up 0x46 / 0x48 / 0x4E, 00206520's key-on 0x4D /
+         * 0x4A / 0x4B, 00206320's stop 0x4A / 0x4C / 0x49 / 0x47). Not
+         * translated: the port's movie stage plays the sound they set up
+         * (em_movie_sound on core 1's sound data input), sounding from the
+         * field this key-on arrives in to the one this stop arrives in
+         * (em_movie_field.h); IOP_STREAM.md "Boundaries". */
+        d->pcm_input_commands++;
+        break;
     case 0x3C:  /* clear .bss 0x8680 (0x200), the voice table (0x9C0), the queue (0x600) */
         memset(d->records, 0, sizeof d->records);
         memset(d->voice, 0, sizeof d->voice);

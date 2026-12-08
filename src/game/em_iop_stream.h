@@ -131,6 +131,8 @@ typedef struct {
     uint32_t ring[EM_IOP_RING][4];         /* .bss 0x66C0 command ring (0x1000 B) */
     uint32_t trans_count;                  /* module +0x349C (.data): commands 0x20/0x21
                                             * store word1 >> 8 (the EE's count) */
+    uint32_t pcm_input_commands;           /* host only: PCM input commands (0x46..0x4E)
+                                            * taken at the boundary (em_iop_stream.c) */
     uint32_t ring_write;                   /* module +0x34A0 (.data) bytes written */
     uint32_t ring_read;                    /* module +0x34A4 (.data) bytes drained */
     /* .bss 0x44B0, the RPC 0x64 reply: [0..47] ENVX & 0x7FFF, [48..95] cursor

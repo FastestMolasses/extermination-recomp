@@ -50,8 +50,13 @@ int em_stream_live_boot(const char *path);
 void em_stream_live_shutdown(void);
 int em_stream_live_failed(void);
 
-/* One NTSC field (the top of every em_frame_step, movie frames included). */
+/* One NTSC field (the top of every em_frame_step, movie frames included,
+ * but the step after a movie, em_frame.c). */
 int em_stream_live_field(void);
+/* The step after a movie: no field runs before its loop top (the movie's
+ * last vblank's exchange came before 001F9BF0), so the loop-top sample
+ * (em_stream_live_sound_sample) is taken here instead. */
+int em_stream_live_top_sample(void);
 /* Main-loop step H (001FB100, em_slg_001FB100; the caller skips it while
  * D_00821058 == 1, as 001FB100 does). */
 int em_stream_live_step_h(void);
@@ -84,6 +89,16 @@ int em_stream_live_00119828(int32_t a0, int32_t a1, int32_t a2);
  * exchange. */
 int em_stream_live_001F9B20(void);
 int em_stream_live_001F9BF0(void);
+/* The movie player's own sound commands while it plays (em_frontend.c's
+ * movie pump, on em_movie_field.h's events; SOUND_SECOND_HALF.md 5 item 11):
+ * 00206210 after the two opening vblank waits (002034C0), 00206520 at the
+ * gate, 002036E0's two 00119978(core, 0, 0) when the feed loop ends (the
+ * tail's mute), 00206320 when the play loop ends. Their commands leave with
+ * the next field's exchange. */
+int em_stream_live_00206210(void);
+int em_stream_live_00206520(void);
+int em_stream_live_002036E0_tail_mute(void);
+int em_stream_live_00206320(void);
 /* 001FA5A0(cue): the voice ring push the message service's 001FD580 /
  * 001FD6A0 make (em_message_voice_ring_push over D_00281CF0 / D_00275B30). */
 int em_stream_live_001FA5A0(int32_t cue);
@@ -154,7 +169,7 @@ typedef struct {
      * (0011A218's pair; 0 for a free track). */
     int32_t track_lr[48][2];
 } EmSoundSample;
-/* The last field's sample (valid 0 before the first). */
+/* The last field's sample, or em_stream_live_top_sample's (valid 0 before the first). */
 const EmSoundSample *em_stream_live_sound_sample(void);
 /* Comparison only (EM_SOUND_DUMP: em_scene_bindings_sound_dump,
  * docs/SOUND_SECOND_HALF.md): with em_stream_live_exchange_log(1) every

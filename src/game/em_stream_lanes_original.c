@@ -983,3 +983,145 @@ int em_stream_lanes_001F9BF0(EmStreamLanes *L)
         return -1;
     return em_stream_lanes_001F9820(L);
 }
+
+/* ------------------------------------------------ the movie player's sound */
+
+/* The SDK's PCM input packers over 001157F0 (byte-matched C). */
+int em_stream_lanes_0011A758(EmStreamLanes *L) { return iop(L, EM_STREAM_CMD_0011A758, 0, 0, 0); }
+int em_stream_lanes_0011A770(EmStreamLanes *L) { return iop(L, EM_STREAM_CMD_0011A770, 0, 0, 0); }
+
+/* 0011A788(p): words 2 and 3 unsigned <= 0x1FFFFF and word 0 (signed) < 0x10
+ * send (0x48, p0 << 24 | p1, p2, p3) and return 0; else -1. */
+int em_stream_lanes_0011A788(EmStreamLanes *L, const int32_t p[4], int32_t *result)
+{
+    *result = -1;
+    if ((uint32_t)p[2] <= 0x1FFFFFu && (uint32_t)p[3] <= 0x1FFFFFu && p[0] < 0x10) {
+        if (iop(L, EM_STREAM_CMD_0011A788, (int32_t)(((uint32_t)p[0] << 24) | (uint32_t)p[1]), p[2], p[3]))
+            return -1;
+        *result = 0;
+    }
+    return 0;
+}
+
+int em_stream_lanes_0011A7F0(EmStreamLanes *L, int32_t a0, int32_t *result)
+{
+    *result = -1;
+    if (a0 < 0x10) {
+        if (iop(L, EM_STREAM_CMD_0011A7F0, a0, 0, 0)) return -1;
+        *result = 0;
+    }
+    return 0;
+}
+
+int em_stream_lanes_0011A830(EmStreamLanes *L, int32_t a0) { return iop(L, EM_STREAM_CMD_0011A830, a0, 0, 0); }
+
+/* 0011A848 / 0011A888(a0): a0 (unsigned, the whole 64-bit register: the
+ * oracle passes whole registers) <= 0xFFFF sends (0x4B / 0x4C, a0, 0, 0);
+ * both return 0. */
+int em_stream_lanes_0011A848(EmStreamLanes *L, uint64_t a0)
+{
+    return a0 <= 0xFFFFu ? iop(L, EM_STREAM_CMD_0011A848, (int32_t)a0, 0, 0) : 0;
+}
+
+int em_stream_lanes_0011A888(EmStreamLanes *L, uint64_t a0)
+{
+    return a0 <= 0xFFFFu ? iop(L, EM_STREAM_CMD_0011A888, (int32_t)a0, 0, 0) : 0;
+}
+
+/* 0011A8C8(a0, a1): a0 (signed) < 0x10 and a1 (unsigned) <= 0x1FFFFF send
+ * (0x4D, a0, a1, 0) and return 0; else -1. */
+int em_stream_lanes_0011A8C8(EmStreamLanes *L, int32_t a0, uint32_t a1, int32_t *result)
+{
+    *result = -1;
+    if (a0 < 0x10 && a1 <= 0x1FFFFFu) {
+        if (iop(L, EM_STREAM_CMD_0011A8C8, a0, (int32_t)a1, 0)) return -1;
+        *result = 0;
+    }
+    return 0;
+}
+
+/* 0011A918(a0, a1, a2): (0x4A, (int)a0, a1, a2). */
+int em_stream_lanes_0011A918(EmStreamLanes *L, int64_t a0, int32_t a1, int32_t a2)
+{
+    return iop(L, EM_STREAM_CMD_0011A918, (int32_t)a0, a1, a2);
+}
+
+/* 00206210(obj, a1, a2, a3): the sound object's set-up, then the IOP side's
+ * two channel buffers. */
+int em_stream_lanes_00206210(EmStreamLanes *L, EmMovieSoundObject *o, int32_t a1, int32_t a2, int32_t a3,
+                             int32_t d275B4C, int32_t *result)
+{
+    int32_t buf[4], r;
+    if (latched(L)) return -1;
+    o->w[0x00 / 4] = 0;
+    o->w[0x2C / 4] = 0;
+    o->w[0x30 / 4] = a1;
+    o->w[0x34 / 4] = 0;
+    o->w[0x38 / 4] = 0;
+    o->w[0x3C / 4] = a2;
+    o->w[0x40 / 4] = 0;
+    o->w[0x54 / 4] = 0;
+    o->w[0x48 / 4] = a3;
+    o->w[0x4C / 4] = 0;
+    o->w[0x50 / 4] = 0;
+    o->w[0x44 / 4] = d275B4C;
+    if (o->w[0x44 / 4] < 0) {
+        *result = 0;
+        if (!L->workers.w_00204080) return fault(L, 0x00204080u, EM_STREAM_FAULT_NULL_WORKER);
+        return leave(L, 0x00204080u, L->workers.w_00204080(L->workers.ctx, 0x002734A0u));
+    }
+    if (em_stream_lanes_0011A758(L)) return -1;
+    buf[0] = 0;
+    buf[1] = 0x10400;
+    buf[2] = o->w[0x44 / 4];
+    buf[3] = a3;
+    if (em_stream_lanes_0011A788(L, buf, &r)) return -1;
+    buf[0] = 1;
+    buf[1] = 0x10400;
+    buf[2] = (int32_t)((uint32_t)o->w[0x44 / 4] + 0x200u);
+    buf[3] = a3;
+    if (em_stream_lanes_0011A788(L, buf, &r) || em_stream_lanes_0011A830(L, 8)) return -1;
+    *result = 1;
+    return 0;
+}
+
+int em_stream_lanes_00206520(EmStreamLanes *L, EmMovieSoundObject *o, uint8_t d81011C)
+{
+    int32_t r;
+    if (latched(L)) return -1;
+    if (em_stream_lanes_0011A8C8(L, 0, 0, &r) || em_stream_lanes_0011A8C8(L, 1, 0, &r)) return -1;
+    if (d81011C == 0) {
+        if (em_stream_lanes_0011A918(L, 1, 0x7FFF, 0) || em_stream_lanes_0011A918(L, 2, 0, 0x7FFF)) return -1;
+    } else {
+        if (em_stream_lanes_0011A918(L, 1, 0x3000, 0x3000) || em_stream_lanes_0011A918(L, 2, 0x3000, 0x3000))
+            return -1;
+    }
+    if (em_stream_lanes_0011A848(L, 3)) return -1;
+    o->w[0x00 / 4] = 2;
+    return 0;
+}
+
+int em_stream_lanes_00206320(EmStreamLanes *L, EmMovieSoundObject *o)
+{
+    int32_t r;
+    if (latched(L)) return -1;
+    if (em_stream_lanes_0011A918(L, 1, 0, 0) || em_stream_lanes_0011A918(L, 2, 0, 0) ||
+        em_stream_lanes_0011A888(L, 3) || em_stream_lanes_0011A7F0(L, 0, &r) || em_stream_lanes_0011A7F0(L, 1, &r) ||
+        em_stream_lanes_0011A770(L))
+        return -1;
+    o->w[0x00 / 4] = 0;
+    o->w[0x2C / 4] = 0;
+    o->w[0x34 / 4] = 0;
+    o->w[0x38 / 4] = 0;
+    o->w[0x40 / 4] = 0;
+    o->w[0x54 / 4] = 0;
+    o->w[0x4C / 4] = 0;
+    o->w[0x50 / 4] = 0;
+    return 0;
+}
+
+int em_stream_lanes_002036E0_tail_mute(EmStreamLanes *L)
+{
+    if (latched(L)) return -1;
+    return iop(L, EM_STREAM_CMD_00119978, 0, 0, 0) || iop(L, EM_STREAM_CMD_00119978, 1, 0, 0) ? -1 : 0;
+}

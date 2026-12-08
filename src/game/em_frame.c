@@ -68,6 +68,9 @@ static struct {
     bool         movie_suspended;     /* main iteration stopped at phase M */
     bool         movie_frame;         /* this iteration's movie returned (em_frame_movie_frame) */
     bool         suspended_draw_transition;
+    /* The sound service's field ran ahead of the field toggle (the arming
+     * step's first 001009C8 exchange): the step after the movie skips it. */
+    bool         sound_field_ahead;
     /* the frame's 2D layer, drawn by the GPU overlay pass at the frame's
      * end unless slot 1 put it into the GS field (EmFrameSlot1) */
     EmFrameSlot1 slot1;
@@ -681,8 +684,27 @@ int em_frame_step(void)
      * display handler 00206030, the field's movie sound). */
     if (s_frame.movie_suspended && s_frame.movie_vblank)
         s_frame.movie_vblank(s_frame.movie_vblank_user, (int)s_frame.field, vblank);
-    /* The handler's D_00810E90 and the IOP's field (em_stream_live_field). */
-    if (s_frame.sound.field && s_frame.sound.field(s_frame.sound.context) < 0) {
+    /* The handler's D_00810E90 and the IOP's field (em_stream_live_field).
+     * An ordinary step's field toggle stands for its own P vblank, which
+     * in the original comes after the iteration's steps B..K; the field's
+     * exchange carries what those steps queued, so it runs here, at the
+     * next step's top, and is the previous toggle's. While 00203350 holds
+     * the iteration, every vblank's exchange runs before the work that
+     * follows the wait it ends, so a movie step's exchange is its own
+     * toggle's: the arming step runs the first 001009C8 wait's exchange
+     * after the movie's prologue (below), and the step after the movie
+     * has none here: the original's P found 00203350's last vblank
+     * pending, its exchange already made, and the next iteration's top
+     * runs in that field; the next exchange (001F9BF0's commands) follows
+     * that top (SOUND_SECOND_HALF.md 5 item 11; decomp
+     * build/sndpics/orig, every movie end). */
+    if (s_frame.sound_field_ahead && !s_frame.movie_suspended) {
+        s_frame.sound_field_ahead = false;
+        if (s_frame.sound.top && s_frame.sound.top(s_frame.sound.context) < 0) {
+            s_frame.quit = true;
+            return 0;
+        }
+    } else if (s_frame.sound.field && s_frame.sound.field(s_frame.sound.context) < 0) {
         s_frame.quit = true;
         return 0;
     }
@@ -761,6 +783,18 @@ int em_frame_step(void)
          * 001D1AE0 before 001D2300 kicks it as the movie frame (render
          * flag 4). The GS frame drops the recorded world draws. */
         em_gfx_gs_world_drop(s_frame.gfx);
+        /* 00203350's first 001009C8 wait returns on this step's vblank
+         * (em_movie_field_begin); that vblank's exchange carries what the
+         * iteration queued before it: the steps' commands and the movie's
+         * sound prologue 001FBC50 / 001F9B20 (the original's first
+         * exchange after the movie iteration's loop top). */
+        if (s_frame.sound.field) {
+            if (s_frame.sound.field(s_frame.sound.context) < 0) {
+                s_frame.quit = true;
+                return 0;
+            }
+            s_frame.sound_field_ahead = true;
+        }
     }
 movie_phase:
     if (s_frame.movie_suspended) {
