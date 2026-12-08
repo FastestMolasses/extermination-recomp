@@ -1051,7 +1051,11 @@ def run(job):
                                    # lane FIN-CAPS round 4 (the sights): the camera block D_008101E0..4F (the action /
                                    # state bytes E0..E7, the zoom word D_00810248) and the eye / target D_008105D0..EF
                                    dict(name='cam', src='ee', addr='0x008101E0', len=0x70),
-                                   dict(name='eye', src='ee', addr='0x008105D0', len=0x20)])
+                                   dict(name='eye', src='ee', addr='0x008105D0', len=0x20)]
+                   # lane FIN-CAPS round 6 (scouting): CREATURES_XSPANS=name:hexaddr:hexlen,... adds words to every row
+                   # from the title on (the load's own writes, e.g. a scratchpad block a load-time call leaves behind)
+                   + [dict(name=n, src='ee', addr='0x' + a, len=int(ln, 16)) for n, a, ln in
+                      (x.split(':') for x in filter(None, os.environ.get('CREATURES_XSPANS', '').split(',')))])
             c.call('table_add', name='cr', path='cr.tbl', trigger='tick',
                    spans=fc.cr_spans(spec['records'], spec.get('span')))
             r = fa2.Run(s, out)

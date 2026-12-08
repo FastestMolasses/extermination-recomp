@@ -171,15 +171,17 @@ static int record_palette(float *palette)
 /* 001C63E0 on the record, as 00182DF0's nonzero-2F3 branch releases the
  * player: +20C = D_00248A00[+235] (row 0: clip 0) and bone_init_default_2
  * of it. */
-static int record_default(void)
+static int record_default_clip(int16_t clip)
 {
     if (!em_player_record_pose_ready(&source.record)) return 0;
-    em_live_set_u16(source.record.actor, 0x20C, 0);
-    if (em_player_record_pose_default(&source.record, 0) < 0) return 0;
+    em_live_set_u16(source.record.actor, 0x20C, (uint16_t)clip);
+    if (em_player_record_pose_default(&source.record, clip) < 0) return 0;
     source.valid = 1;
     source.flags = 0;
     return 1;
 }
+
+static int record_default(void) { return record_default_clip(0); }
 
 /* ---- hooks ---------------------------------------------------------------- */
 
@@ -320,7 +322,18 @@ int player_pose_rebuild_default(void)
 {
     if (!source.rebuild_default) return 0;
     source.rebuild_default = 0;
-    return record_default() ? 0 : -1;
+    /* 0015C420: +20C = D_00248A00[+235], then bone_init_default_2(+20C).
+     * +235 is the row 001B07C0 stored from D_00810706 (bit 0: low health),
+     * so a game loaded at low health starts in row 1's clip 0x0A at frame 0
+     * with no blend (fc_k13k, FINISH_LINE section 46: the original's +20C is
+     * 0x0A at control and 00161020's request of it returns at once; the
+     * port, defaulting to clip 0, blended 12 frames into 0x0A and ran the
+     * idle 13 frames late). */
+    if (!em_player_record_pose_ready(&source.record)) return -1;
+    const uint8_t row = em_live_u8(source.record.actor, 0x235);
+    const uint8_t *p = player_pose_record_bytes(0x00248A00u + 2u * row, 2);
+    if (!p) return -1;
+    return record_default_clip((int16_t)(uint16_t)(p[0] | p[1] << 8)) ? 0 : -1;
 }
 
 int player_pose_record_ready(void)
