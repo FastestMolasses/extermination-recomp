@@ -248,6 +248,11 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
         g->unx = pu.nx; g->uny = pu.ny; g->vnx = pv.nx; g->vny = pv.ny; g->area = A;
         g->ua0 = (i32)pu.a0; g->va0 = (i32)pv.a0;
     } else if (d->tme) {
+        /* Since 2026-12-07 (GS_EXACT.md 4.5) the CPU model steps S, T, Q
+         * along each row in binary32 blocks, a sequential sum the kernel's
+         * per-pixel chain does not reproduce: STQ triangles are the CPU
+         * model's until the kernel steps rows the same way. */
+        return -2;
         double sv[3], tv[3], qv[3];
         for (int i = 0; i < 3; i++) {
             sv[i] = f32_of(V[i]->s); tv[i] = f32_of(V[i]->t); qv[i] = f32_of(V[i]->q);

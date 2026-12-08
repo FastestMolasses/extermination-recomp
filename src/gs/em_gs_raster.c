@@ -75,6 +75,63 @@ static int64_t stq_div(double S, double Q, int size_log2)
     return (int64_t)r;
 }
 
+
+/* STQ along a triangle's row (section 4.5, measured 2026-12-07, lane
+ * GS-MODEL): S, T and Q are not the exact plane at each pixel. The row's
+ * first drawn pixel xd takes the plane value rounded to binary32; the
+ * pixels go in blocks of B aligned to window x mod B, each lane of the
+ * start block the start plus (lane - xd's lane) * f32(dV/dx), and every
+ * next block adds f32(B * dV/dx) to each lane in binary32 (round to
+ * nearest). B is 4, and 8 when Q is equal at the three vertices (measured
+ * with Q = 1: p5_s). The rounding of those sums is the reference's
+ * "noise" of GS_EXACT.md 8.2. */
+typedef struct {
+    int B, shift, xr, blk;
+    float cur[3][8], step[3];
+} StqRow;
+/* pl[a]: the value at (x0, y0) in pixels, then d/dx and d/dy per pixel */
+static void stq_row_init(StqRow *r, int B, const double pl[3][5], int xd, int y)
+{
+    r->B = B;
+    r->shift = B == 8 ? 3 : 2;
+    r->xr = xd & ~(B - 1);
+    const int jd = xd - r->xr;
+    for (int a = 0; a < 3; a++) {
+        const double e0 = pl[a][0] + ((double)xd - pl[a][1]) * pl[a][3] + ((double)y - pl[a][2]) * pl[a][4];
+        const float st = (float)e0, dd = (float)pl[a][3];
+        r->step[a] = (float)B * dd;
+        for (int j = 0; j < B; j++) {
+            const float off = (float)(j - jd) * dd;
+            r->cur[a][j] = st + off;
+        }
+    }
+    r->blk = 0;
+}
+/* the values at pixel x of the row; x never decreases along a row */
+static inline void stq_row_at(StqRow *r, int x, double *S, double *T, double *Q)
+{
+    const int kb = (x - r->xr) >> r->shift, j = (x - r->xr) & (r->B - 1);
+    while (r->blk < kb) {
+        for (int a = 0; a < 3; a++)
+            for (int i = 0; i < r->B; i++) r->cur[a][i] = r->cur[a][i] + r->step[a];
+        r->blk++;
+    }
+    *S = r->cur[0][j]; *T = r->cur[1][j]; *Q = r->cur[2][j];
+}
+/* a triangle's S, T, Q planes (after the grid) for stq_row_init */
+static int stq_planes(double pl[3][5], const double sv[3], const double tv[3], const double qv[3],
+                      const int X[3], const int Y[3], int64_t A)
+{
+    const double *av[3] = {sv, tv, qv};
+    for (int a = 0; a < 3; a++) {
+        const double *v = av[a];
+        pl[a][0] = v[0]; pl[a][1] = X[0] / 16.0; pl[a][2] = Y[0] / 16.0;
+        pl[a][3] = ((v[1] - v[0]) * (double)(Y[2] - Y[0]) - (double)(Y[1] - Y[0]) * (v[2] - v[0])) * 16.0 / (double)A;
+        pl[a][4] = ((double)(X[1] - X[0]) * (v[2] - v[0]) - (v[1] - v[0]) * (double)(X[2] - X[0])) * 16.0 / (double)A;
+    }
+    return (qv[0] == qv[1] && qv[1] == qv[2]) ? 8 : 4;
+}
+
 static void span_end(EmGs *gs, int measured);
 /* section 4b, the decoded texture cache: memory written by a transfer or
  * em_gs_write_pixel, the CLUT buffer changed */
@@ -2480,6 +2537,11 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
             sv[i] = stq_trunc_st(sv[i], E); tv[i] = stq_trunc_st(tv[i], E); qv[i] = stq_trunc_q(qv[i], E);
         }
     }
+    /* the row stepping of S, T, Q (stq_row_init) */
+    double stq_pl[3][5];
+    const int stq_B = stq_planes(stq_pl, sv, tv, qv, X, Y, A);
+    const int stq_on = d->tme && !d->fst;
+    StqRow stq_row;
     /* the in-block lane offsets L(d) depend on the triangle only */
     int64_t cl[4][7], fl[7];
     for (int dd = 0; dd <= 3; dd++) {
@@ -2526,6 +2588,8 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
         /* the row's first drawn pixel (section 3.2) */
         int xd = (int)lo;
         int xr = xd & ~3, jd = xd - xr;
+        if (stq_on)
+            stq_row_init(&stq_row, stq_B, (const double (*)[5])stq_pl, xd, y);
         int64_t cacc[4], cst[4], facc, fst;
         for (int k = 0; k < 4; k++) {
             cacc[k] = rowstart128(&pc[k], A, X[0], Y[0], xd, y);
@@ -2564,14 +2628,8 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
                     fr.U16 = (int64_t)((i128)pu.a0 + floordiv_fast(nu, A));
                     fr.V16 = (int64_t)((i128)pv.a0 + floordiv_fast(nv, A));
                 } else {
-                    /* barycentric weights at the pixel */
-                    double px = 16.0 * x, pyy = 16.0 * y;
-                    double w1 = ((px - X[0]) * (Y[2] - Y[0]) - (pyy - Y[0]) * (X[2] - X[0])) / (double)A;
-                    double w2 = ((X[1] - X[0]) * (pyy - Y[0]) - (Y[1] - Y[0]) * (px - X[0])) / (double)A;
-                    double w0 = 1.0 - w1 - w2;
-                    double S = (float)(w0 * sv[0] + w1 * sv[1] + w2 * sv[2]);
-                    double T = (float)(w0 * tv[0] + w1 * tv[1] + w2 * tv[2]);
-                    double Q = (float)(w0 * qv[0] + w1 * qv[1] + w2 * qv[2]);
+                    double S, T, Q;
+                    stq_row_at(&stq_row, x, &S, &T, &Q);
                     fr.U16 = stq_div(S, Q, (int)d->tw);
                     fr.V16 = stq_div(T, Q, (int)d->th);
                 }
@@ -2999,6 +3057,11 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
             sv[i] = stq_trunc_st(sv[i], E); tv[i] = stq_trunc_st(tv[i], E); qv[i] = stq_trunc_q(qv[i], E);
         }
     }
+    /* the row stepping of S, T, Q (stq_row_init) */
+    double stq_pl[3][5];
+    const int stq_B = stq_planes(stq_pl, sv, tv, qv, X, Y, A);
+    const int stq_on = d->tme && !d->fst;
+    StqRow stq_row;
     int64_t cl[4][7], fl[7];
     for (int dd = 0; dd <= 3; dd++) {
         for (int q = 0; q < 4; q++) {
@@ -3052,6 +3115,8 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
             continue;
         int xd = (int)lo;
         int xr = xd & ~3, jd = xd - xr;
+        if (stq_on)
+            stq_row_init(&stq_row, stq_B, (const double (*)[5])stq_pl, xd, y);
         int64_t cacc[4], cst[4], facc, fst;
         for (int q = 0; q < 4; q++) {
             cacc[q] = rowstart128(&pc[q], A, X[0], Y[0], xd, y);
@@ -3101,13 +3166,8 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
                     U16 = (int64_t)((i128)pu.a0 + floordiv_fast(nu, A));
                     V16 = (int64_t)((i128)pv.a0 + floordiv_fast(nv, A));
                 } else {
-                    double px = 16.0 * x, pyy = 16.0 * y;
-                    double w1 = ((px - X[0]) * (Y[2] - Y[0]) - (pyy - Y[0]) * (X[2] - X[0])) / (double)A;
-                    double w2 = ((X[1] - X[0]) * (pyy - Y[0]) - (Y[1] - Y[0]) * (px - X[0])) / (double)A;
-                    double w0 = 1.0 - w1 - w2;
-                    double S = (float)(w0 * sv[0] + w1 * sv[1] + w2 * sv[2]);
-                    double T = (float)(w0 * tv[0] + w1 * tv[1] + w2 * tv[2]);
-                    double Q = (float)(w0 * qv[0] + w1 * qv[1] + w2 * qv[2]);
+                    double S, T, Q;
+                    stq_row_at(&stq_row, x, &S, &T, &Q);
                     U16 = stq_div(S, Q, tw);
                     V16 = stq_div(T, Q, th);
                 }
