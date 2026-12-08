@@ -1289,7 +1289,7 @@ test-vu-page-host-differential:
 # The Metal pixel path of em_gfx_gs_opaque over a captured static run
 # against the GS pixel model (the original microcode's triangles).
 .PHONY: test-static-world-gpu
-test-static-world-gpu:
+test-static-world-gpu: $(ASSET_REQUIRED_INC)
 	python3 tools/test_static_world_gpu.py
 
 .PHONY: test-render-context-live-reference

@@ -121,9 +121,10 @@ static uint32_t build_list(void)
 #define ENVS 0x4000u
 
 static int env_mapped = 1;
+static uint32_t envs_at = ENVS;   /* where the pass's draw environments are */
 static const uint8_t *pass_reader(void *ctx, uint32_t a, uint32_t n)
 {
-    if (!env_mapped && a < ENVS + 2u * EM_CHAIN_PAGE_DRAW_ENV && a + n > ENVS) return NULL;
+    if (!env_mapped && a < envs_at + 2u * EM_CHAIN_PAGE_DRAW_ENV && a + n > envs_at) return NULL;
     return reader(ctx, a, n);
 }
 
@@ -223,7 +224,7 @@ static int run_pass(EmChainPage *p, EmGfxGsPrim *prims, EmGfxGsEnv *envs, uint32
     static const uint32_t target = PASS_AT;
     p->pass_calls = &target;
     p->pass_count = 1;
-    p->draw_envs = ENVS;
+    p->draw_envs = envs_at;
     p->draw_env_slot = slot;
     return em_chain_page_run(p, START);
 }
@@ -416,14 +417,26 @@ int main(void)
     assert(run_pass(&page, prims, envs, 8, 0) == -1 && page.fault == EM_CHAIN_PAGE_FAULT_GIF);
     build_pass(0, EM_CHAIN_PAGE_DRAW_ENV_QWC, 0);
     assert(run_pass(&page, prims, envs, 1, 0) == -1 && page.fault == EM_CHAIN_PAGE_FAULT_CAPACITY);
-    /* more marks than EM_CHAIN_PAGE_AGAIN_MAX: a pass of 17 REFs of the block */
-    memset(mem, 0, sizeof mem);
-    put_tag(START, 5, 0, PASS_AT);
-    put_tag(START + 16u, 2, 0, START + 0x20u);
-    uint32_t at = PASS_AT;
-    for (uint32_t k = 0; k <= EM_CHAIN_PAGE_AGAIN_MAX; ++k) at = put_tag(at, 3, EM_CHAIN_PAGE_DRAW_ENV_QWC, ENVS);
-    put_tag(at, 6, 0, 0);
-    assert(run_pass(&page, prims, envs, 8, 0) == -1 && page.fault == EM_CHAIN_PAGE_FAULT_CAPACITY);
+    /* a page holds EM_CHAIN_PAGE_MARKS_MAX environment-again marks (the tick
+     * log's EM_CHAIN_PAGE_AGAIN_MAX is its own, narrower window): a pass of
+     * that many REFs of the block walks; one more is a capacity fault */
+    for (uint32_t n = EM_CHAIN_PAGE_MARKS_MAX; n <= EM_CHAIN_PAGE_MARKS_MAX + 1u; ++n) {
+        memset(mem, 0, sizeof mem);
+        put_tag(START, 5, 0, PASS_AT);
+        put_tag(START + 16u, 2, 0, START + 0x20u);
+        /* the pass's tags run past ENVS: the environments move above them */
+        envs_at = 0xE000u;
+        uint32_t at = PASS_AT;
+        for (uint32_t k = 0; k < n; ++k) at = put_tag(at, 3, EM_CHAIN_PAGE_DRAW_ENV_QWC, envs_at);
+        put_tag(at, 6, 0, 0);
+        if (n == EM_CHAIN_PAGE_MARKS_MAX) {
+            const int rc = run_pass(&page, prims, envs, 8, 0);
+            assert(rc == 0 && page.again_count == EM_CHAIN_PAGE_MARKS_MAX);
+        } else {
+            assert(run_pass(&page, prims, envs, 8, 0) == -1 && page.fault == EM_CHAIN_PAGE_FAULT_CAPACITY);
+        }
+        envs_at = ENVS;
+    }
     /* corrupted pass pages: never a read of the draw environments or past
      * the mapped memory, never more primitives than the room */
     srand(0xD0F);
@@ -439,7 +452,7 @@ int main(void)
         const uint32_t cap = (uint32_t)(rand() % 4);
         if (run_pass(&page, prims, envs, cap, (uint32_t)(rand() & 1)) == 0) {
             ++pclean;
-            assert(page.prim_count <= cap && page.again_count <= EM_CHAIN_PAGE_AGAIN_MAX);
+            assert(page.prim_count <= cap && page.again_count <= EM_CHAIN_PAGE_MARKS_MAX);
         } else {
             ++pfaults;
             assert(page.fault != EM_CHAIN_PAGE_OK);
