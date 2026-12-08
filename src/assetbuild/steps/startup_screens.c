@@ -24,7 +24,7 @@ static const uint64_t MENU[3][3] = {
     { 0x2005F405E1422E00ull, 0x2005F405E1422E80ull, 0x2005F4A5E1422F40ull },
 };
 
-typedef struct { uint8_t *local; uint8_t *covered; } module_t;   /* covered: per 256-byte block */
+typedef struct { uint8_t *local; uint8_t *covered; size_t written; } module_t;   /* covered: per 256-byte block */
 typedef struct { int w, h; uint8_t *rgba; } tex_t;
 
 static int reg_get(ab_view d, uint64_t key, uint64_t *val)
@@ -57,7 +57,7 @@ static module_t upload_module(ab_ctx *c, ab_view d, const char *name)
     long start = ab_gs_find_image_block(d.p, d.n, (size_t)w * h * 4, 0);
     if (start < 0)
         ab_fail(c, "%s: missing or truncated IMAGE payload", name);
-    module_t m = { ab_alloc(c, LOCAL), ab_alloc(c, LOCAL / 256) };
+    module_t m = { ab_alloc(c, LOCAL), ab_alloc(c, LOCAL / 256), (size_t)w * h * 4 };
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
             uint32_t dst = base + ab_gs_psmct32_word(x, y, ppr) * 4;
@@ -67,6 +67,41 @@ static module_t upload_module(ab_ctx *c, ab_view d, const char *name)
             m.covered[dst / 256] = 1;
         }
     return m;
+}
+
+/* export_startup.write_screen_modules: the GS blocks each module's upload writes (EMSB v1, for the
+ * port's GS model): "EMSB", version 1, module count; per module its id and run count, per run its
+ * first block and block count, then the blocks' bytes. An upload that writes part of a block is
+ * refused. */
+static void write_screen_modules(ab_ctx *c, const module_t *mods, const int *numbers, int count)
+{
+    ab_buf b;
+    ab_buf_init(&b, c);
+    ab_put(&b, "EMSB", 4);
+    ab_put_u32(&b, 1);
+    ab_put_u32(&b, (uint32_t)count);
+    for (int i = 0; i < count; i++) {
+        const module_t *m = &mods[numbers[i]];
+        uint32_t blocks = 0, runs = 0;
+        for (uint32_t k = 0; k < LOCAL / 256; k++)
+            if (m->covered[k]) {
+                blocks++;
+                if (k == 0 || !m->covered[k - 1]) runs++;
+            }
+        if (m->written != (size_t)blocks * 256)
+            ab_fail(c, "module %d: the upload writes part of a block", numbers[i]);
+        ab_put_u32(&b, (uint32_t)numbers[i]);
+        ab_put_u32(&b, runs);
+        for (uint32_t k = 0; k < LOCAL / 256; k++) {
+            if (!m->covered[k] || (k && m->covered[k - 1])) continue;
+            uint32_t n = 0;
+            while (k + n < LOCAL / 256 && m->covered[k + n]) n++;
+            ab_put_u32(&b, k);
+            ab_put_u32(&b, n);
+            ab_put(&b, m->local + (size_t)k * 256, (size_t)n * 256);
+        }
+    }
+    ab_write_buf(c, "startup/screen_modules.emsb", &b);
 }
 
 static uint32_t palette_address(uint32_t cbp, int index, int psm)
@@ -195,6 +230,8 @@ void step_startup_screens(ab_ctx *c)
         write_emui(c, name, compose(c, &mods[1], TITLE, i));
         ab_j_push(screens, ab_j_str(c, name));
     }
+    /* the uploads themselves: the port's Original profile draws the title through its GS model */
+    write_screen_modules(c, mods, numbers, 3);
     ab_json *man = ab_j_obj(c);
     ab_j_set(man, "sources", sources);
     ab_j_set(man, "screens", screens);
@@ -220,7 +257,7 @@ static const struct { int module; const char *name; uint64_t tex0[4]; } FINAL_SC
 /* export_game_over.upload_all: every PSMCT32 host-to-local transfer in the module, in order */
 static module_t upload_all(ab_ctx *c, ab_view d, const char *name)
 {
-    module_t m = { ab_alloc(c, LOCAL), ab_alloc(c, LOCAL / 256) };
+    module_t m = { ab_alloc(c, LOCAL), ab_alloc(c, LOCAL / 256), 0 };
     int transfers = 0;
     for (size_t at = 0; at + 16 < d.n; at += 16) {
         if (ab_rd_u64(d.p + at + 8) != 0x50)

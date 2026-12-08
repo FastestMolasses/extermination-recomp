@@ -388,6 +388,9 @@ typedef struct {
     /* Lifecycle 2's swing (a return visit): the lamp at +0x220 and its view. */
     EmActor *swing_lamp_actor;
     EmGunLamp swing_lamp;
+    /* The flag-0x30 manager's working copy of D_008106C8 (tick_flag30):
+     * published to the scene before a callee that reads the word. */
+    const uint32_t *c8;
 } GunCall;
 
 static int gun_report(const char *what)
@@ -898,9 +901,21 @@ static int flag30_001D2830(void *ctx, int32_t a0, int32_t a1)
     return em_rcl_001D2830(a0, a1);
 }
 
+/* The manager's own D_008106C8 store comes before these calls in the
+ * original (00823CA0: `&= 0xF1FFFF8F` then 001C1DC0; `|= 0x40` then
+ * 001C1DC0 and 001FAE70), and both callees read the word (001C1EA0 picks
+ * the weather group 001EFD20 spawns; 001FAE70 its cue): the scene holds the
+ * stored value when they run. Without it the return visit's load spawned a
+ * second weather node 001E55F0 from the stale 0x40 (FINISH_LINE.md
+ * section 77). */
+static void flag30_publish_c8(const GunCall *c)
+{
+    if (c->c8) em_scene_req_set_u32(s_scene, EM_SCENE_REQ_C8, *c->c8);
+}
+
 static int flag30_001C1DC0(void *ctx)
 {
-    (void)ctx;
+    flag30_publish_c8(ctx);
     return em_rcl_001C1DC0();
 }
 
@@ -925,7 +940,7 @@ static int flag30_001C4760(void *ctx, int32_t a0, int32_t a1)
 
 static int flag30_001FAE70(void *ctx, int32_t a0)
 {
-    (void)ctx;
+    flag30_publish_c8(ctx);
     return em_scene_bindings_001FAE70(a0);
 }
 
@@ -940,6 +955,7 @@ static int tick_flag30(EmActor *actor, Node *node, const EmArea11World *world)
     if (!em_scene_progress_at(s_scene, 0x00810788u, 1) || !d810808)
         return fault(EM_FLAG30_MANAGER, EM_SCENE_FAULT_BAD_INDEX, "D_00810788 / D_00810808 are not canonical");
     uint32_t c8 = em_scene_req_u32(s_scene, EM_SCENE_REQ_C8);
+    c.c8 = &c8;
     const EmGunWorld gw = {em_scene_progress_spawn_view(s_scene), &c8, d810808, NULL};
     EmGunWorkers w;
     memset(&w, 0, sizeof w);
@@ -1181,6 +1197,22 @@ void em_area11_bindings_trace_image(const EmActor *actor, uint8_t *image)
     memcpy(image + 0x2A, &node->h2A, 2);
     memcpy(image + 0x34, &node->h34, 2);
     memcpy(image + 0xA0, node->a0, sizeof node->a0);
+    /* A weather node 001E55F0: its block at +0x1F0 in the original's layout
+     * (six phases, six drifts, +0x30 intensity, +0x34 target, +0x38 rate,
+     * +0x3C seed, +0x40 burst wait) and its +4 state (lane FIN-CAPS round
+     * 16: the return visit's weather nodes against the fork's RAM). */
+    if (actor->callback == 0x001E55F0u) {
+        const EmWeather *w = &node->weather;
+        uint8_t *b = image + 0x1F0;
+        memcpy(b, w->phase, sizeof w->phase);
+        memcpy(b + 0x18, w->drift, sizeof w->drift);
+        memcpy(b + 0x30, &w->intensity, 4);
+        memcpy(b + 0x34, &w->target, 4);
+        memcpy(b + 0x38, &w->rate, 4);
+        memcpy(b + 0x3C, &w->seed, 4);
+        memcpy(b + 0x40, &w->burst_wait, 4);
+        image[4] = w->state;
+    }
 }
 
 static uint32_t image_word(const uint8_t *ram, uint32_t address)
@@ -2207,14 +2239,19 @@ static int tick_weather(EmActor *actor, Node *node, const EmArea11World *world)
      * 001E55F0 then calls 001E5AC0, not 001E67C0), em_snow_runtime's outdoor
      * call; AREA11's 001E67C0 branch otherwise (the first visit's 0x20081910). */
     const uint32_t flags = em_scene_req_u32(s_scene, EM_SCENE_REQ_C8);
+    /* The target clamp's gate is the scratchpad byte 0x70003B8D as 001E55F0
+     * reads it during the walk, not the frame's variant: a script that sets
+     * the byte earlier in the same walk clamps on that tick, one before the
+     * cutscene variant starts (FINISH_LINE section 77, g49 row 1707). */
+    const unsigned selector = s_scene->spad3B8D != 0 ? 1u : 0u;
     int released = s_scene->d810700 != 0x0B || (flags & 0x0C000060u)
         ? em_snow_runtime_tick_outdoor(&node->weather, em_scene_bindings_pool_address(actor),
                                        flags, s_scene->d810700, s_scene->d810701,
-                                       world->cutscene ? 1u : 0u, s_scene->req[EM_SCENE_REQ_B8],
+                                       selector, s_scene->req[EM_SCENE_REQ_B8],
                                        (unsigned)(int)em_frame_transition()->substate, &s_scene->req[0x0F],
                                        g.cam.top_mode, g.cam.cine_scene)
         : em_snow_runtime_tick_actor(
-        &node->weather, flags, world->cutscene ? s_walk_eye : g.cam.eye, world->cutscene ? 1u : 0u,
+        &node->weather, flags, world->cutscene ? s_walk_eye : g.cam.eye, selector,
         s_scene->req[EM_SCENE_REQ_B8], (unsigned)(int)em_frame_transition()->substate, &s_scene->req[0x0F]);
     if (released < 0)
         return fault(0x001E55F0u, EM_SCENE_FAULT_WORKER_FAILED,

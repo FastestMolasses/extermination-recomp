@@ -110,6 +110,33 @@ int call_wrapper(int fn, int64_t a0, int32_t a1, int32_t a2, int32_t a3, int32_t
     }
     return -99;
 }
+static int32_t feed_status[0x40], dma_id, dma_pending, dma_left;
+static int w_flush(void *x, int32_t a0) { (void)x; return push(11, a0, 0, 0, 0); }
+static int w_setdma(void *x, const uint32_t *d, int32_t n, int32_t *id)
+{ (void)x; push(12, (int)d[0], (int)d[1], (int)d[2], (int)d[3]); *id = dma_id; dma_left = dma_pending;
+  return push(13, n, 0, 0, 0); }
+static int w_dmastat(void *x, int32_t id, int32_t *stat)
+{ (void)x; *stat = dma_left > 0 ? (dma_left--, 0) : -1; return push(14, id, 0, 0, 0); }
+void feed_load(const int32_t *words, const int32_t *status, int32_t id, int32_t pending)
+{ memcpy(mobj.w, words, sizeof mobj.w); memcpy(feed_status, status, sizeof feed_status);
+  G.d281880 = feed_status; dma_id = id; dma_pending = pending;
+  L.workers.w_0010BAA0 = w_flush; L.workers.w_0010BBE0 = w_setdma; L.workers.w_0010BBC0 = w_dmastat;
+  L.fault.code = 0; L.fault.address = 0; nev = 0; }
+int call_feed(int fn, const int32_t *a, int32_t *out)
+{
+    switch (fn) {
+    case 0x2063B0: em_stream_lanes_002063B0(&mobj, 0x2DF800u, out); return 0;
+    case 0x206470: return em_stream_lanes_00206470(&L, &mobj, (uint32_t)a[0]);
+    case 0x206500: out[0] = em_stream_lanes_00206500(&mobj); return 0;
+    case 0x11A938: return em_stream_lanes_0011A938(&L, a[0], out);
+    case 0x206770: return em_stream_lanes_00206770(&L, &mobj, a[0], out);
+    case 0x206810: return em_stream_lanes_00206810(&L, a, out);
+    case 0x206970: return em_stream_lanes_00206970(&L, a[0], a[1], a[2], out);
+    case 0x2065D0: return em_stream_lanes_002065D0(&L, &mobj, out);
+    }
+    return -99;
+}
+int fault_address_feed(void) { return (int)L.fault.address; }
 int call_movie(int fn)
 {
     if (fn == 0x1F9BF0) return em_stream_lanes_001F9BF0(&L);
@@ -117,6 +144,11 @@ int call_movie(int fn)
     return -99;
 }
 '''
+
+
+class Trap(Exception):
+    """The original divides by zero (the compiler adds no trap test; the EE's result for it is not
+    modelled, so the native side must fault), or executes a trap."""
 
 
 class EE(SL.EE):
@@ -127,6 +159,18 @@ class EE(SL.EE):
 
     def step(self, w):
         op, rs, rt, rd, fn = w >> 26, w >> 21 & 31, w >> 16 & 31, w >> 11 & 31, w & 63
+        if op == 0 and fn in (26, 27):     # DIV / DIVU: LO the quotient (truncated), HI the remainder
+            r = self.r
+            a, b = (SL.sx(r[rs]), SL.sx(r[rt])) if fn == 26 else (r[rs] & 0xFFFFFFFF, r[rt] & 0xFFFFFFFF)
+            if b == 0:                     # no trap test follows: the EE's result is not modelled
+                raise Trap('division by zero')
+            q = abs(a) // abs(b) * (1 if (a < 0) == (b < 0) else -1)
+            self.lo, self.hi = SL.s32(q), SL.s32(a - q * b)
+            return
+        if op == 0 and fn in (13, 52):     # BREAK, TEQ: the division's traps
+            if fn == 13 or self.r[rs] == self.r[rt]:
+                raise Trap(hex(w))
+            return
         if op == 0 and fn in (16, 18, 24, 25):
             r = self.r
             if fn == 24 or fn == 25:
@@ -413,6 +457,167 @@ def wrapper_capture_evidence(native):
     return checks, len(found)
 
 
+# ------------------------------------------------------------ the movie sound's feed
+
+STATUS_C = 0x2817C0 + 0x180             # D_002817C0's third table: 0011A938's words
+FEED_EXECUTED = ((0x2065D0, 412), (0x206770, 152), (0x206810, 348), (0x206970, 132), (0x2063B0, 188),
+                 (0x206470, 132), (0x206500, 20), (0x11A938, 40))
+# Words the compiler placed after an unconditional branch's delay slot that no branch targets:
+# 002065D0's two register copies (the switch's arms) and 00206810's three duplicated statements
+# (the inlined subexpressions of its arms). No input runs them.
+FEED_UNREACHABLE = {0x20661C, 0x206668, 0x206884, 0x2068D0, 0x20691C}
+FLUSH, SETDMA, SETDMA_N, DMASTAT = 11, 12, 13, 14   # the bridge's event kinds for the SDK calls
+OUTS = 0x2DF900                         # the out-pointers' words in the cases (untracked scratch)
+
+
+def feed_case(elf, base, native, fn, args, obj, status, pending=0, label='', unset=False):
+    """One call of a feed function on both sides: the SDK calls in order, the result, the out
+    words and the object; returns the original's result (None when it divided by zero, which the
+    native side must answer with a fault)."""
+    o = EE(elf, base)
+    events = []
+    dma = {'left': 0}
+    def flush(e):
+        events.append((FLUSH, SL.sx(e.r[4]), 0, 0, 0)); e.r[2] = 0
+    def setdma(e):
+        desc = [SL.sx(o.load((e.r[4] + 4 * i) & 0xFFFFFFFF, 4, False))
+                for i in range(4)]
+        events.append((SETDMA, *desc)); events.append((SETDMA_N, SL.sx(e.r[5]), 0, 0, 0))
+        dma['left'] = pending
+        e.r[2] = 0x5D
+    def dmastat(e):
+        events.append((DMASTAT, SL.sx(e.r[4]), 0, 0, 0))
+        e.r[2] = 0 if dma['left'] > 0 else SL.s32(-1)
+        dma['left'] -= 1
+    o.calls.update({0x10BAA0: flush, 0x10BBE0: setdma, 0x10BBC0: dmastat})
+    for i, w in enumerate(obj):
+        o.save(OBJ + 4 * i, w & 0xFFFFFFFF, 4, track=False)
+    for i, w in enumerate(status[0x30:0x40]):
+        o.save(STATUS_C + 4 * i, w & 0xFFFFFFFF, 4, track=False)
+    for i in range(8):
+        o.save(OUTS + 4 * i, 0, 4, track=False)
+    if fn == 0x2063B0:
+        call = [OBJ, OUTS, OUTS + 4, OUTS + 8, OUTS + 12]
+    elif fn == 0x206770:
+        call = [OUTS, OUTS + 4, OUTS + 8, OUTS + 12, OBJ, args[0]]
+    elif fn in (0x206470, 0x206500, 0x2065D0):
+        call = [OBJ] + list(args)
+    else:
+        call = list(args)
+    trapped = False
+    try:
+        o.run(fn, call)
+    except Trap:
+        trapped = True
+    except AssertionError:      # unset: the original runs on with registers no case set
+        if not unset:
+            raise
+    trapped = trapped or unset
+    out = (C.c_int32 * 8)()
+    a = (C.c_int32 * 8)(*[SL.sx(x) for x in (list(args) + [0] * 8)[:8]])
+    native.lib.feed_load((C.c_int32 * (OBJ_SIZE // 4))(*[SL.sx(w) for w in obj]),
+                         (C.c_int32 * 0x40)(*[SL.sx(w) for w in status]), 0x5D, pending)
+    rc = native.lib.call_feed(fn, a, out)
+    count = native.lib.take(native.events)
+    got = [tuple(native.events[5 * i:5 * i + 5]) for i in range(count)]
+    if trapped:
+        assert rc == -1 and native.lib.fault_code() == SL_FAULT_BAD_INDEX, (label, 'divides by 0 or reads unset spans', rc,
+                                                                            native.lib.fault_code())
+        return None
+    assert rc == 0 and native.lib.fault_code() == 0, (label, rc, native.lib.fault_code(),
+                                                      hex(native.lib.fault_address_feed()))
+    want = [tuple(list(e) + [0] * (5 - len(e))) for e in events]
+    assert got == want, dict(case=label, native=got[:8], original=want[:8])
+    ret = SL.sx(o.r[2])
+    if fn in (0x2063B0, 0x206770):
+        orig_out = [SL.sx(o.load(OUTS + 4 * i, 4, False)) for i in range(4)]
+        assert list(out)[:4] == orig_out, (label, 'spans', list(out)[:4], orig_out)
+    elif fn in (0x206500, 0x11A938, 0x206810, 0x206970, 0x2065D0):
+        assert out[0] == ret, (label, 'return', out[0], ret)
+    words = (C.c_int32 * (OBJ_SIZE // 4))()
+    native.lib.wrapper_save(words)
+    orig_words = [SL.sx(o.load(OBJ + 4 * i, 4, False)) for i in range(OBJ_SIZE // 4)]
+    assert list(words) == orig_words, (label, 'D_002DF800', list(words), orig_words)
+    stray = {x for x in o.writes if not (OBJ <= x < OBJ + OBJ_SIZE or OUTS <= x < OUTS + 32)}
+    assert not stray, (label, 'writes outside the object', sorted(hex(x) for x in stray)[:8])
+    allowed = set(range(OBJ, OBJ + OBJ_SIZE)) | set(range(STATUS_C, STATUS_C + 0x40)) | set(range(OUTS, OUTS + 32))
+    stray = o.reads - allowed
+    assert not stray, (label, 'reads outside the modelled bytes', sorted(hex(x) for x in stray)[:8])
+    return ret
+
+
+SL_FAULT_BAD_INDEX = 4
+
+
+def feed_object(rng, mode, live=True):
+    """A sound object in `mode`: the set-up's words (D_006FE540, 0x20000, the IOP buffer, 0x6000)
+    with the counters anywhere they can be (live), or every word random."""
+    w = [rng.getrandbits(32) for _ in range(OBJ_SIZE // 4)]
+    if live:
+        size, isize = rng.choice(((0x20000, 0x6000), (0x20000, 0x6000), (0x800, 0x400), (0x3000, 0x1400)))
+        held = rng.choice((0, 0x3FF, 0x400, 0x6000, size, rng.randrange(0, size + 1)))
+        w[0x2C // 4] = rng.choice((0, 0x10, 0x27, 0x28))
+        w[0x30 // 4] = 0x6FE540
+        w[0x34 // 4] = rng.choice((0, size - 0x400, rng.randrange(0, size)))
+        w[0x38 // 4] = held
+        w[0x3C // 4] = size
+        w[0x40 // 4] = rng.getrandbits(20)
+        w[0x44 // 4] = rng.choice((0xADC00, 0x1F0000))
+        w[0x48 // 4] = isize
+        w[0x4C // 4] = rng.choice((0, isize - 0x400, rng.randrange(0, isize // 0x400) * 0x400))
+        w[0x54 // 4] = rng.choice((0, 0x400, isize, isize - 0x400, rng.randrange(0, isize + 1) & ~0x3FF))
+    w[0] = mode
+    return w
+
+
+def feed_cases(elf, captures, native):
+    names = sorted(captures)
+    chosen = select(names, 2, 0x2065D0, keep=lambda i, n: n == 'ref/opening_ee.bin')
+    rng = random.Random(0x2065D0)
+    count = traps = 0
+    for name in chosen:
+        base = captures[name]
+        def run(fn, args, obj, status, pending=0, label='', unset=False):
+            nonlocal count, traps
+            r = feed_case(elf, base, native, fn, args, obj, status, pending, f'{name} {label}', unset)
+            count += 1
+            traps += r is None
+            return r
+        status = lambda: [rng.getrandbits(32) for _ in range(0x30)] + \
+            [rng.choice((0, 0x400, 0x5C00, 0x6000, rng.randrange(0, 0x18) * 0x400, rng.getrandbits(32)))
+             for _ in range(0x10)]
+        for trial in range(pick(60, 20)):
+            mode = rng.choice((0, 1, 1, 2, 2, 2, 3))
+            obj = feed_object(rng, mode, trial % 5 != 4)
+            st = status()
+            run(0x2065D0, (), obj, st, rng.choice((0, 0, 1, 3)), f'002065D0 {trial} mode {mode}')
+            run(0x2063B0, (), feed_object(rng, rng.choice((0, 1, 2)), trial % 5 != 4), st, 0, f'002063B0 {trial}')
+            run(0x206470, (rng.choice((0, 0x10, 0x28, 0x400, 0x7E8, 0x2000, rng.getrandbits(32))),),
+                feed_object(rng, rng.choice((0, 0, 1, 2)), trial % 5 != 4), st, 0, f'00206470 {trial}')
+            run(0x206500, (), feed_object(rng, 2, trial % 5 != 4), st, 0, f'00206500 {trial}')
+            run(0x206770, (rng.choice((0, 0x400, 0x5C00, rng.getrandbits(32))),), feed_object(rng, 2, trial % 5 != 4),
+                st, 0, f'00206770 {trial}')
+        # the bounds: modes outside 0..3 fault natively (no case), sizes 0 divide by zero, 0011A938's a0
+        for a0 in (0, 1, 15, 16, 17, 0x7FFFFFFF):
+            run(0x11A938, (a0,), feed_object(rng, 0), status(), 0, f'0011A938 {a0:#x}')
+        for mode in (4, -1, 0x7FFFFFFF):   # no case: the C reads spans none set (the native side faults)
+            run(0x2065D0, (), feed_object(rng, mode), status(), 0, f'002065D0 mode {mode:#x}', unset=True)
+        zero = feed_object(rng, 1); zero[0x48 // 4] = 0
+        run(0x2065D0, (), zero, status(), 0, '002065D0 size 0')
+        zero = feed_object(rng, 1); zero[0x3C // 4] = 0
+        run(0x206470, (0x400,), zero, status(), 0, '00206470 size 0')
+        for n in (0, -1, 0x400, 0x5C00):
+            for pending in (0, 2):
+                run(0x206970, (0xADC00, 0x6FE540, n), feed_object(rng, 0), status(), pending,
+                    f'00206970 {n:#x} pending {pending}')
+        spans = (0, 0x400, 0x800, 0x1C00, 0x5C00, 0x6000, 0x200, -0x400)
+        for k in range(pick(120, 40)):
+            a = [0xADC00 + rng.randrange(0, 24) * 0x400, rng.choice(spans), 0xADC00, rng.choice(spans),
+                 0x6FE540 + rng.randrange(0, 128) * 0x400, rng.choice(spans), 0x6FE540, rng.choice(spans)]
+            run(0x206810, tuple(a), feed_object(rng, 0), status(), 0, f'00206810 {k} {[hex(x) for x in a]}')
+    return count, traps, len(chosen)
+
+
 # ------------------------------------------------------------ capture evidence
 
 def capture_evidence(native):
@@ -489,7 +694,7 @@ def main():
     captures = SL.load_captures()
     assert captures, 'no captured RAM images'
     for name, memory in captures.items():
-        for lo, size in EXECUTED + SL.EXECUTED:
+        for lo, size in EXECUTED + SL.EXECUTED + FEED_EXECUTED:
             assert memory[lo:lo + size] == elf[lo - 0x100000 + 0x300:lo - 0x100000 + 0x300 + size], (name, hex(lo))
     SL.EE = EE           # the cases' interpreter (this process only)
     SL.READABLE.update(RECORD_BYTES)
@@ -517,6 +722,12 @@ def main():
                       if a not in SL.COVERED and a not in WRAPPER_UNREACHABLE and EE(elf, b'').code(a) != 0]
             assert not missed, ('original instructions not exercised', hex(lo), [hex(a) for a in missed])
         wchecks, wends = wrapper_capture_evidence(native)
+        SL.COVERED.clear()
+        fcount, ftraps, fused = feed_cases(elf, captures, native)
+        for lo, size in FEED_EXECUTED:
+            missed = [a for a in range(lo, lo + size, 4)
+                      if a not in SL.COVERED and a not in FEED_UNREACHABLE and EE(elf, b'').code(a) != 0]
+            assert not missed, ('original instructions not exercised', hex(lo), [hex(a) for a in missed])
     finally:
         shutil.rmtree(work, ignore_errors=True)
     banner(f'{count} single-call cases', f'{used} of {total} RAM images')
@@ -525,6 +736,9 @@ def main():
     print(f'Original 00206210 / 00206520 / 00206320 / 002036E0 tail mute and their packers: PASS {wcount} cases '
           f'over {wused} RAM images, every instruction; {wchecks} commands equal at {wends} movie ends '
           f'({time.time() - start:.1f} s)')
+    print(f'Original 002065D0 / 00206770 / 00206810 / 00206970 / 002063B0 / 00206470 / 00206500 / 0011A938 '
+          f'(the movie sound\'s feed): PASS {fcount} cases over {fused} RAM images ({ftraps} divisions by zero '
+          f'or modes outside 0..3 answered by a fault), every instruction')
 
 
 if __name__ == '__main__':

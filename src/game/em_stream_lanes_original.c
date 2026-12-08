@@ -1120,6 +1120,211 @@ int em_stream_lanes_00206320(EmStreamLanes *L, EmMovieSoundObject *o)
     return 0;
 }
 
+/* ---------------------------------------------------- the movie sound's feed */
+
+/* The C's int arithmetic on the EE: 32-bit, wrapping. */
+static int32_t add32(int32_t a, int32_t b) { return (int32_t)((uint32_t)a + (uint32_t)b); }
+static int32_t sub32(int32_t a, int32_t b) { return (int32_t)((uint32_t)a - (uint32_t)b); }
+
+/* a % b as the EE's division leaves it (truncating, the sign of a). A
+ * division by zero (the compiled code has no trap test, and the EE's result
+ * for it is not modelled) and INT32_MIN % -1 (the division overflows) fault
+ * at the caller's address. */
+static int mod32(EmStreamLanes *L, uint32_t fn, int32_t a, int32_t b, int32_t *out)
+{
+    if (b == 0 || (a == INT32_MIN && b == -1)) return fault(L, fn, EM_STREAM_FAULT_BAD_INDEX);
+    *out = a % b;
+    return 0;
+}
+
+/* Words of the sound object (D_002DF800 + off). */
+#define OW(off) (o->w[(off) / 4])
+
+void em_stream_lanes_002063B0(const EmMovieSoundObject *o, uint32_t obj, int32_t out[4])
+{
+    if (OW(0x00) == 0) {
+        out[0] = add32((int32_t)(obj + 4u), OW(0x2C));
+        out[1] = sub32(0x28, OW(0x2C));
+        out[2] = OW(0x30);
+        out[3] = OW(0x3C);
+        return;
+    }
+    const int32_t room = sub32(OW(0x3C), OW(0x38)), to_end = sub32(OW(0x3C), OW(0x34));
+    out[0] = add32(OW(0x30), OW(0x34));
+    if (!(to_end < room)) {
+        out[1] = room;
+        out[2] = 0;
+        out[3] = 0;
+    } else {
+        out[1] = to_end;
+        out[2] = OW(0x30);
+        out[3] = sub32(room, to_end);
+    }
+}
+
+int em_stream_lanes_00206470(EmStreamLanes *L, EmMovieSoundObject *o, uint32_t n)
+{
+    int32_t wpos;
+    if (latched(L)) return -1;
+    if (OW(0x00) == 0) {
+        uint32_t avail = 0x28u - (uint32_t)OW(0x2C);
+        avail = avail < n ? avail : n;
+        OW(0x2C) = (int32_t)((uint32_t)OW(0x2C) + avail);
+        if ((uint32_t)OW(0x2C) >= 0x28u) OW(0x00) = 1;
+        n -= avail;
+    }
+    if (mod32(L, 0x00206470u, add32(OW(0x34), (int32_t)n), OW(0x3C), &wpos)) return -1;
+    OW(0x34) = wpos;
+    OW(0x38) = (int32_t)((uint32_t)OW(0x38) + n);
+    OW(0x40) = (int32_t)((uint32_t)OW(0x40) + n);
+    return 0;
+}
+
+int em_stream_lanes_00206500(const EmMovieSoundObject *o)
+{
+    return !(OW(0x54) < OW(0x48));
+}
+
+int em_stream_lanes_0011A938(EmStreamLanes *L, int32_t a0, int32_t *result)
+{
+    EmStreamLanesGlobals *g = globals(L, 0x0011A938u);
+    if (!g) return -1;
+    *result = 0;
+    if (a0 < 0x10) {
+        if (a0 < 0) return fault(L, 0x0011A938u, EM_STREAM_FAULT_BAD_INDEX);
+        if (!g->d281880) return fault(L, 0x0011A938u, EM_STREAM_FAULT_NULL_WORKER);
+        *result = g->d281880[0x30 + a0];
+    }
+    return 0;
+}
+
+int em_stream_lanes_00206770(EmStreamLanes *L, const EmMovieSoundObject *o, int32_t write, int32_t out[4])
+{
+    const int32_t size = OW(0x48), pos = OW(0x4C);
+    int32_t avail;
+    if (latched(L)) return -1;
+    if (mod32(L, 0x00206770u, sub32(sub32(add32(write, size), pos), 0x400), size, &avail)) return -1;
+    avail = (int32_t)((uint32_t)avail & ~0x3FFu);     /* >> 10 << 10 */
+    out[0] = add32(OW(0x44), pos);
+    if (sub32(size, pos) >= avail) {
+        out[1] = avail;
+        out[2] = 0;
+        out[3] = 0;
+    } else {
+        out[1] = sub32(OW(0x48), OW(0x4C));
+        out[2] = OW(0x44);
+        out[3] = sub32(avail, sub32(OW(0x48), OW(0x4C)));
+    }
+    return 0;
+}
+
+int em_stream_lanes_00206970(EmStreamLanes *L, int32_t dst, int32_t src, int32_t n, int32_t *result)
+{
+    const EmStreamLanesWorkers *w = &L->workers;
+    int32_t id, stat;
+    uint32_t desc[4];
+    if (latched(L)) return -1;
+    *result = 0;
+    if (n <= 0) return 0;
+    desc[0] = (uint32_t)src;
+    desc[1] = (uint32_t)dst;
+    desc[2] = (uint32_t)n;
+    desc[3] = 0;
+    if (!w->w_0010BAA0) return fault(L, 0x0010BAA0u, EM_STREAM_FAULT_NULL_WORKER);
+    if (!w->w_0010BBE0) return fault(L, 0x0010BBE0u, EM_STREAM_FAULT_NULL_WORKER);
+    if (!w->w_0010BBC0) return fault(L, 0x0010BBC0u, EM_STREAM_FAULT_NULL_WORKER);
+    if (leave(L, 0x0010BAA0u, w->w_0010BAA0(w->ctx, 0))) return -1;
+    if (leave(L, 0x0010BBE0u, w->w_0010BBE0(w->ctx, desc, 1, &id))) return -1;
+    /* The original polls until the transfer is done; a port answer that
+     * never says so (it would spin forever) faults instead. */
+    for (int polls = 0;; ++polls) {
+        if (polls == 1024) return fault(L, 0x0010BBC0u, EM_STREAM_FAULT_WORKER_FAILED);
+        if (leave(L, 0x0010BBC0u, w->w_0010BBC0(w->ctx, id, &stat))) return -1;
+        if (stat < 0) break;
+    }
+    if (leave(L, 0x0010BAA0u, w->w_0010BAA0(w->ctx, 0))) return -1;
+    *result = n;
+    return 0;
+}
+
+int em_stream_lanes_00206810(EmStreamLanes *L, const int32_t a[8], int32_t *result)
+{
+    const int32_t a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], t0 = a[4], t2 = a[6];
+    int32_t t1 = a[5], t3 = a[7], r;
+    if (latched(L)) return -1;
+    const int32_t total_lo = add32(a1, a3), total_hi = add32(t1, t3);
+    if (total_lo < total_hi) {
+        const int32_t rem = sub32(total_hi, total_lo);
+        if (rem >= t3) {
+            t1 = sub32(t1, sub32(rem, t3));
+            t3 = 0;
+        } else {
+            t3 = sub32(t3, rem);
+        }
+    }
+    if (t1 >= a1) {
+        if (em_stream_lanes_00206970(L, a0, t0, a1, &r) ||
+            em_stream_lanes_00206970(L, a2, add32(t0, a1), sub32(t1, a1), &r) ||
+            em_stream_lanes_00206970(L, sub32(add32(a2, t1), a1), t2, t3, &r))
+            return -1;
+    } else if (t3 >= sub32(a1, t1)) {
+        if (em_stream_lanes_00206970(L, a0, t0, t1, &r) ||
+            em_stream_lanes_00206970(L, add32(a0, t1), t2, sub32(a1, t1), &r) ||
+            em_stream_lanes_00206970(L, a2, sub32(add32(t2, a1), t1), sub32(t3, sub32(a1, t1)), &r))
+            return -1;
+    } else {
+        if (em_stream_lanes_00206970(L, a0, t0, t1, &r) || em_stream_lanes_00206970(L, add32(a0, t1), t2, t3, &r))
+            return -1;
+    }
+    *result = add32(t1, t3);
+    return 0;
+}
+
+int em_stream_lanes_002065D0(EmStreamLanes *L, EmMovieSoundObject *o, int32_t *result)
+{
+    int32_t src[4], spans[8], wpos, avail, rpos, done = 0;
+    if (latched(L)) return -1;
+    *result = 0;
+    switch (OW(0x00)) {
+    case 0:
+    case 3:
+        return 0;
+    case 1:     /* the first fill: the IOP buffer from +0x54 to its end */
+        if (mod32(L, 0x002065D0u, OW(0x54), OW(0x48), &avail)) return -1;
+        src[0] = add32(OW(0x44), avail);
+        src[1] = sub32(OW(0x48), OW(0x54));
+        src[2] = 0;
+        src[3] = 0;
+        break;
+    case 2: {   /* playing: behind the driver's read offset */
+        int32_t write;
+        if (em_stream_lanes_0011A938(L, 0, &write) || em_stream_lanes_00206770(L, o, write, src)) return -1;
+        break;
+    }
+    default:    /* the C reads spans no case set */
+        return fault(L, 0x002065D0u, EM_STREAM_FAULT_BAD_INDEX);
+    }
+    if (mod32(L, 0x002065D0u, add32(OW(0x3C), sub32(OW(0x34), OW(0x38))), OW(0x3C), &wpos)) return -1;
+    avail = (int32_t)((uint32_t)OW(0x38) & ~0x3FFu);  /* >> 10 << 10 */
+    const int32_t d1 = add32(OW(0x30), wpos);
+    int32_t dn1 = sub32(add32(OW(0x30), OW(0x3C)), d1);
+    if (avail < dn1) dn1 = avail;
+    const int32_t dn2 = sub32(avail, dn1);
+    if (add32(src[1], src[3]) >= 0x400 && add32(dn1, dn2) >= 0x400) {
+        spans[0] = src[0]; spans[1] = src[1]; spans[2] = src[2]; spans[3] = src[3];
+        spans[4] = d1; spans[5] = dn1; spans[6] = OW(0x30); spans[7] = dn2;
+        if (em_stream_lanes_00206810(L, spans, &done)) return -1;
+    }
+    OW(0x38) = sub32(OW(0x38), done);
+    OW(0x54) = add32(OW(0x54), done);
+    if (mod32(L, 0x002065D0u, add32(OW(0x4C), done), OW(0x48), &rpos)) return -1;
+    OW(0x4C) = rpos;
+    *result = done;
+    return 0;
+}
+
+#undef OW
+
 int em_stream_lanes_002036E0_tail_mute(EmStreamLanes *L)
 {
     if (latched(L)) return -1;

@@ -2662,6 +2662,17 @@ head alone), since step 3g the hub's DATABASE page's and since step 3h
 the SPR4 page's with its part pages; the hub and the other pages are
 still drawn by the GPU renderer.
 
+**The title menu (2026-12-08, FINISH_LINE.md section 78).** The title's
+frames take the same list path before any area is loaded. The render context
+is loaded from the first iteration but bound only at the area load, so
+`em_sgp_title_claim` lets one frame's slot-1 builders run on the loaded
+context. 001AC7F0's packets (em_title_gs), 001D2830(3, 1)'s clear and the
+fade's REF are kicked at step V and drawn whole by the model. The textures
+are screen module 1's upload, sent to the model's memory at 001AC480's
+module request (`assets/startup/screen_modules.emsb`). The Metal backdrop
+fill is skipped on those frames, because it would cover the field. Every
+captured title field equals the fork's buffers (0 pixels, 65 stops).
+
 ## 10. The fb2 reference frames and the pixel harness
 
 The decomp's 19 software-renderer frame points (`build/s87/c7cap/fb2/<point>/`,
@@ -3066,8 +3077,8 @@ field-paced movies").** What the port does now, from the decomp's C:
   relation after it follows the D_00810E80 it was entered on: 1 keeps
   D_00810E88 = 1 − D_00810E80, 0 makes them equal.
 - The movie's pictures come out of the decoder one by one when their
-  field-0 half is sent, and its PCM through the shared mixer
-  (`em_movie_sound.h`) field by field; no host player and no host clock
+  field-0 half is sent, and its PCM through the sound driver's
+  PCM input path (IOP_STREAM.md "The PCM input path"); no host player and no host clock
   (FIRST_LEVEL_EXIT.md section 7).
 
 Which relation a game has is set by the player's own title timing: the
@@ -3817,6 +3828,14 @@ the later check against the kept field reads the memory); the Z buffer
 and every other block take what the list wrote. Not modelled: slot 0 of
 such a frame (the port records no draws there; the fork's lists of these
 frames hold none, above).
+Lane CHAIN-FIX (2026-12-08, FINISH_LINE.md section 76): whether the frame
+drew a picture is asked first (`em_gfx_gs_memory_wanted`), so a frame the
+GPU renderer drew is not walked for a memory it does not reach (the walk
+had faulted on the CALL of an object unit in g02's map pick-up script and
+stopped the guided chain); and the slot-1 walk takes CALL / RET / END as
+the VIF1 source chain does (vif_append_ref_tag's CALL of a VU1 kernel is a
+normal slot-1 tag). A picture-less frame whose slot 1 CALLs a VU1 kernel
+still stops: the walk runs no VU1 program.
 
 **A list that CALLs the background and nothing else (fix round,
 2026-10-16).** The options screen's close (side beat opt_00) is an

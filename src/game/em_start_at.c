@@ -217,6 +217,9 @@ static const struct {
      * end: AREA18 entry 0) */
     {"g40", 0x0E},
     {"g41", 0x0E},
+    /* g39 (g38's end, AREA14 sub 0 in play, the 0x33 face ahead; route_g39): tools/guided_chain.py
+     * g39's start (lane FIN-CAPS round 17: the face climb's branch, K7) */
+    {"g39", 0x0E},
     {"g42", 0x12},
     {"g43", 0x0E},
     {"g44", 0x12},
@@ -726,7 +729,7 @@ static int fixture_set(char *name, size_t size)
         "EM_STARTUP_MENU_WAIT", "EM_LEVEL_SMOKE_UNTIL", "EM_AIM_PAD_SCRIPT", "EM_A01_ARRIVAL_TICKS",
         "EM_AREA01_EXPLORE_SCRIPT", "EM_AREA01_EXPLORE_PHASE", "EM_CLIP_DEMO", "EM_CONTROL_LOW_GAIT",
         "EM_MOVE_LEGS", "EM_MOVE_EXPECT", "EM_RAND_REPLAY", "EM_ATTRACT_EXIT_AT", "EM_ATTRACT_DEMOS",
-        "EM_ATTRACT_DEMO_ID"};
+        "EM_ATTRACT_DEMO_ID", "EM_TITLE_PAD"};
     for (char **e = environ; e && *e; ++e) {
         const char *v = *e;
         const char *eq = strchr(v, '=');

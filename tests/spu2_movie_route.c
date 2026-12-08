@@ -2,14 +2,15 @@
  * (tools/test_spu2_movie_route_reference.py, docs/SPU2_OUTPUT.md "The startup and movie
  * routing").
  *
- * Arguments: the exported effects (assets/spu2/effects.emrv); the movie's PCM (interleaved
- * PCM16, as the port's decoder reads it); the register writes (lines "sample offset value": the
+ * Arguments: the exported effects (assets/spu2/effects.emrv); the movie's PCM as the sound
+ * driver's records mix it into core 1's input (interleaved PCM16: the decoder's frames x 0x7FFF,
+ * floored, em_iop_stream_pcm_mix; docs/IOP_STREAM.md "The PCM input path"); the register writes (lines "sample offset value": the
  * fork's event log's MMIX, ATTR, MVOL, EVOL, AVOL, BVOL and ADMA writes, each applied before the
  * sample it takes effect in); the tap sample of the PCM's first frame; the frames at its start
  * the original does not play; the fork's core 1 out (int32 L R per tap sample from 0).
  *
- * The stage runs from tap sample 0 (power-on registers: all zero) with no voices, the movie's
- * PCM on core 1's sound data input while core 1's ADMA runs, and its output must equal the
+ * The stage runs from tap sample 0 (power-on registers: all zero) with no voices, that input
+ * on core 1's sound data input while core 1's ADMA runs, and its output must equal the
  * fork's on every sample. */
 #include <stdio.h>
 #include <stdlib.h>

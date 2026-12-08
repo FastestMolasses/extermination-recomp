@@ -108,10 +108,24 @@ int em_area01_player_view_commit(EmArea01PlayerView *v)
             return fail(v,3,EM_AREA01_PLAYER_BASE+protected[i].at);
     uint8_t flags=v->actor->bytes[0x235]&~1u;
     v->publish(v->ctx,v->actor);
+    /* The hip +B0..BB an owner moved (00182F90's align, 00183010's push) is
+     * one word in the original (D_00810360): the record keeps the moved value
+     * as well as the pose host's hip, so a reader before the next 0015BCF0
+     * tail (the camera's 0018D330 overhead probe, through the record) sees
+     * it. The view projects the pose host's hip at its begin, so a move
+     * between two views (the live host's 00182F90 runs between a commit and
+     * the next begin) shows here as a hip unlike the record's own. Lane
+     * FIN-CAPS round 15: the beast 00149B50's grab moved the player and the
+     * camera's ceiling word D_00810240 read the old hip for one tick
+     * (capture fc_l07h_g50_door11). */
+    uint8_t hip[12];
+    const int hip_moved=memcmp(v->actor->bytes+0xB0,v->saved+0xB0,sizeof hip)!=0;
+    memcpy(hip,v->actor->bytes+0xB0,sizeof hip);
     /* Restore only the in-stage representation; all ordinary record stores
      * stay in the one actual record for the next worker/stage. */
     for(unsigned i=0;i<sizeof projected/sizeof *projected;i++)
         memcpy(v->actor->bytes+projected[i].at,v->saved+projected[i].at,projected[i].n);
+    if(hip_moved)memcpy(v->actor->bytes+0xB0,hip,sizeof hip);
     v->actor->bytes[0x235]=(v->actor->bytes[0x235]&1u)|flags;
     v->active=0;return 0;
 }

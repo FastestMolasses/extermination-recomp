@@ -356,12 +356,26 @@ title follow the original boot task frame for frame.
 - The boot's reset 001AB430 runs as the original's stores (the original
   instructions against the port's settings, and the fork's boot RAM); the
   title flow's teardown before the intro movie (001AC3B0) takes the
-  original's ticks around the movie (a fork capture from power-on).
-- Status: **PARTIAL**. 001AC3B0 has no instruction oracle and the title's
-  first drawn frame is not compared (`FINISH_LINE.md` 8.1); the card check's
-  two screens are drawn by the page stream's overlay, not the GS model's
-  field (their text, cursor and legend match the captured fields; their
-  fade-in phase is within a frame, not compared exactly).
+  original's ticks around the movie (a fork capture from power-on), and
+  `make test-boot-screens-reference` part 4 (2026-12-08) runs its original
+  instructions under the frame machine's movie phase against em_startup:
+  the calls, the movie byte, the selector and the task slots equal on every
+  tick, with the stream read phase D_00282157 held 0 to 17 ticks before
+  the movie request (`FINISH_LINE.md` section 77).
+- The title menu is drawn through the GS model as the original draws it
+  (2026-12-08, `FINISH_LINE.md` section 78): 001AC7F0's sprites over screen
+  module 1's GS upload, the black clear and the fade's REF, in the frame's
+  slot 1. Every captured title field is 0 pixels off the original's, both
+  buffers: the first drawn field and the fade-in (14 stops, decomp
+  `build/gspics/orig/boot_title`), and the cursor's three states, the frames
+  around each change and the idle fade-out (51 stops,
+  `build/gspics/orig/boot_title_menu`).
+- Status: **PARTIAL**. The card check's two screens are drawn by the page
+  stream's overlay, not the GS model's field (their text, cursor and legend
+  match the captured fields; their fade-in phase is within a frame, not
+  compared exactly). The title after a death or a quit is drawn the same way
+  but not compared with a capture; the confirm fade-out (CROSS) is not
+  captured (the same draw and fade as the compared idle fade-out).
 
 **Movies play on the game's own field clock**
 
@@ -380,8 +394,9 @@ player pressed New Game on: both outcomes are original.
   the gate 002061B0(1) on a field-0 vblank, the vblank handler 00206030's
   field-0 / field-1 sends, the two-slot ring and the decoder thread, the
   play loop's end, two closing waits. The pictures come from the system
-  decoder one by one when the model shows them, the PCM through the shared
-  mixer (`em_movie_sound.h`); no host player, no host clock. The START skip
+  decoder one by one when the model shows them, the PCM through the movie
+  player's translated sound feed into the sound driver's PCM input path
+  (core 1's sound data input; IOP_STREAM.md "The PCM input path"); no host player, no host clock. The START skip
   is honoured once the decoder has output 11 pictures (002036E0).
 - Evidence: the decomp's C (00203350, 002061B0, 00206030, 00206170,
   00206010, 00206D10 byte-matched; 002036E0, 002034C0 and the decoder
@@ -848,7 +863,16 @@ programs.
   pixel within 3 of the original's, the snow included;
   `tools/test_gs_second_half_reference.py`, `DRAW_LIST_AUDIT.md` section 4).
   Before 2026-11-19 the port drew AREA21's flakes with the normal rows.
-- Status: **PARTIAL**. First level only. Sprite positions/colours follow the
+- AREA11's return visit (the 0x40 weather group: 001E55F0's outdoor call
+  001E5AC0, its strips and haze) is pixel-exact: the guided chain g45 to g49
+  in one run against the original's GS memory at g49 rows 300 and 2400
+  (decomp build/gspics/orig/g49_snow_gs, software renderer), 114,688 of
+  114,688 pixels at both, the three weather nodes' blocks byte-equal to the
+  original's RAM at eight rows of g48 / g49 to row 300 (`FINISH_LINE.md` section 77,
+  after two fixes: the flag word the flag-0x30 manager stores before its
+  spawn call, and the target clamp's scratchpad gate).
+- Status: **PARTIAL**. First level only (the return visit's snow above is
+  compared pixel for pixel). Sprite positions/colours follow the
   draws, whose values differ from a capture's at every snapshot
   (`RAND_ORDER.md`); only glow markers are compared with captures (count and
   geometry; their colour as the original 001F4D40 over each side's own
@@ -1674,10 +1698,31 @@ Claude's guided run, from the title to the credits.
   the movie player's own commands (00206210's set-up, 00206520's key-on,
   the tail's master mute, 00206320's stop) are sent too, and each exchange
   around a movie belongs to the same field as in the original (the
-  epilogue no longer leaves one row early).
-- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 items 10-12);
+  epilogue no longer leaves one row early). Since lane SOUND-10
+  (2026-12-08) the sound driver's side of those commands is translated
+  too (the PCM input path 0x46..0x4F, its callback and record mixer, and
+  the EE feed that moves the PCM to the IOP buffer): the movies play at
+  the driver's record volume (stereo 0x7FFF per side; mono 0x3000 of both
+  sides to both), silent for the PCM's first 6,144 frames, and stop with
+  core 1's BVOL 0 and the Auto DMA off. Over the fork's E900 boot the
+  port's core 1 input equals the original's on 8,848,864 of 8,848,866
+  samples (the 2 inside the stop's driver tick). Since lane FIN-CAPS round
+  17 (2026-12-08), an area change with the infection latched is compared
+  too (fc_k3f_a03c03_door24, a door from AREA03 into AREA04). The
+  infected music cue 0x18 is released at the door and restarted on the new
+  area's first frame, on the original's counters. Over 640 paired ticks the
+  only differences are:
+  - three music refill reads a tick apart (the IOP's read phase, hardware
+    timing);
+  - one voice and one track request ending a tick apart;
+  - the window's edge rows.
+- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 items 10-12, 14);
+  `FINISH_LINE.md` section 79 (the latched area change);
   `tools/test_sound_second_half_reference.py`; `make
-  test-movie-sound-reference`; `make test-movie-exchange-order`.
+  test-movie-sound-reference`; `make test-movie-exchange-order`; `make
+  test-iop-pcm-input` and `make test-iop-stream` (the PCM input path;
+  `IOP_STREAM.md` "The PCM input path"). Mono is proven at the instruction
+  level only (no mono capture).
 - Status: **PARTIAL**. The EE command boundary only: the mixed output (IOP
   driver, SPU2 voices, reverb, the cores) is not compared
   (`SPU2_OUTPUT.md`); the open items are listed in `SOUND_SECOND_HALF.md`.
@@ -1836,8 +1881,11 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   (206,131 of 206,612 AREA18, 398,243 of 398,804 AREA11, 5,000,295 of
   8,848,866 frames over the E900 boot) and the stage on none. Core 1's DIFF
   pair is built as written (b), pending the user's review (LAUNCHER_OPTIONS.md).
-  Not reproduced: the movie wrapper's master mute at a movie's tail (85 ms
-  that still play) and the movies' silent first 6,144 PCM frames.
+  ~~Not reproduced: the movie wrapper's master mute at a movie's tail (85 ms
+  that still play) and the movies' silent first 6,144 PCM frames~~ (the
+  mute is sent since lane SOUND-9; the silent start, the record volume and
+  the end's BVOL 0 and ADMA off come from the translated PCM input path
+  since lane SOUND-10, 2026-12-08).
   `EM_SOUND_DRY_MIX=1` keeps the dry mix for comparisons.
   **The envelope steps first (in the Original output since 2026-12-07, lane
   SOUND-5):** each SFX voice's envelope now steps before the sample it scales
@@ -3778,4 +3826,4 @@ since 2026-12-07, lane SOUND-6).
 - No disassembly, game text or game data in this file
   (`python3 tools/check_no_disassembly.py`).
 
-Last updated: 2026-12-07 (lane FIN-SWEEP round 11: the sights entry gains the missile launcher's pixels and the other three's overlays and lists). Before: 2026-12-07 (lane FIN-SWEEP round 10: the status GS-field entry's HEALING evidence is now the plain latched capture, no constructed write). Before: 2026-12-07 (lane FIN-SWEEP round 6: the entry "The player's texture after a status page, in a costume or infected"). Before: 2026-12-07 (lane FIN-CAPS round 5: the rooms entry gains AREA02, AREA03, AREA08 and AREA15). Before: 2026-12-07 (lane FIN-CAPS round 4: the entry "Rooms behind doors no recording entered" (the AREA07 / AREA18 room lights and the player's event byte after a room move, two port defects fixed; AREA19 sub 1 entry 0); the sights entry gains the camera block's equality on twelve played runs, no new pixel claim). Before: 2026-12-07 (lane FIN-SWEEP: the cutscene-skip entry, the fade step on the capture's frame and the whole game's skips; the status GS-field entry names the infected glow and the HEALING gauge among the pages still drawn by the renderer, no new claim). Before: 2026-11-18 (lane PORT-SIGHTS: the entry "The weapon sights' packets"). Before: 2026-11-18 (lane PORT-OPTIONS: the options entry gains the title's OPTIONS 00200A40, its evidence and the black background caveat). Before: 2026-10-31 (lane M1: the entry "AREA13's later story from its start cards"). Before: 2026-10-30 (lane J1: the entry "AREA19 from its start cards"). Before: 2026-10-30 (lane K1: the entry "AREA15 and AREA03 from their start cards"). Before: 2026-10-30 (lane F1: the entry "The first boss at AREA04's lift, the shotgun and the dog tag"). Before: 2026-10-30 (lane C1's second pass: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss"). Before: 2026-10-30 (lane E1: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss", row-exact through a06_00). Before: 2026-10-30 (lane D1: the entry "AREA04's main line: the event at door [45] to door [37]"). Before: 2026-10-30 (lane C1: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss", PARTIAL from start cards). Before, 2026-10-30 (lane B1: the entry "AREA02's progression exit: door [25] into AREA04, its arrival and control", VERIFIED for the recorded route a02_05). Before, 2026-10-30 (lane A2: the entry "AREA02 from door [16] to the battery panel, and the medical bed", VERIFIED for the recorded route a02_s0, a02_00..a02_04). Before, 2026-10-29 (lane G1: the entry "A killed creature dissolves as in the original (later levels)", VERIFIED for the 0012A5D0 creature against a fork capture). Before, 2026-10-29 (lane K1: the cutscene-skip entry gains the later levels, AREA01, AREA00 and the revisit's event, VERIFIED for eight scenes against fork captures). Before, 2026-10-21 (save2 round 5, not merged yet: the options entry's LOAD GAME on the boot's title, its evidence and status). Before, 2026-10-20 (the save lane's card-screen binding, not merged yet: the options entry's card screen past the slot choice, its evidence and status). Before, 2026-10-16 (the sound-bank DMA step: the load veil entry with the switch runs the PS2's 258 frames (the SIF DMA pending at its first query, user decision 2026-10-15), its evidence and status; the frame-order entry's switch windows one tick later; no new claim at host speed). Before, 2026-10-15 (the specialized span loops step, PERFORMANCE.md "Progress" P14: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-15 (the decoded texture cache step, PERFORMANCE.md "Progress" P13: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-12 (the early Z test step, PERFORMANCE.md "Progress" P12: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-10 (the like-for-like fb2 step: the GS-frame entry's status (each point against the same-phase original; point 10 95.47 %), no new claim. Before, the fork switch's second stage: the GS model entry's evidence names part G, the half-pixel scissor edge against the fork, no new claim. Before, 2026-10-09, the disc-lead step: the PS2 disc-drive timing switch models the first stream read after a module-loader read (17 seek fields): the disc-drive entry's How, Evidence and Status (the opening on the original's frame and the music's status-page resume on the captures' rows with the switch; the teardown's lane-0 phase in both directions), the opening entry's status, policy question 2. Before, the music-lead step: the disc-drive entry's music caveat (the music resumes 17 / 15 fields early after every status page, the seek after a module load) and the opening seek's corrected attribution (the New Game's last module-loader read, not the intro movie), no new claim. Before, the overlay-line fix: the field entry's overlay pass placed with the field's line, its evidence and caveat. Before, the presentation step: the entry "Each field shown at its interlaced height, and the options screen's SCREEN ADJUST moves the picture" (PARTIAL); the GS-frame entry's placeholder sentence replaced; census 1.68 in the census entry; the options entry's screen-position caveat. Before, 2026-10-08, chain step ROUTE: the census entry's headline and recount 1.67 (99.2%, every row re-measured over the whole route and every side run); the route entry's evidence (through a01_arrival with every side run, port HEAD 2e5fa30); the load veil drawn by the GS model since GSFRAME, and the legacy-draw disclosure's stale veil claim replaced by the status frames still on the GPU; the fb2 numbers re-measured, unchanged. Before, chain step OPTIONS: the entry "The options screen, the memory-card load screen and the title's LOAD GAME, as in the original" (PARTIAL); census 1.65 in the census entry; the damage entry's title Load entry. Before, the merge of chain step CAMERAS: the opening's camera timeline and camera actions 0, 9, 10, 11 and 14 on the original code (in the camera entries); the examine camera and the opening's timeline removed from the stand-in lists; census 1.61. Before, 2026-10-02, chain step AIMLIVE's fix round: the entry "Aiming, firing, the gun lamp and the knife on the original code" (PARTIAL); the aim camera removed from the stand-in lists; the security gun entry covers the cable hit. Before, chain step AIMLIVE: no new claim).
+Last updated: 2026-12-08 (lane FIN-CAPS round 17: the sound entry gains the latched area change, FINISH_LINE.md section 79). Before: 2026-12-07 (lane FIN-SWEEP round 11: the sights entry gains the missile launcher's pixels and the other three's overlays and lists). Before: 2026-12-07 (lane FIN-SWEEP round 10: the status GS-field entry's HEALING evidence is now the plain latched capture, no constructed write). Before: 2026-12-07 (lane FIN-SWEEP round 6: the entry "The player's texture after a status page, in a costume or infected"). Before: 2026-12-07 (lane FIN-CAPS round 5: the rooms entry gains AREA02, AREA03, AREA08 and AREA15). Before: 2026-12-07 (lane FIN-CAPS round 4: the entry "Rooms behind doors no recording entered" (the AREA07 / AREA18 room lights and the player's event byte after a room move, two port defects fixed; AREA19 sub 1 entry 0); the sights entry gains the camera block's equality on twelve played runs, no new pixel claim). Before: 2026-12-07 (lane FIN-SWEEP: the cutscene-skip entry, the fade step on the capture's frame and the whole game's skips; the status GS-field entry names the infected glow and the HEALING gauge among the pages still drawn by the renderer, no new claim). Before: 2026-11-18 (lane PORT-SIGHTS: the entry "The weapon sights' packets"). Before: 2026-11-18 (lane PORT-OPTIONS: the options entry gains the title's OPTIONS 00200A40, its evidence and the black background caveat). Before: 2026-10-31 (lane M1: the entry "AREA13's later story from its start cards"). Before: 2026-10-30 (lane J1: the entry "AREA19 from its start cards"). Before: 2026-10-30 (lane K1: the entry "AREA15 and AREA03 from their start cards"). Before: 2026-10-30 (lane F1: the entry "The first boss at AREA04's lift, the shotgun and the dog tag"). Before: 2026-10-30 (lane C1's second pass: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss"). Before: 2026-10-30 (lane E1: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss", row-exact through a06_00). Before: 2026-10-30 (lane D1: the entry "AREA04's main line: the event at door [45] to door [37]"). Before: 2026-10-30 (lane C1: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss", PARTIAL from start cards). Before, 2026-10-30 (lane B1: the entry "AREA02's progression exit: door [25] into AREA04, its arrival and control", VERIFIED for the recorded route a02_05). Before, 2026-10-30 (lane A2: the entry "AREA02 from door [16] to the battery panel, and the medical bed", VERIFIED for the recorded route a02_s0, a02_00..a02_04). Before, 2026-10-29 (lane G1: the entry "A killed creature dissolves as in the original (later levels)", VERIFIED for the 0012A5D0 creature against a fork capture). Before, 2026-10-29 (lane K1: the cutscene-skip entry gains the later levels, AREA01, AREA00 and the revisit's event, VERIFIED for eight scenes against fork captures). Before, 2026-10-21 (save2 round 5, not merged yet: the options entry's LOAD GAME on the boot's title, its evidence and status). Before, 2026-10-20 (the save lane's card-screen binding, not merged yet: the options entry's card screen past the slot choice, its evidence and status). Before, 2026-10-16 (the sound-bank DMA step: the load veil entry with the switch runs the PS2's 258 frames (the SIF DMA pending at its first query, user decision 2026-10-15), its evidence and status; the frame-order entry's switch windows one tick later; no new claim at host speed). Before, 2026-10-15 (the specialized span loops step, PERFORMANCE.md "Progress" P14: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-15 (the decoded texture cache step, PERFORMANCE.md "Progress" P13: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-12 (the early Z test step, PERFORMANCE.md "Progress" P12: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-10 (the like-for-like fb2 step: the GS-frame entry's status (each point against the same-phase original; point 10 95.47 %), no new claim. Before, the fork switch's second stage: the GS model entry's evidence names part G, the half-pixel scissor edge against the fork, no new claim. Before, 2026-10-09, the disc-lead step: the PS2 disc-drive timing switch models the first stream read after a module-loader read (17 seek fields): the disc-drive entry's How, Evidence and Status (the opening on the original's frame and the music's status-page resume on the captures' rows with the switch; the teardown's lane-0 phase in both directions), the opening entry's status, policy question 2. Before, the music-lead step: the disc-drive entry's music caveat (the music resumes 17 / 15 fields early after every status page, the seek after a module load) and the opening seek's corrected attribution (the New Game's last module-loader read, not the intro movie), no new claim. Before, the overlay-line fix: the field entry's overlay pass placed with the field's line, its evidence and caveat. Before, the presentation step: the entry "Each field shown at its interlaced height, and the options screen's SCREEN ADJUST moves the picture" (PARTIAL); the GS-frame entry's placeholder sentence replaced; census 1.68 in the census entry; the options entry's screen-position caveat. Before, 2026-10-08, chain step ROUTE: the census entry's headline and recount 1.67 (99.2%, every row re-measured over the whole route and every side run); the route entry's evidence (through a01_arrival with every side run, port HEAD 2e5fa30); the load veil drawn by the GS model since GSFRAME, and the legacy-draw disclosure's stale veil claim replaced by the status frames still on the GPU; the fb2 numbers re-measured, unchanged. Before, chain step OPTIONS: the entry "The options screen, the memory-card load screen and the title's LOAD GAME, as in the original" (PARTIAL); census 1.65 in the census entry; the damage entry's title Load entry. Before, the merge of chain step CAMERAS: the opening's camera timeline and camera actions 0, 9, 10, 11 and 14 on the original code (in the camera entries); the examine camera and the opening's timeline removed from the stand-in lists; census 1.61. Before, 2026-10-02, chain step AIMLIVE's fix round: the entry "Aiming, firing, the gun lamp and the knife on the original code" (PARTIAL); the aim camera removed from the stand-in lists; the security gun entry covers the cable hit. Before, chain step AIMLIVE: no new claim).

@@ -67,6 +67,78 @@ def as_sent(pad):
     pad.write_text('\n'.join(out) + '\n')
 
 
+PAD_ANCHORS = []   # [(the original's arrival frame from control, port arrival - original arrival)]: --pad-anchor
+
+
+def anchored(pad):
+    """Lane FIN-CAPS round 15: --pad-anchor. The pad script is indexed by frames from control, but the port loads an
+    area at the host's disc speed (CLAUDE.md), so after a door into another area the original's next presses reach
+    the port that much later after its arrival (fc_l07i: 208 rows, 303 frames of the script's clock, which stands
+    still through the port's load). Each anchor moves the rows from the original's
+    arrival on by the two arrivals' difference, so the presses keep their distance from the arrival; a row carrying
+    the original's pad state at its arrival is added there, and rows of the previous segment that would land at or
+    after the moved arrival are dropped (the original's load frames). Comparison only."""
+    if not PAD_ANCHORS:
+        return
+    lines = pad.read_text().splitlines()
+    rows = [line.split() for line in lines[1:] if line.strip()]
+    for at, _ in PAD_ANCHORS:   # the state the original held at each arrival
+        if not any(int(r[0]) == at for r in rows):
+            last = max((r for r in rows if int(r[0]) < at), key=lambda r: int(r[0]), default=None)
+            if last is not None:
+                rows.append([str(at)] + last[1:])
+    rows.sort(key=lambda r: int(r[0]))
+    out = []
+    for r in rows:
+        f = int(r[0])
+        seg = max((k for k, (at, _) in enumerate(PAD_ANCHORS) if at <= f), default=-1)
+        nf = f + (PAD_ANCHORS[seg][1] if seg >= 0 else 0)
+        if seg + 1 < len(PAD_ANCHORS) and nf >= PAD_ANCHORS[seg + 1][0] + PAD_ANCHORS[seg + 1][1]:
+            continue
+        out.append([nf, r])
+    out.sort(key=lambda x: x[0])
+    pad.write_text('\n'.join([lines[0]] + [' '.join([str(nf)] + r[1:]) for nf, r in out]) + '\n')
+
+
+def snd_keyed(orig):
+    """Lane FIN-CAPS round 17 (K3): the port's sound dump keyed for compare_sound_ticks. Its rows carry the recording
+    counter EM_START_AT_COUNTER0 + the pad script's frame, and the script's clock does not count a load's frames
+    (no hook steps there), so after an area load its rows run on from the load's start while the original's counters
+    went on through the (longer, disc-timed) load. A segment starts where the port's own counter n parts from c by a
+    new amount (a load); segment k >= 1 is re-keyed so its first row (the port's first world frame after the load,
+    its (0, 0) row before the arrival's control) takes the counter of the original's row before arrival k's control.
+    Segment 0 is labelled one counter on: a dump row is the script frame's head hook, the original's row the next loop
+    top (fc_k3f: channel 0's lane steps 1 -> 2 on 2018 in the dump, on 2019 in the original)."""
+    rows = [json.loads(line) for line in open(work / 'sound.jsonl')]
+    co = control(orig)
+    ao = arrivals(orig, co)
+    seg, last, shift = -1, None, 1
+    with open(work / 'sound_cmp.jsonl', 'w') as f:
+        for j in rows:
+            if j['n'] - j['c'] != last:
+                last, seg = j['n'] - j['c'], seg + 1
+                if seg:
+                    if seg - 1 >= len(ao):
+                        break
+                    shift = orig[ao[seg - 1] - 1]['c'] - j['c']
+                    print(f'  sound dump: segment {seg} (after load {seg}) re-keyed by {shift:+d} counters')
+            j['c'] += shift
+            f.write(json.dumps(j) + '\n')
+    print(f'  sound dump: {len(rows)} rows -> {work / "sound_cmp.jsonl"} (tools/compare_sound_ticks.py with the '
+          f'capture\'s sound/ folder)')
+
+
+def arrivals(rows, c):
+    """Each arrival's control row after an area / sub / entry change from control row c on."""
+    out = []
+    while c is not None:
+        k = next((k for k in range(c + 1, len(rows)) if rows[k]['area'] != rows[c]['area']), None)
+        c = None if k is None else next((j for j in range(k, len(rows)) if control([rows[j]]) == 0), None)
+        if c is not None:
+            out.append(c)
+    return out
+
+
 def run_port(pokes=None):
     work.mkdir(parents=True, exist_ok=True)
     pad = work / 'pad.ema'
@@ -75,6 +147,7 @@ def run_port(pokes=None):
     else:
         fc.write_ema1(spec['pad'], spec['play'], pad)
     as_sent(pad)
+    anchored(pad)
     env = {k: v for k, v in os.environ.items() if not k.startswith('EM_')}
     env.update(EM_HEADLESS='1', EM_UNCAPPED='1', EM_MUTE='1', EM_NO_RENDER='1', EM_START_AT=spec['card'],
                EM_START_AT_PAD=str(pad), EM_RELOAD_TRACE=str(work / 'reload.jsonl'),
@@ -119,6 +192,18 @@ def run_port(pokes=None):
         # two log probes of record_drive_replay_guided.py --loader); its reads keyed on the original's counters
         # through EM_START_AT_COUNTER0 (the original's control row's counter + 1 - SHIFT, + --counter0-add)
         env.update(loader_replay(Path(sys.argv[sys.argv.index('--loader-replay') + 1]) / job))
+    if '--snd-dump' in sys.argv:
+        # lane FIN-CAPS round 17 (K3): the port's EE sound state (EM_SOUND_DUMP, one JSON line per script frame whose
+        # recording counter lies in the range) over ticks A-B from control, keyed on the original's counters through
+        # EM_START_AT_COUNTER0 (the original's control row's counter - SHIFT + --counter0-add; the run's counter is
+        # mapped onto it, so it is part of the run: the IOP timer's phase follows it); snd_keyed() then writes
+        # <work>/sound_cmp.jsonl for tools/compare_sound_ticks.py <work>/sound_cmp.jsonl <capture>/sound
+        a_, b_ = (int(v) for v in sys.argv[sys.argv.index('--snd-dump') + 1].split('-'))
+        o = orig_rows()
+        add = int(sys.argv[sys.argv.index('--counter0-add') + 1]) if '--counter0-add' in sys.argv else 0
+        counter0 = o[control(o)]['c'] - SHIFT + add
+        env.update(EM_SOUND_DUMP=str(work / 'sound.jsonl'), EM_SOUND_DUMP_AT=f'{counter0 + a_}-{counter0 + b_}',
+                   EM_START_AT_COUNTER0=str(counter0))
     if '--status-bg-watch' in sys.argv:
         # lane FIN-SWEEP round 11 (K3): D_002655A0 at control from a scout's CREATURES_WATCHW log of its 24 words
         # (section 55's image, rebuilt here): a sparse RAM image for EM_START_AT_STATUS_BG
@@ -292,13 +377,59 @@ def port_pokes():
 
 def main():
     if '--no-run' not in sys.argv:
-        run_port(port_pokes())
+        pokes = port_pokes()
+        run_port(pokes)
+        if '--pad-anchor' in sys.argv:
+            # lane FIN-CAPS round 15: anchor the pad on each area load's end (anchored()), one run per arrival
+            o = orig_rows()
+            co = control(o)
+            ao = arrivals(o, co)
+            for n in range(int(sys.argv[sys.argv.index('--pad-anchor') + 1])):
+                p = port_rows()
+                cp = control(p) + SHIFT
+                ap = arrivals(p, cp)
+                if n >= len(ao) or n >= len(ap):
+                    break
+                # the script's clock is the port's trace clock `t`, which does not count the load's frames (the
+                # original's pad frames are its rows from control); the port's arrival in that clock
+                clock = {}
+                for line in open(work / 'trace.jsonl'):
+                    try:
+                        j = json.loads(line)
+                    except ValueError:
+                        continue
+                    clock[j['c']] = j['t']
+                t = next((clock[r['c']] for r in p[ap[n]:] if r['c'] in clock), None)
+                if t is None:
+                    break
+                PAD_ANCHORS.append((ao[n] - co, t - (ao[n] - co)))
+                run_port(pokes)
+                # then the first pad change after the arrival on both sides puts the anchor on the row (the two
+                # clocks can still differ by a frame or two at a load's end: fc_l07i's first door, 2)
+                p = port_rows()
+                cp = control(p) + SHIFT
+                ap = arrivals(p, cp)
+                fo = next((k for k in range(ao[n], len(o)) if o[k]['pad'] != o[ao[n]]['pad']), None)
+                fp = None if n >= len(ap) else next((k for k in range(ap[n], len(p)) if p[k]['pad'] != p[ap[n]]['pad']),
+                                                    None)
+                fix = 0 if fo is None or fp is None else (fo - ao[n]) - (fp - ap[n])
+                print(f'  pad anchor {n + 1}: the original arrives at +{ao[n] - co}, the port at +{ap[n] - cp if n < len(ap) else None} '
+                      f'(script clock {t}); the first press after it {fix:+d} rows')
+                if fix:
+                    PAD_ANCHORS[-1] = (ao[n] - co, t - (ao[n] - co) + fix)
+                    run_port(pokes)
     orig, port = orig_rows(), port_rows()
     co, cp = control(orig), control(port)
     print(f'{job}: original {len(orig)} rows (control at {co}), port {len(port)} rows (control at {cp}, compared from +{SHIFT})')
     cp += SHIFT
     compare(orig, port, co, cp)
-    if '--resync' in sys.argv:
+    if '--snd-dump' in sys.argv and (work / 'sound.jsonl').exists():
+        snd_keyed(orig)
+    if '--pad-anchor' in sys.argv:   # lane FIN-CAPS round 15: compare again from each arrival (both sides' own)
+        for n, (a, b) in enumerate(zip(arrivals(orig, co), arrivals(port, cp))):
+            print(f'  arrival {n + 1}: original +{a - co}, port +{b - cp}')
+            compare(orig, port, a, b)
+    elif '--resync' in sys.argv:
         # lane FIN-CAPS round 12: a door into another area loads it at the host's disc speed (CLAUDE.md), so the
         # arrival comes earlier in the port; compare again from each side's own control row after the first area
         # change (the arrival's +4 1), rand() included (it parts where the load's frames differ)

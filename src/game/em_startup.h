@@ -71,6 +71,9 @@ typedef struct {
     int movie_skip_ready;        /* original decoder field +8 >= 11; not seconds */
     uint8_t d275BDC;             /* D_00275BDC: 001ADF00 sets it (a death); 001AC070
                                   * state 0 and 001AC480 sub 0 read it */
+    uint8_t d282157;             /* D_00282157, the stream lanes' read phase
+                                  * (em_stream_live_read_phase): 001AC3B0 state 1
+                                  * requests the movie only while it is 0 */
 } EmStartupInput;
 
 typedef struct {
@@ -82,6 +85,8 @@ typedef struct {
     int failed;                 /* host completion failure; do not advance */
     uint32_t pending_serial;
     EmStartupEventKind pending_kind;
+    int title_drawn;            /* this tick called 001AC7F0 (001AC480 sub 2, 3 or 4) */
+    unsigned title_cursor;      /* the cursor byte +0xF at that call (before the tick's input) */
 } EmStartupView;
 
 /* Public storage for stack/static allocation; fields are private to .c.
@@ -97,6 +102,8 @@ typedef struct {
     uint16_t timer;
     EmStartupScreen screen;
     int failed, handed_off, movie_skip_sent;
+    int title_drawn;            /* 001AC7F0 ran this tick, with the cursor title_cursor */
+    unsigned title_cursor;
 } EmStartup;
 
 void em_startup_init(EmStartup *startup, EmStartupNotify notify, void *user);

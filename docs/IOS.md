@@ -193,7 +193,7 @@ cannot disturb the scripted test fixtures).
   0.49 of 255 per channel, PSNR 46.8 dB. Since 2026-10-16 there is no
   AVPlayer: the game asks the decoder (`em_movie_mac.m`, AVAssetReader) for
   each picture when its field clock shows it and plays the movie's PCM
-  through its own mixer (`em_movie_sound.h`, `em_bgm.c`), the same on macOS
+  through the sound driver's PCM input path (IOP_STREAM.md "The PCM input path"), the same on macOS
   and iOS (FIRST_LEVEL_EXIT.md section 7). The game refuses a movie whose
   picture count is not the original's (4,761 E900, 2,305 E001). Checked on
   the copies of the 2026-10-16 device build (`build/movie_test` on

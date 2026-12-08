@@ -55,6 +55,8 @@ static struct {
     /* the GS field of the bound pages (Original profile) */
     int field_on;          /* the GS frame draws the bound pages */
     int field;             /* this frame is drawn by the GS model */
+    int boot;              /* this frame is the boot title's (em_sgp_title_claim): the builders and the
+                            * screen effects' REFs write slot 1 before the area's render-context bind */
     int slot1_off;         /* EM_SLOT1_FIELD=0: world frames leave slot 1 undrawn */
     uint8_t *vif, *gif;    /* the kicked list's VIF stream and its GIF data */
     size_t vif_cap, gif_cap;
@@ -156,7 +158,7 @@ static int trig(void *ctx, int cosine, uint32_t bits, uint32_t *result)
 
 static int active(void)
 {
-    return G.installed && em_rcl_bound();
+    return G.installed && (em_rcl_bound() || (G.boot && em_rcl_loaded()));
 }
 
 /* A fresh EmUip over the live context for one call. */
@@ -716,6 +718,14 @@ int em_sgp_field_claim_hub(void)
     return 1;
 }
 
+int em_sgp_title_claim(void)
+{
+    if (!G.installed || !G.field_on || G.fault || !em_rcl_loaded()) return 0;
+    G.boot = 1;
+    G.field = 1;
+    return 1;
+}
+
 int em_sgp_field_frame(void)
 {
     return G.field;
@@ -931,7 +941,8 @@ int em_sgp_kick(EmGfx *gfx)
         return refuse("no draw environment for the kicked buffer", NULL);
     size_t bytes = 0;
     if (list_gif(chain, &bytes) < 0) return -1;
-    kick_dump(bytes);
+    if (!G.boot) kick_dump(bytes);   /* the status pages' frames; the boot title's are not dumped, so
+                                      * the title route's static state stays the New Game switch's */
     if (em_gfx_gs_gif_frame(gfx, G.gif, bytes, frame, scissor) < 0)
         return refuse("the GS frame refused the status page's list", em_gfx_gs_world_fault(gfx));
     G.in_field_serial = em_frame_serial();   /* its slot 1, the 2D layer, drawn with it */
@@ -953,30 +964,55 @@ static int in_run_2d(uint32_t t)
  * (001D2300 NEXTs from the main list to D_0028F700 + 0xC9000 + index *
  * 0x95760 and 001D2160 NEXTs back at its end: the walk ends at the first
  * NEXT that leaves the buffer), with `skip_2d` the 2D layer's tags left
- * out, then its GIF data. Tags as list_gif takes them; a CALL / RET / END
- * inside the segment is refused (001D2300's segments hold none). 0, or -1
+ * out, then its GIF data. The tags are walked as the VIF1 channel's source
+ * chain walks them (list_gif): CNT, NEXT, REF, REFS, and CALL / RET with
+ * the channel's two-deep address stack, END and a RET with an empty stack
+ * ending the transfer. A segment can hold CALLs: an object unit's
+ * vif_append_ref_tag (001D2090) appends a REF of one quadword and a CALL of
+ * its VU1 kernel (001D38A0 -> 001D37D0 on channel 1: REF 8 of D_00816440,
+ * REF 1 of D_00275674's block, CALL 0x0023C750, in every frame of guided
+ * take g02's map pick-up script, rows 3957..4045). A CALL whose target is
+ * outside the render context's storage is refused: such a unit's GS output
+ * comes from VU1 programs, which this walk does not run. 0, or -1
  * (reported). */
 static int slot1_gif(uint32_t index, int skip_2d, size_t *gif_bytes)
 {
     char at[64];
     const uint32_t base = SLOT1_BASE + index * SLOT1_SIZE;
-    uint32_t t = base;
+    uint32_t t = base, stack[2];
+    unsigned depth = 0;
     size_t vn = 0;
     for (unsigned tags = 0;; ++tags) {
         snprintf(at, sizeof at, "tag %08X", (unsigned)t);
         if (tags >= 0x40000u) return refuse("a world frame's slot-1 segment does not end", at);
         const uint8_t *tag = em_rcl_bytes(t, 16);
-        if (!tag) return refuse("a slot-1 DMA tag is not in the render context's storage", at);
+        if (!tag)
+            return refuse(depth ? "a slot-1 CALL's target is not in the render context's storage (an object "
+                                  "unit's VU1 kernel: this walk runs no VU1 program)"
+                                : "a slot-1 DMA tag is not in the render context's storage",
+                          at);
         const uint64_t lo = (uint64_t)rd32(tag) | (uint64_t)rd32(tag + 4) << 32;
         const uint32_t qwc = (uint32_t)lo & 0xFFFFu, id = (uint32_t)(lo >> 28) & 7u;
         const uint32_t addr = (uint32_t)(lo >> 32) & 0x7FFFFFFFu;
         if (lo >> 63) return refuse("a slot-1 DMA tag names scratchpad memory", at);
-        uint32_t data, next;
+        uint32_t data, next = 0;
+        int end = 0;
         switch (id) {
         case 1: data = t + 16u; next = t + 16u + 16u * qwc; break;   /* CNT */
         case 2: data = t + 16u; next = addr; break;                  /* NEXT */
         case 3: case 4: data = addr; next = t + 16u; break;          /* REF, REFS */
-        default: return refuse("a slot-1 DMA tag other than CNT / NEXT / REF / REFS", at);
+        case 5:                                                      /* CALL */
+            if (depth >= 2u) return refuse("a slot-1 DMA CALL deeper than two", at);
+            stack[depth++] = t + 16u + 16u * qwc;
+            data = t + 16u;
+            next = addr;
+            break;
+        case 6:                                                      /* RET */
+            data = t + 16u;
+            if (depth) next = stack[--depth]; else end = 1;
+            break;
+        case 7: data = t + 16u; end = 1; break;                      /* END */
+        default: return refuse("a slot-1 DMA tag is REFE", at);
         }
         if (qwc && !(skip_2d && in_run_2d(t))) {
             const uint8_t *p = sent(data, 16u * qwc);
@@ -985,9 +1021,12 @@ static int slot1_gif(uint32_t index, int skip_2d, size_t *gif_bytes)
             memcpy(G.vif + vn, p, 16u * qwc);
             vn += 16u * qwc;
         }
-        if (id == 2 && (next < base || next - base >= SLOT1_SIZE)) break;
-        if (next < base || next - base >= SLOT1_SIZE)
-            return refuse("a slot-1 DMA tag leads out of the buffer before the segment's end", at);
+        if (end) break;
+        if (depth == 0 && !(id == 5 || id == 6)) {
+            if (id == 2 && (next < base || next - base >= SLOT1_SIZE)) break;
+            if (next < base || next - base >= SLOT1_SIZE)
+                return refuse("a slot-1 DMA tag leads out of the buffer before the segment's end", at);
+        }
         t = next;
     }
     size_t used = 0;
@@ -1064,6 +1103,10 @@ int em_sgp_memory_frame(EmGfx *gfx, const void *env, size_t env_bytes, const voi
 {
     if (!G.field_on || G.field || !gfx || !env || !env_bytes || em_gfx_gs_world_recording(gfx)) return 0;
     if (G.fault) return -1;
+    /* a frame that drew its picture some other way (the GPU renderer's
+     * draws, e.g. g02's map pick-up script, whose slot 1 holds an object
+     * unit) does not reach the memory: its list is not walked for it */
+    if (!em_gfx_gs_memory_wanted(gfx)) return 0;
     if (env_bytes % 16u || clear_bytes % 16u || (clear_bytes && !clear))
         return refuse("a head without a picture that is not whole quadwords", NULL);
     /* the head, then slot 1 whole, 2D layer included (001D2300 sends the
@@ -1244,6 +1287,7 @@ void em_sgp_frame_begin(void)
 {
     G.frame_page = G.frame_any = G.frame_item = G.frame_pages = G.frame_hub = G.bg_seen = 0;
     G.field = 0;
+    G.boot = 0;
     G.run_2d_count = 0;
     G.runs_2d_over = 0;
     G.effect_refs = 0;

@@ -64,7 +64,7 @@ manifest `scene_snow/scene.txt`, `player.emdl`, `player_channels.empc`).
 
 | # | Step | Writes | Class | Read by |
 |---:|---|---|---|---|
-| 1 | `cd ../extermination-decomp && python3 tools/export_startup.py --extract extract --out ../extermination-recomp/assets/startup` | `startup/logo_*.emui`, `title_*.emui` | R | em_frontend (boot resources) |
+| 1 | `cd ../extermination-decomp && python3 tools/export_startup.py --extract extract --out ../extermination-recomp/assets/startup` | `startup/logo_*.emui`, `title_*.emui`, `screen_modules.emsb` | R | em_frontend (boot resources) |
 | 2 | `python3 tools/export_movie.py --iso ../extermination-decomp/Extermination-rebuilt.iso --disc-path /MOVIE/E900.PSS --out assets/startup/intro.mov` | `startup/intro.mov` | R | em_frontend (E900) |
 | 3 | `python3 tools/export_startup_audio.py --decomp-root ../extermination-decomp` | `startup_audio/` | R | em_startup_audio |
 | 4 | `python3 tools/export_disc_textures.py [--iso /path/to/owned.iso]` (DISC_TEXTURES.md; after the decomp's extract; replaces the decomp's `export_font.py --ee <an EE RAM dump>`) | `font.emfn`; also steps 34, 51 and 52's files, the texture files of step 32 (`battery.emba`, `item_root.emir`, `status_hub_atlas.emha`) and steps 30 and 40's files, each byte-identical to its tool's own output; `build/disc_textures/first_level_gs.bin` (the rebuilt GS memory the later `--gs` / `--p2s` steps read) | R | the message glyph draw (tall glyphs), em_hud (module 0's resource slots 0 and 1, loaded by the boot's 001FF1E0(0)) |
@@ -309,6 +309,36 @@ original ELF instructions for collision, script sequencing, and random state.
 Host actor matrix differences from EE/VU arithmetic are measured up to 0.000092.
 The native prefill handshake is faster than the original disc/IOP wait; align
 camera/actor cursors when comparing screenshots, rather than scene frame alone.
+
+### The title in the GS field
+
+Since 2026-12-08 (FINISH_LINE.md section 78), the Original profile draws the title
+menu through the GS model, as the original does:
+- When 001AC480 sub 0 requests screen module 1 (001FF080(0, 1)), em_frontend sends
+  the module's GS blocks to the model's memory: chunk01's PSMCT32 upload, blocks
+  0x2A00..0x2FFF (em_title_gs_module). The logos' modules 0x28 and 0x29 are sent
+  at their own requests too.
+- Each tick that 001AC480 calls 001AC7F0 (sub 2, 3, 4), the frame's slot 1 takes
+  001AC7F0's packets (em_title_gs_001AC7F0): 001ABF90's four background sprites,
+  then the three menu sprites the cursor selects. After them come 001AC070's
+  tail 001D2830(3, 1) and the fade's REF. Step V draws the list
+  (em_status_gs_page's boot claim, em_sgp_title_claim).
+- The blocks come from `assets/startup/screen_modules.emsb` (EMSB v1: per
+  module, runs of 256-byte GS blocks). It is written by the decomp's
+  `tools/export_startup.py` and by the native `startup_screens` step.
+- Without the file, or with the GPU renderer, the composed picture
+  `title_<cursor>.emui` is drawn by the overlay as before.
+
+Comparison: `EM_GS_DUMP_AT=c<counter>` dumps title frames too (a frame tail in
+em_frontend). The original's side is `tools/boot_card_capture.py titlegs` and
+`titlemenu`.
+
+`EM_TITLE_PAD=<frame>:<hex>[,...]` (with EM_GS_DUMP_AT only; a comparison aid,
+never evidence of input timing) presses the EM_PAD_* buttons `<hex>` for two
+frames from the first title GS frame + `<frame>`, as `titlemenu` presses the
+fork's pad. The fork's pad is read two ticks after it is set, so the port's step
+C reads the press at + `<frame>` + 2 and + 3. For example,
+`EM_TITLE_PAD=150:40,200:40,250:40,300:10` repeats `titlemenu`'s presses.
 
 ## Developer switches
 
@@ -1018,7 +1048,7 @@ audio device stays open and the game's mixer runs at the device's pull
 cadence exactly as when audible, so nothing the game computes and none of
 its timing changes. The backend zeroes the mixed samples before they reach
 the speakers (macOS and iOS), and a movie's sound is silenced with them: it
-is one more producer on the shared output (em_movie_sound.h). Corrected
+is core 1's sound data input on the shared output (IOP_STREAM.md "The PCM input path"). Corrected
 2026-12-05: this said the movie player "keeps its audio clock, which paces
 the video". It has no clock of its own: the game asks the decoder for the
 next picture when its field clock shows it and for the PCM when its field

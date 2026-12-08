@@ -74,13 +74,8 @@ void em_spu2_core_step_input(EmSpu2Core *core, const int32_t dry[2][2], const in
         for (unsigned side = 0; side < 2; ++side) {
             int32_t d = mmix & direct[side] ? dry[c][side] : 0;
             int32_t w = mmix & direct_wet[side] ? wet[c][side] : 0;
-            if (input) {    /* the sound data input: BVOL x (0x7FFF x the PCM), floored each */
-#ifndef EM_SPU2_MUTATE_INPUT_UNITY
-                const int16_t in = em_spu2_apply_gain(em_spu2_apply_gain(input[c][side], 0x7FFF),
-                                                      core->bvol[c][side]);
-#else   /* test-only: the PCM as it is before BVOL */
+            if (input) {    /* the sound data input x BVOL, floored */
                 const int16_t in = em_spu2_apply_gain(input[c][side], core->bvol[c][side]);
-#endif
                 if (mmix & min_dry[side]) d += in;
                 if (mmix & min_wet[side]) w += in;
             }

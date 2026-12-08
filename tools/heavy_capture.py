@@ -68,6 +68,12 @@ JOBS = {
                            kinds='8297c0,14ec00', gun=60, target=8,
                            steps=[('arm', 'sinkend', dict(rec=8, value=0x8032)),
                                   ('fn', 'aimfire', 1000, dict(fire='always')), ('idle', 1200)]),
+    # lane FIN-CAPS round 17, K7 00222580 (constructed): take g39 (the AREA14 face climb) replayed to vsync 600, where the
+    # player climbs the 0x33 face (+4 1 +5 0xE, 00168050), then the stick released; once he is in 0xE a pending hit
+    # (+0x224 = 5) is written: 00168050's 00181180(self, 0) sees it and enters +4 2 +5 5 (00222580). The port side:
+    # tools/guided_chain.py g39 --until g39 --branch h_k7_g39_facehit with the FINB_POKES build
+    'h_k7_g39_facehit': dict(take='g39_area14_face', at=600, records=(), kinds='0',
+                             steps=[('arm', 'pendhit', dict(p5=0x0E, value=5.0, wait=20)), ('idle', 900)]),
 }
 
 
@@ -151,6 +157,21 @@ class Player:
             self.events.append((k, 'write', rec, hex(value), round(y, 2)))
             print(f'  tick {k}: [{rec}] sink end next tick (y {y:.2f}): mailbox +0x36 = {value:#x}', flush=True)
             return True
+        return False
+
+    def pendhit(self, s, k, p5=0x0E, value=5.0, wait=0):
+        """K7 (constructed, lane FIN-CAPS round 17): once the player has been in +4 1 +5 `p5` for `wait` ticks, his
+        pending health damage +0x224 is written `value` (a hit the next damage stage takes), before the tick."""
+        h = s.read(P, 8)
+        if h[4] == 1 and h[5] == p5:
+            self.pend_n = getattr(self, 'pend_n', 0) + 1
+            if self.pend_n > wait:
+                self.pending.append((P + 0x224, '<f', value, 'pend_hp'))
+                self.events.append((k, 'write', 'pend_hp', value))
+                print(f'  tick {k}: player +4 1 +5 {p5:#x}: pending hit +0x224 = {value}', flush=True)
+                return True
+        if k % 50 == 0:
+            print(f'  tick {k}: player +4 {h[4]} +5 {h[5]:#x} +6 {h[6]}', flush=True)
         return False
 
     def aimfire(self, s, k, fire='always', aim_dy=0.0, lead=1.0, tol=0.03):

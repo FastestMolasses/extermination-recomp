@@ -7,7 +7,6 @@
 #include "game/em_spu2_live.h"
 #include "game/em_startup_audio.h"
 #include "game/em_module_loader.h"
-#include "game/em_movie_sound.h"
 #include "game/em_iop_stream.h"
 #include "game/em_stream_live.h"
 
@@ -71,8 +70,7 @@ int em_new_game_switch_check(void)
  * outside them: the module loader (its whole object and the modelled
  * original bytes em_module_loader_snapshot gives) and the IOP. Block
  * "frame_parity" holds D_00810E80; "host:*" blocks give the address and
- * size of host-only state (the frontend's, the sfx and pacing clocks, the
- * movie sound's ring). */
+ * size of host-only state (the frontend's, the sfx and pacing clocks). */
 static struct {
     int done, failed;
 } state_test;
@@ -209,7 +207,6 @@ static int write_image(const char *path)
         {"host:em_frontend", em_frontend_host_state},
         {"host:em_startup_audio", em_startup_audio_host_state},
         {"host:em_sfx_clock", em_sfx_host_clock},
-        {"host:em_movie_sound", em_movie_sound_host_state},
         {"host:em_spu2_live", em_spu2_live_host_state},
         {"host:em_frame_pacing", em_frame_host_pacing},
     };
@@ -236,6 +233,24 @@ static int write_image(const char *path)
         em_iop_stream_mixer_range(&mixer_offset, &mixer_size);
         uint64_t mixer[2] = {mixer_offset, mixer_size};
         if (rc == 0 && put_block(out, "iop_mixer", mixer, sizeof mixer) < 0)
+            rc = -1;
+        /* The movies' PCM and their counts (em_stream_live_movie_leftovers):
+         * {0, runtime address, size} in the statics, {1, offset, size} in "iop". */
+        uint64_t ee[2][2], movie[8][3];
+        size_t iop_ranges[6][2], iop_n = 0, k = 0;
+        if (rc == 0 && em_stream_live_movie_leftovers(ee, iop_ranges, &iop_n) < 0)
+            rc = -1;
+        for (size_t i = 0; rc == 0 && i < 2; ++i, ++k) {
+            movie[k][0] = 0;
+            movie[k][1] = ee[i][0];
+            movie[k][2] = ee[i][1];
+        }
+        for (size_t i = 0; rc == 0 && i < iop_n; ++i, ++k) {
+            movie[k][0] = 1;
+            movie[k][1] = iop_ranges[i][0];
+            movie[k][2] = iop_ranges[i][1];
+        }
+        if (rc == 0 && put_block(out, "movie_leftovers", movie, k * sizeof movie[0]) < 0)
             rc = -1;
     }
     if (rc == 0 && put_regions(out) < 0)
