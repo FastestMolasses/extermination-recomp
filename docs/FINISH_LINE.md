@@ -70,7 +70,7 @@ row's status cell starts with its state and its evidence section, the older text
 | Captures (section 7) | the short original takes | 24 | 24 (K1-K24; optional parts left on K3, K6, K7, K15, K17, K18, K20) | 0 | | |
 
 Open items that are not rows (the Appendix A row 001AC3B0, the return visit's snow pictures) and the optional
-captures are listed in section 75. History: before the consolidation this table counted only lane FIN-SWEEP's rows
+captures are listed in section 75; the first two are closed in section 77 (the title's drawn field stays a GS item). History: before the consolidation this table counted only lane FIN-SWEEP's rows
 (14 / 13 / 9 closed, L10 and L18 open).
 
 ## 3. Critical
@@ -105,7 +105,7 @@ captures are listed in section 75. History: before the consolidation this table 
 | L04 | The in-game options' Quit and Load | 0022B420 Yes (r == 3, 001AD140); 0022A650 r == 2 (001AEBA0, 001AF150, 001D2610, the game task to 3 / 5) | SELECT -> Quit -> Yes; SELECT -> Load row -> a slot | **Closed** (audit 2026-12-07). FIN-A2 (section 11): k9b_load_g74 (the options' Load row, its card screen and 600 frames of play) and k9b_quit_g74 (Quit -> Yes -> the title -> LOAD GAME) equal but the frame-index parity; the finder runs both in 11 / 16 areas without fault (FIN-A) | - | done | FIN-A (done) |
 | L05 | The radar (UPPER U.R.S.) and the lock marks | 0022E7F0, 0022E630 (from 00197D20 / 001999C0) | fit the U.R.S. cover / radar and look at it | **Closed** (audit 2026-12-07). The radar 0022E7F0 / 0022E630 is oracle-proven (section 8.1, sdk_gs), runs in AREA11 (C07's fix) and 15 other areas without fault (FIN-C), and in AREA21's aim view its rings, blip and arrow equal the original's drawn pixels (AIMVIEW, section 23; constructed card x_flame_g76: no played take fits the radar). The lock marks: C06 | - | done | FIN-C / AIMVIEW (done) |
 | L06 | World-texture catalogs for subs and costumes no recording loaded | `em_world_textures_live.c` `supported()`: no catalog for AREA07 sub 1, AREA08 sub 1; the player's packet only for mode <= 2 and costume <= 2 (00200890 takes mode x costume in {0, 1, 2, 3, 0xFF}) | a load into AREA07 / AREA08 with D_00810730[7] / [8] = 1, or a costume value 3 / 0xFF | **Closed** (FIN-E 2026-11-20, section 18): not reachable / folded. No writer selects AREA07 sub 1 or AREA08 sub 1 (D_00810730[7] / [8] take only the subs a load commits; every request into those areas names sub 0, 2 or 3); 00200890 (byte-matched) tests D_00810C60 against 2 and 1 only, and `em_world_textures_live_player_packet` folds any other costume the same way | - | done | FIN-E (done) |
-| L07 | Rooms, doors and routes no recording took | every door destination (area, sub, entry) of WORLD_GRAPH section 6; known: AREA11 fan [2]'s second exit to AREA01 sub 1 entry 4, AREA01's third conversation branch (script 0x82A660), AREA19 sub 1 and the parts behind entries 0, 1 / 2, 10, AREA15 sub 1's event (flag 0x23, the forced return), AREA22's room behind door [10] at rest, AREA04 overlay owners that ran on no route (AREA04_PORT.md: 0x823920 .. 0x825310) | exploring, backtracking, another order | **Closed** (FIN-CAPS rounds 14 and 15, sections 72 and 74): all 78 destinations of section 18 compared row for row: 53 played by K13 (sections 42, 45, 51, 64, 66, 69), 13 entered by the guided chain or the user's takes, 12 played in sections 72 and 74 (the last, AREA02 sub 0 entry 0, with `find_compare.py --pad-anchor`); four port defects fixed on the way (section 72: the return visit's weather, the gun's latched miss, its shot's damage; section 74: an owner-moved hip the camera reads). History: **Closed: all 78 rooms compared** (FIN-CAPS round 15, section 74; 1 left after round 14, 78 at the audit 2026-12-07). The door sweep (`tools/fine_door_sweep.py`) entered all 176 destinations from two cards each; its one fault (AREA07 door [15] / AREA18 door [18]: 001F6E80 / 001F6E40) is translated, oracle-proven and bound (FIN-E, section 18). The fan's second exit (g49) and AREA01's third conversation (route_a01 a01_s7) are recorded. Every function those rooms can run is executed by a compared recording or oracle-proven (section 8.1: 188 of 189 never-executed rows proven, the open one 001AC3B0 is the title's). Their played comparison is capture K13 (FIN-CAPS) **FIN-CAPS round 14 (section 72): the 78 reconciled, one not compared.** 53 were played by K13 (rounds 4 to 13); of section 46's 25 "code review" destinations, 13 are entered by the guided chain (1463 of 1463 exact) or the user's takes, and the other 12 are played now: 10 all equal (AREA01 sub 0 entries 3, 5, sub 1 entries 0, 5, 8, 9; AREA02 sub 0 entry 4; AREA07 sub 0 entries 9, 10; AREA11 entry 1), AREA02 sub 2 entry 0 equal but one camera word on one tick (a grab's first), AREA02 sub 0 entry 0 reached on the original only (fc_l07i's second door: the replayed pad runs ahead of the port's host-speed load). Three port defects found on the way and fixed (the return visit's weather flags; the gun's latched miss and its shot's damage) **FIN-CAPS round 15 (section 74): the last two closed.** AREA02 sub 0 entry 0 compared with `find_compare.py --pad-anchor` (the pad replay anchored on each area load's end): fc_l07i's second door 1147 ticks all equal from its arrival; fc_l07h's camera word was a port defect (an owner's move of the player's hip between two views did not reach the record the camera reads), fixed: 480 ticks all equal | - | done (K13; sections 72, 74) | FIN-E / FIN-CAPS (done) |
+| L07 | Rooms, doors and routes no recording took | every door destination (area, sub, entry) of WORLD_GRAPH section 6; known: AREA11 fan [2]'s second exit to AREA01 sub 1 entry 4, AREA01's third conversation branch (script 0x82A660), AREA19 sub 1 and the parts behind entries 0, 1 / 2, 10, AREA15 sub 1's event (flag 0x23, the forced return), AREA22's room behind door [10] at rest, AREA04 overlay owners that ran on no route (AREA04_PORT.md: 0x823920 .. 0x825310) | exploring, backtracking, another order | **Closed** (FIN-CAPS rounds 14 and 15, sections 72 and 74): all 78 destinations of section 18 compared row for row: 53 played by K13 (sections 42, 45, 51, 64, 66, 69), 13 entered by the guided chain or the user's takes, 12 played in sections 72 and 74 (the last, AREA02 sub 0 entry 0, with `find_compare.py --pad-anchor`); four port defects fixed on the way (section 72: the return visit's weather, the gun's latched miss, its shot's damage; section 74: an owner-moved hip the camera reads). History: **Closed: all 78 rooms compared** (FIN-CAPS round 15, section 74; 1 left after round 14, 78 at the audit 2026-12-07). The door sweep (`tools/fine_door_sweep.py`) entered all 176 destinations from two cards each; its one fault (AREA07 door [15] / AREA18 door [18]: 001F6E80 / 001F6E40) is translated, oracle-proven and bound (FIN-E, section 18). The fan's second exit (g49) and AREA01's third conversation (route_a01 a01_s7) are recorded. Every function those rooms can run is executed by a compared recording or oracle-proven (section 8.1: 188 of 189 never-executed rows proven, the open one 001AC3B0 is the title's; proven since, section 77). Their played comparison is capture K13 (FIN-CAPS) **FIN-CAPS round 14 (section 72): the 78 reconciled, one not compared.** 53 were played by K13 (rounds 4 to 13); of section 46's 25 "code review" destinations, 13 are entered by the guided chain (1463 of 1463 exact) or the user's takes, and the other 12 are played now: 10 all equal (AREA01 sub 0 entries 3, 5, sub 1 entries 0, 5, 8, 9; AREA02 sub 0 entry 4; AREA07 sub 0 entries 9, 10; AREA11 entry 1), AREA02 sub 2 entry 0 equal but one camera word on one tick (a grab's first), AREA02 sub 0 entry 0 reached on the original only (fc_l07i's second door: the replayed pad runs ahead of the port's host-speed load). Three port defects found on the way and fixed (the return visit's weather flags; the gun's latched miss and its shot's damage) **FIN-CAPS round 15 (section 74): the last two closed.** AREA02 sub 0 entry 0 compared with `find_compare.py --pad-anchor` (the pad replay anchored on each area load's end): fc_l07i's second door 1147 ticks all equal from its arrival; fc_l07h's camera word was a port defect (an owner's move of the player's hip between two views did not reach the record the camera reads), fixed: 480 ticks all equal | - | done (K13; sections 72, 74) | FIN-E / FIN-CAPS (done) |
 | L08 | The AREA21 cannon and other AREA21 owners in other states | see C11 | AREA21 outside the guided line | **Closed** (audit 2026-12-07). The Gatling's overheat 0x829F10 / 0x829F40 played and equal (h_g77_overheat, 7650 rows; HEAVY, section 30); the cannon [61] 0x828410 / 0x828E80 and its shell 0x828F30 oracle-proven (`tools/test_area21_overlay_reference.py`; section 8.1); the seat is not reached from a card. K23 made since: the cannon mounted from its seat and fired, 12 volleys (placed, fc_k23d_g77_cannon, 2399 ticks equal, section 64), the sink-frame shot (section 69) | - | done (K23 made) | FIN-D (done) |
 | L09 | New sound items | SOUND_SECOND_HALF.md 5.x: ~~AREA18 0x7E6 reset late~~ (fixed by lane SOUND-3 2026-12-07: the non-loop end is the source index reaching the length minus 16, from the fork's per-voice end events; section 39), ~~the SFX envelope one sample late~~ (fixed by lane SOUND-5 2026-12-07: it steps before the sample it scales; section 33 step 4) ~~two key-on voices refused at 420286~~ (fixed by lane SOUND-6 2026-12-07: AREA18's 0x15C was missing from the registry, which now holds every global group-1 id; 5.8), AREA17 0x411 on track 0 (explained by lane SOUND-6: the original's same-exchange key-off released four voices because the pair straddled a sample, sub-sample IOP timing the port does not reproduce; 5.8, a user decision), ~~the music refill read phase (5.2)~~ (classed by lane SOUND-7 2026-12-07: the driver's NAX reads come 8-13 samples after its wake, IOP execution time; section 47), ~~the stale D_00281F30 slot 1 (5.3)~~ (fixed by lane SOUND-7: the AREA19 drum's landing cue read the record before the drum stored its landed height; section 47), ~~bank handle 0 vs 0xFFFF (5.4)~~ (fixed by lane SOUND-7), ~~the envelope gaps~~ (measured by lane SOUND-7: slow releases and loop passes equal, no exponential releases), ~~the AREA16 / AREA21 / credits windows~~ (measured by lane SOUND-7 from one continuous run: credits equal, the rest only classed items; section 47), ~~001F9BF0 at a movie's end is not run~~ (fixed by lane SOUND-8 2026-12-07: 00203350's sound prologue 001F9B20 and epilogue 001F9BF0 run at every movie, each movie end's exchange equal to the original's; section 61), ~~one field more after each movie~~ (fixed by lane SOUND-9 2026-12-07: the arming step runs the first wait's exchange and the step after the movie none, every exchange around a movie in the original's field at all eight captured movie ends; the movie player's own 0x46..0x4E and the tail's mute are sent; the movies' remaining length is disc and IOP time, 5 items 11-13; section 70), ~~the IOP's PCM input path (the movies' mono 0x3000 volume, core 1's BVOL 0 and ADMA off at a movie's end, the silent first 6,144 PCM frames)~~ (translated by lane SOUND-10 2026-12-08: commands 0x46..0x4F, the callback 0x580 and the record mixer, and the EE feed; core 1's input equals the original's on 8,848,864 of 8,848,866 samples of the E900 boot, all 8 kept movie ends stop with ADMA off and BVOL 0; 5 item 14; section 73) | everywhere sound plays | **Closed for code; one user decision** (sound lanes SOUND-3 .. SOUND-10, sections 39, 47, 61, 70, 73; every item struck in column 3 is fixed or classed; the mono movie volume is proven at the instruction level only, no mono capture). Waiting on the user: SOUND_SECOND_HALF.md 5.8, AREA17 0x411 (LAUNCHER_OPTIONS.md "A sound's key-on and key-off in one exchange": keep the port's rule, model the IOP's sub-sample timing, or a fixed choice per sound id). Not reproduced by rule: 5 item 13, the movies' disc and IOP time (CLAUDE.md, host-speed disc; the drive switch does not time a movie's stream reads yet, an optional extension). History: no lane item open; 5.8 (AREA17 0x411) is a user decision; 5 item 13 (the movies' disc and IOP time) is not reproduced by default | - | `capture_sound_original.py` windows (decomp build/sndpics) | SOUND (done; 5.8 the user's) |
 | PB4 | `EM_SOUND_DUMP` runs fault with a GIF packet fault at 006673BC near g60 row ~1584 | the dump path only (without it g16 is on the row) | a comparison tool, not play; it blocked the AREA16 / AREA21 / credits sound windows | **closed (lane PORT-BUGS bf3c14a8, 2026-11-20):** not the dump: any DUMP variable refuses EM_NO_RENDER, so the run drew the picture, and AREA16's first world frame met 001DB480's water chain (001CAAC0 at a depth slot) whose A+D FRAME_1 the page walk refused; the chain is a slot-0xFFF-shaped pass and is now kept with the frame's passes (`em_rcl_page_pass`). A real fault for any player with the picture on | - | chain g16 with drawing on: g59..g68 on the row, no fault; g16 --until g61 --snd-dump g60:1334-1761: no fault (bf3c14a8; SOUND_SECOND_HALF.md 5.7). Not proven against a capture of the water itself (AREA16 picture: section 7) | macOS lane |
@@ -273,7 +273,7 @@ translation a passing test compares while the original's instructions run.
 | area_logic | 20 | 20 (test-player-reaction-reference among others; 0021D6C0 inside 0021C440's translation, test-player-stage-workers-reference, whose coverage assertion runs every reachable instruction of it) | | 0 |
 | AREA06, 07, 08, 13, 19, 21 | 16 | 15 (AREA07's 00823B40 by test-area08-route-reference's AREA07 pass; AREA19's two new, below) | AREA13 00828F30: an empty function, its contact matched on the original (lane FIN-H, card a13c_03) | 0 |
 | actor_anim | 19 | 18 (001834E0: test-player-floor-reference's major5 cases; 00188180: the crawl node 00188340's kind-0 step, test-level9-port-reference's `crawl 188340 0 ...` cases) | 00183240: an empty function (byte-matched C); the original's dispatch to it is compared by test-player-floor-reference | 0 |
-| frame_main | 13 | 9 (001AB9D0, 001ABC60, 001ABE10 and 001AB650: test-boot-screens-reference, below) | 001ACA20, 001ACE70 (the attract demos); 001AB430 (the original's stores against the port's and the fork's boot RAM, test-boot-screens-reference, below) | 001AC3B0 (compared with a capture only, below) |
+| frame_main | 13 | 10 (001AB9D0, 001ABC60, 001ABE10 and 001AB650: test-boot-screens-reference, below; 001AC3B0: its part 4, section 77) | 001ACA20, 001ACE70 (the attract demos); 001AB430 (the original's stores against the port's and the fork's boot RAM, test-boot-screens-reference, below) | 0 |
 | frame_update | 3 | 3 (0015C9D0: test-player-stage-workers-reference's 119 direct cases; 0015D460: test-player-floor-reference's stage cases) | | 0 |
 | lowmem | 11 | 5 (00101630 and 00101898 in test-gs-blocks-reference's 001D0F20 run and pieces; 0011DE60 in test-sdk-math-original-reference) | 00122BA8 (attract demos); 00114630 (the host card boundary em_memcard, test-memcard-host); 00111C28 (the disc's file search: its answers equal the original's in every capture, below); 00110E58, 00110F60, 001110B0 (the pad server's boundary, not reachable in the port, below) | 0 |
 | init_io, input_io, ui_screens, ui_menu_lib, draw2d, sdk_gs, stream_cd, stream_archive, hud_objects, fx_render, unknown_01, unknown_04 | 28 | 28 | | 0 |
@@ -416,7 +416,15 @@ named them these rows were hooks or workers, a scripted stand-in on both sides. 
   request tick 1127; movie_tick's code puts the stop one tick before it and the menu's
   state 0 three ticks after). Not
   an instruction oracle; the first drawn title frame was not compared (the capture
-  keeps no fields past the card check).
+  keeps no fields past the card check). **Proven since (FIN-CAPS round 16, section
+  77):** `make test-boot-screens-reference` part 4 runs 001AC070 with the original's
+  001AC3B0 under the frame machine's movie phase (the movie request played inside its
+  tick, as the main loop's movie step does) against the translation, with the read
+  phase D_00282157 held 0, 1, 3 or 17 ticks: the calls, the movie byte D_00821058,
+  the selector D_00275C78 and the task slots equal on every tick. It found the
+  translation did not wait for D_00282157 (state 1 requested the movie at once);
+  em_startup now waits as the original does. The title's first drawn field is
+  compared in section 77 (not GS-exact: the port draws a composed picture).
 
 The tracer does not see every interpreter: test-gs-blocks-, test-iop-stream-,
 test-area-script-, test-owner-draw-, test-sdk-math-original-,
@@ -424,8 +432,9 @@ test-player-stage-workers-, test-player-floor- and test-level9-port-reference's 
 not seen. Those rows were settled by reading the tests: their lane entries, direct
 cases and coverage assertions.
 
-Next: 001AC3B0 under an instruction oracle with the frame machine's movie phase, and
-the title's first drawn frame against a captured field.
+Next: none for the rows. 001AC3B0 is oracle-proven (section 77); the title's drawn
+field is a GS item, not a row (section 77: the port draws the title screen from a
+composed picture, not through the GS model).
 
 ## 9. Re-running this list
 
@@ -4846,12 +4855,13 @@ C05, C06, C07, C09, C10, C11, L02, L03, L08 and R01 were already closed; their "
 captures were made since. Section 2's counts table now covers every lane's rows; section 6 lists no open row for
 FIN-SWEEP; section 7's status paragraph is current.
 
-**Still open for code work.** No row is. Two items outside the rows are:
+**Still open for code work.** No row is. Two items outside the rows were (both closed by FIN-CAPS round 16,
+section 77):
 
 | Item | What is left | Next step | Needs an original capture |
 |---|---|---|---|
-| 001AC3B0 (Appendix A, section 8.1's one open row: the title flow's teardown before the intro movie) | compared with a capture's timing only, not under an instruction oracle; the title's first drawn frame never compared | a reference test that runs the original's 001AC3B0 under the frame machine's movie phase against the translation; then a GS capture of the title's first drawn field against the port's | yes, for the drawn frame (the boot_card title capture keeps no fields past the card check) |
-| AREA11's return-visit snow (found by section 72's fix) | section 72 made the return visit take the 0x40 weather group live (001E5AC0's outdoor call and 001DE920's packet, with D_008106BF stored); the logic is equal (fc_l07c, the K5 jobs, test-area11-return), but no GS capture of the return visit exists, so its snow pictures were never compared | `capture_gs_original.py` on take g49 (the return visit) at rows with the snow in view, software renderer, then `compare_gs_frame.py` against the port's chain dump and the stream split of section 50 | yes |
+| 001AC3B0 (Appendix A, section 8.1's one open row: the title flow's teardown before the intro movie) | **Closed** (section 77): test-boot-screens-reference part 4 runs the original's 001AC3B0 under the movie phase against em_startup (it found the D_00282157 wait, fixed). The title's first drawn field is compared (decomp `build/gspics/orig/boot_title`): not GS-exact, because the port draws a composed picture through the overlay | a GS item, not a row: draw 001AC7F0 (001ABF90 + three 00207E40 sprites) through the GS model and compare against `boot_title` | no (made) |
+| AREA11's return-visit snow (found by section 72's fix) | **Closed** (section 77): g49 rows 300 and 2400 pixel-exact (114,688 of 114,688) after two fixes: the flag-0x30 manager's D_008106C8 published before 001C1DC0 / 001FAE70 (a second weather node), and the weather clamp's gate read from the byte 0x70003B8D | - | no (made) |
 
 **Optional captures** (each row is closed by an oracle or a constructed capture; a lane can make these without the
 user, and none blocks the finish line):
@@ -4892,3 +4902,84 @@ user, and none blocks the finish line):
 
 Not rows and not open: section 32's four verification debts are all settled; section 67's 3,168 Z32 words of probe
 24 are a conformance case the game never draws (its Z is 24-bit; GS_EXACT.md 8.1).
+
+## 77. Lane FIN-CAPS round 16 (2026-12-08): the return visit's snow pixel-exact, 001AC3B0 under an oracle, the title's field
+
+**The return visit's snow (section 75's item).** Section 72 made the return visit take the 0x40 weather group live,
+but its pictures were never compared. Captures (software renderer only during each capture, restored after; all
+kept in decomp `build/gspics/orig/`): `g49_snow_gs` (take g49 rows 300 and 2400, GS memory, GS stream and RAM),
+`g49_snow_ram` (rows 0, 100, 200, RAM), `g48_wx_ram` (g48 rows 19880 .. 26826, RAM), `g49_wx_bisect` (rows 600 ..
+2100, RAM) and `g49_area11_area01` (rows 300, 1200, 2400). The port's side is the continuous chain
+`guided_chain.py g17 --steer g45 --until g49` (g45 to g49 in one run): a chain started from card g49 cannot have
+the original's weather history, because how many weather nodes the area holds depends on the loads before it.
+Two port defects, both fixed:
+
+- **A second weather node from a stale flag word (em_area11_bindings.c, flag30_publish_c8).** The AREA11 flag-0x30
+  manager (00823CA0, em_flag30_manager_tick) keeps D_008106C8 in a working copy and stores it back after its calls.
+  In the original, its own store comes before 001C1DC0 (state 0: `&= 0xF1FFFF8F`; the script's end: `|= 0x40`, then
+  001C1DC0 and 001FAE70). Both callees read the word: 001C1EA0 picks the weather group that 001EFD20 spawns, and
+  001FAE70 picks its cue. The port called them with the old word, so the return visit's load spawned one more
+  001E55F0 node than the original. The manager now publishes its copy to the scene before either call. Evidence: the
+  pool's weather nodes are slots [27] at the load, [15] by g48 row 25255 and [14] by row 26790 in both games (g48
+  rows 19892, 25262, 26795). Their blocks (+0x1F0: phases, drifts, intensity, target, rate, seed, burst wait) are
+  byte-equal at g48 rows 19892, 25262, 26795 and 26826 and at g49 rows 0, 100, 200 and 300. The rand() difference at
+  g49 row 165 is gone; g49 is on the row to its end (4841 compared rows).
+- **The weather's target clamp read the frame variant, not the byte (tick_weather).** 001E55F0 clamps its target to
+  90 while the scratchpad byte 0x70003B8D is non-zero, reading the byte during the pool walk. The port passed "this
+  frame runs the cutscene variant" instead. A script in the same walk sets the byte one tick before the variant
+  changes, so at g49 row 1707 the original clamped nodes [14] and [27] one tick earlier than the port. Node [15]'s
+  target was under 90, which is why it alone stayed equal. Intensity then differed by about 0.009 at row 1800, and
+  phases and drifts by about 1e-3 at row 2400. Found from `g49_wx_bisect`: equal at rows 600 .. 1500, apart from row
+  1800. The port's trace showed both targets set to 90 at row 1708 with s8d (the byte) non-zero from 1707. The tick
+  now passes the byte.
+
+Result (`compare_gs_frame.py fc16_g17wx4 --all --orig-take g49_snow_gs`): **both fields are pixel-exact**,
+114,688 of 114,688 at rows 300 and 2400, against the original's buffer in the other bank. The chain runs on the
+other frame index throughout (the report's "frame index D_00810E80: ... in the other bank"), so the port's FRAME_1
+names the buffer the original's FBP 0 holds. The tool's first line pairs the same bank and reads 1.5 % / 30 %; its
+`best alignment` is the comparison. Before the clamp fix row 2400 was 57,050 exact, with every difference under
+8 and the haze's circles visible in the diff. The run also needs the original's field relation:
+`--set EM_START_AT_FIELD=1` here (the g45 card's own state gives 0; the host-speed loads change it by g49). With 0,
+row 300 is 11,646 exact.
+
+Regression: test-area11-return, test-weather-reference, test-snow-tiles-reference, test-script-door-fan(-reference),
+test-security-gun-rest-reference and test-newgame-control pass. The New Game route's first 20,000 ticks
+(`watch_takes.py --check --ticks 20000 --root ../extermination-decomp/build/guided_play g01_title_newgame`: AREA11's
+opening and its scenes) are exact on all 5591 compared ticks. test-movie-field, test-attract-demo,
+test-new-game-switch, test-movie-exchange-order and test-startup-load-gaps-reference pass. The chain
+`g17 --steer g45` to g58 (fc16_g17full): g45 667 of 1819 (the card stretch, as before), g46 .. g58 all on the
+row. Its only rand() difference is g48's at row 12782, which was already there; the g49 row 127/165 rand()
+difference of earlier runs is gone.
+
+**001AC3B0 under an instruction oracle (section 8.1's last row).** `make test-boot-screens-reference` part 4 runs
+the title task 001AC070 with the original's 001AC3B0 instructions under the frame machine's movie phase. The movie
+request plays inside its tick, as the main loop's movie step does. Every callee is hooked: 001AEDB0 the fade,
+001FBC50 the sound stop, 001FABB0 the lanes' stop, 001AC480 the menu, 001D1EF0 and 001D2830 quiet. Stores are
+allowed only to the task slots, the movie byte D_00821058 and the selector D_00275C78, which is poisoned first. The
+native em_startup runs beside it, with the read phase D_00282157 held 0, 1, 3 or 17 ticks. The calls, the movie
+byte, the selector and the slots are equal on every tick, and the movie comes at the stop + 1 + the gate. The
+oracle found a translation defect: state 1 requests the movie only once D_00282157 is 0, and the port requested it
+at once. EmStartupInput now carries d282157 (em_stream_live_read_phase()) and movie_tick waits on it. Without that
+wait the test fails at gate 3. test-title-menu-reference's harness initializer gained the field. test-startup and
+test-title-menu-reference pass.
+
+**The title's first drawn field.** New `boot_card_capture.py titlegs` job: the `title` job plus the GS memory at
+loop tops R + 1 .. R + 3 for R = D + 0, 1, 2, 3, 16, 62, 116. D is the first loop top with the title menu 001AC480
+in sub 2 after the movie phase. Captures go to decomp `build/gspics/orig/boot_title/` (D = 1282; the job refuses
+to overwrite). Rows 1282 .. 1285 have partial stops: the first run's stop table let one tick serve one row, and the
+job now keeps every row a tick serves. The port's side is the boot with no test (`EM_HEADLESS=1`, the movie played
+whole) and `EM_GS_DUMP_AT=c<counter>`; the port's title is first drawn at engine frame 1132 (the loads at host
+speed).
+**The title is not GS-exact.** The port draws it as a composed 512 x 448 picture
+(`assets/startup/title_<cursor>.emui`, exported by the decomp's `tools/export_startup.py`) through the overlay, not
+the GS model, so the port's GS field holds no title at all. The composed picture's lines of either parity against
+the original's field (rows 1344 and 1398, either buffer): 65.7 % of the pixels equal, 74 % within 2, mean
+difference 5.2. The text and cursor line up; the difference is the logo art's sampling. The original draws 001AC7F0
+into the 224-line field: 001ABF90's four quadrant TEX0 words, then three 00207E40 sprites of 256 x 128 with the
+cursor's TEX0. **Next step (open, a GS item, not a row):** draw 001AC7F0 through the GS model, as the card screens'
+pages are (R08), and compare against `boot_title` with the scratch pairing above (the port's c<counter> dumps
+against each stop and buffer).
+
+**Not done this round (optional, section 75):** K3 (an area change while latched, with a sound capture), K20 (a
+large creature's fall while it holds the player), K7 00222AD0 (a pending hit while hanging) and K6 (whether a
+skippable scene has a line that waits for CROSS).

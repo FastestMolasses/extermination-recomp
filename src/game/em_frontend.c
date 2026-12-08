@@ -2439,7 +2439,8 @@ static void startup_task(void)
     }
     const EmFrameInput *pad = em_frame_input();
     EmStartupInput input = {pad->held, pad->pressed,
-                            em_frame_transition()->substate, 0, em_scene_state()->d275BDC};
+                            em_frame_transition()->substate, 0, em_scene_state()->d275BDC,
+                            em_stream_live_read_phase()};
     attract_tick(0);
     int expected_cursor = -1;
     /* The fixtures drive the boot's title only; after a death the player's

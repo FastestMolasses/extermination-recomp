@@ -76,7 +76,7 @@ unsigned h_tick(unsigned held, unsigned pressed, int fade, int module, int resou
         ((s.pending_kind == EM_STARTUP_SCREEN_MODULE && module) ||
          (s.pending_kind == EM_STARTUP_TITLE_RESOURCES && resources)))
         em_startup_complete(&s, s.pending_serial, 1);
-    EmStartupInput input = { (unsigned short)held, (unsigned short)pressed, fade, 0, (uint8_t)from_death };
+    EmStartupInput input = { (unsigned short)held, (unsigned short)pressed, fade, 0, (uint8_t)from_death, 0 };
     em_startup_tick(&s, &input);
     return count;
 }

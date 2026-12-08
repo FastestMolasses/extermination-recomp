@@ -31,6 +31,22 @@ three 0x20-byte records at D_0028A750 against the native records (the state
 +0, the function word +4, the task bytes +8..+0x1F) after em_task_init over
 tasks registered with random task bytes; nothing else in RAM written.
 
+Part 4: the title flow's movie phase (docs/FINISH_LINE.md section 8.1, the
+row 001AC3B0): the ORIGINAL title task 001AC070 from its state 0 (the boot's
+title: D_00275BDC 0) with its step-1 routine 001AC3B0 executed as original
+code, against em_startup's title flow from em_startup_reinstall_001AC070.
+Each tick the read phase D_00282157 is scripted (busy for G ticks after the
+teardown's first tick); after the task the main loop's movie step runs: when
+the movie byte D_00821058 is 1 the movie plays inside that tick (00203350, a
+blocking call) and the byte is cleared, so the native side completes its
+movie request in the tick it is made. Compared every tick: the calls (the
+fade 001AEDB0, the teardown 001FBC50 + 001FABB0 against the AUDIO_STOP event
+the frontend services with those two, the movie with its selector D_00275C78
+against the request's id, and the first call of the menu 001AC480 against
+menu_tick's first tick); the original stores nothing but the task record's
++8 / +9 / +0xA / +0xE, D_00275BD4, D_00821058, D_00275C78 and the
+scratchpad's 0x70003B90.
+
 Native arm64 macOS (cc); quick: one script, EM_TEST_FULL=1: a sweep of L, F and C.
   python3 tools/test_boot_screens_reference.py
 """
@@ -54,6 +70,7 @@ SCREEN = ['none', 'card', 'logo_a', 'logo_b', 'logo_c', 'movie', 'title', 'exter
 # EmStartupEventKind (em_startup.h)
 K_BOOT, K_MODULE, K_BANK, K_CARD = 0, 1, 2, 3
 K_FULL, K_IN, K_OUT, K_LEVEL = 7, 8, 9, 11
+K_MOVIE, K_STOP, K_EFFECT = 5, 10, 12
 SHIM = r'''
 #include "game/em_startup.h"
 #include "game/em_task.h"
@@ -111,6 +128,16 @@ int shim_task_read(int slot, unsigned char out[32])
     for (int k = 0; k < 4; ++k) out[4 + k] = (unsigned char)(w >> (8 * k));
     for (int k = 0; k < EM_TASK_USER_BYTES; ++k) out[8 + k] = t->user[k];
     return em_task_current() != 0;
+}
+void shim_title(void) { nev = 0; em_startup_init(&S, notify, 0); em_startup_reinstall_001AC070(&S); }
+int shim_tick_title(int fade, int gate)
+{
+    EmStartupInput in = {0};
+    in.fade_state = fade;
+    in.d282157 = (unsigned char)gate;
+    nev = 0;
+    em_startup_tick(&S, &in);
+    return nev;
 }
 void shim_state(int fade, int out[6])
 {
@@ -380,6 +407,93 @@ def boot_reset(n, elf):
     return checks + 0xC
 
 
+MOVIE_BYTE, SELECTOR, GATE, BD4, BDC = 0x821058, 0x275C78, 0x282157, 0x275BD4, 0x275BDC
+
+
+def title_original(elf, gate):
+    """001AC070 from state 0 with 001AC3B0 as original code; per tick (calls, +8, +9) until the menu's first
+    call. `gate` ticks of a busy read phase follow the teardown's tick."""
+    ee = EE(elf)
+    ee.save(0x70003B6C, TASK)
+    ee.save(BDC, 0, 1)
+    ee.save(SELECTOR, 0x5A, 1)                   # poisoned: 001AC3B0 state 1 must clear it
+    log = []
+
+    def hook(name):
+        def h(e):
+            if name != 'quiet':
+                log.append((name,))
+            e.r[2] = 0
+        return h
+    names = {0x1AEDB0: 'fade_full', 0x1D1EF0: 'quiet', 0x1FBC50: 'sfx_stop', 0x1FABB0: 'lanes_stop',
+             0x1AC480: 'menu', 0x1D2830: 'quiet'}
+    ee.hooks = {a: hook(n) for a, n in names.items()}
+    allowed = [(TASK + 8, 3), (TASK + 0xE, 1), (BD4, 4), (MOVIE_BYTE, 1), (SELECTOR, 1)]
+    out, stop_at = [], None
+    for tick in range(64):
+        ee.save(GATE, 1 if stop_at is not None and stop_at < tick <= stop_at + gate else 0, 1)
+        before = bytes(ee.mem)
+        sp = ee.r[29] & 0xFFFFFFFF
+        del log[:]
+        ee.r[31] = RETURN
+        ee.run(0x1AC070)
+        after = bytes(ee.mem)
+        if before != after:
+            for i in range(len(before)):
+                if before[i] != after[i] and not any(a <= i < a + n for a, n in allowed) \
+                        and not sp - 0x400 <= i < sp:
+                    raise AssertionError(('001AC070 / 001AC3B0 stored outside their stores', tick, hex(i)))
+        if ('sfx_stop',) in log:
+            stop_at = tick
+        calls = list(log)
+        if ee.load(MOVIE_BYTE, 1) == 1:          # the main loop's movie step: the movie inside this tick
+            calls.append(('movie', ee.load(SELECTOR, 1)))
+            ee.save(MOVIE_BYTE, 0, 1)
+        out.append((calls, ee.load(TASK + 8, 1), ee.load(TASK + 9, 1)))
+        if ('menu',) in calls:
+            return out
+    raise AssertionError('the original title task did not reach its menu')
+
+
+def title_native(n, ticks, gate):
+    """em_startup's title flow over the same ticks; the movie request completed in its own tick."""
+    n.shim_title()
+    n.shim_mask(1 << K_MOVIE)
+    ev = (C.c_int * 4)()
+    out, stop_at = [], None
+    for tick in range(ticks):
+        busy = 1 if stop_at is not None and stop_at < tick <= stop_at + gate else 0
+        got = []
+        for i in range(n.shim_tick_title(2, busy)):
+            n.shim_event(i, ev)
+            k, i_d, _v, _s = list(ev)
+            if k == K_FULL:
+                got.append(('fade_full',))
+            elif k == K_STOP:                    # em_frontend's AUDIO_STOP in the movie phase: 001FBC50, 001FABB0
+                got += [('sfx_stop',), ('lanes_stop',)]
+                stop_at = tick
+            elif k == K_MOVIE:
+                got.append(('movie', i_d))
+            elif k in (K_EFFECT, K_MODULE):      # menu_tick sub 0: 001AC480's first call
+                if ('menu',) not in got:
+                    got.append(('menu',))
+            else:
+                raise AssertionError((tick, 'an event the title flow does not make here', k))
+        out.append(got)
+    return out
+
+
+def title_movie(n, elf, gate):
+    o = title_original(elf, gate)
+    v = title_native(n, len(o), gate)
+    for tick, ((calls, step, sub), got) in enumerate(zip(o, v)):
+        assert got == calls, (gate, tick, 'step', step, sub, 'native', got, 'original', calls)
+    movie = [t for t, (c, _s, _u) in enumerate(o) if any(x[0] == 'movie' for x in c)]
+    stop = [t for t, (c, _s, _u) in enumerate(o) if ('sfx_stop',) in c]
+    assert movie == [stop[0] + 1 + gate] and len(o) == movie[0] + 4, (gate, stop, movie, len(o))
+    return len(o)
+
+
 def main():
     elf = read_elf()
     n = build()
@@ -393,11 +507,15 @@ def main():
     seeds = range(RM.pick(16, 2))
     table = sum(task_reset(n, elf, seed) for seed in seeds)
     reset = boot_reset(n, elf)
+    gates = RM.select((0, 1, 3, 17), 2, 2, keep=lambda i, c: c in (0, 3))
+    title = sum(title_movie(n, elf, g) for g in gates)
     RM.banner(RM.part(len(chosen), len(cases), 'scripts (loader, fade, card check)') +
               f': {frames} frames of the original boot task 001AB7E0 (001AB9D0, 001ABC60, 001ABE10) '
               f'against em_startup, {checks} checks',
               f'{len(seeds)} task table resets 001AB650 against em_task_init ({table} bytes)',
-              f'the boot reset 001AB430: {reset} bytes of its stores and the fork\'s boot RAM')
+              f'the boot reset 001AB430: {reset} bytes of its stores and the fork\'s boot RAM',
+              RM.part(len(gates), 4, 'read-phase waits') + f': {title} ticks of the title task 001AC070 with '
+              f'001AC3B0 and the main loop\'s movie step against em_startup\'s title flow')
     print('boot screens: PASS')
 
 

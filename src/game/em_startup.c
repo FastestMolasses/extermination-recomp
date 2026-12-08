@@ -206,11 +206,14 @@ static void movie_tick(EmStartup *s, const EmStartupInput *in)
         s->sub = 1;
         break;
     case 1:
+        /* 001AC3B0 state 1: once the read phase D_00282157 is 0, the movie
+         * byte D_00821058 = 1 with the selector D_00275C78 = 0 (E900), which
+         * the main loop's movie step plays inside this tick; until then the
+         * state waits (test-boot-screens-reference part 4). */
+        if (in->d282157 != 0) break;
         s->sub = 2;
         s->movie_skip_sent = 0;
         s->screen = EM_STARTUP_SCREEN_MOVIE;
-        /* Host service must wait for preceding audio/disc work to drain,
-         * equivalent to D_00282157==0, then run E900 and report completion. */
         request(s, EM_STARTUP_MOVIE, 0);
         break;
     case 2:

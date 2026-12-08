@@ -71,6 +71,9 @@ typedef struct {
     int movie_skip_ready;        /* original decoder field +8 >= 11; not seconds */
     uint8_t d275BDC;             /* D_00275BDC: 001ADF00 sets it (a death); 001AC070
                                   * state 0 and 001AC480 sub 0 read it */
+    uint8_t d282157;             /* D_00282157, the stream lanes' read phase
+                                  * (em_stream_live_read_phase): 001AC3B0 state 1
+                                  * requests the movie only while it is 0 */
 } EmStartupInput;
 
 typedef struct {
