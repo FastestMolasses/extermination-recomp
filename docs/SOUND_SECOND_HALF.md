@@ -108,6 +108,36 @@ and the volume words of the player's steps (g02: 4865 / 4870 against 4878 /
 after each area load (00116DB8's re-sends: AREA15 at 182486, AREA20 at
 597785).
 
+**The whole guided run from the title (lane SOUND-7, 2026-12-07).** The port at
+SOUND-7 (sound6 merged, the bank handle of 5.4) playing the guided chain from
+the title in one process with `--iop-align` (`watch_takes.py --check --root
+.../guided_play g01_title_newgame --snd-dump ... --iop-align`; 669,691 ticks, all
+on the recording); every window from that one run, so none starts from a card.
+New original captures (decomp `build/sndpics/orig`, kept): the whole of g03
+(`g03_area01/r0_22512`, AREA01, no IOP tick alignment), one-row captures of
+g04..g12 and g74 / g75 for the history, g75 rows 1767..1884.
+
+| Window | Area, what | Paired | Differences (first counter) | Class |
+|---|---|---|---|---|
+| g02 100..160 | AREA11 | 61 | none | |
+| g03 0..22512 | AREA01, the whole take | 22,513 | ser / cur / b70 / c30 / tlr after each of 8 same-exchange key-offs the original took (first 28001); a voice end a tick apart (first 20928); lane 718 | item 8 (decided); the IOP tick phase (no alignment in this take); 5.2 |
+| g12 16485..17085 | AREA15 arrival | 601 | f30 slot 1 (5.3); vo / envx 2 at the first row | 5.3; before the first alignment entry |
+| g40 4000..4600 | AREA14 booster | 601 | lane 4; f30 slot 1; cur 409 | 5.2; 5.3; the voices' places (item 8's serial gap) |
+| g42 0..600 | AREA18 | 601 | lane 8; f30 slot 1; cur 93; vo / envx 1 (420323) | 5.2; 5.3; voice places; a voice end a tick apart |
+| g46 0..600 | AREA17 arrival | 601 | b70 / c30 180 (438401), vo / envx 186, tlr 185, cur 184: AREA17's 0x411 on track 1 instead of 0 after the same-exchange key-off at 438395; f30 slot 1 | item 8 (decided: the port keeps the common outcome); 5.3 |
+| g60 1334..1761 | AREA16 arrival | 428 | cur 179; vo / envx 1 (525369: a voice end a tick apart) | voice places; tick phase |
+| g73 2080..2680 | AREA20 arrival | 601 | cur 242 | voice places |
+| g75 1884..2484 | AREA21 arrival | 601 | clip 359 (605545: D_00275B2C 57 in the port, 0 in the original, until the next lane-0 cue at 605904); cur 245 | **item 10** (001F9BF0 at a movie's end); voice places |
+| g77 1000..1600 | AREA21, the Gatling phase | 601 | lane 12 | 5.2 |
+| g80 100..700 | the ending scene | 601 | lane 4 | 5.2 |
+| g80 21000..21600 | the credits | 601 | none | |
+
+Every window from g60 on has f30 equal (slot 1 rewritten since). After the 5.3 fix the run again to the g12 window (181,129 ticks on the recording) has f30 equal on all 601 ticks; only the first row's vo / envx 2 remain. The key-on
+serial runs behind the original's by 8 at AREA11 (item 5), 20 at AREA00's
+arrival, 109 at AREA15's, 162 at AREA14's, 196 from AREA21's arrival to the
+credits; in g03 every step of it follows a same-exchange key-off the original
+took (item 8).
+
 ## 4. Fixes (this lane)
 
 Three differences the original's code settles, each found by this
@@ -198,6 +228,30 @@ comparison and each first visible in every area (the first level included):
    refill reads follow the tick a little later than the fitted wake (the
    wakes' late spread, or the transfer completion model); g77 keeps 12.
    Not settled.
+   **Classed 2026-12-07 (lane SOUND-7): the driver thread's run time before
+   its NAX read, hardware timing.** A refill starts when the IOP stream's
+   cursor passes half its buffer, and the cursor moves when the driver's scan
+   (0x20C8) finds the SPU2 voice's NAX past half its SPU buffer, so each lane
+   event inherits the tick in which one NAX half crossing was first seen.
+   The fork's event log of g42 rows 200..600 (`--event-reads`, decomp
+   `build/sndpics/orig/g42_area18_area14/spu_reads_r200_600`, kept) times
+   every NAX read: the driver reads it 8 to 13 samples after its wake (median
+   9: the thread first runs every command of its ring), and it keyed the
+   stream voices 9.3 samples after theirs. The port keys and reads at the
+   wake itself, so relative to the stream's key-on its read sits where the
+   original's median read does, and only the original's read jitter (a few
+   samples, by how many commands came first) is unmodelled. Of the window's
+   22 half crossings of stream voice 0 (one every 14,336 samples), 19 land
+   36 to 176 samples before the wake that sees them and three within one
+   ADPCM block of it (8.2, 10.8 and 12.2 samples before: samples 56,146,
+   156,496 and 256,848, one every ~100,350 samples, about 197 counters);
+   only there can a read a few samples later or earlier see the crossing a
+   tick apart. g42's two lane differences (419825 and 420022) are 197
+   counters apart, and 420022 follows the crossing at 56,146 (counter
+   ~420002) by the refill chain's 20 ticks: they are these boundary cases.
+   Hardware timing (the IOP's execution time), not the code; not reproduced
+   (PORT_PROFILES.md). The other windows' lane ticks (g40 4, g77 12) were not
+   timed on the fork.
 3. **D_00281F30's inactive records.** The ten delayed-cue records hold the
    gains of the last cue each slot played, long after (cue -1). Slot 1
    (sounds 0x19F..0x1A1) holds 3499 / 2782 where the original holds 3498 /
@@ -205,6 +259,29 @@ comparison and each first visible in every area (the first level included):
    001FC580 through `em_area01_audio_services` (its own exact 001FBF50,
    whose listener is that host's view of D_00810360). Inactive, never
    played; the write is not traced (not in a compared window).
+   **Fixed 2026-12-07 (lane SOUND-7): the drum's landing cue read the
+   record before the drum stored its tick.** One-row captures of the
+   original at the start of g04..g12 put the record's history in g10 (first
+   write), g11 (3442 / 2316 at g12's start) and g12; a bisection then a
+   capture of g12 rows 0..80 (decomp `build/sndpics/orig/g12_area19_area15/r0_80`,
+   kept) put the last writes at counters 165656 and 165665: AREA19's drums
+   (00156620) landing, each 001FC580(node, 0x1A0) through 001FBF50 (radius
+   300, scale 4096). The port wrote the same slot with the same sound on the
+   same counters but with gains 3319 / 3282 against the original's
+   3317 / 3279 and 3499 / 2782 against 3498 / 2781. A fork watch table on
+   001FC580 (decomp `build/sndpics/orig/g12_area19_area15/w1fc580b_r30_44`,
+   kept: a0, the listener D_00810360, D_008105D0, D_0081027C and the two
+   drums' +0xB0) against the port's inputs to 001FBF50 at the same calls:
+   the listener, the camera word and D_0081027C equal to the bit; the drums'
+   positions differ, the first by (-0.17, +2.34, -0.25) (838.49, 372.34,
+   924.19 against 838.66, 370.0, 924.44), the second in height only (370.72
+   against 370.0, the floor), as the drum stood a frame earlier. 00156620 stores the landed height
+   before it calls 001FC580; the port's drum (`em_drum_original`) ticks on its
+   own copy of the record and stores it after the tick, and the box host's
+   001FBF50 read the record (the previous frame's height). The host now
+   gives 001FBF50 the owner's working position (`em_area11_boxes.c`
+   `h_sound_call`; the crate's too). The g12 window from the title again:
+   D_00281F30 equal on all 601 ticks (it differed on all 601).
 4. **The original's never-keyed voice records hold bank handle 0** (and the
    stream voices' records too), the port's 0xFFFF (`em_sfx_driver_init`).
    001195A8 (the bank free, em_ee_sound_lib.c) refuses a handle while a
@@ -213,6 +290,14 @@ comparison and each first visible in every area (the first level included):
    temporary print in the continuous run from the title to AREA16): every
    001195A8 call frees handle 3, 4, 5, 6 or 7 (375 calls), never 0. Harmless
    on that route; not proven for every route.
+   **Fixed 2026-12-07 (lane SOUND-7).** The original captures show the boot
+   state of the records: owner +0x06 = 0xFFFF, +0x4E = 0x78 and +0x22 / +0x24
+   / +0x26 = 0, the stream voices 0..3 with state 1 and kind 3 (every row of
+   all eleven windows), and the never-keyed records of g02 the same with state
+   0; only a record 00118EC0 has reaped holds 0xFFFF there. `em_sfx_driver_init` now leaves the bank handle 0 (it wrote
+   0xFFFF, 00118EC0's value), so a bank free of handle 0 is refused while the
+   stream voices hold it, as in the original, and `compare_sound_ticks.py`
+   now compares the stream voices' bank handle (it was left out).
 5. **The voice numbers, serials and cursor differ from the title on**: the
    original's title keys sounds through the driver; the port's SFX side
    starts at the New Game's registry load. Normalised (section 2).
@@ -300,5 +385,33 @@ comparison and each first visible in every area (the first level included):
    unless the key-on is within 104 cycles of the sample's end: about 1 in 7.4
    on a uniform phase). Not changed; a deterministic choice for these pairs is
    a decision for the user (`LAUNCHER_OPTIONS.md`).
+   **How often, measured (lane SOUND-7, 2026-12-07).** A capture of the whole of
+   AREA01's take g03 (rows 0..22512, decomp `build/sndpics/orig/g03_area01/r0_22512`)
+   against the port's continuous run holds 98 voices keyed on and off in one
+   exchange: the original released 8 (the voice gone within six ticks) and
+   kept 90, about the 1 in 7.4 above. The port's key-on serial falls behind the
+   original's at exactly nine ticks of the take, each 20 or 50 ticks after one of
+   the 8 (the flame's loop service sees its track free and keys the sound afresh:
+   0x412 at 27991, released, re-keyed at 28011); in the port the first key-on
+   keeps playing. So in g03 this class accounts for the whole growth of the
+   continuous run's serial gap (11 to 20; the gap is 8 at AREA11 row 100, item 5's
+   title sounds, then 109 at AREA15's arrival and 162 at AREA14's booster, not
+   traced take by take), and with it for the windows' cursor differences: the
+   voices sit in other places, so the allocator's scan crosses other busy
+   voices (the comparison maps voices by serial). The decision stands.
 9. **Not compared:** the mixed PCM and everything below the IOP command
    boundary (SPU2_OUTPUT.md).
+10. **001F9BF0 at a movie's end is not run (found 2026-12-07, lane SOUND-7).**
+   The original's movie player ends with 001F9BF0 (byte-matched in the decomp):
+   it frees every voice 00119890 reports in state 4 (0011A470), frees each lane's
+   voices from D_00281FD0's masks (0011A5C8), sets both cores' volume words
+   (00119978(core, 0x3FFF, 0x3FFF)), 00119810(core, 4), and runs 001F9820 again
+   (the lanes' initial state: D_00282154..56 and D_00275B2C cleared, four stream
+   voices taken afresh). The port's movie path ends without it (`em_movie_field.c`
+   marks the end; `em_stream_lanes_001F9820` runs only at the boot). Seen in the
+   g75 window as D_00275B2C (the last lane-0 cue) 57 in the port and 0 in the
+   original from the AREA21 movie (605541) until the next lane-0 cue (605904);
+   the lanes and cues themselves are equal there, and the movie end's own
+   exchange is outside every compared window. No reader of D_00275B2C is known
+   in the translated code. Open: translate 001F9BF0 and run it where 00203350
+   does, then compare a movie end's exchange (g75 rows 1767..1884 are captured).
