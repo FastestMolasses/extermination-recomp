@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game/em_actor_pool.h"
+#include "game/em_player_target_shove.h"
 #include "game/em_coll_list_passes.h"
 #include "game/em_coll_list_passes_walkers.h"
 #include "game/em_player_hull_shove.h"
@@ -641,13 +643,17 @@ static int pw_hull_shove(void *c, EmPlayerProbeActor *actor, const float delta[3
     const EmPlayerHullShoveWorkers shove = { NULL, pw_sweep, pw_sqrt, s_carry31F0 };
     return em_player_00176180(actor, delta, target, &shove);
 }
-/* 001762E0's area-2 target shove: untranslated; AREA11 is not area 2, so it
- * is not reached. Reaching it faults. */
-static int pw_target_shove(void *c)
+/* 001762E0's body (the AREA02 car's shove request) on the live record the
+ * probes run for, from the probe actor's corrected position and the hit
+ * owner's +0xB0 / +0xB8 (0x700031D4). */
+static int pw_target_shove(void *c, const EmPlayerProbeActor *actor, const EmPlayerProbeHit *hit)
 {
     (void)c;
-    fprintf(stderr, "collision world: 001762E0's area-2 target shove is not translated\n");
-    return -1;
+    const EmActor *t = hit ? (const EmActor *)hit->owner : NULL;
+    if (!actor || !t || !w.move_player.live) return -1;
+    EmPlayerLiveActor *live = (EmPlayerLiveActor *)(uintptr_t)w.move_player.live;
+    em_player_001762E0_shove(live->bytes, actor->position[0], actor->position[2], t->pos[0], t->pos[2]);
+    return 0;
 }
 /* 00174A50(p, 12.0) from 001756E0: the bound row request over the record. */
 static int pw_pose(void *c, float blend)

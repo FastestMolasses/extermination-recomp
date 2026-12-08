@@ -642,8 +642,10 @@ typedef struct EmPlayerProbeWorkers {
      * it corrects actor->position x/z (em_player_00176180 translates it). */
     int (*hull_shove)(void *context, EmPlayerProbeActor *actor, const float delta[3],
                       const float target[3]);
-    /* 001762E0's area-2 target shove when its gate passes (unported). */
-    int (*target_shove)(void *context);
+    /* 001762E0's body once its gate passed (area 2, the hit owner a 'T'
+     * 0x54 record): the shove request on the live record (em_player_target_shove.h)
+     * from the probe actor's position and the hit's owner. */
+    int (*target_shove)(void *context, const EmPlayerProbeActor *actor, const EmPlayerProbeHit *hit);
     /* 00174A50(actor, 12.0): the idle row request after a clearance change. */
     int (*pose)(void *context, float blend);
     /* 0019A310's SDK calls (0011E748 sqrt, 0011DBB8 atan): host models. */

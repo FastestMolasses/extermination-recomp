@@ -64,7 +64,7 @@ MOVE_FN = C.CFUNCTYPE(C.c_int, C.c_void_p, C.POINTER(C.c_float), C.POINTER(C.c_f
 SWEEP_FN = MOVE_FN
 COLUMN_FN = C.CFUNCTYPE(C.c_int, C.c_void_p, C.POINTER(C.c_float), C.c_float, C.POINTER(ProbeHit))
 SHOVE_FN = C.CFUNCTYPE(C.c_int, C.c_void_p, C.POINTER(ProbeActor), C.POINTER(C.c_float), C.POINTER(C.c_float))
-GATE_FN = C.CFUNCTYPE(C.c_int, C.c_void_p)
+GATE_FN = C.CFUNCTYPE(C.c_int, C.c_void_p, C.POINTER(ProbeActor), C.POINTER(ProbeHit))
 POSE_FN = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_float)
 MATH1_FN = C.CFUNCTYPE(C.c_float, C.c_void_p, C.c_float)
 
@@ -130,6 +130,19 @@ def build_native():
     native.em_player_clearance_release.argtypes = [C.POINTER(ProbeActor), C.POINTER(ProbeScene),
                                                    C.POINTER(ProbeWorkers)]
     native.em_player_crawl_ahead.argtypes = [C.POINTER(ProbeActor), C.POINTER(ProbeWorkers)]
+    # 001762E0's body (src/game/em_player_target_shove.h, which the collision world and the ladder entry run)
+    # through a one-line wrapper, checked against the original's stores after each shove
+    wrap = out / 'shove_wrap.c'
+    wrap.write_text('#include "game/em_player_target_shove.h"\n'
+                    'void shove(uint8_t *r, float x, float z, float tx, float tz);\n'
+                    'void shove(uint8_t *r, float x, float z, float tx, float tz) '
+                    '{ em_player_001762E0_shove(r, x, z, tx, tz); }\n')
+    slib = out / ('shove.dylib' if sys.platform == 'darwin' else 'shove.so')
+    subprocess.run(['cc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-ffp-contract=off',
+                    '-shared', '-fPIC', '-Isrc', str(wrap), 'src/game/em_effect_original.c', '-lm', '-o', str(slib)],
+                   cwd=ROOT, check=True)
+    SHOVE.append(C.CDLL(str(slib)).shove)
+    SHOVE[0].argtypes = [C.c_char_p, C.c_float, C.c_float, C.c_float, C.c_float]
     native.em_player_sdk_wrap.argtypes = [C.c_float]; native.em_player_sdk_wrap.restype = C.c_float
     native.em_player_sdk_lane_point.argtypes = [C.c_float, C.c_float, C.POINTER(C.c_float),
                                                 C.POINTER(C.c_float), C.POINTER(C.c_float)]
@@ -137,6 +150,9 @@ def build_native():
 
 
 ORACLE_SDK, NATIVE_SDK = SdkMath(), SdkMath()
+SHOVE = []
+SHOVES_CHECKED = []
+TARGET_XZ = (37.25, -12.5)   # the synthetic hit owner's +0xB0 / +0xB8 (001762E0 reads them)
 
 
 def sdk_value(name, *args):
@@ -181,8 +197,10 @@ class NativeProbes:
         self.log.append(('hull_shove', self.vec(target), self.vec(delta)))
         return 0
 
-    def target_shove(self, _):
+    def target_shove(self, _, actor, hit):
         self.target_shoves += 1
+        if self.target_shoves == 1:   # the first call writes; it leaves +0 = 2, so later calls store nothing
+            self.shove_at = (actor.contents.position[0], actor.contents.position[2])
         return 0
 
     def pose(self, _, blend):
@@ -197,6 +215,9 @@ def load(oracle, base, actor, scene):
     for i in range(3):
         oracle.save(base + 0xB0 + 4 * i, bits(actor.position[i]))
     oracle.save(base, 1, 1)               # byte0 bit0 (001762E0's shove gate)
+    for n in range(0x100):                # every scripted owner slot (ENTITY + 0x100 * probe): 001762E0's +0xB0 / +0xB8
+        oracle.save(ENTITY + 0x100 * n + 0xB0, bits(TARGET_XZ[0]))
+        oracle.save(ENTITY + 0x100 * n + 0xB8, bits(TARGET_XZ[1]))
     oracle.save(base + 0x214, LINK if actor.link else 0)
     oracle.save(LINK + 3, actor.link_type, 1)
     oracle.save(0x810700, scene.area, 1)
@@ -216,6 +237,15 @@ def compare(oracle, base, actor, scene, native_log, label):
         assert bits(actor.position[i]) == oracle.load(base + 0xB0 + 4 * i), (label, 'position', i)
     shoved = oracle.load(base, 1) == 2
     assert shoved == (native_log.target_shoves > 0), (label, 'target shove')
+    if shoved:
+        record = C.create_string_buffer(b'\x01' + bytes(0x7F), 0x80)
+        SHOVE[0](record, native_log.shove_at[0], native_log.shove_at[1], *TARGET_XZ)
+        got = record.raw
+        assert got[0] == 2 and got[0xF] == oracle.load(base + 0xF, 1), (label, 'shove request', got[0xF])
+        for k in range(4):
+            assert int.from_bytes(got[0x70 + 4 * k:0x74 + 4 * k], 'little') == oracle.load(base + 0x70 + 4 * k), \
+                (label, 'shove vector', k, got[0x70:0x80].hex())
+        SHOVES_CHECKED.append(label)
 
 
 def run_probes(elf, native, actor, scene, hits, ram=None, base=ACTOR, entry=PROBES):
@@ -389,6 +419,8 @@ def main():
         assert actor.obstruction == lanes, (frame, actor.obstruction, lanes)
         captured += 1
     result['captured_frames'] = captured
+    assert SHOVES_CHECKED, 'no 001762E0 shove case reached its body'
+    result['target_shove_bodies'] = len(SHOVES_CHECKED)
     assert not NATIVE_SDK.fault, ('SDK math fault (native side)', hex(NATIVE_SDK.fault))
     result['sdk_math_calls'] = {'oracle': ORACLE_SDK.calls, 'native': NATIVE_SDK.calls}
 

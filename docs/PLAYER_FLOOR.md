@@ -205,7 +205,9 @@ em_player.c):
 - Unbound workers are counted faults (`player_probe_faults`):
   - 00176180 hull shove (legacy probe set only; the collision world's probe
     set binds `em_player_00176180` since 2026-10-28);
-  - 001762E0 area-2 shove;
+  - 001762E0 area-2 shove (legacy probe set only; the collision world's probe
+    set runs its body, src/game/em_player_target_shove.h, since 2026-12-07:
+    FINISH_LINE.md section 66, oracle-checked in test_player_probe_reference);
   - 00174A50 low-clearance row request (rows 2/3 have no exported clips).
 
 Regression: `EM_STARTUP_TEST=newgame-control` keeps displacement 9.599989
