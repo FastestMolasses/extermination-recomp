@@ -427,7 +427,7 @@ JOBS = {
     # heading, and from gait 3 on 12 units ahead: the jump aside 00144C20 (+5 7) when its two probes are clear. Every write
     # is in capture.json (find_compare's `dynpokes`)
     'fc_k17_g43_lead': dict(dir='fincaps', card='g43', pad='policy', policy='route', play=2400, records=(16, 17),
-                            kinds='141d20', span=(0x1F0, 0x80), wait=0, delay=3, shift=1, dynpokes=True,
+                            kinds='141d20', span=(0x1F0, 0x80), wait=0, delay=3, shift=0, dynpokes=True,
                             watchb=(GAIT, P + 0x1F0),
                             route=[('control',), ('lead', 60.0, 29.0, 12.0, 1500), ('idle', 2400)]),
     # lane FIN-CAPS round 8, K24's status variant: AREA19 sub 1 (card a19d_00, k24_fire's start), the fire [39] (0x823D10;
@@ -583,6 +583,28 @@ JOBS = {
                                          ('shootat', 604.2, 772.6, 0x001581A0, 600), ('idle', 30),
                                          ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 400),
                                          ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 1800)]),
+    # (fc_k13z / fc_k13aa, kept: the walks stopped at walls, (465.7, 354.7) and (560.4, 710.5); no seal hit)
+    # fc_k13aa's door from a03b_02 (sub 1 entry 0 at (584.8, 25, 802.4), on the door's e4 side)
+    'fc_k13ab_a03b02_door3': dict(dir='fincaps', card='a03b_02', pad='policy', policy='route', play=1800, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, watchb=(0x00810844,),
+                                  route=[('control',), ('walk', 600.0, 792.0, 2.0),
+                                         ('shootat', 604.2, 772.6, 0x001581A0, 600), ('idle', 30),
+                                         ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 400),
+                                         ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 1800)]),
+    # fc_k13z's door from a04_00 by the north (the e11 side, spawn (491.3, 364.8))
+    'fc_k13ac_a0400_door6': dict(dir='fincaps', card='a04_00', pad='policy', policy='route', play=1800, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, watchb=(0x00810845,),
+                                 route=[('control',), ('walk', 442.0, 368.0, 2.0), ('walk', 480.0, 368.0, 2.0),
+                                        ('shootat', 493.9, 350.5, 0x001581A0, 600), ('idle', 30),
+                                        ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1800)]),
+    # AREA19 sub 0 hinged id 4 (960.5, 265, 788.3; room move e3 / e4, no gate) from g56 (sub 0 entry 0, the same floor y 265)
+    'fc_k13ad_g56_door4': dict(dir='fincaps', card='g56', pad='policy', policy='route', play=2400, records=(),
+                               kinds='0', wait=0, delay=3, shift=0,
+                               route=[('control',), ('unstick', 1022.0, 1000.0, 3.0), ('unstick', 990.0, 860.0, 3.0),
+                                      ('unstick', 966.0, 812.0, 2.0),
+                                      ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 400),
+                                      ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 2400)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,

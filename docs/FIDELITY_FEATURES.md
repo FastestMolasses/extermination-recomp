@@ -3558,6 +3558,19 @@ recording one pi/8 turn step ahead: the tool fed a guided take's pad one tick ea
   AREA19 sub 1 (the placement's write parts rand() (AREA18) or the camera (AREA19) near the write;
   the room moves themselves equal).
 
+### The heavy beast's jump aside (AREA14) and AREA19's fire during a hard landing (constructed captures)
+
+- What: a heavy beast (00141D20 family) that stalks the player (001429D0) and finds him running at full gait within 15
+  units ahead of it, in its cone and heading its way, jumps aside (behaviour 7, 00144C20); AREA19 sub 1's fire (0x823D10,
+  its contact 0x823CA0) does not burn a player whose action 0021BB00 lists (here 0017C580's hard landing after a drop of
+  50 or more) and burns him once the landing ends.
+- How: the translations of 001429D0 / 00144C20 and of the fire's overlay owner, dispatched live (FINISH_LINE.md C09,
+  section 8.1); 0021BB00 and 0017C580 in the player's closures.
+- Evidence (lane FIN-CAPS round 11; FINISH_LINE.md section 64): fc_k17_g43_lead and fc_k24v_a19d00_fall2, constructed on
+  the original (the player's position written: each write in capture.json), equal in the port with the same writes on all
+  2399 / 1499 ticks (the player, rand(), the camera, both beasts' records; the writes' own frames' position samples aside).
+- Status: **VERIFIED** for these two runs (constructed: a player can reach both, but no recording of play did).
+
 ### Watching Claude's run
 
 Start the guided run (Claude's whole game, `../extermination-decomp/build/guided_play`) at a
