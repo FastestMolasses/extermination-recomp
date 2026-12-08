@@ -544,7 +544,7 @@ length.
 | wrap_001B1470 | 001B1470 | `em_player_001B1470` |
 | request / sound | 001749A0 / 001FBD50 | the adapters bound to `EmPlayerLandWorkers.request` / `.sound` |
 | sound_base_00179B90 | 00179B90 | none (a rand() fold, em_player_floor.h note) |
-| wall_001762E0 | 001762E0 | none (unported area-2 shove; AREA11 is not area 2) |
+| wall_001762E0 | 001762E0 | `le_wall_001762E0`: area 2 with the probe's hit owner of type 0x54 runs the body (em_player_target_shove.h, 2026-12-07) and returns 1 |
 | node | *(D_00275B40 + 4) +C0..+CC | the pose host's hip node (as `EmPlayerLandWorkers.hip`, four words) |
 
 **Adapter rules.**

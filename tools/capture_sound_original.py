@@ -28,12 +28,20 @@ tables of the fork sample the EE, inline (no stops, no observer effect):
 Every loop-top row is checked against take.rec (counter, position): a replay
 that leaves the take is reported and is not a reference.
 
+--watch-pc PC adds a third kind of table, sampled each time the EE reaches PC
+(inline, like the others): by default the "snd" spans, or the EE spans of
+--watch-span and the registers of --watch-reg (the state at a function's
+entry, for one call's inputs). One table per PC, w_<PC>.tbl.
+
 Output (ignored, disc-derived; a kept capture is a recording: never deleted):
   ../extermination-decomp/build/sndpics/orig/<take>/r<R0>_<R1>/snd.tbl(.json), xchg.tbl(.json), run.json
 
 Usage (port root; native arm64 macOS, the fork x86_64 under Rosetta; the
 decomp's .venv is used automatically):
   python3 tools/capture_sound_original.py g42_area18_area14 0 600
+  python3 tools/capture_sound_original.py g12_area19_area15 30 44 --watch-pc 0x001FC580 \
+      --watch-reg a0 --watch-span counter:0x70003B64:4 --watch-span f30:0x281F30:0x40 \
+      --out ../extermination-decomp/build/sndpics/orig/g12_area19_area15/w1fc580_r30_44
 """
 import argparse
 import json
@@ -65,6 +73,10 @@ IOP_TICK_PC = IRX_BASE + 0x328
 IOP_RPC_PC = IRX_BASE + 0x12C
 IOP_SPANS = (('ring_write', IRX_BASE + 0x34A0, 4),)
 IOP_STATUS_SPANS = (('status', IRX_BASE + 0x44B0, 0x200),)
+# --watch-reg: the EE general registers by name (the fork's regs_ee space: 16 bytes per register; the
+# low word is sampled)
+GPR = ('zero', 'at', 'v0', 'v1', 'a0', 'a1', 'a2', 'a3', 't0', 't1', 't2', 't3', 't4', 't5', 't6', 't7',
+       's0', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 't8', 't9', 'k0', 'k1', 'gp', 'sp', 'fp', 'ra')
 
 if __name__ == '__main__' and os.environ.get('SNDPICS_VENV') != '1':
     venv = DECOMP / '.venv/bin/python'
@@ -112,7 +124,31 @@ def main(argv):
                     help='with --spu: a span of SPU2 local memory (byte address and length, hex) at every vsync '
                          '(spuram.tbl, repeatable): the stream buffers the driver fills by DMA, whose contents '
                          'the event log does not hold (SPU2_OUTPUT.md "Core 0\'s stream voices")')
+    ap.add_argument('--watch-pc', action='append', default=[], metavar='PC',
+                    help='also a table sampled each time the EE reaches PC (hex; repeatable): w_<PC>.tbl with the '
+                         '"snd" spans, or with those of --watch-span / --watch-reg')
+    ap.add_argument('--watch-span', action='append', default=[], metavar='NAME:ADDR:LEN',
+                    help='with --watch-pc: an EE memory span (address and length in hex) each watch table samples '
+                         '(repeatable)')
+    ap.add_argument('--watch-reg', action='append', default=[], metavar='NAME',
+                    help='with --watch-pc: an EE register by name (a0, ra, ...) each watch table samples, its low word '
+                         '(repeatable)')
     a = ap.parse_args(argv)
+    watch = []
+    if (a.watch_span or a.watch_reg) and not a.watch_pc:
+        ap.error('--watch-span / --watch-reg need --watch-pc')
+    for name in a.watch_reg:
+        if name not in GPR:
+            ap.error(f'--watch-reg {name}: not an EE register name')
+        watch.append(dict(name=name, src='regs_ee', addr=f'0x{GPR.index(name) * 16:08X}', len=4))
+    for arg in a.watch_span:
+        try:
+            name, addr, length = arg.split(':')
+            watch.append(dict(name=name, src='ee', addr=f'0x{int(addr, 16):08X}', len=int(length, 16)))
+        except ValueError:
+            ap.error(f'--watch-span {arg}: NAME:ADDR:LEN (hex)')
+    watch = watch or spans(SND_SPANS)
+    watch_pcs = [int(pc, 16) for pc in a.watch_pc]
     import pcsx2_session as session
     import record_guided_run as rgr
     from pcsx2dbg.tables import Table
@@ -134,6 +170,8 @@ def main(argv):
     blocks = start.get('blocks', 'upstream')
     pads = rgr.timeline(session_records(take), start['vsync'])
     run = dict(take=take, rows=[a.r0, a.r1], blocks=blocks, state=start['state_abs'])
+    if watch_pcs:
+        run['watch'] = dict(pcs=[f'0x{pc:08X}' for pc in watch_pcs], spans=watch)
     t0 = time.time()
     with session.ForkSession(Path(start['state_abs']), log_dir=out / 'logs', renderer=a.renderer, mtvu=False,
                              upstream_blocks=blocks == 'upstream', align=False,
@@ -160,6 +198,10 @@ def main(argv):
         c.call('table_add', name='xchg', path='xchg.tbl', trigger={'pc': EXCHANGE_PC, 'cpu': 'ee'},
                spans=spans(XCHG_SPANS))
         names = ['snd', 'xchg']
+        for pc in watch_pcs:
+            c.call('table_add', name=f'w_{pc:08X}', path=f'w_{pc:08X}.tbl', trigger={'pc': pc, 'cpu': 'ee'},
+                   spans=watch)
+            names.append(f'w_{pc:08X}')
         if a.iop_ticks:
             for name, pc in (('iop_tick', IOP_TICK_PC), ('iop_rpc', IOP_RPC_PC)):
                 extra = IOP_STATUS_SPANS if a.spu and name == 'iop_tick' else ()
@@ -218,6 +260,8 @@ def main(argv):
             off.append(counter)
     wanted = [int(trace[R]['counter']) for R in range(a.r0, a.r1 + 1)]
     missing = [c for c in wanted if c not in seen]
+    for pc in watch_pcs:
+        run.setdefault('watch_rows', {})[f'0x{pc:08X}'] = Table(out / f'w_{pc:08X}.tbl').count()
     run.update(loop_tops=len(rows), exchanges=Table(out / 'xchg.tbl').count(), rows_checked=len(seen),
                rows_missing=len(missing), rows_off_take=len(off), first_off=off[:5], first_missing=missing[:5])
     run['on_take'] = not off and not missing

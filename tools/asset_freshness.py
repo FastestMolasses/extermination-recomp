@@ -115,6 +115,17 @@ def step_script(cmd: list[str]) -> Path | None:
     return None
 
 
+def code_name(f: Path) -> str:
+    """A code file's name in the hash: its path in its repository under the
+    repository's canonical folder name (extermination-recomp/tools/x.py,
+    extermination-decomp/tools/y.py), so a worktree (another folder name for
+    the port) hashes the same code the same as main does."""
+    for repo, name in ((ROOT, 'extermination-recomp'), (DECOMP, 'extermination-decomp')):
+        if repo in f.parents:
+            return f'{name}/{f.relative_to(repo).as_posix()}'
+    return str(f.relative_to(ROOT.parent))
+
+
 class Code:
     """Per-step code hash and last commit, cached for one run."""
 
@@ -128,7 +139,7 @@ class Code:
             files = closure(script) if script else []
             h = hashlib.sha256()
             for f in files:
-                h.update(str(f.relative_to(ROOT.parent)).encode() + b'\0' + file_sha(f))
+                h.update(code_name(f).encode() + b'\0' + file_sha(f))
             self.cache[key] = dict(code=h.hexdigest()[:16], files=files)
         return self.cache[key]
 

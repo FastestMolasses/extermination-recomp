@@ -3324,7 +3324,7 @@ Every non-boundary function, grouped by address range. Columns: address, name (w
 | 0x00175900 | — | NM | live | em_player_floor.c floor service over the collision world (FLOOR engaged) — test_player_floor_reference; test_level_smoke.py (post-release Y equals the captures) |  | S2_opening |
 | 0x00175CF0 | — | NM | live | em_player_floor.c floor service (FLOOR engaged) — test_player_floor_reference; test_level_smoke.py |  | S2_opening |
 | 0x001760C0 | — | BM | live | em_player_misc_workers — test_player_misc_workers_reference | recount 2026-09-25: em_actor_collision_player_001760C0 executed on the live path (36676 calls over the five measured runs) | S2_opening |
-| 0x001762E0 | — | BM | live | em_player_floor.c wall probes — test_player_probe_reference | its area-2 target-shove worker faults if reached | 01_battery |
+| 0x001762E0 | — | BM | live | em_player_floor.c wall probes — test_player_probe_reference | its area-2 body runs in em_player_target_shove.h (2026-12-07, the probe oracle checks it) | 01_battery |
 | 0x00176390 | — | NM | live | em_player_floor.c em_player_wall_probes — test_player_probe_reference |  | 01_battery |
 | 0x001764E0 | — | NM | live | em_player_floor.c em_player_wall_probes — test_player_probe_reference |  | S2_opening |
 | 0x00176BE0 | — | AW | live | em_player_floor.c em_player_wall_probes — test_player_probe_reference |  | 01_battery |

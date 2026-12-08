@@ -1564,7 +1564,9 @@ static void log_sound(FILE *f)
  * state at this tick's main-loop top), "x": the fields' RPC 0x64 exchanges
  * since the previous replay tick as [D_00810E90, [SFX commands], [stream
  * commands], dropped, the half-lines from the exchange to the IOP driver's
- * next tick], each command [command, voice, a, b]}. The run quits
+ * next tick], each command [command, voice, a, b]; past 32 exchanges one
+ * [0, [], [], count] for the dropped ones, then the last 8 of them that
+ * carried commands with dropped = -1 (a movie's end)}. The run quits
  * after the last range. Unset: nothing is read, logged or changed. */
 static struct {
     int parsed, count, written;
@@ -1675,6 +1677,15 @@ void em_scene_bindings_sound_dump(uint32_t counter, int has_counter, unsigned se
             fprintf(f, ", 0, %u]", x[i].next_tick);
         }
         if (dropped) fprintf(f, "%s[0, [], [], %u]", n ? ", " : "", dropped);
+        unsigned tn = 0;
+        const EmSoundExchange *t = dropped ? em_stream_live_exchange_tail(&tn) : NULL;
+        for (unsigned i = 0; i < tn; ++i) {
+            fprintf(f, ", [%u, ", t[i].vblank);
+            sound_dump_cmds(f, (const uint32_t (*)[4])t[i].sfx, t[i].nsfx);
+            fputs(", ", f);
+            sound_dump_cmds(f, (const uint32_t (*)[4])t[i].str, t[i].nstr);
+            fprintf(f, ", -1, %u]", t[i].next_tick);
+        }
         fputs("]}\n", f);
         snd_dump.written++;
     }

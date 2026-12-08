@@ -74,6 +74,7 @@ def main():
     rows = ref.table('fx.tbl')
     s0 = ref.sample_of(rows[ROWS[0]]['ee_cycle'])
     args = []
+    ref.BIN.mkdir(parents=True, exist_ok=True)       # a fresh checkout: test_spu2_voice has not run yet
     for r in ROWS:
         path = ref.BIN / f'fx_row{r}.bin'
         base = 256 + r * schema['row_size'] + span['offset']

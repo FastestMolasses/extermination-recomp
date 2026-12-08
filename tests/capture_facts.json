@@ -1,0 +1,140 @@
+{
+ "area00": {
+  "a00_00_descend": "0/5/8/8 49655bad4f1fd31b",
+  "a00_01_door51_locked": "0/5/12/12 4596651a4611f40c",
+  "a00_02_south_route": "0/5/12/12 4596651a4611f40c",
+  "a00_03_padlock": "0/5/12/12 4596651a4611f40c",
+  "a00_04_cage_terminal": "0/6/31/29 6fb181827203e7b1",
+  "a00_05_ferry_deck": "0/6/31/29 6fb181827203e7b1",
+  "a00_06_cab_roof": "0/6/31/29 6fb181827203e7b1",
+  "a00_07_duct_to_ne_room": "0/6/31/29 6fb181827203e7b1",
+  "a00_08_switch": "1/6/32/30 55afc54a2fa227d5",
+  "a00_09_ne_room_out": "1/6/32/30 55afc54a2fa227d5",
+  "a01_07_level_exit": "0/5/8/8 49655bad4f1fd31b"
+ },
+ "area01": {
+  "15_level_exit": "7 6bed8eede050eabf",
+  "a01_00_train_room": "7 6bed8eede050eabf",
+  "a01_01_tunnel": "7 6bed8eede050eabf",
+  "a01_02_shaft_landing": "7 6bed8eede050eabf",
+  "a01_03_shaft_locked": "7 6bed8eede050eabf",
+  "a01_04_return_north": "7 6bed8eede050eabf",
+  "a01_05_npc_bridge_talk": "7 6bed8eede050eabf",
+  "a01_06_return_south": "7 6bed8eede050eabf",
+  "a01_s0_npc_first_talk": "7 6bed8eede050eabf",
+  "a01_s1_sentry_doc": "7 6bed8eede050eabf",
+  "a01_s2_control_room_items": "7 6bed8eede050eabf",
+  "a01_s3_fire_contact": "7 6bed8eede050eabf",
+  "a01_s4_east_room": "7 6bed8eede050eabf",
+  "a01_s5_duct": "7 6bed8eede050eabf",
+  "a01_s6_bridge_blocked": "7 6bed8eede050eabf",
+  "a01_s7_npc_third_talk": "7 6bed8eede050eabf"
+ },
+ "area02": {
+  "a01r_03_door16": "0/0/0/0 48c13979edf0fc73",
+  "a02_00_duct": "0/1/0/0 86fc92882cc28db4",
+  "a02_01_switch": "0/2/9/9 b4a55d78da4161c5",
+  "a02_02_ladder_escape": "3/2/34/34 498fe8994d1ff048",
+  "a02_03_over_wreck": "3/2/34/34 498fe8994d1ff048",
+  "a02_04_panel": "3/2/34/34 498fe8994d1ff048",
+  "a02_s0_mts_bed": "0/0/0/0 48c13979edf0fc73"
+ },
+ "area03:area03": {
+  "a03_00_elevator": "0/4/27/4/27 7f017990e326220b",
+  "a19e_07_door25": "0/4/0/4/0 b4457308ef0892bb"
+ },
+ "area04": {
+  "a02_05_progression_exit": "8/4/4 12afd0b0fd016e36",
+  "a04_00_door45_event": "8/9/9 0862c60e16625962",
+  "a04_01_door40": "8/9/9 0862c60e16625962",
+  "a04_02_console": "8/9/9 0862c60e16625962",
+  "a04_03_back_to_hall": "8/9/9 0862c60e16625962",
+  "a04_04_conveyor": "8/9/9 0862c60e16625962",
+  "a04_s0_door45_locked": "8/9/9 0862c60e16625962",
+  "a04_s1_reel_blocks": "8/9/9 0862c60e16625962",
+  "a04_s2_pickup": "8/9/9 0862c60e16625962",
+  "a04_s3_door42_locked": "8/9/9 0862c60e16625962"
+ },
+ "area06": {
+  "a01u_02_progression_exit": "1/6/0/0 741c10fa0889bd31",
+  "a06_00_beam": "1/6/0/0 741c10fa0889bd31",
+  "a06_01_crate_door2": "1/6/0/0 15cd5134ac5d3b08",
+  "a06_02_keypad": "1/6/0/0 741c10fa0889bd31",
+  "a06_03_room_out": "1/6/0/0 741c10fa0889bd31",
+  "a06_04_beam_collapse": "1/6/18/18 7dac09b928e44b64",
+  "a06_05_door3_locked": "1/6/18/18 7dac09b928e44b64",
+  "a06_s1_bar": "1/6/0/0 15cd5134ac5d3b08"
+ },
+ "area13:area13": {
+  "a04b_04_lift": "2/14/0/14/0 7ab5626d0d2e9aa2",
+  "a13_00_door8": "2/14/4/14/4 1671a8b6385b9239",
+  "a13_01_door14": "2/14/4/14/4 1671a8b6385b9239",
+  "a13_02_door17": "2/14/4/14/4 1671a8b6385b9239",
+  "a13_03_item27": "2/14/4/14/4 3d7bc1537dddb889",
+  "a13_04_hatch": "2/14/11/14/11 14720a906df4bf80"
+ },
+ "area13:area19": {
+  "a13_05_shaft": "1/13/1/13/1 c8d0e6ec3b4b364e"
+ },
+ "area13x:area13": {
+  "a13b_00_ladder_up": "2/13/0/13/0 863270f9538e9997",
+  "a13b_01_door17": "2/13/0/13/0 863270f9538e9997",
+  "a13b_02_button15": "2/13/0/13/0 863270f9538e9997",
+  "a13b_03_door8": "2/13/0/13/0 863270f9538e9997",
+  "a13b_04_lift_call": "2/13/0/13/0 863270f9538e9997",
+  "a13b_s0_roof_ladder": "2/13/0/13/0 863270f9538e9997",
+  "a13c_00_recharger": "2/13/0/13/0 863270f9538e9997",
+  "a13c_01_to_machine": "2/13/0/13/0 863270f9538e9997",
+  "a13c_02_battery": "2/13/0/13/0 863270f9538e9997",
+  "a13c_03_blast": "2/16/38/16/38 79614cc09ffda892",
+  "a13c_04_cure": "2/16/38/16/38 031ff4e4dc32652a",
+  "a13c_05_boom": "2/16/43/16/43 0fd0608ff2f0fb1a",
+  "a13c_06_south": "2/16/43/16/43 0fd0608ff2f0fb1a"
+ },
+ "area15:area15": {
+  "a15_01_door51": "1/9/0/9/0 8f0026509345d2d0",
+  "a19d_20_door50": "0/6/4/6/4 78949425e08c3d9e"
+ },
+ "area15:sub_proof": {
+  "a15_01_door51": "367497/668 75cf1cf969e1d1eb",
+  "a19d_20_door50": "886/289705 a094a51e684b272f"
+ },
+ "area19:area19": {
+  "a13_05_shaft": "1/13/1/13/1 c8d0e6ec3b4b364e",
+  "a19_00_duct": "1/13/1/13/1 c8d0e6ec3b4b364e",
+  "a19_01_pickup_g2": "1/13/1/13/1 a0c04bb931841198",
+  "a19_02_duct_back": "1/13/1/13/1 a0c04bb931841198"
+ },
+ "area19:sub_proof": {
+  "a13_05_shaft": "409/186960 3a95e12fd93ce469",
+  "a19_00_duct": "409/186960 3a95e12fd93ce469",
+  "a19_01_pickup_g2": "409/186960 3a95e12fd93ce469",
+  "a19_02_duct_back": "409/186960 3a95e12fd93ce469"
+ },
+ "area19s1:area19": {
+  "a19c_06_ladder959": "2/5/13/5/13 578ccac649919ee8",
+  "a19c_07_door52": "3/13/15/13/15 8fdca2dff329f72b"
+ },
+ "area19s1:sub_proof": {
+  "a19c_06_ladder959": "221988/1382 46a25d18f169dc58",
+  "a19c_07_door52": "221988/1410 47f7bd5ac4053ca2"
+ },
+ "area19x:area19": {
+  "a19b_00_arrival": "1/12/5/12/5 c80f8854ae728c3b",
+  "a19b_01_ledge": "1/12/5/12/5 c80f8854ae728c3b",
+  "a19b_02_ladder1023": "1/12/5/12/5 c80f8854ae728c3b"
+ },
+ "area19x:sub_proof": {
+  "a19b_00_arrival": "362/186960 8f8b4ba55845e7a0",
+  "a19b_01_ledge": "362/186960 8f8b4ba55845e7a0",
+  "a19b_02_ladder1023": "362/186960 8f8b4ba55845e7a0"
+ },
+ "area22": {
+  "a04_05_progression_exit": "4 b2affed3adf252b7",
+  "a22_00_door7": "4 b2affed3adf252b7",
+  "a22_01_corridor": "4 b2affed3adf252b7",
+  "a22_s0_pickup": "4 b2affed3adf252b7",
+  "a22_s1_ladder_reader": "4 b2affed3adf252b7",
+  "a22_s2_door10_locked": "4 b2affed3adf252b7"
+ }
+}

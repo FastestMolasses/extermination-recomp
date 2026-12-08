@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""The movie player's sound prologue and epilogue against the native em_stream_lanes_original.
+
+00203350 (the blocking movie, main-loop step M) calls 001F9B20 before the movie
+and 001F9BF0 after its two closing vblank waits (docs/SOUND_SECOND_HALF.md 5
+item 10). The ORIGINAL instructions of both, of the SDK leaves they reach
+(00119890, 0011A470, 0011A5C8, 00119978, 00119810, 0011A4D0) and of everything
+they run inside the stream lanes (001FABB0 and its callees, 001F9820 and its
+packers) execute in tools/test_stream_lanes_reference.py's bounded EE
+interpreter over captured original RAM (the user's ../extermination-decomp/
+build/startup-reference/ and s87/route images, never copied here), with the
+same scripted workers: 001157F0 (each command in order), 0011A2B0 (the voice
+allocator 001F9820 calls). Each call compares, beside that test's lane block,
+ring, D_00275B2C and globals, the voice records' +0x00 / +0x1A of all 48
+D_0027CCC0 records (the bytes 00119890 reads and 0011A470 writes; the native
+side reaches them through its record workers).
+
+Cases: the captured records and lane masks, then records poked to every
+(state, kind) class 00119890 tells apart and lane masks with the sign bit set
+(the C reads the mask as a signed word and shifts it arithmetically, so a set
+bit 31 repeats into voices 32..47), set bits past voice 47, and empty masks.
+
+Capture evidence (the fork, a kept recording): decomp build/sndpics/orig/
+g75_area20_area21/spu_ev_r1878_1884, the AREA21 movie (E64S5) between rows 1880
+and 1881. Its watch tables at 001F9B20's and 001F9BF0's entry hold the EE sound
+state of each call; the native functions over those records and lanes must send
+exactly the commands the original's next exchange carries (after 001FBC50's
+two 0x16 for the prologue; the whole exchange for the epilogue) and leave the
+lanes, D_00275B2C and the stream records as the next loop top holds them.
+Skipped with a line when the capture is absent.
+
+No original instruction bytes, disassembly or data are written by this file.
+"""
+import ctypes as C
+import hashlib
+import os
+import random
+import shutil
+import struct
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_stream_lanes_reference as SL  # noqa: E402
+from reference_mode import banner, pick, select  # noqa: E402
+
+ROOT, DECOMP = SL.ROOT, SL.DECOMP
+VOICES = 0x27CCC0
+RECORD_BYTES = {VOICES + 0x6A * v + off + i for v in range(48) for off in (0x00, 0x1A) for i in range(2)}
+EXECUTED = ((0x1F9BF0, 0xFC), (0x1F9B20, 0xC4), (0x119890, 0xE4), (0x11A470, 0x48), (0x11A5C8, 0x3C),
+            (0x119978, 0x18), (0x119810, 0x14), (0x11A4D0, 0x14))
+# 00119890's a0 = 1 arm (the tracks) is not reached from either function and not translated: its
+# coverage is reported, not required.
+PARTIAL = {0x119890}
+# 0011A470's return of -1 (a voice at or past 0x30, or a kind other than 3): both callers call it
+# only for a voice 00119890 reported as 4 (kind 3), so it is never taken from them.
+UNREACHABLE = {0x11A4A0, 0x11A4A4}
+CAPTURE = DECOMP / 'build/sndpics/orig/g75_area20_area21/spu_ev_r1878_1884'
+
+EXTRA = r'''
+static uint16_t rec_state[48], rec_kind[48];
+static int w_vget(void *x, int32_t v, uint16_t *s, uint16_t *k)
+{ (void)x; if (v < 0 || v >= 48) return -1; *s = rec_state[v]; *k = rec_kind[v]; return 0; }
+static int w_vset(void *x, int32_t v, uint16_t s, uint16_t k)
+{ (void)x; if (v < 0 || v >= 48) return -1; rec_state[v] = s; rec_kind[v] = k; return 0; }
+void records_load(const uint16_t *s, const uint16_t *k)
+{ memcpy(rec_state, s, sizeof rec_state); memcpy(rec_kind, k, sizeof rec_kind);
+  L.workers.w_voice_get = w_vget; L.workers.w_voice_set = w_vset; }
+void records_save(uint16_t *s, uint16_t *k) { memcpy(s, rec_state, sizeof rec_state); memcpy(k, rec_kind, sizeof rec_kind); }
+int call_movie(int fn)
+{
+    if (fn == 0x1F9BF0) return em_stream_lanes_001F9BF0(&L);
+    if (fn == 0x1F9B20) return em_stream_lanes_001F9B20(&L);
+    return -99;
+}
+'''
+
+
+class EE(SL.EE):
+    """The lanes test's interpreter plus the multiply the record index takes (00119890 / 0011A470:
+    index * 0x6A): the EE's three-operand MULT (LO / HI, and LO into rd) and MFLO / MFHI."""
+
+    lo = hi = 0
+
+    def step(self, w):
+        op, rs, rt, rd, fn = w >> 26, w >> 21 & 31, w >> 16 & 31, w >> 11 & 31, w & 63
+        if op == 0 and fn in (16, 18, 24, 25):
+            r = self.r
+            if fn == 24 or fn == 25:
+                a, b = (SL.sx(r[rs]), SL.sx(r[rt])) if fn == 24 else (r[rs] & 0xFFFFFFFF, r[rt] & 0xFFFFFFFF)
+                prod = a * b
+                self.lo, self.hi = SL.s32(prod), SL.s32(prod >> 32)
+                if rd:
+                    r[rd] = self.lo
+            elif fn == 16:
+                r[rd] = self.hi
+            else:
+                r[rd] = self.lo
+            r[0] = 0
+            return
+        super().step(w)
+
+
+class Native(SL.Native):
+    def __init__(self, out, music, voice):
+        saved = SL.BRIDGE
+        SL.BRIDGE = saved + EXTRA
+        try:
+            super().__init__(out, music, voice)
+        finally:
+            SL.BRIDGE = saved
+
+
+class MovieCase(SL.Case):
+    """A Case whose native twin also holds the 48 records' +0x00 / +0x1A."""
+
+    def records(self):
+        o = self.o
+        return ([o.load(VOICES + 0x6A * v, 2, False) for v in range(48)],
+                [o.load(VOICES + 0x6A * v + 0x1A, 2, False) for v in range(48)])
+
+    def push(self):
+        super().push()
+        s, k = self.records()
+        self.n.lib.records_load((C.c_uint16 * 48)(*s), (C.c_uint16 * 48)(*k))
+
+    def call(self, fn, args=(), label=None):
+        o, n = self.o, self.n
+        label = label or hex(fn)
+        self.input_region = o.read(SL.REGION, SL.REGION_SIZE)
+        self.input_gp = o.read(SL.GP0, 12)
+        o.reads.clear(); o.writes.clear(); self.events = []
+        o.run(fn, args)
+        result = n.lib.call_movie(fn)
+        count = n.lib.take(n.events)
+        native = [tuple(n.events[5 * i:5 * i + 5]) for i in range(count)]
+        expected = [tuple(list(e) + [0] * (5 - len(e))) for e in self.events]
+        assert n.lib.fault_code() == 0 and result == 0, (label, result, n.lib.fault_code(), hex(n.lib.fault_address()))
+        assert native == expected, dict(case=label, native=native, original=expected)
+        bad_reads = o.reads - SL.READABLE
+        assert not bad_reads, (label, 'unmodelled reads', sorted(hex(a) for a in bad_reads)[:12])
+        assert o.writes <= SL.WRITABLE, (label, 'unmodelled writes', sorted(hex(a) for a in o.writes - SL.WRITABLE)[:12])
+        self.compare(label)
+        s, k = (C.c_uint16 * 48)(), (C.c_uint16 * 48)()
+        n.lib.records_save(s, k)
+        assert (list(s), list(k)) == self.records(), (label, 'voice records', list(zip(s, k)), self.records())
+        return expected
+
+
+def record_pokes(rng):
+    """Every record a (state, kind) pair from the classes 00119890 separates: state 1 with kind 1, 2,
+    3 or another value, state 0 with kind 3 (00119890 says 0, so 0011A470 is not called) and others."""
+    classes = [(1, 3), (1, 1), (1, 2), (1, 0), (1, 4), (0, 3), (0, 0), (2, 3), (0xFFFF, 3), (1, 0xFFFF)]
+    out = []
+    for v in range(48):
+        s, k = rng.choice(classes)
+        out += [(VOICES + 0x6A * v, s, 2), (VOICES + 0x6A * v + 0x1A, k, 2)]
+    return out
+
+
+def mask_pokes(rng, masks):
+    return [(SL.REGION + 0x60 * lane + 8, m & SL.M64, 8) for lane, m in enumerate(masks)]
+
+
+MASKS = [(0x3, 0x4, 0x8),                       # the boot's lanes: voices 0+1, 2, 3
+         (0, 0, 0),
+         (0x80000000, 0, 0x40000000),           # bit 31: the arithmetic shift repeats it into 32..47
+         (0xFFFFFFFF, 0x7FFFFFFF, 0x1),
+         (0xFFFF0000_00000001, 0x1_00000000, 0), # high words: not read (the C reads +0x08 as a word)
+         (0xC0000003, 0x00010004, 0x00800008)]
+
+
+def cases(elf, captures, native, rng):
+    names = sorted(captures)
+    chosen = select(names, 4, 0x1F9BF0, keep=lambda i, n: n in ('ref/roger-encounter/eeMemory.bin',
+                                                               'ref/opening_ee.bin'))
+    count = 0
+    for name in chosen:
+        base = captures[name]
+        for fn in (0x1F9B20, 0x1F9BF0):
+            MovieCase(elf, base, native).call(fn, label=f'{name} {fn:#x} as captured')
+            count += 1
+            grid = [(m, seed) for m in MASKS for seed in range(pick(6, 2))]
+            for masks, seed in grid:
+                r = random.Random(seed * 7919 + fn)
+                pokes = mask_pokes(r, masks) + record_pokes(r)
+                if seed % 2:
+                    pokes += [(0x282154 + k, r.choice((0, 1, 2)), 1) for k in range(3)] + [
+                        (0x8106F4, 1, 1), (0x8106F5, 1, 1), (0x282157, 2, 1), (SL.GP0, 0x39, 4)]
+                MovieCase(elf, base, native, pokes, voices=r.choice(((0, 1, 2, 3), (4, 5, 6, 7), (-1, 0, 1, 2))))\
+                    .call(fn, label=f'{name} {fn:#x} masks {masks} seed {seed}')
+                count += 1
+    return count, len(chosen), len(names)
+
+
+# ------------------------------------------------------------ capture evidence
+
+def capture_evidence(native):
+    """The native prologue / epilogue over the fork's watch-table state at each entry."""
+    if not CAPTURE.exists():
+        print(f'capture evidence: skipped ({CAPTURE} absent)')
+        return 0
+    sys.path.insert(0, str(DECOMP / 'tools')); __import__('pcsx2_session').fork_python()
+    from pcsx2dbg.tables import Table
+    snd = Table(CAPTURE / 'snd.tbl').rows()
+    xchg = Table(CAPTURE / 'xchg.tbl').rows()
+    checks = 0
+    for fn, skip in ((0x1F9B20, 2), (0x1F9BF0, 0)):
+        rows = Table(CAPTURE / f'w_{fn:08X}.tbl').rows()
+        assert len(rows) == 1, (hex(fn), 'one call in the window', len(rows))
+        w = rows[0]
+        reply, voices, lib, iopbuf = w['reply'], w['voices'], w['lib'], w['iopbuf']
+        at = lambda blob, base, addr, n: blob[addr - base:addr - base + n]
+        region = at(reply, 0x2817C0, SL.REGION, SL.REGION_SIZE)
+        ring = at(reply, 0x2817C0, SL.RING, 0x40)
+        gp = at(iopbuf, 0x275B18, SL.GP0, 12)
+        status = struct.unpack_from('<48i', reply, SL.STATUS - 0x2817C0)
+        glob = [struct.unpack('<i', w['vblank'])[0], 0, 0, 0, 0, 0, 0]
+        native.lib.load((C.c_uint8 * SL.REGION_SIZE)(*region), (C.c_uint8 * 0x40)(*ring), (C.c_uint8 * 12)(*gp),
+                        (C.c_int32 * 7)(*glob), (C.c_int32 * 48)(*status))
+        native.lib.set_sdk((C.c_int32 * 4)(0, 1, 2, 3), struct.unpack_from('<Q', lib, 0)[0],
+                           *[struct.unpack_from('<I', iopbuf, 0x275B20 - 0x275B18 + 4 * k)[0] for k in range(3)])
+        s = [struct.unpack_from('<H', voices, 0x6A * v)[0] for v in range(48)]
+        k = [struct.unpack_from('<H', voices, 0x6A * v + 0x1A)[0] for v in range(48)]
+        native.lib.records_load((C.c_uint16 * 48)(*s), (C.c_uint16 * 48)(*k))
+        assert native.lib.call_movie(fn) == 0, (hex(fn), native.lib.fault_code(), hex(native.lib.fault_address()))
+        count = native.lib.take(native.events)
+        sent = [tuple(native.events[5 * i + 1:5 * i + 5]) for i in range(count) if native.events[5 * i] == SL.IOP]
+        allocs = sum(1 for i in range(count) if native.events[5 * i] == SL.VALLOC)
+        # the original's next exchange after the call (its commands leave with it)
+        nxt = next(x for x in xchg if x['ee_cycle'] > w['ee_cycle'])
+        bank, n = struct.unpack_from('<ii', nxt['lib'], 0x3C)
+        q = nxt['queue'][bank * 0x1000:]
+        orig = [tuple(SL.sx(v) for v in struct.unpack_from('<4I', q, 16 * i)) for i in range(n)]
+        assert sent == orig[skip:], (hex(fn), 'commands', sent, orig)
+        checks += len(sent)
+        if fn == 0x1F9BF0:
+            assert allocs == 4, ('001F9820 takes four voices', allocs)
+            top = next(r for r in snd if r['ee_cycle'] > w['ee_cycle'])
+            out_region, out_ring, out_gp = (C.c_uint8 * SL.REGION_SIZE)(*region), (C.c_uint8 * 0x40)(), (C.c_uint8 * 12)(*gp)
+            native.lib.save(out_region, out_ring, out_gp, (C.c_int32 * 7)())
+            treg = at(top['reply'], 0x2817C0, SL.REGION, SL.REGION_SIZE)
+            for lane in range(3):
+                for off, size in SL.LANE_FIELDS.items():
+                    a = lane * 0x60 + off
+                    assert bytes(out_region)[a:a + size] == treg[a:a + size], ('lane', lane, hex(off))
+                    checks += 1
+            assert bytes(out_region)[0x124:0x128] == treg[0x124:0x128], 'D_002820F4'
+            assert bytes(out_region)[0x184:0x187] == treg[0x184:0x187], 'D_00282154..56'
+            assert bytes(out_gp)[:4] == at(top['iopbuf'], 0x275B18, SL.GP0, 4), 'D_00275B2C'
+            s2, k2 = (C.c_uint16 * 48)(), (C.c_uint16 * 48)()
+            native.lib.records_save(s2, k2)
+            ts = [struct.unpack_from('<HH', top['voices'], 0x6A * v)[0] for v in range(48)]
+            tk = [struct.unpack_from('<H', top['voices'], 0x6A * v + 0x1A)[0] for v in range(48)]
+            # 0011A2B0 is scripted here: it claims the four voices (state 1, kind 3) the capture shows
+            for v in range(4):
+                s2[v], k2[v] = 1, 3
+            assert (list(s2), list(k2)) == (ts, tk), 'voice records after 001F9BF0'
+            checks += 6
+    print(f'capture evidence: g75 rows 1880..1881 (the AREA21 movie): 001F9B20 and 001F9BF0 send the '
+          f"original's commands and leave its lanes, D_00275B2C and records ({checks} checks)")
+    return checks
+
+
+def main():
+    start = time.time()
+    elf = (DECOMP / 'config/SCUS_971.12').read_bytes()
+    assert hashlib.sha256(elf).hexdigest() == SL.ELF_SHA, 'not the pinned boot ELF'
+    captures = SL.load_captures()
+    assert captures, 'no captured RAM images'
+    for name, memory in captures.items():
+        for lo, size in EXECUTED + SL.EXECUTED:
+            assert memory[lo:lo + size] == elf[lo - 0x100000 + 0x300:lo - 0x100000 + 0x300 + size], (name, hex(lo))
+    SL.EE = EE           # the cases' interpreter (this process only)
+    SL.READABLE.update(RECORD_BYTES)
+    SL.WRITABLE.update(RECORD_BYTES)
+    music, voice = SL.rows(elf, SL.MUSIC, SL.MUSIC_ROWS), SL.rows(elf, SL.VOICE, SL.VOICE_ROWS)
+    out = ROOT / 'build/movie_sound_reference'; out.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f'bridge-{os.getpid()}-', dir=out))
+    try:
+        native = Native(work, music, voice)
+        rng = random.Random(0x203350)
+        count, used, total = cases(elf, captures, native, rng)
+        coverage = []
+        for lo, size in EXECUTED:
+            words = range(lo, lo + size, 4)
+            missed = [a for a in words if a not in SL.COVERED and a not in UNREACHABLE and EE(elf, b'').code(a) != 0]
+            if lo in PARTIAL:
+                coverage.append(f'{lo:08X} {len(words) - len(missed)}/{len(words)} (a0 = 0 arm only)')
+                continue
+            assert not missed, ('original instructions not exercised', hex(lo), [hex(a) for a in missed])
+        evidence = capture_evidence(native)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    banner(f'{count} single-call cases', f'{used} of {total} RAM images')
+    print(f'Original 001F9B20 / 001F9BF0: PASS {count} cases over {used} RAM images, '
+          f'{evidence} capture checks; {"; ".join(coverage)} ({time.time() - start:.1f} s)')
+
+
+if __name__ == '__main__':
+    main()

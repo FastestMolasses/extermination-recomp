@@ -81,13 +81,13 @@ REGIONS = {'queue_write': (0x3494, 4), 'queue_read': (0x3498, 4), 'trans_count':
 BSS_END = 0x8880
 RPC_BUFFER = 0x34B0
 STUBS = {0x314C: 'set_param', 0x3154: 'get_param', 0x315C: 'set_switch', 0x3164: 'set_addr',
-         0x316C: 'get_addr', 0x317C: 'voice_trans', 0x318C: 'trans_status', 0x326C: 'memcpy',
-         0x3274: 'memset'}
+         0x316C: 'get_addr', 0x3174: 'set_core_attr', 0x317C: 'voice_trans', 0x318C: 'trans_status',
+         0x31A4: 'set_effect_attr', 0x326C: 'memcpy', 0x3274: 'memset'}
 DRIVER_FUNCS = {'rpc': 0x12C, 'command': 0x634, 'tick': 0x328, 'scan': 0x20C8, 'consume': 0x23B8,
                 'push': 0x2CF4, 'callback': 0x544}
 # Translated driver code ranges (for coverage): RPC handler (fno 0x64 part),
 # tick, dispatcher head/tail and the stream handlers, scan, consumer, push.
-DRIVER_RANGES = ((0x12C, 0x2C8), (0x328, 0x544), (0x544, 0x580), (0x634, 0x698), (0xC94, 0xCF4),
+DRIVER_RANGES = ((0x12C, 0x2C8), (0x328, 0x544), (0x544, 0x580), (0x634, 0x698), (0xABC, 0xB1C), (0xC38, 0xCF4),
                  (0xE98, 0xF6C), (0x16D4, 0x20C8), (0x20C8, 0x23B8), (0x23B8, 0x2CF4), (0x2CF4, 0x2E1C))
 # Driver words no oracle case reaches, each for a stated reason:
 # 0x1E8: the ring copy's rounding of a negative remainder (the remainder is
@@ -100,7 +100,7 @@ DRIVER_RANGES = ((0x12C, 0x2C8), (0x328, 0x544), (0x544, 0x580), (0x634, 0x698),
 UNREACHED = {0x1E8, *range(0x288, 0x2B4, 4), 0x209C, 0x20A0, 0x24C8, 0x24D8, 0x24DC, 0x24E0, 0x2600, 0x2610,
              0x2614, 0x2618, 0x2650, 0x2660, 0x2664, 0x2668, 0x2818, 0x281C}
 LIBSD_KIND = {'set_param': 5, 'get_param': 6, 'set_switch': 7, 'set_addr': 9, 'get_addr': 10,
-              'voice_trans': 17, 'trans_status': 19}
+              'set_core_attr': 11, 'voice_trans': 17, 'trans_status': 19, 'set_effect_attr': 23}
 
 
 def u32(b, o): return struct.unpack_from('<I', b, o)[0]
@@ -471,10 +471,13 @@ static void r_vt(void *c, int16_t ch, uint16_t mode, const uint8_t *d, uint32_t 
 }
 static int32_t r_ts(void *c, int16_t ch, int16_t fl) { (void)c; rec(19, (uint16_t)ch, (uint16_t)fl, 0, 0, 0); return tst; }
 static void r_fw(void *c, const uint32_t cmd[4]) { (void)c; rec(99, cmd[0], cmd[1], cmd[2], cmd[3], 0); }
+static void r_ca(void *c, uint16_t e, uint16_t v) { (void)c; rec(11, e, v, 0, 0, 0); }
+static void r_ea(void *c, int32_t core, int32_t mode, int16_t dl, int16_t dr)
+{ (void)c; rec(23, (uint32_t)core, (uint32_t)mode, (uint16_t)dl, (uint16_t)dr, 0); }
 
 int drv_open(const uint8_t *iop)
 {
-    EmIopLibsd sd = {0, r_sp, r_gp, r_ss, r_sa, r_ga, r_vt, r_ts};
+    EmIopLibsd sd = {0, r_sp, r_gp, r_ss, r_sa, r_ga, r_vt, r_ts, r_ca, r_ea};
     if (!S && !(S = em_iop_stream_create())) return -1;
     memcpy(em_iop_stream_iop_ram(S), iop, EM_IOP_RAM_SIZE);
     em_iop_stream_set_libsd(S, &sd);
@@ -741,6 +744,12 @@ class DriverOracle:
                     # 0x20) a bank's IOP bytes: both compared by content.
                     c.log.append((17, a0 & 0xFFFF, a1 & 0xFFFF, a3, size,
                                   fnv(data) if a2 == base + 0x46B0 or a0 & 0xFFFF == 0 else 0xDEADBEEF))
+                elif name == 'set_core_attr':
+                    c.log.append((11, a0 & 0xFFFF, a1 & 0xFFFF, 0, 0, 0))
+                elif name == 'set_effect_attr':
+                    # the attribute block on the driver's stack: mode (+4), the two depths (+8, +0xA)
+                    c.log.append((23, a0, c.load(a1 + 4, 4, track=False), c.load(a1 + 8, 2, track=False),
+                                  c.load(a1 + 10, 2, track=False), 0))
                 elif name == 'trans_status':
                     c.log.append((19, a0 & 0xFFFF, a1 & 0xFFFF, 0, 0, 0))
                     c.r[2] = x64(status)
@@ -908,6 +917,12 @@ def driver_cases(oracle, native, iop_img, rng, name):
         cmds.append([0x43, w1, w2, 0])
     for core in (0, 1, 0xFFFF0001):
         cmds.append([0x16, core, rng.getrandbits(32), rng.getrandbits(32)])
+    # 0x28 (00119978: the master volume words) and 0x15 (00119810: the effect mode), as 001F9BF0
+    # sends them after a movie and with other words
+    for core, l, r in ((0, 0x3FFF, 0x3FFF), (1, 0x3FFF, 0x3FFF), (0, 0, 0), (0xFFFF0001, 0x12345678, 0x9ABCDEF0)):
+        cmds.append([0x28, core, l, r])
+    for core, mode in ((0, 4), (1, 4), (1, 0x104), (0x10000, 0xFFFFFFFF)):
+        cmds.append([0x15, core, mode, rng.getrandbits(32)])
     # 0x20: a registered bank's upload, 00119400's packing (count << 8 |
     # IOP >> 16, IOP << 16 | SPU >> 8, SPU << 24 | size): the AREA11 bank's
     # own words, sizes and addresses at the IOP / SPU edges, counts up to 24 bits.

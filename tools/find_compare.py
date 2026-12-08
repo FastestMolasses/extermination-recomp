@@ -280,6 +280,21 @@ def main():
     co, cp = control(orig), control(port)
     print(f'{job}: original {len(orig)} rows (control at {co}), port {len(port)} rows (control at {cp}, compared from +{SHIFT})')
     cp += SHIFT
+    compare(orig, port, co, cp)
+    if '--resync' in sys.argv:
+        # lane FIN-CAPS round 12: a door into another area loads it at the host's disc speed (CLAUDE.md), so the
+        # arrival comes earlier in the port; compare again from each side's own control row after the first area
+        # change (the arrival's +4 1), rand() included (it parts where the load's frames differ)
+        def control2(rows, c):
+            k = next((k for k in range(c + 1, len(rows)) if rows[k]['area'] != rows[c]['area']), None)
+            return None if k is None else next((j for j in range(k, len(rows)) if control([rows[j]]) == 0), None)
+        co2, cp2 = control2(orig, co), control2(port, cp)
+        print(f'  resync: the arrival control original +{co2 - co if co2 else None}, port +{cp2 - cp if cp2 else None}')
+        if co2 is not None and cp2 is not None:
+            compare(orig, port, co2, cp2)
+
+
+def compare(orig, port, co, cp):
     span = min(len(orig) - co, len(port) - cp)
     if ticks:
         span = min(span, ticks)
@@ -351,8 +366,8 @@ def main():
                 last = s
         return ev
     eo, ep = events(orig, co), events(port, cp)
-    print('  player +4/+5 changes (tick, state): original', eo[:16])
-    print('                                      port    ', ep[:16])
+    print('  player +4/+5 changes (tick, state): original', eo[:16] if '--all-events' not in sys.argv else eo)
+    print('                                      port    ', ep[:16] if '--all-events' not in sys.argv else ep)
     print('  grab kind +0xD (original) at the end:', orig[co + span - 1]['p0d'])
     def areas(rows, start):   # lane FIN-CAPS round 4: the area / sub / entry changes (K13's room moves)
         ev, last = [], None
