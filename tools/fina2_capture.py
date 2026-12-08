@@ -125,7 +125,11 @@ class Run:
 
     def card_screen(self):
         self.wait(lambda: self.t(8) == 5 and self.mc[0] == 1 and self.fade == 0, 'the card screen up')
-        for _ in range(60):
+        # lane FIN-SWEEP round 12: `card_idle` (default 60) starts the LOAD GAME later. Its end is quantized by the
+        # load's disc reads (61 is absorbed: control on the same tick; 62..64 move control 3 ticks, 65 5, 67 7, 70 10),
+        # and the frame index D_00810E80 flips every tick, so 62 ends the load on the other index (FINISH_LINE
+        # section 68)
+        for _ in range(getattr(self, 'card_idle', 60)):
             self.step()
         tries = 0
         while self.t(8) == 5:

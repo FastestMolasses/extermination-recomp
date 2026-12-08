@@ -58,6 +58,9 @@ struct EmIopStream {
     void *tap_ctx;
     EmIopSpuVoice spu[EM_IOP_VOICES];
     uint16_t evol[2][2];
+    uint16_t mvol[2][2];      /* MVOLL / MVOLR (command 0x28) */
+    int32_t effect_mode[2];   /* command 0x15's mode, -1 before one */
+    uint16_t core_attr[2];    /* the last libsd 11 entry and value (command 0x15's effect enable) */
     uint8_t trans_busy;
     uint64_t trans_tick;
     /* SPU2 DMA channel 0 (command 0x20's sceSdVoiceTrans): lands in SPU RAM
@@ -338,7 +341,7 @@ static void pcm_push(EmIopStream *s, float l, float r, const int32_t sum[2][2])
 /* An EVOL write for the SPU2 core stage, at the ring frame the next sample
  * takes (the 0x16 command lands between two rendered samples). A full ring
  * drops the oldest pending change's place: counted as an overrun. */
-static void evol_push(EmIopStream *s, int core)
+static void change_push(EmIopStream *s, int core, uint16_t kind)
 {
     const uint64_t w = atomic_load_explicit(&s->evol_write, memory_order_relaxed);
     const uint64_t r = atomic_load_explicit(&s->evol_read, memory_order_acquire);
@@ -349,10 +352,13 @@ static void evol_push(EmIopStream *s, int core)
     EmIopEvolChange *e = &s->evol_ring[w % EM_IOP_EVOL_RING];
     e->frame = atomic_load_explicit(&s->pcm_write, memory_order_relaxed);
     e->core = (uint16_t)core;
-    e->left = s->evol[core][0];
-    e->right = s->evol[core][1];
+    e->kind = kind;
+    e->left = kind == EM_IOP_CHANGE_MASTER ? s->mvol[core][0] : s->evol[core][0];
+    e->right = kind == EM_IOP_CHANGE_MASTER ? s->mvol[core][1] : s->evol[core][1];
     atomic_store_explicit(&s->evol_write, w + 1, memory_order_release);
 }
+
+static void evol_push(EmIopStream *s, int core) { change_push(s, core, EM_IOP_CHANGE_EVOL); }
 
 static void spu_render_to(EmIopStream *s, uint64_t half_line)
 {
@@ -385,6 +391,11 @@ static void sd_set_param(void *ctx, uint16_t reg, uint16_t value)
     EmIopStream *s = ctx;
     EmIopSpuVoice *p;
     if (reg & 0x80) {                     /* core parameters */
+        if ((reg & 0xFF7E) == 0x0900 || (reg & 0xFF7E) == 0x0A00) {
+            s->mvol[reg & 1][(reg & 0xFF7E) == 0x0A00] = value;  /* MVOLL / MVOLR */
+            change_push(s, reg & 1, EM_IOP_CHANGE_MASTER);
+            return;
+        }
         if ((reg & 0xFF7E) == 0x0B00)
             s->evol[reg & 1][0] = value;  /* EVOLL */
         else if ((reg & 0xFF7E) == 0x0C00)
@@ -498,6 +509,34 @@ static int32_t sd_voice_trans_status(void *ctx, int16_t channel, int16_t flag)
     return s->trans_busy ? 0 : 1;
 }
 
+/* libsd 23 as the fork's register log shows it after command 0x15 (decomp
+ * build/sndpics/orig/g75_area20_area21/spu_ev_r1878_1884, the AREA21 movie's
+ * end): the core's effect off, EVOLL / EVOLR = the depths, the mode's reverb
+ * registers and ESA, the effect on again, all within two samples. The live
+ * stage keeps the boot's mode 4 (the only mode sent; its register words
+ * equal the logged ones), so the depths are the change: an EVOL write. */
+static void sd_set_effect_attr(void *ctx, int32_t core, int32_t mode, int16_t depth_left, int16_t depth_right)
+{
+    EmIopStream *s = ctx;
+    if (core < 0 || core > 1) {
+        fault(s, EM_IOP_DRV(0x31A4), EM_IOP_FAULT_BAD_INDEX);
+        return;
+    }
+    s->effect_mode[core] = mode;
+    s->evol[core][0] = (uint16_t)depth_left;
+    s->evol[core][1] = (uint16_t)depth_right;
+    evol_push(s, core);
+}
+
+/* libsd 11: command 0x15's effect enable after libsd 23 (already on again in
+ * the log); kept, no output change. */
+static void sd_set_core_attr(void *ctx, uint16_t entry, uint16_t value)
+{
+    EmIopStream *s = ctx;
+    s->core_attr[0] = entry;
+    s->core_attr[1] = value;
+}
+
 static void default_libsd(EmIopStream *s)
 {
     s->sd.ctx = s;
@@ -508,6 +547,8 @@ static void default_libsd(EmIopStream *s)
     s->sd.get_addr = sd_get_addr;
     s->sd.voice_trans = sd_voice_trans;
     s->sd.voice_trans_status = sd_voice_trans_status;
+    s->sd.set_core_attr = sd_set_core_attr;
+    s->sd.set_effect_attr = sd_set_effect_attr;
 }
 
 /* ======================================================================== *
@@ -520,6 +561,10 @@ EmIopStream *em_iop_stream_create(void)
     if (!s)
         return NULL;
     default_libsd(s);
+    for (int c = 0; c < 2; ++c) {
+        s->mvol[c][0] = s->mvol[c][1] = 0x3FFF;
+        s->effect_mode[c] = -1;
+    }
     s->heap_next = IOP_HEAP_FIRST;
     s->digest = 0xCBF29CE484222325ull;
     atomic_init(&s->pcm_write, 0);
@@ -575,6 +620,16 @@ EmIopSpuVoice *em_iop_stream_spu_voice(EmIopStream *s, int voice)
 uint16_t em_iop_stream_effect_volume(const EmIopStream *s, int core, int side)
 {
     return s->evol[core & 1][side & 1];
+}
+
+uint16_t em_iop_stream_master_volume(const EmIopStream *s, int core, int side)
+{
+    return s->mvol[core & 1][side & 1];
+}
+
+int32_t em_iop_stream_effect_mode(const EmIopStream *s, int core)
+{
+    return s->effect_mode[core & 1];
 }
 
 int em_iop_stream_set_tick_phase(EmIopStream *s, uint32_t half_lines)
@@ -1422,6 +1477,17 @@ int em_iop_stream_drv_command(EmIopStream *s, const uint32_t c[4])
     case 0x16:  /* effect return volume: EVOLL / EVOLR of core c[1] */
         s->sd.set_param(s->sd.ctx, (uint16_t)((c[1] & 0xFFFF) | 0xB80), (uint16_t)c[2]);
         s->sd.set_param(s->sd.ctx, (uint16_t)((c[1] & 0xFFFF) | 0xC80), (uint16_t)c[3]);
+        break;
+    case 0x15:  /* effect mode: libsd 23 (core word 1, mode word 2, depths 0), then libsd 11's
+                 * effect enable (core | 2) = 1 */
+        if (!s->sd.set_effect_attr || !s->sd.set_core_attr)
+            return fault(s, EM_IOP_DRV(0xC38), EM_IOP_FAULT_UNSUPPORTED);
+        s->sd.set_effect_attr(s->sd.ctx, (int32_t)c[1], (int32_t)c[2], 0, 0);
+        s->sd.set_core_attr(s->sd.ctx, (uint16_t)((c[1] & 0xFFFF) | 2), 1);
+        break;
+    case 0x28:  /* master volume: MVOLL / MVOLR of core c[1] */
+        s->sd.set_param(s->sd.ctx, (uint16_t)((c[1] & 0xFFFF) | 0x980), (uint16_t)c[2]);
+        s->sd.set_param(s->sd.ctx, (uint16_t)((c[1] & 0xFFFF) | 0xA80), (uint16_t)c[3]);
         break;
     case 0x3C:  /* clear .bss 0x8680 (0x200), the voice table (0x9C0), the queue (0x600) */
         memset(d->records, 0, sizeof d->records);

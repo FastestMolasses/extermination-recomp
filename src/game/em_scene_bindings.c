@@ -1564,7 +1564,9 @@ static void log_sound(FILE *f)
  * state at this tick's main-loop top), "x": the fields' RPC 0x64 exchanges
  * since the previous replay tick as [D_00810E90, [SFX commands], [stream
  * commands], dropped, the half-lines from the exchange to the IOP driver's
- * next tick], each command [command, voice, a, b]}. The run quits
+ * next tick], each command [command, voice, a, b]; past 32 exchanges one
+ * [0, [], [], count] for the dropped ones, then the last 8 of them that
+ * carried commands with dropped = -1 (a movie's end)}. The run quits
  * after the last range. Unset: nothing is read, logged or changed. */
 static struct {
     int parsed, count, written;
@@ -1675,6 +1677,15 @@ void em_scene_bindings_sound_dump(uint32_t counter, int has_counter, unsigned se
             fprintf(f, ", 0, %u]", x[i].next_tick);
         }
         if (dropped) fprintf(f, "%s[0, [], [], %u]", n ? ", " : "", dropped);
+        unsigned tn = 0;
+        const EmSoundExchange *t = dropped ? em_stream_live_exchange_tail(&tn) : NULL;
+        for (unsigned i = 0; i < tn; ++i) {
+            fprintf(f, ", [%u, ", t[i].vblank);
+            sound_dump_cmds(f, (const uint32_t (*)[4])t[i].sfx, t[i].nsfx);
+            fputs(", ", f);
+            sound_dump_cmds(f, (const uint32_t (*)[4])t[i].str, t[i].nstr);
+            fprintf(f, ", -1, %u]", t[i].next_tick);
+        }
         fputs("]}\n", f);
         snd_dump.written++;
     }
@@ -3041,6 +3052,15 @@ static int rcl_tan(void *ctx, uint32_t x, uint32_t *out)
     return 0;
 }
 
+/* The live D_008102B0 for the render context's 0015D2F0 (the camera's view
+ * of the record is refreshed at the camera stage only). */
+static const uint8_t *rcl_player_record(void *ctx)
+{
+    (void)ctx;
+    const EmPlayerLiveActor *a = player_states_actor();
+    return a ? a->bytes : NULL;
+}
+
 static int rcl_weather(void *ctx, uint32_t block)
 {
     (void)ctx;
@@ -3077,7 +3097,7 @@ static int rcl_bind(void)
         {0x008102B0u, 0x320u, (uint8_t *)(uintptr_t)em_camera_live_player_bytes()},
         {0x0028A5A0u, 4u, bank_word},
     };
-    static const EmRclWorkers workers = {NULL, rcl_point_light, rcl_sqrt, rcl_tan, rcl_weather};
+    static const EmRclWorkers workers = {NULL, rcl_point_light, rcl_sqrt, rcl_tan, rcl_weather, rcl_player_record};
     /* The static-object bank and 001E1E60's upload block (the area's
      * static world, docs/STATIC_WORLD.md): fail-stop without the export. */
     /* AREA04 sub 0 delivers a dynamic list at slot 0x45 too (54 entries,

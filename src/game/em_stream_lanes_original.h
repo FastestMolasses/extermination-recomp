@@ -17,7 +17,13 @@
  *   001FA330 volume ramps (NEARMISS)
  * and the SDK leaves they reach: 00119828 / 0011A608 / 0011A6A0 / 0011A6E8
  * and, from 001F9820, 0011A4B8 / 0011A4E8 / 0011A658 (IOP sound command
- * packers over 001157F0), 0011A730 (IOP voice status
+ * packers over 001157F0); the movie player's sound prologue and epilogue
+ *   001F9B20 (00203350 before the movie: 001FABB0, the stream voices freed,
+ *            the lanes' voices cleared on the IOP, 0011A4D0)
+ *   001F9BF0 (00203350 after the movie: the same frees, both cores' master
+ *            volume and effect mode, then 001F9820 again)
+ * (both byte-matched C) with their SDK leaves 00119890 (its a0 = 0 arm),
+ * 0011A470, 0011A5C8, 00119978, 00119810 and 0011A4D0; 0011A730 (IOP voice status
  * read), 001281C0 (float -> int) and 00128250 (float -> unsigned).
  * Verified by tools/test_stream_lanes_reference.py, which executes the
  * ORIGINAL instructions of every function above over captured original RAM
@@ -55,6 +61,10 @@ extern "C" {
 #define EM_STREAM_CMD_0011A4B8 0x3C   /* 0011A4B8(): (0x3C, 0, 0, 0)            */
 #define EM_STREAM_CMD_0011A4E8 0x3E   /* 0011A4E8(p[6]): three packed words      */
 #define EM_STREAM_CMD_0011A658 0x41   /* 0011A658(mask, a1): (0x41, lo24, hi24, a1) */
+#define EM_STREAM_CMD_0011A5C8 0x3F   /* 0011A5C8(voice): (0x3F, voice, 0, 0) for voice < 0x30 */
+#define EM_STREAM_CMD_0011A4D0 0x3D   /* 0011A4D0(): (0x3D, 0, 0, 0)            */
+#define EM_STREAM_CMD_00119978 0x28   /* 00119978(core, l, r): (0x28, core, l, r) */
+#define EM_STREAM_CMD_00119810 0x15   /* 00119810(core, mode): (0x15, core, mode, 0) */
 /* What the IOP driver does with a command is outside this module and was not
  * read; the doc records only where the EE side sends each one. */
 
@@ -177,6 +187,12 @@ typedef struct {
      * D_0027CCC0 (owned outside this module); *voice = its return (a voice
      * index, or -1 when none is free). 001F9820 calls it with a0 = 0. */
     int (*w_0011A2B0)(void *ctx, int32_t a0, int32_t *voice);
+    /* D_0027CCC0[voice]: the record's +0x00 (state) and +0x1A (kind), the two
+     * halfwords 00119890(0, voice) reads and 0011A470 tests and clears (the
+     * records are owned outside this module). get / set return < 0 on a port
+     * failure. Reached only by 001F9B20 / 001F9BF0. */
+    int (*w_voice_get)(void *ctx, int32_t voice, uint16_t *state, uint16_t *kind);
+    int (*w_voice_set)(void *ctx, int32_t voice, uint16_t state, uint16_t kind);
 } EmStreamLanesWorkers;
 
 typedef struct {
@@ -195,6 +211,8 @@ void em_stream_lanes_bind(EmStreamLanes *L, const EmStreamLanesData *data,
 /* Entry points: the original function of the same address. 0 on success,
  * -1 on a fault (latched in L->fault). Arguments are the original's. */
 int em_stream_lanes_001F9820(EmStreamLanes *L);                 /* 001AAE40 start-up; 001F9BF0 */
+int em_stream_lanes_001F9B20(EmStreamLanes *L);                 /* 00203350 before the movie */
+int em_stream_lanes_001F9BF0(EmStreamLanes *L);                 /* 00203350 after the movie */
 int em_stream_lanes_001F9CF0(EmStreamLanes *L);                 /* per frame (001FB100) */
 int em_stream_lanes_001FA0D0(EmStreamLanes *L);
 int em_stream_lanes_001FA330(EmStreamLanes *L);

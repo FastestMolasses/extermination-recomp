@@ -33,10 +33,11 @@ commands are equal, which this establishes first.
 | Tool | Side | What |
 |---|---|---|
 | `EM_SOUND_DUMP` / `EM_SOUND_DUMP_AT` | port | per tick whose recorded engine counter is in a range: the tick log's `"snd"` object (now with `"tlr"`, the tracks' volume requests) and the fields' exchanges since the previous tick (`em_scene_bindings_sound_dump`, `em_stream_live_exchange_log`, `em_sfx_keep_exchange`). Comparison only; unset, nothing is read or written. Called from the replay tick (EM_INPUT_PLAY) and from a pad script's head hook (EM_START_AT_COUNTER0) |
-| `tools/watch_takes.py --snd-dump TAKE:R0-R1,...` | port | the whole guided run from the title in one process, dumping the windows (quits after the last) |
+| `tools/watch_takes.py --snd-dump TAKE:R0-R1,...` | port | the whole guided run from the title in one process, dumping the windows (quits after the last). A tick with more than 32 exchanges (a movie's) keeps the first 32 and the last 8 that carried commands (since lane SOUND-8), so a movie's end is compared |
 | `tools/guided_chain.py --snd-dump TAKE:R0-R1,...` | port | the same from a chain's card start (only windows after the chain's first area load compare: a LOAD GAME restarts the music and leaves the history's voices and delayed cues behind) |
 | `tools/capture_sound_original.py TAKE R0 R1` | original | replays the kept take on the fork (hidden, the run lock, Metal as the takes), watch tables at every loop top and at 0x001157B4; every loop-top row checked against take.rec (counter, position). Output `../extermination-decomp/build/sndpics/orig/<take>/r<R0>_<R1>/` (a kept recording) |
 | `tools/capture_sound_original.py ... --iop-ticks --out .../iop_r<R0>_<R1>` | original | also three tables: every IOP driver wake (SNDN2DRV.IRX +0x328), every RPC 0x64 (+0x12C) and every vsync, each row with its EE cycle (section 5.1). The eleven windows' are in decomp `build/sndpics/orig/<take>/iop_r<R0>_<R1>/` (kept) |
+| `tools/capture_sound_original.py ... --watch-pc PC [--watch-span NAME:ADDR:LEN] [--watch-reg NAME]` | original | one more fork watch table, `w_<PC>.tbl`, sampled inline each time the EE reaches PC: the default sound spans, or the given EE spans and argument registers (lane SOUND-8; it replaced lane SOUND-7's scratch copy). `--watch-pc 0x001F9BF0` marks each movie end |
 | `tools/iop_tick_align.py IOPDIR [COUNTER...]` | original | from an `--iop-ticks` capture: the half-lines from each exchange to the fitted next driver tick, as `EM_IOP_TICK_ALIGN` entries (one every 150 counters by default); `watch_takes.py` / `guided_chain.py --iop-align` use it for the `--snd-dump` windows |
 | `tools/compare_sound_ticks.py PORT ORIG...` | both | pairs by engine counter and compares, per tick: lanes, cues, music clip, voice ring, D_00281B70 / C30, delayed cues, cursor and serial (by difference), every live voice record (17 fields), the reaper's ENVX test, the tracks' volume requests and each exchange (SFX commands through a voice map; stream commands in order) |
 | `tools/test_sound_second_half_reference.py` | both | the pinned windows (quick: chain g20 to g73 row 2680; `EM_TEST_FULL=1`: every window from the continuous run) |
@@ -128,9 +129,32 @@ g04..g12 and g74 / g75 for the history, g75 rows 1767..1884.
 | g60 1334..1761 | AREA16 arrival | 428 | cur 179; vo / envx 1 (525369: a voice end a tick apart) | voice places; tick phase |
 | g73 2080..2680 | AREA20 arrival | 601 | cur 242 | voice places |
 | g75 1884..2484 | AREA21 arrival | 601 | clip 359 (605545: D_00275B2C 57 in the port, 0 in the original, until the next lane-0 cue at 605904); cur 245 | **item 10** (001F9BF0 at a movie's end); voice places |
+| g75 1884..2484 again (lane SOUND-8) | AREA21 arrival | 601 | cur 245 (605901, the load row) | item 10 fixed (the clip equal on all 601 ticks); voice places |
 | g77 1000..1600 | AREA21, the Gatling phase | 601 | lane 12 | 5.2 |
 | g80 100..700 | the ending scene | 601 | lane 4 | 5.2 |
 | g80 21000..21600 | the credits | 601 | none | |
+
+**The movie ends (lane SOUND-8, 2026-12-07).** The port at sound8 (001F9B20 / 001F9BF0, the dump's
+movie tail) playing the whole guided chain from the title with `--iop-align` (604,566 ticks, all on the
+recording; 10 movies), against new captures of every movie end with a watch table on 001F9BF0
+(`capture_sound_original.py TAKE R0 R1 --watch-pc 0x001F9BF0`, decomp `build/sndpics/orig`, kept). In each
+the original calls 001F9BF0 once, and the port's epilogue exchange equals the original's (21 commands: 0x3F
+x 4, 0x28 x 2, 0x15 x 2, then 001F9820's 0x3C, 0x3E / 0x40 / 0x41 x 4), as do the prologue's stream
+commands (0x16 x 2, 0x3F x 4, 0x3D). compare_sound_ticks.py still marks two exchanges per movie end: the
+movie tick (the wrapper's own 0x46..0x4E and its 0x28 mute are not sent) and the next row (the epilogue
+lands one row early, item 11).
+
+| Movie end (take rows, 001F9BF0's counter) | Paired | Differences besides the two exchanges |
+|---|---|---|
+| g01 262..270 (1577, the New Game's intro) | 0 (the title: no SFX state yet) | the epilogue and prologue equal by hand (`tools/compare_sound_ticks.py` pairs nothing before the registry load) |
+| g02 17032..17040 (20245) | 9 | none |
+| g04 8546..8554 (51676) | 9 | vo / envx / xsfx: voice places (item 8) |
+| g04 11096..11104 (54226) | 9 | b70 / c30 / tlr / vo / cur from the first row (item 8's track history); ser: the port keys a sound on and off in the prologue's exchange (item 8, "Two later takes") |
+| g05 2444..2452 (57096) | 9 | the same as g04 11096 |
+| g05 14982..14990 (69634) | 7 (the window's last two rows past the dump) | none |
+| g11 3174..3182 (148774) | 9 | none |
+| g13 5117..5125 (197035) | 9 | none |
+| g75 1767..1884 (605540, the AREA21 movie) | 118 | none: lanes, cues, clip, ring, voices, serial and cursor equal on all 118 ticks |
 
 Every window from g60 on has f30 equal (slot 1 rewritten since). After the 5.3 fix the run again to the g12 window (181,129 ticks on the recording) has f30 equal on all 601 ticks; only the first row's vo / envx 2 remain. The key-on
 serial runs behind the original's by 8 at AREA11 (item 5), 20 at AREA00's
@@ -399,19 +423,61 @@ comparison and each first visible in every area (the first level included):
    traced take by take), and with it for the windows' cursor differences: the
    voices sit in other places, so the allocator's scan crosses other busy
    voices (the comparison maps voices by serial). The decision stands.
+   *Two later takes (lane SOUND-8, 2026-12-07).* Whole-window captures of g04 rows 8546..11104
+   (AREA00) and g05 rows 2444..14990 (AREA02) (decomp `build/sndpics/orig/g04_area00/r8546_11104`,
+   `g05_area02/r2444_14990`, kept), against port dumps of the same rows from the title. In g04 the gap
+   grows 24 -> 29 in four steps (53575 +2, 53632, 53930, 53982), and each follows a same-exchange
+   key-off the original took (53495, 53612, 53910, 53962): 20 ticks later for three, 80 for the
+   pair, the looped sound keying again after its released voice. In g05 the gap's one step up
+   (64157) follows the took case at 64137 by 20 ticks; the other eight took cases there, and the
+   sixth in g04 (53985, two voices), are sounds that key nothing afterwards. No other case found.
+   One step goes the other way: at two movie starts
+   (g04 11098, g05 2446) the port keys a sound (two voices, one voice) on and off in the prologue's
+   exchange where the original re-sends key-offs of voices still held (the gap shrinks by 2 and 1);
+   the build before lane SOUND-8 does the same, so it is the tracks' history from these cases.
 9. **Not compared:** the mixed PCM and everything below the IOP command
    boundary (SPU2_OUTPUT.md).
-10. **001F9BF0 at a movie's end is not run (found 2026-12-07, lane SOUND-7).**
-   The original's movie player ends with 001F9BF0 (byte-matched in the decomp):
-   it frees every voice 00119890 reports in state 4 (0011A470), frees each lane's
-   voices from D_00281FD0's masks (0011A5C8), sets both cores' volume words
-   (00119978(core, 0x3FFF, 0x3FFF)), 00119810(core, 4), and runs 001F9820 again
-   (the lanes' initial state: D_00282154..56 and D_00275B2C cleared, four stream
-   voices taken afresh). The port's movie path ends without it (`em_movie_field.c`
-   marks the end; `em_stream_lanes_001F9820` runs only at the boot). Seen in the
-   g75 window as D_00275B2C (the last lane-0 cue) 57 in the port and 0 in the
-   original from the AREA21 movie (605541) until the next lane-0 cue (605904);
-   the lanes and cues themselves are equal there, and the movie end's own
-   exchange is outside every compared window. No reader of D_00275B2C is known
-   in the translated code. Open: translate 001F9BF0 and run it where 00203350
-   does, then compare a movie end's exchange (g75 rows 1767..1884 are captured).
+10. **~~001F9BF0 at a movie's end is not run~~ (found 2026-12-07 by lane SOUND-7; fixed by lane
+   SOUND-8, 2026-12-07).** The original's movie player 00203350 opens with 001FBC50 and 001F9B20
+   and ends, after its two closing vblank waits, with 001F9BF0 and D_00821058 = 0. 001F9B20 stops
+   the streams (001FABB0), frees every voice 00119890 reports in state 4 (0011A470), sends 0x3F for
+   each set bit of each lane's voice mask (0011A5C8) and 0x3D (0011A4D0). 001F9BF0 does the same
+   frees, then 00119978(core, 0x3FFF, 0x3FFF) (0x28, both masters) and 00119810(core, 4) (0x15,
+   effect mode 4) for both cores, then 001F9820 again (the lanes' initial state: D_00282154..56
+   and D_00275B2C cleared, four stream voices taken afresh). The port's movie path had neither:
+   `begin_movie` ran `em_sfx_stop_all` and the movie's end nothing.
+   - *The fix.* `em_stream_lanes_001F9B20` / `_001F9BF0` (em_stream_lanes_original.c, from the
+     decomp's C) reach the voice records through two new workers (the SFX driver's records after
+     the New Game's registry load, the raw D_0027CCC0 view before it); `em_stream_live_001F9B20` /
+     `_001F9BF0` run them where 00203350 does (`em_frontend.c` begin_movie and movie_pump), the
+     only movie path. The IOP side runs 0x28 (MVOLL / MVOLR) and 0x15 (the libsd effect attribute,
+     depths 0, then the core attribute; IOP_STREAM.md), and the SPU2 stage applies the master
+     change (SPU2_OUTPUT.md).
+   - *Evidence.* `make test-movie-sound-reference` (tools/test_movie_sound_reference.py): the
+     original instructions of 001F9BF0, 001F9B20 and their leaves against the native module over
+     104 cases on 4 RAM images (every command, the lanes and the records' +0x00 / +0x1A), plus 95
+     checks on the g75 movie end captured with fork watch tables on both functions (decomp
+     `build/sndpics/orig/g75_area20_area21/spu_ev_r1878_1884`): the native commands equal the
+     original's next exchange, and the lanes, D_002820F4, D_00282154..56, D_00275B2C and the
+     records equal the next loop top. In the continuous run (section 3, "The movie ends") every
+     movie end's exchange equals the original's command for command.
+   - *Left.* The movie wrapper's own commands while the movie plays (0x46..0x4E and a 0x28 with
+     zero masters, the tail's mute) are not sent: the port's movie sound is a separate path
+     (SPU2_OUTPUT.md). After a movie the port takes one field more than the original before the
+     main loop's next top (item 11).
+11. **One field more after each movie (found 2026-12-07, lane SOUND-8; open).** In the original
+   the movie's last vblank arrives inside 00203350 (its second closing 001009C8 wait), the sound
+   thread's exchange runs, 001F9BF0 runs, and the main loop goes on to its next top in the same
+   field: step P finds that vblank already pending. The next exchange (carrying 001F9BF0's
+   commands) comes after that top. The port ends the movie in one step (movie_pump, then N..W) and
+   starts the next iteration with a new field (`em_frame_step`: vblank, exchange, then the input
+   and the top), so 001F9BF0's exchange comes before the top, and every later tick runs one field
+   later relative to the movie's end. Measured at g02's movie end (fork watch table on 001F9BF0,
+   decomp `build/sndpics/orig/g02_area11/r17032_17040`): in the original an empty exchange,
+   001F9BF0 and top 20246 all at vsync 21785, then the epilogue's exchange and top 20247 at 21786; the port's epilogue exchange
+   lands in row 20246 instead of 20247, the commands themselves equal. Also measured there: from
+   the prologue's exchange to the epilogue's the original counts 4,751 vblanks and the port 4,740
+   (the movie's own pacing, FRAME timing; not this item). The fix belongs in `em_frame.c`: the
+   step after a movie's end takes no new field (the one 00203350 consumed). It moves every
+   post-movie field and the frame comparisons keyed on them, so it waits for the movie-timing
+   owner.
