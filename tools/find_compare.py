@@ -100,6 +100,34 @@ def anchored(pad):
     pad.write_text('\n'.join([lines[0]] + [' '.join([str(nf)] + r[1:]) for nf, r in out]) + '\n')
 
 
+def snd_keyed(orig):
+    """Lane FIN-CAPS round 17 (K3): the port's sound dump keyed for compare_sound_ticks. Its rows carry the recording
+    counter EM_START_AT_COUNTER0 + the pad script's frame, and the script's clock does not count a load's frames
+    (no hook steps there), so after an area load its rows run on from the load's start while the original's counters
+    went on through the (longer, disc-timed) load. A segment starts where the port's own counter n parts from c by a
+    new amount (a load); segment k >= 1 is re-keyed so its first row (the port's first world frame after the load,
+    its (0, 0) row before the arrival's control) takes the counter of the original's row before arrival k's control.
+    Segment 0 is labelled one counter on: a dump row is the script frame's head hook, the original's row the next loop
+    top (fc_k3f: channel 0's lane steps 1 -> 2 on 2018 in the dump, on 2019 in the original)."""
+    rows = [json.loads(line) for line in open(work / 'sound.jsonl')]
+    co = control(orig)
+    ao = arrivals(orig, co)
+    seg, last, shift = -1, None, 1
+    with open(work / 'sound_cmp.jsonl', 'w') as f:
+        for j in rows:
+            if j['n'] - j['c'] != last:
+                last, seg = j['n'] - j['c'], seg + 1
+                if seg:
+                    if seg - 1 >= len(ao):
+                        break
+                    shift = orig[ao[seg - 1] - 1]['c'] - j['c']
+                    print(f'  sound dump: segment {seg} (after load {seg}) re-keyed by {shift:+d} counters')
+            j['c'] += shift
+            f.write(json.dumps(j) + '\n')
+    print(f'  sound dump: {len(rows)} rows -> {work / "sound_cmp.jsonl"} (tools/compare_sound_ticks.py with the '
+          f'capture\'s sound/ folder)')
+
+
 def arrivals(rows, c):
     """Each arrival's control row after an area / sub / entry change from control row c on."""
     out = []
@@ -164,6 +192,18 @@ def run_port(pokes=None):
         # two log probes of record_drive_replay_guided.py --loader); its reads keyed on the original's counters
         # through EM_START_AT_COUNTER0 (the original's control row's counter + 1 - SHIFT, + --counter0-add)
         env.update(loader_replay(Path(sys.argv[sys.argv.index('--loader-replay') + 1]) / job))
+    if '--snd-dump' in sys.argv:
+        # lane FIN-CAPS round 17 (K3): the port's EE sound state (EM_SOUND_DUMP, one JSON line per script frame whose
+        # recording counter lies in the range) over ticks A-B from control, keyed on the original's counters through
+        # EM_START_AT_COUNTER0 (the original's control row's counter - SHIFT + --counter0-add; the run's counter is
+        # mapped onto it, so it is part of the run: the IOP timer's phase follows it); snd_keyed() then writes
+        # <work>/sound_cmp.jsonl for tools/compare_sound_ticks.py <work>/sound_cmp.jsonl <capture>/sound
+        a_, b_ = (int(v) for v in sys.argv[sys.argv.index('--snd-dump') + 1].split('-'))
+        o = orig_rows()
+        add = int(sys.argv[sys.argv.index('--counter0-add') + 1]) if '--counter0-add' in sys.argv else 0
+        counter0 = o[control(o)]['c'] - SHIFT + add
+        env.update(EM_SOUND_DUMP=str(work / 'sound.jsonl'), EM_SOUND_DUMP_AT=f'{counter0 + a_}-{counter0 + b_}',
+                   EM_START_AT_COUNTER0=str(counter0))
     if '--status-bg-watch' in sys.argv:
         # lane FIN-SWEEP round 11 (K3): D_002655A0 at control from a scout's CREATURES_WATCHW log of its 24 words
         # (section 55's image, rebuilt here): a sparse RAM image for EM_START_AT_STATUS_BG
@@ -383,6 +423,8 @@ def main():
     print(f'{job}: original {len(orig)} rows (control at {co}), port {len(port)} rows (control at {cp}, compared from +{SHIFT})')
     cp += SHIFT
     compare(orig, port, co, cp)
+    if '--snd-dump' in sys.argv and (work / 'sound.jsonl').exists():
+        snd_keyed(orig)
     if '--pad-anchor' in sys.argv:   # lane FIN-CAPS round 15: compare again from each arrival (both sides' own)
         for n, (a, b) in enumerate(zip(arrivals(orig, co), arrivals(port, cp))):
             print(f'  arrival {n + 1}: original +{a - co}, port +{b - cp}')
