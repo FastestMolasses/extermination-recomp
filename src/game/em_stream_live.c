@@ -579,12 +579,15 @@ static void sound_sample(void)
 }
 
 /* Comparison only (EM_SOUND_DUMP; em_stream_live.h EmSoundExchange): the
- * fields' exchanges since the last take. */
-enum { XLOG_MAX = 32 };
+ * fields' exchanges since the last take: the first XLOG_MAX, then the last
+ * XTAIL_MAX that carried commands (a movie's hundreds of fields hold one
+ * replay tick; its end's commands are in the tail). */
+enum { XLOG_MAX = 32, XTAIL_MAX = 8 };
 static struct {
     int on;
-    unsigned n, dropped;
+    unsigned n, dropped, tail_n, tail_next;
     EmSoundExchange x[XLOG_MAX];
+    EmSoundExchange tail[XTAIL_MAX], tail_out[XTAIL_MAX];
 } s_xlog;
 
 int em_stream_live_iop_align(uint32_t half_lines)
@@ -595,7 +598,7 @@ int em_stream_live_iop_align(uint32_t half_lines)
 void em_stream_live_exchange_log(int on)
 {
     s_xlog.on = on != 0;
-    s_xlog.n = s_xlog.dropped = 0;
+    s_xlog.n = s_xlog.dropped = s_xlog.tail_n = s_xlog.tail_next = 0;
     em_sfx_keep_exchange(on);
 }
 
@@ -606,18 +609,29 @@ const EmSoundExchange *em_stream_live_exchanges(unsigned *count, unsigned *dropp
     return s_xlog.x;
 }
 
+const EmSoundExchange *em_stream_live_exchange_tail(unsigned *count)
+{
+    const unsigned n = s_xlog.tail_n;
+    for (unsigned i = 0; i < n; ++i)
+        s_xlog.tail_out[i] = s_xlog.tail[(s_xlog.tail_next + XTAIL_MAX - n + i) % XTAIL_MAX];
+    if (count) *count = n;
+    return s_xlog.tail_out;
+}
+
 void em_stream_live_exchanges_clear(void)
 {
-    s_xlog.n = s_xlog.dropped = 0;
+    s_xlog.n = s_xlog.dropped = s_xlog.tail_n = s_xlog.tail_next = 0;
 }
 
 static void xlog_add(void)
 {
-    if (s_xlog.n >= XLOG_MAX) {
+    EmSoundExchange *e;
+    if (s_xlog.n < XLOG_MAX) {
+        e = &s_xlog.x[s_xlog.n++];
+    } else {
         s_xlog.dropped++;
-        return;
+        e = &s_xlog.tail[s_xlog.tail_next];
     }
-    EmSoundExchange *e = &s_xlog.x[s_xlog.n++];
     e->vblank = S.globals.d810E90;
     uint64_t h = 0;
     const uint32_t ph = S.ctx.iop ? em_iop_stream_tick_phase(S.ctx.iop) : 0;
@@ -631,6 +645,10 @@ static void xlog_add(void)
     q = S.ctx.iop ? em_iop_stream_ee_queue(S.ctx.iop, &n) : NULL;
     e->nstr = n > EM_SOUND_EXCHANGE_MAX ? EM_SOUND_EXCHANGE_MAX : n;
     if (q) memcpy(e->str, q, sizeof e->str[0] * e->nstr);
+    if (e == &s_xlog.tail[s_xlog.tail_next] && (e->nsfx || e->nstr)) {
+        s_xlog.tail_next = (s_xlog.tail_next + 1) % XTAIL_MAX;
+        if (s_xlog.tail_n < XTAIL_MAX) s_xlog.tail_n++;
+    }
 }
 
 int em_stream_live_field(void)
