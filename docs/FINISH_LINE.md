@@ -5169,6 +5169,46 @@ So there is nothing to capture. A scene's lines advance on their own, as the gui
   - guided_chain.py's chain g39.
 - **capture_from_take.py:** resolves an old moved state path through reference_root.recorded_path.
 
+## 80. Lane LSIDE-FIX (2026-12-08): the side smoke's MAP stopped on a model bank kept across a module reload
+
+**The regression.** `make test-level-smoke-side` (and `test-level-smoke-full`, which runs it) stopped in the side beat
+status_pages at smoke frame 5496 (port frame 6872): "001CB480's model does not parse (or another model lies at its
+address) (019BB3C0)", then 0020F950 (MAP) faulted in 001CB480, and the scene coordinator stopped the game task at
+0020CDC0 (code 2, the status pages' worker failed). Bisected over port main's first-parent merges with that beat
+alone: 58ab90e6 passes (`status_pages: PASS ... pages=MAP,SPR4,DATABASE,EQUIPMENT,EVENT,HEALING`), 19f9dbe5 (the merge
+of lane FIN-SWEEP 4, "MAP drawn as the GS field", 1f1d589a) fails, and so does every merge after it. Today's
+status-page changes (sections 71, 76, 78) are not the cause; the slot-1 tag fault section 76 fixed stood in front of
+this one on the side route.
+
+**The cause.** FIN-SWEEP 4 made MAP's model draws (001CB480, the kind-7 method 002101C0 installs) build their units
+through `em_owner_draw_live_001CB480`, which places each model in a port bank (`L.status_bank`, shared with the hub's
+001CB4F0) by its original address and a pointer to its bytes in the screen-module loader's storage. The bank was never
+emptied. The side beat opens MAP, leaves it and opens it again; the second module 0x1E load rewrites the same
+interval, and `em_module_loader`'s `region_for` gives that read fresh host storage and frees the old. The bank still
+held the freed pointer at 019BB3C0, so `em_world_models_add` saw "another model at its address" and refused the
+reloaded (identical) model. A diagnostic run showed the stale bytes already reused by another allocation (they compared
+unequal to the reloaded model), so before the refusal this was a read of freed memory. The original has no such bank:
+001CB480 and 001CB4F0 read the model at its address on every call, so the reload is invisible to them.
+
+**The fix** (src/game/em_owner_draw_live.c). The status draws' bank is a per-frame parse of the memory they read:
+`status_frame_begin` empties it (and the frame's unit list, as before) on a frame's first 001CB4F0 / 001CB480 draw, and
+`em_owner_draw_live_reset` empties it too. Within a frame a second, different model at one address still faults, as
+before. A frame whose memory did not move parses the same bytes to the same entries, so every frame drawn before is
+unchanged; the bank can also no longer fill up over a long game (64 models, 512 skeleton records). No original worker
+was missing, and no fail-stop was relaxed. STATUS_FIELD.md (the MAP section) says so.
+
+**Port code changed:** src/game/em_owner_draw_live.c; docs STATUS_FIELD.md, FINISH_LINE.md 80.
+
+**Gates:**
+on the branch from port main 20901915: `make test-level-smoke-side` PASS (status_pages, panel_no_battery,
+fence_door_side1; aim 8, damage 6, branch 10, options 9, audio 3 side runs; 36 min); `make test-level-smoke-full` PASS
+(20 live phases through a01_arrival, then the side runs again: aim 11, damage 6, branch 10, options 9, audio 3; 46 min),
+so `test-level-smoke-branch` passes inside both; test-newgame-control PASS (9.599849);
+`make test-far-light-readback-reference` PASS; `make -j8 INC=1` zero warnings; `check_no_disassembly.py --staged`
+clean; the staged index builds in isolation. After merging port main (make-targets-2 had baselined the two targets)
+the entries `make:level-smoke-side` and `make:level-smoke-full` are taken off tests/sweep_baseline.json. No emulator
+was run.
+
 ## 81. Lane BASELINE-ZERO (2026-12-08): the player frame 0015BCF0 under its strict oracle; the SPU2 observation patch regenerated
 
 Two entries of `tests/sweep_baseline.json` closed; both are removed from it.
