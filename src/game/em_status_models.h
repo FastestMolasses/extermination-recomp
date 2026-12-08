@@ -36,9 +36,9 @@
  *                         (001D2830(0, 0) while ctx+0xC bit 0 is set, as in the
  *                         status-hub capture: F clamps at 255, no fog), and the
  *                         node matrices +0x90 as the palette.
- *   001CD520              the D_008104E4 == 1 glow sprite: not translated,
- *                         faults (D_008104E4 is 0 in every first-level route
- *                         capture 00..14).
+ *   001CD520              the D_008104E4 == 1 glow sprite: the sprite hook
+ *                         (em_status_models_set_sprite; the host binds the
+ *                         effects' translation, the render bucket).
  *
  * Fail-stop: any fault latches; every later call returns -1. */
 #ifndef EM_STATUS_MODELS_H
@@ -169,8 +169,8 @@ typedef int (*EmStatusModelsUnitFn)(void *ctx, uint32_t method, EmOwnerServicesO
                                     uint32_t record, uint32_t model_token, float a[16], float b[16]);
 void em_status_models_set_unit(EmStatusModels *models, EmStatusModelsUnitFn unit, void *ctx);
 /* 1 when the unit hook is set and the last walk built a unit for every
- * draw and drew no 001F4BF0 glow (its sprite's place in the list is not
- * compared yet). */
+ * draw. (001F4BF0's glow goes to the render bucket 001D1EA0(0) kicks after
+ * the list, as the original's: STATUS_FIELD.md 3l.) */
 int em_status_models_units_complete(const EmStatusModels *models);
 /* 001F4BF0's glow sprite on the infected menu player: 001CD520(a0, a1, point,
  * TEX0, rgb, w, h, zbias), the floats as bits. Unbound, the call is only

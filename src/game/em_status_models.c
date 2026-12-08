@@ -61,7 +61,6 @@ struct EmStatusModels {
     EmStatusModelsSpriteFn sprite;    /* the glow's 001CD520 */
     void *sprite_ctx;
     unsigned glows;
-    unsigned walk_glows; /* this walk's 001CD520 glows (units_complete) */
     uint32_t pose_rest[16], pose_quat[4], pose_products[11]; /* 3480, 3600, 3760 */
     EmOwnerServicesScratch owner_spr; /* 001C9610's staging */
     EmOwnerServices services;
@@ -672,7 +671,6 @@ static int w_001CD520(void *ctx, int32_t a0, int32_t a1, uint32_t position, uint
     if (position != EM_STATUS_SCENE_SPR_38A0)
         return fault(m, 0x001CD520u, "a glow point outside the modelled scratchpad");
     m->glows++;
-    m->walk_glows++;
     if (!m->sprite)
         return 0;
     uint32_t w[3];
@@ -1062,7 +1060,7 @@ int em_status_models_event(EmStatusModels *m, EmStatusHubEvent event, unsigned a
             return fault(m, 0x001B0000u, "the walk ran before 0020DFA0 set D_00810610");
         m->draw_count = 0;
         m->current = NULL;
-        m->units_built = m->units_missing = m->walk_glows = 0;
+        m->units_built = m->units_missing = 0;
         if (em_status_scene_walk_001B0000(&m->pool, &m->workers, &m->fault) < 0)
             return (m->failed = 1, -1);
         return 1;
@@ -1214,10 +1212,7 @@ void em_status_models_set_unit(EmStatusModels *m, EmStatusModelsUnitFn unit, voi
 
 int em_status_models_units_complete(const EmStatusModels *m)
 {
-    /* a walk that drew 001F4BF0's glow (the infected menu player) is left
-     * to the GPU renderer: where the glow's sprite stands in the original's
-     * list is not compared yet (STATUS_FIELD.md 3k) */
-    return m && !m->failed && m->unit && !m->units_missing && !m->walk_glows;
+    return m && !m->failed && m->unit && !m->units_missing;
 }
 
 void em_status_models_set_light(EmStatusModels *m, EmStatusModelsLightFn light, void *ctx)
@@ -1278,7 +1273,7 @@ int em_status_models_call(EmStatusModels *m, uint32_t target, const uint64_t *a,
             return fault(m, 0x001B0000u, "the walk ran before 0020DFA0 set D_00810610");
         m->draw_count = 0;
         m->current = NULL;
-        m->units_built = m->units_missing = m->walk_glows = 0;
+        m->units_built = m->units_missing = 0;
         if (em_status_scene_walk_001B0000(&m->pool, &m->workers, &m->fault) < 0)
             return (m->failed = 1, -1);
         return 0;

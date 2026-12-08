@@ -516,7 +516,7 @@ recording-derived and stay in the ignored `build/`.
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
   `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`,
   `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_GPU` (the same bytes), the frame stream dump
-  `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`
+  `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`, `EM_GS_STREAM_ALL`
   (comparison only); the presentation's
   `EM_HUD_FORCE`, `EM_HUD_HOVER`, `EM_SLOT1_FIELD` (world frames' slot 1 left undrawn, an A/B
   switch: GS_EXACT.md section 9 "Slot 1") and the data path `EM_AIM_FIRE_TABLES`;
@@ -1175,7 +1175,17 @@ start, the frame's head and ops, and the 4 MiB local memory before and
 after. `build/gs_gpu_replay` (`make test-gs-gpu`) replays them through the
 CPU model and the Metal tile kernel and compares the memories byte for
 byte. A frame whose parse drew spans of its own (a CLUT load from them) is
-passed over. The files are disc-derived: under `build/` only, never
+passed over, unless `EM_GS_STREAM_ALL=1`: then it is written too, as
+version 2 (its ops and the memory after are whole; the memory "before" is
+taken after the parse drew its own spans, so `gs_gpu_replay` refuses it). That
+is the port's GS register stream of any displayed world frame, for a
+prim-by-prim comparison with the fork's GS dump (FINISH_LINE.md section 44):
+the head (env, clear), then the ops in order (an env op sends the head's env
+again) through the CPU model from "before" gives "after". A written frame's
+tail (the slot-1 stream with transfers drawn after the kick: the message
+glyph uploads and runs, `em_sgp_world_tail`) is appended as raw GIF data to
+`k<seq>.gstail` beside it. The seq counts the GS frame's kicks, not chain
+frames: find the frame by its memory after. The files are disc-derived: under `build/` only, never
 committed. Nothing drawn changes.
 
 ### EM_GS_SPEC=0, EM_GS_SPEC_CHECK=1, EM_GS_SPEC_COUNTERS=<file>: the GS frame's specialized span loops

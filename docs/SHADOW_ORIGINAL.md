@@ -560,7 +560,13 @@ Backend (`em_gfx_shadow_*`):
   00239C90 over the same batches (below); none of the captured or route
   boxes kicks a triangle from it.
 - **silhouette**: 001C7420's bone rows (node+0x90 x VP) and the kernel's
-  XYZ2 are computed on the CPU bit for bit; the 128x128 RGBA8 target is
+  XYZ2 are computed on the CPU bit for bit; the actor's collapsed bone
+  (halfword +0x94, decomp `src/func_001C7420.c`) gets 001C7420's zeroed
+  matrix with only the node's translation row, so all its vertices fall on
+  the node's origin (em_shadow_live's `w_silhouette`; FINISH_LINE.md
+  section 44: at g73:2700 the player's +0x94 is 7, nine vertices collapse,
+  and the port's silhouette, receivers and field then equal the original's
+  GS stream replayed through the CPU GS model, 0 pixels); the 128x128 RGBA8 target is
   cleared to (128,128,128,0) and the triangles are drawn at the GS 12.4
   positions, mapped so that Metal pixel centres are the GS sample points.
   Each silhouette has its own target, rendered by a command buffer that

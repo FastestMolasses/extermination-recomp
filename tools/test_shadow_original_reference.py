@@ -2387,12 +2387,12 @@ class Metal:
                    ROOT/'src/gs/em_gs_world.c', ROOT/'src/gs/em_gs_raster.c', ROOT/'src/gs/em_gs_frame.c',
                    ROOT/'src/gs/em_gs_display.c', ROOT/'src/platform/mac/em_platform_mac.m', ROOT/'src/em_model.c',
                    ROOT/'src/game/em_packet_chain_original.c', ROOT/'src/game/em_status_ui_leftovers.c',
-                   ROOT/'src/game/em_object_unit.c']
+                   ROOT/'src/game/em_object_unit.c', ROOT/'src/em_data_root.c']
         inputs = sources + list((ROOT/'src').glob('*.h')) + list((ROOT/'src/game').glob('*.h')) + \
             list((ROOT/'src/gfx/metal').glob('*.h')) + list((ROOT/'src/gs').glob('*.h'))
         # rebuilt only when a source or header is newer than the library
         if not lib_path.exists() or max(q.stat().st_mtime for q in inputs) > lib_path.stat().st_mtime:
-            subprocess.run(['clang', '-O2', '-Wall', '-Wextra', '-Werror', '-I'+str(ROOT/'src'), '-shared',
+            subprocess.run(['clang', '-O2', '-Wall', '-Wextra', '-Werror', '-I'+str(ROOT/'src'), '-I'+str(ROOT/'build/gen'), '-shared',
                             '-fPIC'] + [str(q) for q in sources] +
                            ['-framework', 'Cocoa', '-framework', 'Metal', '-framework', 'QuartzCore',
                             '-o', str(lib_path)], check=True)
