@@ -358,6 +358,12 @@ void em_frame_scene_input(EmSceneState *scene)
     scene->d810E70 = s_frame.pad_block.held;
     scene->d810E50 = s_frame.pad_head ? s_frame.pad_head[0x10] : 0;   /* 001B5F40's phase byte */
 }
+void em_frame_scene_input_hold(EmSceneState *scene, uint32_t bits)
+{
+    if (scene)
+        scene->d810E70 |= bits;
+}
+
 EmWindow *em_frame_window(void)         { return s_frame.win; }
 EmGfx    *em_frame_gfx(void)            { return s_frame.gfx; }
 uint32_t  em_frame_counter(void)        { return s_frame.counter; }

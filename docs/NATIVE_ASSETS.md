@@ -203,6 +203,23 @@ are not assets and are not made natively. Capture checks (RAM dumps, GS freezes)
 only where the captures exist; a player's machine has none, so the native steps skip them, the
 same as the disc-only Python path.
 
+### The area asset reference tests on a disc-built tree (lane ASSET-TESTS, 2026-12-07)
+
+The `tools/test_area*_assets_reference.py` tests check the capture fields above (cells.json's
+moved hulls, proofs and flag calls, tables.json's run-time words, the reports' capture lists,
+loaded_sub_proof.json's rows) against the developers' captures. On a disc-built tree (the native
+builder's, the assets players get) those fields are empty, so each test derives them itself from
+the captures it already loads (the same exporter functions over the disc directory and windows)
+and reads the report as the capture-built export would write it; a disc-built report that
+carries a capture field is a failure. The lane tests (13x, 15, 19, 19s1, 19x) do the same for
+their reports and rebuild the capture-built reload / placement tree with the exporter's own
+`_split.split`, after checking the disc-built tree's own split (there `sfx/banks.json` has no
+capture list, so it equals the first load's and is listed identical). The derived facts are
+pinned per capture as a count-and-digest line (no game bytes) in `tests/capture_facts.json`
+(`tools/capture_facts.py`); after a deliberate change re-pin with
+`EM_TEST_FULL=1 EM_CAPTURE_FACTS=update python3 tools/test_<area>_assets_reference.py`.
+A capture-built tree is read as written, unchanged.
+
 ## Progress
 
 All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build proof is below.

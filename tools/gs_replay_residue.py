@@ -9,8 +9,9 @@ before the dump's first vsync, every path, in order) through the CPU model
 the model's reset registers, as ONE em_gs_gif call and ONE em_gs_flush: a flush
 per transfer would end a span at every transfer boundary, which the original's
 stream does not do (docs/GS_EXACT.md 3.7; on g40_costume_close row 2700 it
-gives 532 pixels instead of 14). It compares the drawn field (FBP 0, FBW 8,
-512 x 224, PSMCT32) with the fork's FINISHED buffer at stop 3 (s3.vram), and
+gives 532 pixels instead of 14). It compares the drawn field (the buffer the
+CRTC shows at stop 3, DISPFB2: FBP 0 in most scenes, 0x38 in AREA04's a04c;
+FBW 8, 512 x 224, PSMCT32) with the fork's FINISHED buffer at stop 3 (s3.vram), and
 reports the pixels whose R, G or B differ, the largest channel difference, and
 for each such pixel the last four primitives that changed its word (a second
 replay with the model's draw hook, EmGs.draw_hook, watching the off pixels):
@@ -60,21 +61,29 @@ OUT = ROOT / 'build/gs_replay_residue'
 W, H = 512, 224
 
 # key: (folder under build/gspics, row) -> pixels off (R, G or B), max channel difference. Round 5 of lane
-# GS-MODEL (2026-12-07, the STQ triangles' binary32 setup, GS_EXACT.md 4.5) took the total from 178 to 28.
+# GS-MODEL (2026-12-07, the STQ triangles' binary32 setup, GS_EXACT.md 4.5) took the total from 178 to 28; round 6
+# (the colour / fog row start from the same setup, 3.2, and the binary32 edges, 3.1) from 28 to 13, and FIN-SWEEP
+# round 9's four dumps (FINISH_LINE.md section 58: 35 pixels with round 4's model) are 0.
 PINS = {
-    'g42_l10:1500': ('orig/g42_l10', 1500, 2, 1),
-    'g42_l10b:1498': ('orig/g42_l10b', 1498, 3, 55),
-    'g61_water:40': ('orig/g61_water', 40, 1, 1),
+    'g42_l10:1500': ('orig/g42_l10', 1500, 0, 0),
+    'g42_l10b:1498': ('orig/g42_l10b', 1498, 0, 0),
+    'g61_water:40': ('orig/g61_water', 40, 0, 0),
     'g61_water:200': ('orig/g61_water', 200, 0, 0),
-    'g61_water:400': ('orig/g61_water', 400, 15, 5),
-    'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 2, 4),
-    'g40_costume_close:3400': ('orig/g40_costume_close', 3400, 3, 1),
+    'g61_water:400': ('orig/g61_water', 400, 10, 5),
+    'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 0, 0),
+    'g40_costume_close:3400': ('orig/g40_costume_close', 3400, 0, 0),
     'gsdump_g73:2700': ('gsdump/g73_area04_area20', 2700, 0, 0),
-    'gsdump_g73:3500': ('gsdump/g73_area04_area20', 3500, 2, 171),
+    'gsdump_g73:3500': ('gsdump/g73_area04_area20', 3500, 0, 0),
     'haze_sw:6480': ('orig/fc_l15c_g47_haze_face_sw', 6480, 0, 0),
     'haze_sw:6500': ('orig/fc_l15c_g47_haze_face_sw', 6500, 0, 0),
+    # FIN-SWEEP round 9's dumps (FINISH_LINE.md section 58): the streams of g16 rows 6148 / 6150, g15 row 3238 and
+    # the AREA04 a04c field (FBP 0x38); 4 (max 27), 15, 12 and 4 pixels with round 4's model
+    'g16_boxes6148:6148': ('orig/g16_boxes6148', 6148, 0, 0),
+    'g15_tendrils3238:3238': ('orig/g15_tendrils3238', 3238, 0, 0),
+    'g16_boxes6150:6150': ('orig/g16_boxes6150', 6150, 0, 0),
+    'h_a04c_gs:2250': ('orig/h_a04c_gs', 2250, 0, 0),
 }
-QUICK = ('g42_l10:1500', 'g61_water:400', 'haze_sw:6500')
+QUICK = ('g42_l10b:1498', 'g61_water:400', 'h_a04c_gs:2250')
 
 SHIM = r'''
 #include <stdlib.h>
@@ -248,16 +257,27 @@ def desc(w):
     return f'#{w.count} PRIM {w.prim:#05x} kind {w.kind} {v} TEX0 {w.tex0:#x} ALPHA {w.alpha:#x} TEST {w.test:#x}'
 
 
+def field_fb(d):
+    """The field's FBP and FBW: the buffer the CRTC shows at stop 3 (DISPFB2; the game draws one field buffer
+    and shows it, at FBP 0 in most scenes and 0x38 in AREA04's a04c, FINISH_LINE.md section 58)."""
+    v = int(stop_json(d, 3)['regs']['DISPFB2'], 16)
+    fbp, fbw, psm = v & 0x1FF, (v >> 9) & 0x3F, (v >> 15) & 0x1F
+    if psm != 0 or fbw != W // 64:
+        raise SystemExit(f'{d}/s3.json: DISPFB2 {v:#x} is not a {W}-wide PSMCT32 field')
+    return fbp, fbw
+
+
 def measure(lib, folder, row):
     d = GSPICS / folder / f'r{row}'
-    words = ct32_words(0, W // 64).ravel()
+    fbp, fbw = field_fb(d)
+    words = ct32_words(fbp, fbw).ravel()
     ref = np.frombuffer((d / 's3.vram').read_bytes(), dtype='<u4')[words]
     model, drawn, refusals, refused, _, nbytes = replay(lib, d)
     got = model[words]
     rgb = lambda w: np.stack([(w >> s) & 0xFF for s in (0, 8, 16)], axis=1).astype(np.int16)
     diff = np.abs(rgb(got) - rgb(ref)).max(axis=1)
     off = np.nonzero(diff)[0]
-    res = dict(pixels=int(off.size), max=int(diff.max()), drawn=drawn, refusals=refusals, refused=refused,
+    res = dict(fbp=fbp, pixels=int(off.size), max=int(diff.max()), drawn=drawn, refusals=refusals, refused=refused,
                bytes=nbytes, writers=Counter(), rows=[])
     if off.size:
         _, _, _, _, hist, _ = replay(lib, d, words[off])
@@ -305,7 +325,7 @@ def main(argv):
         ok = pin_n is None or a.no_pins or (r['pixels'], r['max']) == (pin_n, pin_m)
         tag = 'PASS' if ok else 'FAIL'
         pin = '' if pin_n is None else f' (pin {pin_n}, max {pin_m})'
-        print(f'  {tag} {k}: {r["pixels"]} pixels off, max {r["max"]}{pin}; {r["drawn"]} primitives drawn, '
+        print(f'  {tag} {k} (FBP {r["fbp"]:#x}): {r["pixels"]} pixels off, max {r["max"]}{pin}; {r["drawn"]} primitives drawn, '
               f'refusals {r["refusals"]:#x}; last writers below field-wide overlays (PRIM/kind): {ws or "-"}')
         if a.verbose:
             print('\n'.join(r['rows']))

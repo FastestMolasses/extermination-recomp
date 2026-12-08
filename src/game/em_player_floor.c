@@ -639,7 +639,7 @@ static int probe_response(EmPlayerProbeActor *a, const EmPlayerProbeScene *scene
     if (kind & 2) {
         /* 001762E0 passes only in area 2 against a 'T' (0x54) entity. */
         if (scene->area == 2 && hit->entity && hit->entity_type == 0x54) {
-            if (!w->target_shove || w->target_shove(w->context) < 0) return -1;
+            if (!w->target_shove || w->target_shove(w->context, a, hit) < 0) return -1;
             return 0;
         }
         probe_slide(a, hit);

@@ -27,6 +27,8 @@
 #include "game/em_gs_texture.h"
 #include "game/em_module_loader.h"
 #include "game/em_status_background.h"
+#include "game/em_status_pages_live.h"
+#include "game/em_status_runtime.h"
 #include "game/em_render_context_live.h"
 #include "game/em_pad_actuator.h"
 #include "game/em_player.h"
@@ -587,7 +589,7 @@ static void attract_tick(int begin)
         const char *at = getenv("EM_ATTRACT_EXIT_AT");
         if (t && at && at[0] && t->user[1] == 4 && t->user[3] == 1 &&
             (unsigned)(t->user[0x16 - 8] | t->user[0x17 - 8] << 8) == (unsigned)atoi(at))
-            em_scene_state()->d810E70 |= 0x40;
+            em_frame_scene_input_hold(em_scene_state(), 0x40);
     }
     int r = em_scene_attract_001ACA20(f.attract_demo, begin);
     if (attract_test()) attract_rc = r;
@@ -1803,9 +1805,19 @@ static void reload_trace_frame(void)
     for (unsigned i = 0; i < 0x18; ++i) fprintf(tf, "%02x", sc->d810040[i]);
     fprintf(tf, "\", \"fd\": [%d, %d], ", em_frame_transition()->substate, em_frame_transition()->level);
     if (a) fprintf(tf, "\"pl\": [%u, %u, %u], ", em_live_u8(a, 0), em_live_u8(a, 4), em_live_u8(a, 5));
+    /* lane FIN-CAPS round 10 (K3): during HEALING's count-up the original's D_00810858 is the counted
+     * value (the port keeps it apart until the commit: em_status_pages_live_counted_health) */
+    float hp = sc->d810858;
+    {
+        EmStatusRuntime *rt = em_area11_interaction_host_status();
+        EmStatusPagesLive *pages = rt ? em_status_runtime_pages(rt) : NULL;
+        float counted;
+        if (rt && em_status_runtime_counted_health(rt, &counted)) hp = counted;
+        else if (pages && em_status_pages_live_counted_health(pages, &counted)) hp = counted;
+    }
     fprintf(tf, "\"pos\": [%.5f, %.5f, %.5f], \"hp\": %.3f, \"pend\": %.3f, \"rand\": %u, \"s8d\": %u, "
             "\"area\": [%u, %u, %u], \"pad\": %u, \"e80\": %u, \"clk\": %d, \"wfc\": %d", g.pos[0], g.pos[1],
-            g.pos[2], sc->d810858, g.pd_pend_hp, (unsigned)em_random_peek(), sc->spad3B8D, sc->d810700, sc->d810701,
+            g.pos[2], hp, g.pd_pend_hp, (unsigned)em_random_peek(), sc->spad3B8D, sc->d810700, sc->d810701,
             sc->d810702, (unsigned)sc->d810E70, e80, (int)sc->spad3B68, (int)sc->d810750);
     /* lane FIN-CAPS round 4 (the sights, K4 / K5): the live camera's block D_008101E0..D_0081024F (the action
      * and state bytes E0..E7, the zoom word D_00810248) and the eye / target D_008105D0..D_008105EF, as

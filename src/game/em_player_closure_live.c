@@ -22,6 +22,7 @@
 
 #include "game/em_actor_collision.h"
 #include "game/em_actor_pool.h"
+#include "game/em_player_target_shove.h"
 #include "game/em_area02_misc.h"
 #include "game/em_coll_move_original.h"
 #include "game/em_coll_segment_walkers.h"
@@ -2064,13 +2065,20 @@ static int le_sound_base(void *c, EmPlayerLiveActor *a, int *result)
     (void)a;
     return w_random5(c, result);
 }
-/* 001762E0: its gate passes only in area 2 (em_player_floor.c probe_response
- * translates the gate; its area-2 body is untranslated). */
+/* 001762E0 after 00176DC0's 0019AD00 probe: in area 2 with the probe's hit
+ * owner (0x700031D4) a 'T' 0x54 record (the AREA02 car), the shove request
+ * on the record and 1; else 0. */
 static int le_wall_001762E0(void *c, EmPlayerLiveActor *a, int *result)
 {
-    (void)c; (void)a;
+    (void)c;
     *result = 0;
-    if (scene()->d810700 == 2) return unbound("001762E0's area-2 body");
+    if (scene()->d810700 != 2) return 0;
+    EmPlayerProbeHit hit;
+    FAULT(last_hit(&hit));
+    const EmActor *t = hit.owner;
+    if (!t || t->model != 0x54) return 0;
+    em_player_001762E0_shove(a->bytes, em_live_f32(a, 0xB0), em_live_f32(a, 0xB8), t->pos[0], t->pos[2]);
+    *result = 1;
     return 0;
 }
 static int le_node(void *c, uint32_t out[4]) { (void)c; return em_pose_view_node1_words(&L.view, out); }

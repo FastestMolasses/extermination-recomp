@@ -164,9 +164,9 @@ static int probe_hull_shove(void *context, EmPlayerProbeActor *actor, const floa
     return 0;
 }
 
-static int probe_target_shove(void *context)
+static int probe_target_shove(void *context, const EmPlayerProbeActor *actor, const EmPlayerProbeHit *hit)
 {
-    (void)context;
+    (void)context; (void)actor; (void)hit;
     probe_fault("001762E0 area-2 target shove is not bound");
     return 0;
 }

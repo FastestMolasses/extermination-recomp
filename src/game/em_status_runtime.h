@@ -237,6 +237,11 @@ const EmStatusPage *em_status_runtime_page(const EmStatusRuntime *);
 int em_status_runtime_module_load(EmStatusRuntime *runtime, unsigned module);
 int em_status_runtime_restore(EmStatusRuntime *runtime);
 EmStatusPagesLive *em_status_runtime_pages(EmStatusRuntime *runtime);
+/* 0020CDC0's health count-up (page id 8, heal_tick between its set-up and
+ * its commit): 1 with *health the counted D_00810858 (the port's scene word
+ * keeps the player record's +0x220 until the commit), else 0. For the reload
+ * trace (EM_RELOAD_TRACE's "hp"). */
+int em_status_runtime_counted_health(const EmStatusRuntime *runtime, float *health);
 
 /* The ITEM root's live packet sink (docs/STATUS_FIELD.md section 3e; bound
  * by em_status_gs_page): when set, 0020F170 and 0020F2A0's leaf calls

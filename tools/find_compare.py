@@ -12,6 +12,7 @@ halfword and position (0.01). Prints the first difference of each field and the 
 Usage (port root, native arm64 macOS):
   ../extermination-decomp/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N] [--drive]
       [--gs] [--field 0|1] [--capture-rands D] [--env EM_X=V ...]
+      [--frames] [--loader-replay <scout root>] [--counter0-add N] [--status-bg-watch <scout root>]
   (lane FLYER: the jobs of tools/flyer_capture.py and lane CREATURES' tools/creatures_capture.py too, their captures in fork_refs/flyer/ and their
    pad the capture's pad.ema; --cap <dir> reads a scouting run's <dir>/<job>; --shift defaults to the job's
    `shift`, else 1)
@@ -95,6 +96,17 @@ def run_port(pokes=None):
         # its rand() draws part from the original's (PAGEWALK's pw_g47_long); with the drive's timing the
         # streams stay together without --capture-rands (card g47: b_g47_disc / b_g47_idle)
         env['EM_PS2_DISC_DRIVE_TIMING'] = '1'
+    if '--loader-replay' in sys.argv:
+        # lane FIN-SWEEP round 11 (K3): the original's screen-module loader reads of this job, as the fork timed them,
+        # served by the drive switch's comparison-only replay (EM_PS2_DRIVE_REPLAY 'L' lines; the Original profile's
+        # disc stays at host speed). The recording: a scout of the job with CREATURES_PROBES=00112440,00200740 (the
+        # two log probes of record_drive_replay_guided.py --loader); its reads keyed on the original's counters
+        # through EM_START_AT_COUNTER0 (the original's control row's counter + 1 - SHIFT, + --counter0-add)
+        env.update(loader_replay(Path(sys.argv[sys.argv.index('--loader-replay') + 1]) / job))
+    if '--status-bg-watch' in sys.argv:
+        # lane FIN-SWEEP round 11 (K3): D_002655A0 at control from a scout's CREATURES_WATCHW log of its 24 words
+        # (section 55's image, rebuilt here): a sparse RAM image for EM_START_AT_STATUS_BG
+        env['EM_START_AT_STATUS_BG'] = status_bg_image(Path(sys.argv[sys.argv.index('--status-bg-watch') + 1]) / job)
     if '--field' in sys.argv:
         # lane FIN-SWEEP round 7: the capture's field parity (D_00810E80 XOR D_00810E88 at its loop tops; a card's
         # LOAD GAME can leave the port on the other one, every line then half a line off: DRAW_LIST_AUDIT.md
@@ -141,6 +153,47 @@ def run_port(pokes=None):
                 p.wait(10)
     faults = [ln for ln in log.read_text(errors='replace').splitlines() if 'fault' in ln.lower()]
     print(f'port run {time.time() - t0:.0f}s, fault lines {len(faults)}', *faults[:3], sep='\n  ')
+
+
+def loader_replay(rec):
+    """The drive replay's environment from a recording rec (probe_00112440.bin: both probes' 64-byte call records,
+    rows.tbl: tick -> counter): work/loader.replay ("L counter file sector sectors busy", as
+    record_drive_replay_guided.py writes a take's .loader)."""
+    import record_drive_replay_guided as rdg
+    blob = (rec / 'probe_00112440.bin').read_bytes()
+    calls = sorted((rdg.CALL.unpack_from(blob, k) for k in range(0, len(blob) - rdg.CALL.size + 1, rdg.CALL.size)),
+                   key=lambda r: r[0])
+    rows = rdg.table_rows(rec / 'rows.tbl')
+    tick_counter = {int(r['tick']): rdg.u32(r['counter']) for r in rows}
+    reads, omitted = rdg.loader_extract(calls, tick_counter, max(tick_counter.values()), rdg.loader_files())
+    if omitted:
+        sys.exit(f'loader replay: {len(omitted)} reads left out of {rec}: {omitted[:2]}')
+    path = work / 'loader.replay'
+    path.write_text(f'# {job}: L counter file sector sectors busy ({rec}; comparison only)\n' +
+                    ''.join('L %d %d %d %d %d\n' % x for x in reads))
+    o = orig_rows()
+    # the script's frame 0 keys one counter after the original's control row (measured on fc_k3e: with + 1 all four
+    # timed reads are served at the recording's own counter, with 0 or + 2 each one counter off, with - 2 none)
+    add = int(sys.argv[sys.argv.index('--counter0-add') + 1]) if '--counter0-add' in sys.argv else 0
+    counter0 = o[control(o)]['c'] - SHIFT + 1 + add
+    print(f'loader replay: {len(reads)} reads (busy {sorted({x[4] for x in reads})}), counter0 {counter0}')
+    return dict(EM_PS2_DISC_DRIVE_TIMING='1', EM_PS2_DRIVE_REPLAY=str(path), EM_START_AT_COUNTER0=str(counter0))
+
+
+def status_bg_image(rec):
+    """A sparse RAM image holding D_002655A0's 24 words as the scout's first watch row logged them (row 0 =
+    control: the words step only on status frames)."""
+    ev = [e for e in json.loads((rec / 'capture.json').read_text())['events'] if len(e) == 4 and e[1] == 'w']
+    first = min(e[0] for e in ev)
+    words = {int(e[2], 16): bytes.fromhex(e[3]) for e in ev if e[0] == first}
+    if sorted(words) != [0x2655A0 + 4 * i for i in range(24)]:
+        sys.exit(f'status background: {rec} does not log D_002655A0\'s 24 words at its first row')
+    img = bytearray(0x2655A0 + 96)
+    for a, w in words.items():
+        img[a:a + 4] = w
+    path = work / 'status_bg.ram'
+    path.write_bytes(bytes(img))
+    return str(path)
 
 
 def orig_rows():
@@ -206,6 +259,10 @@ def port_pokes():
     POKE_SHIFT (engine counter)."""
     import creatures_capture as cc
     pokes = cc.job_pokes(spec) if job in cc.JOBS else []
+    if spec.get('dynpokes'):   # lane FIN-CAPS round 11: closed-loop writes (Route's 'lead'): the capture's own list
+        meta = json.loads((cap / 'capture.json').read_text())
+        pokes = [(w['at_frame'], w['field'], struct.unpack(cc.POKE_FIELDS[w['field']][1], bytes.fromhex(w['bytes']))[0])
+                 for w in meta['writes']]
     if not pokes:
         return None
     run_port()
@@ -223,6 +280,21 @@ def main():
     co, cp = control(orig), control(port)
     print(f'{job}: original {len(orig)} rows (control at {co}), port {len(port)} rows (control at {cp}, compared from +{SHIFT})')
     cp += SHIFT
+    compare(orig, port, co, cp)
+    if '--resync' in sys.argv:
+        # lane FIN-CAPS round 12: a door into another area loads it at the host's disc speed (CLAUDE.md), so the
+        # arrival comes earlier in the port; compare again from each side's own control row after the first area
+        # change (the arrival's +4 1), rand() included (it parts where the load's frames differ)
+        def control2(rows, c):
+            k = next((k for k in range(c + 1, len(rows)) if rows[k]['area'] != rows[c]['area']), None)
+            return None if k is None else next((j for j in range(k, len(rows)) if control([rows[j]]) == 0), None)
+        co2, cp2 = control2(orig, co), control2(port, cp)
+        print(f'  resync: the arrival control original +{co2 - co if co2 else None}, port +{cp2 - cp if cp2 else None}')
+        if co2 is not None and cp2 is not None:
+            compare(orig, port, co2, cp2)
+
+
+def compare(orig, port, co, cp):
     span = min(len(orig) - co, len(port) - cp)
     if ticks:
         span = min(span, ticks)
@@ -294,8 +366,8 @@ def main():
                 last = s
         return ev
     eo, ep = events(orig, co), events(port, cp)
-    print('  player +4/+5 changes (tick, state): original', eo[:16])
-    print('                                      port    ', ep[:16])
+    print('  player +4/+5 changes (tick, state): original', eo[:16] if '--all-events' not in sys.argv else eo)
+    print('                                      port    ', ep[:16] if '--all-events' not in sys.argv else ep)
     print('  grab kind +0xD (original) at the end:', orig[co + span - 1]['p0d'])
     def areas(rows, start):   # lane FIN-CAPS round 4: the area / sub / entry changes (K13's room moves)
         ev, last = [], None

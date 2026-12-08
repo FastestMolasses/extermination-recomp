@@ -94,12 +94,13 @@ PROGRAM_PACKET_SIZE = {PROGRAM_LANE: 0x570, PROGRAM_SPRITE: 0xDD0, PROGRAM_SNOW:
                        PROGRAM_BOX_CLIP: 0x2560, PROGRAM_DYNAMIC: 0x2C0, PROGRAM_DYNAMIC_CLIP: 0x2560,
                        PROGRAM_METHOD10: 0x450, PROGRAM_METHOD9: 0x400, PROGRAM_METHOD8: 0x460}
 
-# The EFU (the streak program's ERCPR / ERLENG, read back by MFP). No
-# capture holds an EFU result, so its arithmetic is a model, the one the
-# background's grid program uses (em_vu1_page_programs.h, docs/BACKGROUND.md):
-# ERLENG = 1 / sqrt(x*x + y*y + z*z) and ERCPR = 1 / x, each evaluated
-# exactly enough (double; the quotient as VDIV's) and truncated to binary32
-# with denormals flushed. The latencies are the VU manual's table, the one
+# The EFU (the streak program's ERCPR / ERLENG, read back by MFP), shared with
+# the background's grid program (em_vu1_page_programs.h, docs/BACKGROUND.md):
+# ERLENG = 1 / sqrt((x*x + y*y) + z*z) with every step truncated as the VU's
+# own operations are (the products and sums by the lane rule in that order,
+# the root as VSQRT's, the reciprocal as VDIV's), fitted to the original's
+# grid ST (FINISH_LINE.md section 59, L15); ERCPR = 1 / x as VDIV's quotient.
+# The latencies are the VU manual's table, the one
 # whose DIV 7 / RSQRT 13 the machine already uses: P is written ERCPR 12 /
 # ERLENG 24 cycles after issue; WAITP and a following EFU op stall for it,
 # MFP does not (the streak program leaves exactly 12 cycles before each
@@ -125,15 +126,13 @@ def efu_ercpr(x):
 
 
 def efu_erleng(x, y, z):
-    """ERLENG P = 1 / sqrt(x*x + y*y + z*z). A zero length is not established."""
+    """ERLENG P = 1 / sqrt((x*x + y*y) + z*z), each step truncated as the VU's
+    (lane products and sums, VSQRT, VDIV). A zero sum is not established."""
     live(x, y, z)
-    a, b, c = (struct.unpack('<f', struct.pack('<I', fm._daz(w)))[0] for w in (x, y, z))
-    s = a * a
-    s = s + b * b
-    s = s + c * c
-    if s == 0.0:
+    s = fm._vu_add_raw(fm._vu_add_raw(fm._vu_mul_raw(x, x), fm._vu_mul_raw(y, y)), fm._vu_mul_raw(z, z))
+    if fm._is_zero(fm._daz(s)):
         raise EfuZero('ERLENG of a zero vector (not established)')
-    return efu_trunc(1.0 / __import__('math').sqrt(s))
+    return fm._quotient(0x3F800000, fm.vu_sqrt(s), False)
 
 VIF_NAMES = {0x00: 'NOP', 0x01: 'STCYCL', 0x02: 'OFFSET', 0x03: 'BASE', 0x05: 'STMOD',
              0x10: 'FLUSHE', 0x11: 'FLUSH', 0x13: 'FLUSHA', 0x14: 'MSCAL', 0x20: 'STMASK',

@@ -1,18 +1,18 @@
-diff --git a/src/game/em_start_at.c b/src/game/em_start_at.c
-index 9e60844d..c5281b66 100644
 --- a/src/game/em_start_at.c
 +++ b/src/game/em_start_at.c
-@@ -979,8 +979,47 @@ static struct {
+@@ -979,9 +979,54 @@
+     int set, has_pos;
      uint8_t s8d;                       /* 0x70003B8D */
  } frame_start;
- 
 +
+ 
 +/* FINB scratch test aid (never committed): FINB_POKES="[c]n:field:value,..." at the n-th frame end
 + * (or, with c, at the frame end whose engine counter is n). */
 +#include "game/em_game_internal.h"
 +#include "game/em_player_floor.h"
 +#include "game/em_pickup.h"
 +EmPlayerLiveActor *player_states_actor_mut(void);
++int em_scene_poke_record(uint32_t index, uint32_t off, const void *src, uint32_t n);
 +static void finb_poke(unsigned counter)
 +{
 +    static int n, parsed, cnt;
@@ -39,8 +39,13 @@ index 9e60844d..c5281b66 100644
 +        else if (!strcmp(pk[i].f, "posx")) g.pos[0] = pk[i].v;
 +        else if (!strcmp(pk[i].f, "posz")) g.pos[2] = pk[i].v;
 +        else if (!strncmp(pk[i].f, "item_", 5)) ((uint8_t *)em_pickup_items())[strtoul(pk[i].f + 5, NULL, 16)] = (uint8_t)pk[i].v;
++        else if (!strncmp(pk[i].f, "prog_", 5)) { uint8_t *b = em_scene_progress_at(em_scene_state(), (uint32_t)strtoul(pk[i].f + 5, NULL, 16), 1); if (b) *b = (uint8_t)pk[i].v; }
 +        else if (!strncmp(pk[i].f, "rec8_", 5)) player_states_actor_mut()->bytes[strtoul(pk[i].f + 5, NULL, 16)] = (uint8_t)pk[i].v;
 +        else if (!strncmp(pk[i].f, "recf_", 5)) memcpy(player_states_actor_mut()->bytes + strtoul(pk[i].f + 5, NULL, 16), &pk[i].v, 4);
++        else if (!strncmp(pk[i].f, "prf_", 4)) {   /* prf_<index>_<offset> (hex): a pool record's float */
++            char *e; uint32_t ix = (uint32_t)strtoul(pk[i].f + 4, &e, 16), off = (uint32_t)strtoul(e + 1, NULL, 16);
++            if (em_scene_poke_record(ix, off, &pk[i].v, 4) < 0) fprintf(stderr, "FINB poke %s refused\n", pk[i].f);
++        }
 +        fprintf(stderr, "FINB poke frame-end %d (counter %u): %s = %g\n", n, counter, pk[i].f, pk[i].v);
 +    }
 +}
@@ -50,3 +55,26 @@ index 9e60844d..c5281b66 100644
      frame_start.counter = counter;
      frame_start.word = em_random_peek();
      frame_start.has_pos = pos != NULL;
+--- a/src/game/em_scene_bindings.c
++++ b/src/game/em_scene_bindings.c
+@@ -1303,6 +1303,20 @@
+         }
+     }
+     return count;
++}
++
++/* FINB scratch test aid (never committed): `n` bytes at pool record `index` + `off` written through the
++ * AREA01-live actor view (the bytes the translated behaviours run on), as em_scene_restore_bugs does. */
++int em_scene_poke_record(uint32_t index, uint32_t off, const void *src, uint32_t n)
++{
++    EmArea01ActorView *v = &s_area01_live.actors;
++    if (!s_area01_live.bound || index >= EM_ACTOR_POOL_CAPACITY || !s_pool.records[index].allocated) return -1;
++    const uint32_t at = EM_ACTOR_POOL_BASE + index * EM_ACTOR_RECORD_SIZE;
++    if (em_area01_actor_view_begin(v) < 0 || em_area01_actor_view_touch(v, at) < 0) return -1;
++    uint8_t *to = em_area01_actor_view_bytes(v, at + off, n, 1);
++    if (!to) return -1;
++    memcpy(to, src, n);
++    return em_area01_actor_view_commit(v);
+ }
+ 
+ static void log_area04(FILE *f)

@@ -410,6 +410,26 @@ JOBS = {
                                 records=(), watch=(0x00823D10,), kinds='0', wait=0, delay=3, shift=0,
                                 place=(845, 865.5, 420.0, 918.5), watchb=(P + 0xF, P + 0x1F0, P + 4, P + 5),
                                 route=[('control',), ('idle', 3000)]),
+    # lane FIN-CAPS round 11, K24's status variant (constructed, two writes): the fall itself is +0x1F0 0x0B (0021BB00
+    # answers 0), but a landing from 50 units or more that is not a gait-3 landing facing the stick is 0017C580's hard
+    # landing (+4 1 +5 8 +6 3, +0x1F0 0x0F: 0021BB00 answers 1). So the player is written 62 units up beside the fire (x
+    # 885.5, outside its contact volume) at frame 845, lands hard at about +905, and at +920 x alone is written over the
+    # fire (865.5): the contact 0x823CA0 meets him in the hard landing (no burn) until it ends, then burns him
+    'fc_k24v_a19d00_fall2': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=1500,
+                                 records=(), watch=(0x00823D10,), kinds='0', wait=0, delay=3, shift=0,
+                                 place=(845, 885.5, 432.0, 918.5),
+                                 pokes=[(920, 'posx', 865.5), (920, 'pos2x', 865.5)],
+                                 watchb=(P + 0xF, P + 0x1F0, P + 4, P + 5, P + 6),
+                                 route=[('control',), ('idle', 3000)]),
+    # lane FIN-CAPS round 11, K17 constructed (section 53's design): AREA14 (card g43), the heavy beasts [16] / [17]; stand
+    # until one stalks (001429D0, +5 2 step 2) within 60, then Route's 'lead': the player written 29 units ahead of it on
+    # its heading each tick (outside 001429D0's 27-unit charge test while his gait is below 3) with a full stick along its
+    # heading, and from gait 3 on 12 units ahead: the jump aside 00144C20 (+5 7) when its two probes are clear. Every write
+    # is in capture.json (find_compare's `dynpokes`)
+    'fc_k17_g43_lead': dict(dir='fincaps', card='g43', pad='policy', policy='route', play=2400, records=(16, 17),
+                            kinds='141d20', span=(0x1F0, 0x80), wait=0, delay=3, shift=0, dynpokes=True,
+                            watchb=(GAIT, P + 0x1F0),
+                            route=[('control',), ('lead', 60.0, 29.0, 12.0, 1500), ('idle', 2400)]),
     # lane FIN-CAPS round 8, K24's status variant: AREA19 sub 1 (card a19d_00, k24_fire's start), the fire [39] (0x823D10;
     # k24_fire's walking contacts at x 865 / 860, z 916): running jumps west into it from x 880 / 876 / 872 / 884, so the
     # contact 0x823CA0 meets the player in a jump or a fall (+0x1F0 0x0F outside (1, 8, 2 / 4 / 5): 0021BB00 answers 1);
@@ -537,6 +557,256 @@ JOBS = {
                                 kinds='0', wait=0, delay=3, shift=0,
                                 route=[('control',), ('doorat', 215.3, -1681.2, 7.0, 240), ('idle', 400),
                                        ('doorat', 215.3, -1681.2, 7.0, 240), ('idle', 1500)]),
+    # lane FIN-CAPS round 11, K13 (played, no write): the cheapest of section 51's 31. AREA00 sub 0 hinged id 1 (-48, -60,
+    # -1495.6; room move e1 / e2, no gate) from a00_01 (17 units from it)
+    'fc_k13x_a0001_door1': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                kinds='0', wait=0, delay=3, shift=0,
+                                route=[('control',), ('doorat', -48.0, -1495.6, 7.0, 240), ('idle', 400),
+                                       ('doorat', -48.0, -1495.6, 7.0, 240), ('idle', 1500)]),
+    # AREA08 sub 3 hinged id 6 (181, 250, 90.5; room move e2 / e1, no gate) from a08_06 (sub 3 entry 2, 22 units away)
+    'fc_k13y_a0806_door6': dict(dir='fincaps', card='a08_06', pad='policy', policy='route', play=1500, records=(),
+                                kinds='0', wait=0, delay=3, shift=0,
+                                route=[('control',), ('doorat', 181.0, 90.5, 7.0, 240), ('idle', 400),
+                                       ('doorat', 181.0, 90.5, 7.0, 240), ('idle', 1500)]),
+    # AREA04 sub 0 hinged id 6 (486.3, 14.9, 349.8; room move e11 / e12; D_00810845 bit 6, set by the seal 001581A0 beside
+    # it at (493.9, 22.6, 350.5) when hit) from a04_00 (sub 0 entry 0): shoot the seal, then the door both ways
+    'fc_k13z_a0400_door6': dict(dir='fincaps', card='a04_00', pad='policy', policy='route', play=1800, records=(),
+                                kinds='0', wait=0, delay=3, shift=0, watchb=(0x00810845,),
+                                route=[('control',), ('walk', 470.0, 355.0, 2.0), ('shootat', 493.9, 350.5, 0x001581A0, 600),
+                                       ('idle', 30), ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
+                                       ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1800)]),
+    # AREA03 sub 1 hinged id 3 (612, 25, 772.5; room move e5 / e4; D_00810844 bit 3, the seal at (604.2, 32.7, 772.6)) from
+    # a03b_05 (sub 1 entry 2)
+    'fc_k13aa_a03b05_door3': dict(dir='fincaps', card='a03b_05', pad='policy', policy='route', play=1800, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, watchb=(0x00810844,),
+                                  route=[('control',), ('walk', 590.0, 745.0, 2.0),
+                                         ('shootat', 604.2, 772.6, 0x001581A0, 600), ('idle', 30),
+                                         ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 400),
+                                         ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 1800)]),
+    # (fc_k13z / fc_k13aa, kept: the walks stopped at walls, (465.7, 354.7) and (560.4, 710.5); no seal hit)
+    # fc_k13aa's door from a03b_02 (sub 1 entry 0 at (584.8, 25, 802.4), on the door's e4 side)
+    'fc_k13ab_a03b02_door3': dict(dir='fincaps', card='a03b_02', pad='policy', policy='route', play=1800, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, watchb=(0x00810844,),
+                                  route=[('control',), ('walk', 600.0, 792.0, 2.0),
+                                         ('shootat', 604.2, 772.6, 0x001581A0, 600), ('idle', 30),
+                                         ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 400),
+                                         ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 1800)]),
+    # fc_k13z's door from a04_00 by the north (the e11 side, spawn (491.3, 364.8))
+    'fc_k13ac_a0400_door6': dict(dir='fincaps', card='a04_00', pad='policy', policy='route', play=1800, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, watchb=(0x00810845,),
+                                 route=[('control',), ('walk', 442.0, 368.0, 2.0), ('walk', 480.0, 368.0, 2.0),
+                                        ('shootat', 493.9, 350.5, 0x001581A0, 600), ('idle', 30),
+                                        ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1800)]),
+    # AREA19 sub 0 hinged id 4 (960.5, 265, 788.3; room move e3 / e4, no gate) from g56 (sub 0 entry 0, the same floor y 265)
+    'fc_k13ad_g56_door4': dict(dir='fincaps', card='g56', pad='policy', policy='route', play=2400, records=(),
+                               kinds='0', wait=0, delay=3, shift=0,
+                               route=[('control',), ('unstick', 1022.0, 1000.0, 3.0), ('unstick', 990.0, 860.0, 3.0),
+                                      ('unstick', 966.0, 812.0, 2.0),
+                                      ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 400),
+                                      ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 2400)]),
+    # lane FIN-CAPS round 11, K23's cannon (constructed: the way up to it is not known, section 30): AREA21 card g77 (phase
+    # 1), the cannon [61] 0x828700 (pool [55] at (100, 63, 69), yaw 0); the player placed at its mount point, 8 along its
+    # local +z as the Gatling's (G79_GUN_USE), facing -z; Use pulses until the seat (+0x1F0 0x39), then CIRCLE shots
+    # (0x828410's fire test D_00810E70 & (D_70003B74 | D_70003B78)) with the stick swinging the barrel
+    'fc_k23c_g77_cannon': dict(dir='fincaps', card='g77', pad='policy', policy='route', play=2400, records=(55,),
+                               kinds='828700', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                               place=(40, 100.0, 63.0, 77.0), watchb=(P + 0x1F0, P + 0x1F1, P + 0x230),
+                               route=[('control',), ('idle', 50), ('face', 180.0)]
+                               + [('press', 0x4000, 6), ('idle', 12)] * 6 + [('idle', 60)]
+                               + [('press', 0x2000, 3), ('idle', 40)] * 6
+                               + [('pad', 0, 0x40, 0x80, 30), ('press', 0x2000, 3), ('idle', 40),
+                                  ('pad', 0, 0xC0, 0x80, 60), ('press', 0x2000, 3), ('idle', 40)] * 3
+                               + [('pad', 0x0800, 128, 128, 3), ('idle', 40)] * 4 + [('idle', 2400)]),
+    # lane FIN-CAPS round 11, K13 placed (constructed): the player written at the door's own spawn point (where a room move
+    # places him) at frame 40, and where the door is lock-gated its area's lock byte written with the bit set (the value
+    # the card holds | the bit; the door reads the bit at each Use: 001BB860 / 001BC350 sub-state 0), then Use both ways.
+    # AREA00 sub 0 slider id 4 (-185.7, -60, -1492.2; room move e12 / e11, D_00810841 bit 4) from a00_01 (lock byte 0)
+    'fc_k13ah_a0001_slider4': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, place=(40, -173.7, -60.0, -1492.2),
+                                   pokes=[(40, 'lock810841', 0x10)],
+                                   route=[('control',), ('idle', 50), ('doorat', -185.7, -1492.2, 7.0, 240), ('idle', 400),
+                                          ('doorat', -185.7, -1492.2, 7.0, 240), ('idle', 1500)]),
+    # AREA00 sub 2 the same slider from k01_01 (sub 2 entry 0; its lock byte 0x14 has bit 4): placed only
+    'fc_k13ai_k0101_slider4': dict(dir='fincaps', card='k01_01', pad='policy', policy='route', play=1500, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, place=(40, -173.7, -60.0, -1492.2),
+                                   route=[('control',), ('idle', 50), ('doorat', -185.7, -1492.2, 7.0, 240), ('idle', 400),
+                                          ('doorat', -185.7, -1492.2, 7.0, 240), ('idle', 1500)]),
+    # AREA06 sub 1 hinged id 1 (-348.8, 60, -654.5; room move e2 / e1, no gate; west of the pit) from g60, placed at e1
+    'fc_k13ae_g60_door1': dict(dir='fincaps', card='g60', pad='policy', policy='route', play=1500, records=(),
+                               kinds='0', wait=0, delay=3, shift=0, place=(40, -336.8, 60.0, -649.5),
+                               route=[('control',), ('idle', 50), ('doorat', -348.8, -654.5, 7.0, 240), ('idle', 400),
+                                      ('doorat', -348.8, -654.5, 7.0, 240), ('idle', 1500)]),
+    # AREA19 sub 0 slider id 0 (771.5, 220, 1035.8; room move e6 / e5, D_00810854 bit 0: set on g56) from g56, placed at e6
+    'fc_k13af_g56_slider0': dict(dir='fincaps', card='g56', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, place=(40, 783.5, 220.0, 1035.8),
+                                 route=[('control',), ('idle', 50), ('doorat', 771.5, 1035.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 771.5, 1035.8, 7.0, 240), ('idle', 1500)]),
+    # AREA04 sub 0 hinged id 6 (486.3, 14.9, 349.8; room move e11 / e12, D_00810845 bit 6) from a04_00 (lock byte 0), placed
+    # at e11 (491.3, 14.9, 364.8)
+    'fc_k13aj_a0400_door6': dict(dir='fincaps', card='a04_00', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, place=(40, 491.3, 14.9, 364.8),
+                                 pokes=[(40, 'lock810845', 0x40)],
+                                 route=[('control',), ('idle', 50), ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1500)]),
+    # AREA04 sub 1 the same door from a04e_01 (lock byte 0xAD), placed at e11
+    'fc_k13ak_a04e01_door6': dict(dir='fincaps', card='a04e_01', pad='policy', policy='route', play=1500, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, place=(40, 491.3, 14.9, 364.8),
+                                  pokes=[(40, 'lock810845', 0xED)],
+                                  route=[('control',), ('idle', 50), ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
+                                         ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1500)]),
+    # (fc_k23c, kept: the 'face' step walked the placed player off the cannon's platform; he fell to y -9.5 and drowned.)
+    # The seat test is 001AA8D0 (00160220 on a Use press in AREA21, through 001AAC00's subtype 0x4A objects): the player's
+    # y within 3 of the object's and his x / z within 3.5 of the object's x + 13 (or x - 13) at its z; so placed at
+    # (113, 63, 69), no turn, Use pulses
+    'fc_k23d_g77_cannon': dict(dir='fincaps', card='g77', pad='policy', policy='route', play=2400, records=(55,),
+                               kinds='828700', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                               place=(40, 113.0, 63.0, 69.0), watchb=(P + 0x1F0, P + 0x1F1, P + 0x230),
+                               route=[('control',), ('idle', 50)]
+                               + [('press', 0x4000, 6), ('idle', 12)] * 6 + [('idle', 60)]
+                               + [('press', 0x2000, 3), ('idle', 40)] * 6
+                               + [('pad', 0, 0x40, 0x80, 30), ('press', 0x2000, 3), ('idle', 40),
+                                  ('pad', 0, 0xC0, 0x80, 60), ('press', 0x2000, 3), ('idle', 40)] * 3
+                               + [('pad', 0x0800, 128, 128, 3), ('idle', 40)] * 4 + [('idle', 2400)]),
+    # AREA19 sub 0 hinged id 4 (960.5, 265, 788.3; room move e3 / e4, no gate) from g56 (fc_k13ad's walk stopped at (1009.8,
+    # 865.4)), placed at e3 (965.5, 265, 803.3)
+    'fc_k13al_g56_door4': dict(dir='fincaps', card='g56', pad='policy', policy='route', play=1500, records=(),
+                               kinds='0', wait=0, delay=3, shift=0, place=(40, 965.5, 265.0, 803.3),
+                               route=[('control',), ('idle', 50), ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 400),
+                                      ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 1500)]),
+    # AREA19 sub 0 hinged id 5 (739.5, 200, 1081.8; room move e8 / e7) from a19_02 (entry 8), placed at e8 (734.5, 200,
+    # 1066.8): fc_k13t / t2's walks were hurt back on the way
+    'fc_k13am_a1902_door5': dict(dir='fincaps', card='a19_02', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, place=(40, 734.5, 200.0, 1066.8),
+                                 route=[('control',), ('idle', 50), ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 1500)]),
+    # lane FIN-CAPS round 12, K13 (FINISH_LINE section 66): the last 15 destinations. The overlay doors and the lifts take the
+    # 'doorat' step with their behaviours (its 6th item); the ladder rides the 'ladder' step.
+    # AREA19 sub 0 door id 2 0x823580 (1034.2, 170, 837.5; room move e1 / e2; open while D_00810854 bit 2 is set, as on
+    # a19c_06) from a19c_06 (entry 2, beside it)
+    'fc_k13an_a19c06_door2': dict(dir='fincaps', card='a19c_06', pad='policy', policy='route', play=1500, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0,
+                                  route=[('control',), ('idle', 50), ('doorat', 1034.2, 837.5, 7.0, 240, (0x823580,)),
+                                         ('idle', 400), ('doorat', 1034.2, 837.5, 7.0, 240, (0x823580,)), ('idle', 1500)]),
+    # AREA01's shaft door 0x823580 (-35.5, -35, -1276.5; AREA00 entry 0, sub D_00810730[0] = 0x81: sub 1; it opens while
+    # D_008107D9 is 0x81) from area01-revisit (beside it): AREA00 sub 1 entry 0
+    'fc_k13ao_a01rv_door128': dict(dir='fincaps', card='area01-revisit', pad='policy', policy='route', play=2000, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0,
+                                   route=[('control',), ('idle', 50), ('doorat', -35.5, -1276.5, 7.0, 240, (0x823580,)),
+                                          ('idle', 2000)]),
+    # AREA21 door id 1 0x826BB0 (59, 35.2, 198; e3 / e4) and door id 0 0x826E60 (141, 35.2, 214; e1 / e2): the lock byte
+    # D_00810856 is 0xFF on g76 (entry 3): through id 1 (entry 4), then id 0 both ways (entries 1 and 2)
+    'fc_k13ap_g76_doors': dict(dir='fincaps', card='g76', pad='policy', policy='route', play=2400, records=(),
+                               kinds='0', wait=0, delay=3, shift=0,
+                               route=[('control',), ('idle', 50), ('doorat', 59.0, 198.0, 7.0, 240, (0x826BB0,)),
+                                      ('idle', 300), ('doorat', 141.0, 214.0, 7.0, 240, (0x826E60,)), ('idle', 300),
+                                      ('doorat', 141.0, 214.0, 7.0, 240, (0x826E60,)), ('idle', 2400)]),
+    # AREA20 door [2] (80, 190, 68.8; AREA04 entry 5, sub D_00810730[4] = 0x81: sub 1) from g74
+    'fc_k13aq_g74_door2': dict(dir='fincaps', card='g74', pad='policy', policy='route', play=1500, records=(),
+                               kinds='0', wait=0, delay=3, shift=0,
+                               route=[('control',), ('idle', 50), ('doorat', 80.0, 68.8, 7.0, 240), ('idle', 1500)]),
+    # AREA13 lift [10] 001BD560 (AREA04 entry 7, sub D_00810730[4] = 0 on the a13 cards: sub 0): from a13b_05 (at the outer
+    # button [12]'s Use point facing -x, WORLD_GRAPH's measurement), Use; the car's +0x0B 0 -> 2 -> 3; into the car, the
+    # inner button [13] facing +x at (639.7, 160, 1276.4), Use
+    'fc_k13ar_a13b05_lift': dict(dir='fincaps', card='a13b_05', pad='policy', policy='route', play=2400, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0,),
+                                 route=[('control',), ('idle', 30)] + [('press', 0x4000, 6), ('idle', 12)] * 3
+                                 + [('idle', 300), ('walk', 645.0, 1262.0, 1.0), ('walk', 639.7, 1276.4, 0.8),
+                                    ('face', 90.0)] + [('press', 0x4000, 6), ('idle', 12)] * 6 + [('idle', 2400)]),
+    # the same, the inner point taken from where the walk stops (fc_k13ar stopped 2.8 short, at z 1273.6, and stood there)
+    'fc_k13ar2_a13b05_lift': dict(dir='fincaps', card='a13b_05', pad='policy', policy='route', play=2400, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0,),
+                                  route=[('control',), ('idle', 30)] + [('press', 0x4000, 6), ('idle', 12)] * 3
+                                  + [('idle', 300), ('walk', 645.0, 1262.0, 1.0), ('walk', 639.7, 1276.4, 3.0),
+                                     ('face', 90.0)] + [('press', 0x4000, 6), ('idle', 12)] * 6 + [('idle', 2400)]),
+    # AREA19 sub 0's ladder at (855.1, 851.3) (00196970: y 314 inside its circle requests sub 1 entry 6) from a19d_08 (at
+    # its foot, facing +z): Use, the stick up
+    'fc_k13as_a19d08_ladder855': dict(dir='fincaps', card='a19d_08', pad='policy', policy='route', play=1500, records=(),
+                                      kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0,),
+                                      route=[('control',), ('idle', 30), ('ladder', 0.0, 0, 900), ('idle', 1500)]),
+    # AREA19 sub 1's ladder at z 859.5 down (00193EB0: x >= 872, z <= 900, y <= 365 requests sub 0 entry 12) from a19c_07
+    # (its top, entry 7, before [34]'s scene closes the top with its key-8 cell): toward the hole, Use, the stick down
+    'fc_k13at_a19c07_ladder925': dict(dir='fincaps', card='a19c_07', pad='policy', policy='route', play=1500, records=(),
+                                      kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0,),
+                                      route=[('control',), ('idle', 30), ('walk', 925.1, 855.0, 0.8, 1),
+                                             ('ladder', 0.0, 255, 900), ('idle', 1500)]),
+    # AREA00 sub 0 door id 3 0x825170 (123, -60, -1458.3; room move e7 / e6): it opens only with D_0081075B 0xFF (flag 3:
+    # set at an entry-5 arrival; a00_01 has 0), so constructed: the flag written and the player placed at e6 (118, -60,
+    # -1445), then the door both ways
+    'fc_k13au_a0001_door3': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, place=(40, 118.0, -60.0, -1445.0),
+                                 pokes=[(40, 'b81075b', 0xFF)],
+                                 route=[('control',), ('idle', 50), ('doorat', 123.0, -1458.3, 7.0, 240, (0x825170,)),
+                                        ('idle', 400), ('doorat', 123.0, -1458.3, 7.0, 240, (0x825170,)), ('idle', 1500)]),
+    # the same with the door's front point 10 out: fc_k13au's walk stopped on the raised floor at (122.2, -46, -1445.6),
+    # 5.7 from the 7-unit front point, outside the step's 'door short' window (4)
+    'fc_k13au2_a0001_door3': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, place=(40, 118.0, -60.0, -1445.0),
+                                  pokes=[(40, 'b81075b', 0xFF)],
+                                  route=[('control',), ('idle', 50), ('doorat', 123.0, -1458.3, 10.0, 240, (0x825170,)),
+                                         ('idle', 400), ('doorat', 123.0, -1458.3, 10.0, 240, (0x825170,)),
+                                         ('idle', 1500)]),
+    # AREA00 sub 0 slider id 4 back from entry 11 (fc_k13ah: the player stands 66 ticks at e11, then falls): placed at e12
+    # with the lock bit as fc_k13ah, through, then at once back from 10 units (2 from e11's spawn): entry 12
+    'fc_k13av_a0001_slider4': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, place=(40, -173.7, -60.0, -1492.2),
+                                   pokes=[(40, 'lock810841', 0x10)],
+                                   route=[('control',), ('idle', 50), ('doorat', -185.7, -1492.2, 7.0, 240),
+                                          ('doorat', -185.7, -1492.2, 10.0, 240), ('idle', 1500)]),
+    # the same, the way back started only at the arrival's control (fc_k13av took the side at once, still east of the
+    # slider, and walked for the far front point; the player then fell at e11 as fc_k13ah)
+    'fc_k13av2_a0001_slider4': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                    kinds='0', wait=0, delay=3, shift=0, place=(40, -173.7, -60.0, -1492.2),
+                                    pokes=[(40, 'lock810841', 0x10)],
+                                    route=[('control',), ('idle', 50), ('doorat', -185.7, -1492.2, 7.0, 240),
+                                           ('idle', 5), ('control',), ('doorat', -185.7, -1492.2, 10.0, 240),
+                                           ('idle', 1500)]),
+    # AREA19 sub 0 hinged id 5 (739.5, 200, 1081.8; e8 / e7) from a19_02 placed at e8: fc_k13am's walk stopped 1.7 short
+    # of the front point (the records [131] / [132] stand there); the 'door' step now faces the door from where it stops
+    'fc_k13aw_a1902_door5': dict(dir='fincaps', card='a19_02', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, place=(40, 734.5, 200.0, 1066.8),
+                                 route=[('control',), ('idle', 50), ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 1500)]),
+    # AREA08 sub 0 door id 2 0x823870 (291.5, 220, 618.5; room move e7 / e6): with counter 0x17 (D_008107EF) 0 its Use plays
+    # script 0x825880 (flag 0x17 = 1), then [12] 0x824210's script 0x825AA0 sets the counter to 1 and the door opens like
+    # a hinged one; played from a08_02 (entry 3): Use, wait for the counter, through, back
+    'fc_k13ax_a0802_door2': dict(dir='fincaps', card='a08_02', pad='policy', policy='route', play=3000, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, watchb=(0x0081076F, 0x008107EF),
+                                 route=[('control',), ('idle', 30), ('doorat', 291.5, 618.5, 7.0, 240, (0x823870,)),
+                                        ('waitb', 0x008107EF, 1, 2000), ('idle', 30),
+                                        ('doorat', 291.5, 618.5, 7.0, 240, (0x823870,)), ('idle', 400),
+                                        ('doorat', 291.5, 618.5, 7.0, 240, (0x823870,)), ('idle', 3000)]),
+    # the way back (entry 7) constructed: fc_k13ax's arrival at entry 6 starts a long scene, so the player is placed at
+    # e6's arrival point (291.5, 220, 606.5) with the door's flag 0x17 and counter 0x17 written as that run left them
+    'fc_k13ay_a0802_door2back': dict(dir='fincaps', card='a08_02', pad='policy', policy='route', play=1500, records=(),
+                                     kinds='0', wait=0, delay=3, shift=0, place=(40, 291.5, 220.0, 606.5),
+                                     pokes=[(40, 'b81076f', 1), (40, 'b8107ef', 1)],
+                                     watchb=(0x0081076F, 0x008107EF),
+                                     route=[('control',), ('idle', 50), ('doorat', 291.5, 618.5, 7.0, 240, (0x823870,)),
+                                            ('idle', 1500)]),
+    # lane FIN-CAPS round 12, K7: request 7 (+0x0F = 7) is stored only by 001762E0, when the player's own probes hit the
+    # AREA02 car [32] (type 0x54) as it runs east (a02_02: from x -284 at about 1.8 a tick, along z ~9); 0021C440 takes
+    # +5 4 for it during the climb (+0x1F0 0x17), +5 0x12 otherwise. (a) a02_02's ladder (129, 44.5), held on while
+    # the car passes; (b) standing on the rails at the card's point (121, 0.1, 12) as the car comes
+    'fc_k7a_a02_ladder': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=1000, records=(),
+                              kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0, P + 0xF),
+                              route=[('control',), ('walk', 129.0, 40.0, 0.8, 1), ('ladder', 0.0, 128, 800),
+                                     ('idle', 1000)]),
+    'fc_k7b_a02_rails': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=900, records=(),
+                             kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0, P + 0xF),
+                             route=[('control',), ('idle', 900)]),
+    # (c) walking west along the rails into the oncoming car (the walk's probes, mask 6, as 00176DC0's on a ladder)
+    'fc_k7c_a02_walkin': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=900, records=(),
+                              kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0, P + 0xF),
+                              route=[('control',), ('walk', -200.0, 12.0, 1.0), ('idle', 900)]),
+    # lane FIN-CAPS round 12, K20 (constructed): the large creature's fall 0012FA50 (001328D0's +5 4: no floor under the four
+    # 15-unit probes, the floor 10 or more below, the vertical speed below -0.5). AREA08 sub 0 (a08_00): the idle creature
+    # [13] at (384.1, 220, 630.5) written 40 units up (+0xB4 and its copy +0xA4 = 260, one write); it hangs there while
+    # its idle runs (no gravity), and the next move's gravity takes it below -0.5 with the floor 40 down: the fall, the
+    # landing (+6 2). Scouted in the port first (the poke build's prf_ field: +5 4 at the write + 131)
+    'fc_k20_a0800_fall': dict(dir='fincaps', card='a08_00', pad='policy', policy='route', play=900, records=(13, 14),
+                              kinds='12e3a0', span=(0x1F0, 0x80), wait=0, delay=3, shift=0,
+                              pokes=[(60, 'rd_b4', 260.0), (60, 'rd_a4', 260.0)], route=[('idle', 900)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
@@ -574,19 +844,42 @@ for _card in ('sight_zoom', 'sight_night', 'sight_delta', 'sight_interceptor', '
               'x_delta_g50', 'x_icpt_g50', 'x_gl1_g49', 'x_icpt_g49', 'x_missile_g49'):
     JOBS['fc_k4s_' + _card] = dict(dir='fincaps', card=_card, pad='policy', policy='route', play=900, records=(),
                                    kinds='0', wait=0, delay=3, shift=0, route=SIGHT_ROUTE)
+# lane FIN-SWEEP round 11, K4: the sights' pixels. The same route, cut after the first R2 shots, under the software
+# renderer with the GS memory and the GIF stream (gsdump) at three frames from control: F 100 (the scope stance steady,
+# camera state 2), F 170 (after the L1 zoom), F 297 (the first R2 + CIRCLE shot's frame)
+for _card in ('sight_night', 'sight_delta', 'sight_interceptor', 'sight_missile'):
+    JOBS['fc_k4g_' + _card] = dict(dir='fincaps', card=_card, pad='policy', policy='route', play=340, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, route=SIGHT_ROUTE, gs=(100, 170, 297),
+                                   gsdump=True)
 
 
 # lane FIN-CAPS round 2: constructed captures. A job's `pokes` [(frame from control, field, value)] and `heal`
 # (first, every, value: health and the record's +0x220 rewritten) write the original's memory before that frame's
 # step; tools/find_compare.py gives the port the same writes (tools/finb_poke.patch's FINB_POKES, a private build)
 # at the matching frame end. The poke only places the player; the code under test runs unmodified.
-POKE_FIELDS = {'health': (0x00810858, '<f', 'health'), 'vit': (P + 0x220, '<f', 'recf_220'),
+class _PokeFields(dict):
+    """Lane FIN-CAPS round 12 (K20): besides the named fields, r<index>_<offset> (hex) is a pool record's float (the
+    original's record at D_007A5640 + index * 0x2F0 + offset; the poke build's prf_<index>_<offset>, written through the
+    port's actor view)."""
+    def __missing__(self, key):
+        if key.startswith('r') and '_' in key:
+            ix, off = (int(v, 16) for v in key[1:].split('_'))
+            return (POOL + ix * REC + off, '<f', f'prf_{ix:x}_{off:x}')
+        raise KeyError(key)
+
+
+POKE_FIELDS = _PokeFields({'health': (0x00810858, '<f', 'health'), 'vit': (P + 0x220, '<f', 'recf_220'),
                'infection': (0x0081085C, '<f', 'infection'),
                # the position: the record's +0xA0 / +0xB0 copies on the original (FIN-B's height pokes), g.pos in the port
                'posx': (P + 0xA0, '<f', 'posx'), 'posy': (P + 0xA4, '<f', 'posy'), 'posz': (P + 0xA8, '<f', 'posz'),
                'pos2x': (P + 0xB0, '<f', None), 'pos2y': (P + 0xB4, '<f', None), 'pos2z': (P + 0xB8, '<f', None),
                # lane FIN-CAPS round 8 (K3): booster B's count D_00810C86 (= D_00810C64[0x22]; the poke build's item_22)
-               'boosterb': (0x00810C86, '<B', 'item_22')}
+               'boosterb': (0x00810C86, '<B', 'item_22'),
+               # lane FIN-CAPS round 11 (K13): the area lock bytes D_00810841 + area (the poke build's prog_<address>)
+               **{f'lock{a:x}': (a, '<B', f'prog_{a:x}') for a in range(0x00810841, 0x00810858)},
+               # lane FIN-CAPS round 12 (K13): a story flag / counter byte D_00810758..D_00810840 (flags at D_00810758 + n,
+               # counters at D_008107D8 + n), the poke build's prog_<address>
+               **{f'b{a:x}': (a, '<B', f'prog_{a:x}') for a in range(0x00810758, 0x00810841)}})
 
 
 def job_pokes(spec):
@@ -981,15 +1274,29 @@ class Route:
             if st[0] == 'doorat':        # lane FIN-CAPS round 5 (K13): ('doorat', x, z, dist, n): the 'door' step on the
                 key = (self.i, st[1], st[2])  # live door record (behaviour +0x10 001BC350 / 001BB860) nearest (x, z): the
                 if getattr(self, 'doorat', {}).get(key) is None:   # world graph's position, no pool index needed
-                    raw = s.read(POOL, 0x100 * REC)
+                    raw = s.read(POOL, 0x100 * REC)            # (round 12: an optional 6th item lists other behaviours,
+                    behs = st[5] if len(st) > 5 else (0x001BC350, 0x001BB860)   # the overlay doors and the lifts)
                     best = min((math.hypot(struct.unpack_from('<f', raw, j * REC + 0xB0)[0] - st[1],
                                            struct.unpack_from('<f', raw, j * REC + 0xB8)[0] - st[2]), j)
                                for j in range(0x100) if raw[j * REC] and
-                               struct.unpack_from('<I', raw, j * REC + 0x10)[0] in (0x001BC350, 0x001BB860))
+                               struct.unpack_from('<I', raw, j * REC + 0x10)[0] in behs)
                     self.doorat = getattr(self, 'doorat', {})
                     self.doorat[key] = best[1]
                     print(f'  frame {k}: door at ({st[1]}, {st[2]}) is pool [{best[1]}] ({best[0]:.1f} away)', flush=True)
                 st = ('door', self.doorat[key], st[3], st[4])
+            if st[0] == 'shootat':       # lane FIN-CAPS round 11 (K13's seals): ('shootat', x, z, behaviour, n): the 'shoot'
+                key = (self.i, st[1], st[2])  # step on the live record of that behaviour (+0x10) nearest (x, z) (the world
+                if getattr(self, 'shootat', {}).get(key) is None:   # graph's lock writer position; a seal 001581A0 takes
+                    raw = s.read(POOL, 0x100 * REC)                 # +4 2 when hit, which ends the step)
+                    best = min((math.hypot(struct.unpack_from('<f', raw, j * REC + 0xB0)[0] - st[1],
+                                           struct.unpack_from('<f', raw, j * REC + 0xB8)[0] - st[2]), j)
+                               for j in range(0x100) if raw[j * REC] and
+                               struct.unpack_from('<I', raw, j * REC + 0x10)[0] == st[3])
+                    self.shootat = getattr(self, 'shootat', {})
+                    self.shootat[key] = best[1]
+                    print(f'  frame {k}: behaviour {st[3]:08x} at ({st[1]}, {st[2]}) is pool [{best[1]}] '
+                          f'({best[0]:.1f} away)', flush=True)
+                st = ('shoot', self.shootat[key], st[4])
             if st[0] == 'go':
                 if math.hypot(st[1] - px, st[2] - pz) <= st[3]:
                     self.i += 1
@@ -1103,12 +1410,20 @@ class Route:
                 if self.dph == 'press' and (h[5] != 0 or self.n > st[3]):
                     self.events.append((k, 'door', st[1], h[5], self.n))
                     print(f'  frame {k}: door [{st[1]}] sub-state {h[5]} after {self.n}', flush=True)
-                    self.i, self.n, self.dside, self.dph = self.i + 1, 0, None, None
+                    self.i, self.n, self.dside, self.dph, self.dtrail = self.i + 1, 0, None, None, []
                     return (0, 128, 128)
                 if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0:
                     return (0, 128, 128)
                 if self.dph == 'go':
                     d = math.hypot(tx - px, tz - pz)
+                    # lane FIN-CAPS round 12: a walk that stops short of the front point (something stands on it: AREA19's
+                    # door id 5) faces the door from there once the player has not moved 0.05 in 20 ticks within 4 units
+                    self.dtrail = (getattr(self, 'dtrail', []) + [(px, pz)])[-21:]
+                    if d > 0.8 and d < 4.0 and len(self.dtrail) == 21 and \
+                            math.hypot(px - self.dtrail[0][0], pz - self.dtrail[0][1]) < 0.05:
+                        self.events.append((k, 'door short', st[1], round(px, 2), round(pz, 2)))
+                        print(f'  frame {k}: door [{st[1]}]: the walk stopped {d:.2f} short; facing from here', flush=True)
+                        d, self.dtrail = 0.0, []
                     if d > 0.8:
                         lx, ly = stick_toward(s, math.degrees(math.atan2(tx - px, tz - pz)))
                         if d < 4.0:
@@ -1183,6 +1498,70 @@ class Route:
                 self.n += 1
                 lx, ly = stick_toward(s, st[1])
                 return (0x4000 if self.n <= 3 else 0, lx, ly)
+            if st[0] == 'lead':          # lane FIN-CAPS round 11 (K17, constructed): ('lead', near, far, close, n): idle
+                recs = self.spec['records']   # until one of the job's records stalks (+0 set, +4 1, +5 2, +6 2) within
+                if getattr(self, 'lead', None) is None:   # `near`; then a full stick along its heading +0xC4 while the
+                    self.n += 1                             # player's x / z are written each tick `far` units ahead
+                    for j in recs:                          # of it on that heading until the gait byte is 3, then
+                        a = POOL + j * REC                  # `close` units ahead (inside 001429D0's 15-unit test, in
+                        h = s.read(a, 8)                    # its cone, his heading its heading): the jump aside
+                        x, _, z = f3(s, a + 0xB0)           # 00144C20 (+5 7) needs only its probes clear then.
+                        if h[0] and h[4] == 1 and h[5] == 2 and h[6] == 2 and math.hypot(x - px, z - pz) <= st[1]:
+                            self.lead, self.lph = j, 'far'
+                            self.events.append((k, 'lead', j, round(math.hypot(x - px, z - pz), 1)))
+                            print(f'  frame {k}: lead [{j}] from {math.hypot(x - px, z - pz):.1f}', flush=True)
+                            break
+                    if getattr(self, 'lead', None) is None:
+                        if self.n > st[4]:
+                            self.i, self.n = self.i + 1, 0
+                            print(f'  frame {k}: lead: no stalk in {st[4]} ticks', flush=True)
+                            continue
+                        return (0, 128, 128)
+                a = POOL + self.lead * REC
+                h = s.read(a, 8)
+                if not h[0] or h[4] != 1 or h[5] != 2 or self.n > st[4]:
+                    self.events.append((k, 'lead end', self.lead, h[0], h[4], h[5], h[6]))
+                    print(f'  frame {k}: lead [{self.lead}] ends: +0 {h[0]} +4 {h[4]} +5 {h[5]} +6 {h[6]}', flush=True)
+                    self.i, self.n, self.lead = self.i + 1, 0, None
+                    return (0, 128, 128)
+                self.n += 1
+                x, _, z = f3(s, a + 0xB0)
+                yw = struct.unpack('<f', s.read(a + 0xC4, 4))[0]
+                gait = s.read(GAIT, 4)[0]
+                if self.lph == 'far' and gait == 3:
+                    self.lph = 'close'
+                    self.events.append((k, 'close', self.lead))
+                    print(f'  frame {k}: gait 3: {st[3]} ahead of [{self.lead}]', flush=True)
+                dd = st[2] if self.lph == 'far' else st[3]
+                wx, wz = struct.unpack('<2f', struct.pack('<2f', x + dd * math.sin(yw), z + dd * math.cos(yw)))
+                self.pokes = [(k, 'posx', wx), (k, 'pos2x', wx), (k, 'posz', wz), (k, 'pos2z', wz)]
+                return (0,) + stick_toward(s, math.degrees(yw))
+            if st[0] == 'ladder':        # lane FIN-CAPS round 12 (K13's AREA19 ladders): ('ladder', bearing, ly, n): face
+                ab = bytes(s.read(0x00810700, 4)[:3])   # the bearing (a part stick), then CROSS 6 of every 12 ticks until
+                if getattr(self, 'ldph', None) not in ('lface', 'luse', 'lclimb'):   # the player takes the ladder entry
+                    self.ldph, self.larea, self.n = 'lface', ab, 0              # (+5 0xB) or the climb (+5 0xC), then
+                    print(f'  frame {k}: ladder: facing {st[1]}', flush=True)  # the stick (128, ly) held until the area
+                self.n += 1                                                    # bytes change or n ticks
+                if ab != self.larea or self.n > st[3]:
+                    self.events.append((k, 'ladder end', ab.hex(), self.n, round(py, 1)))
+                    print(f'  frame {k}: ladder ends: area {ab.hex()} after {self.n} at y {py:.1f}', flush=True)
+                    self.i, self.n, self.ldph = self.i + 1, 0, None
+                    return (0, 128, 128)
+                if self.ldph == 'lface':
+                    yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
+                    if abs((st[1] - yaw + 180.0) % 360.0 - 180.0) > 6.0 and ph[4] == 1 and ph[5] in (0, 1):
+                        lx, ly = stick_toward(s, st[1])
+                        return (0, round(128 + (lx - 128) * 0.55), round(128 + (ly - 128) * 0.55))
+                    self.ldph, self.lu = 'luse', 0
+                if self.ldph == 'luse':
+                    if ph[5] in (0xB, 0xC):
+                        self.ldph = 'lclimb'
+                        self.events.append((k, 'ladder on', ph[5], round(px, 1), round(py, 1), round(pz, 1)))
+                        print(f'  frame {k}: on the ladder (+5 {ph[5]:#x}) at ({px:.1f}, {py:.1f}, {pz:.1f})', flush=True)
+                    else:
+                        self.lu += 1
+                        return (0x4000 if self.lu % 12 < 6 else 0, 128, 128)
+                return (0, 128, st[2])
             if st[0] == 'face':
                 yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
                 if abs((st[1] - yaw + 180.0) % 360.0 - 180.0) <= 6.0:
@@ -1290,6 +1669,14 @@ def run(job):
                     if 0 <= f < spec['play']:
                         rows.append(policy.row(s, f))
                         b, lx, ly = rows[-1]
+                        # lane FIN-CAPS round 11: a policy's closed-loop writes for this frame (Route's 'lead'), written
+                        # before the step as `pokes` are; capture.json's writes list them (find_compare replays them)
+                        for pf, field, value in getattr(policy, 'pokes', None) or ():
+                            addr, fmt = POKE_FIELDS[field][:2]
+                            data = struct.pack(fmt, value).hex()
+                            c.call('write_memory', cpu='ee', address=hex(addr), data=data)
+                            meta['writes'].append(dict(at_frame=pf, at_step=r.n, field=field, addr=hex(addr), bytes=data))
+                        policy.pokes = None
                     else:
                         b, lx, ly = 0, 128, 128
                     s.step(1, buttons=b, lx=0x7F if lx == 128 else lx, ly=0x7F if ly == 128 else ly)

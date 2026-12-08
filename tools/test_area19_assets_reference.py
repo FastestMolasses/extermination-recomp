@@ -452,6 +452,9 @@ def lane_controls(K, every, caps, census, rows):
         d = copy.deepcopy(census)
         edit(d)
         expect(census_problems(d), f'census: {what}')
+    # the sub proof's pin (tools/capture_facts.py: a disc-built tree's rows come from it)
+    expect(T13.CF.check(f'{T13.SUITE}:sub_proof', {first.name: {'sub0': 0, 'sub1': 0}}, update=False),
+           'a changed sub-proof row against its pin')
     return n
 
 
@@ -459,6 +462,7 @@ def lane_controls(K, every, caps, census, rows):
 
 
 def main():
+    global A
     need = [A / 'sub0/level/level.json', A / 'tables.json', A / 'sub0/cells.json', A / 'sub0/sfx/banks.json',
             A / 'loaded_sub_proof.json', C.ELF_PATH, C.ISO_PATH, A19.TARGET.overlay_path] + \
         [p / 'eeMemory.bin' for p in (A19.ARRIVAL, A19.ROUTE_A19 / 'a19_00_duct')]
@@ -492,6 +496,34 @@ def main():
     lv = V.get('level', {})
     print(f"  load map + level: {lv.get('objects')} bank objects -> {lv.get('zones')} zone EMDL(s), "
           f"{lv.get('kicks')} level kicks; collision, cells, tables, sfx, ctx: {len(problems)} problems")
+    installed = A
+    level = json.loads((A / 'sub0/level/level.json').read_text())
+    if T13.disc_report('level.json', level):
+        # a disc-built tree (the assets players get): the lane reads its report
+        # files as the capture-built export over the four captures writes them
+        # (T13.capture_view; the derived facts pinned in tests/capture_facts.json)
+        proof, pp = T13.sub_proof_rows(caps)
+        A = BUILD / f'view-{os.getpid()}'
+        if A.exists():
+            shutil.rmtree(A)
+        vp, _n = T13.capture_view(K.t, installed, A, LANE_FILES + ('sub0/area19_cells.bin',), A19.CAPTURE_NAMES, proof)
+        for p in pp + vp:
+            check(False, f'area19 lane: {p}')
+    try:
+        lane_main(K, caps, rows, lib, bg)
+    finally:
+        if A != installed and A.exists():
+            shutil.rmtree(A)
+        A = installed
+    for f in FAILS:
+        print('  FAIL:', f)
+    print(f'area19 assets reference: {"FAIL" if FAILS else "PASS"} ({len(FAILS)} failures, '
+          f'{time.time() - t0:.1f} s)')
+    return 1 if FAILS else 0
+
+
+def lane_main(K, caps, rows, lib, bg):
+    """The lane checks, the canary and every control over the tree A."""
     lp, census = lane_checks(K.every, caps, rows)
     for p in lp:
         check(False, f'area19 lane: {p}')
@@ -508,11 +540,6 @@ def main():
             T13.use(K)
             print(f'  controls (this lane): {lane_controls(K, K.every, caps, census, rows)} changed inputs, each caught '
                   '(or accepted where marked)')
-    for f in FAILS:
-        print('  FAIL:', f)
-    print(f'area19 assets reference: {"FAIL" if FAILS else "PASS"} ({len(FAILS)} failures, '
-          f'{time.time() - t0:.1f} s)')
-    return 1 if FAILS else 0
 
 
 if __name__ == '__main__':

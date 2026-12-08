@@ -191,6 +191,11 @@ static int record_ends(const uint8_t *r)
 
 void ab_mesh_skinned(ab_ctx *c, ab_mesh *m, ab_view d)
 {
+    ab_mesh_skinned_order(c, m, d, 0);
+}
+
+void ab_mesh_skinned_order(ab_ctx *c, ab_mesh *m, ab_view d, int strip_order)
+{
     static const uint8_t first[8] = {0x04, 0x04, 0x00, 0x01, 0x00, 0x80, 0x80, 0x6C};
     mesh_init(c, m);
     if (d.n < 0x50 || ab_rd_u32(d.p) >= 0x1000 || memcmp(d.p + 0x48, first, 8))
@@ -233,7 +238,7 @@ void ab_mesh_skinned(ab_ctx *c, ab_mesh *m, ab_view d)
             if (nrun >= 3 && !restart) {
                 int a = run[nrun - 3], b = run[nrun - 2], cc = run[nrun - 1];
                 if (a != b && b != cc && a != cc) {
-                    if ((nrun & 1) == 0)
+                    if (strip_order || (nrun & 1) == 0)
                         tri(m, a, b, cc);
                     else
                         tri(m, b, a, cc);

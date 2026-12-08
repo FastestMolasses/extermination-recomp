@@ -95,10 +95,14 @@ WRITERS = {
                                              "phase 1 =1, sub4 =0)",
     },
     "d810E74": {
+        "game/em_scene_bindings.c": "001B5BC0 (w_001B5BC0, the attract demo's pad record): copies the pad block the "
+                                    "record just filled to the canonical word",
         "game/em_frame.c": "em_frame_scene_input: step C (001B5940) in the original layout",
         "game/em_scene_classify.c": "Q1: the classifier's local view with SELECT withheld",
     },
     "d810E70": {
+        "game/em_scene_bindings.c": "001B5BC0 (w_001B5BC0, the attract demo's pad record): copies the pad block the "
+                                    "record just filled to the canonical word",
         "game/em_frame.c": "em_frame_scene_input: step C (001B5940) in the original layout",
     },
     "d810E50": {
@@ -157,6 +161,8 @@ VIEW_LOADS = [
 # address, and the original function each one stands for.
 REACHERS = {
     0x00810707: {
+        "game/em_options_original.c": "001AF2C0's reset (the new-game defaults, D_00810707 = 0) through the AREA01 UI byte view, which resolves onto canonical scene progress; no copy",
+        "game/em_status_pages_live.c": "HEALING kind 2's hand-off (0015C750 with this page's byte): consume_at returns the canonical progress byte (em_scene_progress_canonical); no copy",
         "game/em_player_frame.c": "0015CF90 (em_player_0015BCF0): D_00810707 = +0x234 every player stage",
         "game/em_scene_bindings.c": "001B07C0 (w_001B07C0): reads it into +0x234",
         "game/em_player_stage_live.c": "0021C270's store (=1): the stage workers' globals pointer, loaded "
@@ -180,10 +186,12 @@ REACHERS = {
                                  "that view onto the canonical byte",
     },
     0x00810771: {
+        "game/em_area13_route.c": "em_area13_route's event-0x19 store (=1) in its first state, through the shared-composition byte hook (em_area01_runtime bytes -> canonical progress)",
         "game/em_scene_bindings.c": "0015C160 (w_0015C160, census L29): the shadow gate's read of event "
                                     "0x19 (src/func_0015C160.c)",
     },
     0x0081083C: {
+        "game/em_area01_live.c": "0012E070 / 0012E0B0's grab-slot bits: low_grab_bits returns the canonical byte through em_area01_live_bytes (pointer view, no value copy)",
         "game/em_player_stage_live.c": "0021C440's read (the +5 = 0xB reaction): the stage workers' "
                                        "per-stage view, loaded before every player stage (w_load, L01)",
         "game/em_player_closure_live.c": "0021F330's read (EmPlayerReactionScene.d81083C), refreshed from the canonical "
@@ -225,6 +233,8 @@ REACHERS = {
                                             "canonical scene progress",
     },
     0x00810CB6: {
+        "game/em_aim_fire_missile.c": "0018B3E0 (missile projectile): its busy-byte reads/writes go through the host memory hook, which em_aim_fire_binding maps onto the canonical byte",
+        "game/em_equipment_live.c": "the arsenal trace's sample through em_scene_progress_at (diagnostic, never written)",
         "game/em_player.c": "0015BA50's busy test: the stage scene's pointer (live_scene_load)",
         "game/em_area11_roger.c": "001C64F0 on Roger's record (census L22): the stage scene's pointer",
         "game/em_area01_live.c": "AREA01 generic model owner's 001C64F0: binds the canonical stage-scene "
@@ -234,6 +244,8 @@ REACHERS = {
                                      "em_scene_progress_at onto the canonical byte (AIM_FIRE.md section 3)",
     },
     0x008106F1: {
+        "game/em_level12_port_boot.c": "em_level12_port_boot's request-byte tests (the player stage's busy gate) through the shared-composition byte hook onto the canonical byte",
+        "game/em_level14_port_grip.c": "em_level14_port_grip's request-byte test through the shared-composition byte hook onto the canonical byte",
         "game/em_player.c": "0015BA50's busy test and 0021C270's store (the stage workers, bound "
                             "since L01): the stage scene's pointer (live_scene_load)",
         "game/em_player_closure_live.c": "the closure states that read D_008106F1 (recovery 001751A0, the reaction "
@@ -289,6 +301,7 @@ REACHERS = {
     # pointer (base D_00810758, index 4), not a separate address literal.
     0x0081075C: {},
     0x00810760: {
+        "game/em_scene_bindings.c": "the tick log's bridge-event sample of D_00810760..63 through em_scene_progress_at (diagnostic, never written)",
         "game/em_area01_overlay.c": "826200/826440 read event 8 during bridge setup; 826200 also reads "
                                      "it while idle, through the canonical original-address view",
     },
@@ -313,6 +326,9 @@ REACHERS = {
                                      "001BA080 op06 sub 3 through its counter-array pointer at index 4",
     },
     0x0081080F: {
+        "game/em_area21_boot.c": "em_area21_boot's reaction-gate store (=1) through the shared-composition byte hook onto canonical progress",
+        "game/em_area21_boot_small.c": "em_area21_boot_small's read of the reaction gate through the same hook",
+        "game/em_area21_owners.c": "em_area21_owners' address constant for the reaction gate; accessed through the same hook",
         "game/em_area01_sys.c": "00128B80 reads the reaction gate for each placed class-2 actor "
                                 "through the canonical scene byte view; no separate flag storage",
     },
@@ -325,6 +341,9 @@ REACHERS = {
                                      "the shared live worker validates and reads canonical progress",
     },
     0x00810841: {
+        "game/em_area08_route.c": "em_area08_route's switch owners set / test the current area's lock bit through the byte hook onto canonical progress",
+        "game/em_area21_doors.c": "em_area21_doors' lock-byte base (indexed per area), accessed through the byte hook onto canonical progress",
+        "game/em_level16_boot.c": "em_level16_boot's lock owner tests / sets the current area's lock bit through the byte hook onto canonical progress",
         "game/em_area01_exitb.c": "001581A0 / 00158810 and shared lock owners index the canonical "
                                   "area byte through their original-address view",
         "game/em_area01_door_live.c": "001BC350 reads the current area's canonical lock byte",
@@ -341,6 +360,8 @@ REACHERS = {
                                  "the translated module accesses original addresses through its byte view",
     },
     0x00810845: {
+        "game/em_level16_boot.c": "em_level16_boot's lock owner ORs bit 2 into the byte through the byte hook onto canonical progress",
+        "game/em_scene_bindings.c": "route_way_back: the AREA06 keypad's bit 5 read through em_scene_progress_at (the owner; read only)",
         "game/em_area01_math_owner.c": "001C02E0 state 0 reads bit 5 before selecting the mechanism or "
                                        "bypass branch; the math view resolves to canonical scene progress",
         "game/em_area01_revisit.c": "825950 state 0, subtype 0x4B, reads bit 5 to choose despawn or model "
@@ -360,6 +381,17 @@ REACH_CALL = {
 
 # Declarations whose comment or name names a canonical byte outside em_scene_state.h.
 ALLOWED = [
+    {"file": "game/em_start_at.c", "name": "s8d",
+     "reason": "em_start_at_frame_end's sample of canonical 3B8D at the previous frame's end, only "
+               "handed to the creature trace as the next frame's start value (a trace record; never "
+               "read back into the game)",
+     "removed_by": "permanent (a per-frame trace sample)"},
+    {"file": "game/em_world_textures_live.c", "name": "mode",
+     "reason": "the last-applied player texture packet (mode, costume) the catalog upload was built "
+               "for: em_world_textures_live_player_packet receives the values as arguments and compares "
+               "them against this cache to decide whether to re-upload; the game's byte is not read "
+               "from or written through it",
+     "removed_by": "permanent (a change detector for the upload)"},
     {"file": "game/em_effect_kinds.h", "name": "d81075D",
      "reason": "001F68B0 read-only room-light input: em_effects_live_room_lights creates a local "
                "globals view and refreshes each reached latch from canonical progress before the call; "
@@ -493,7 +525,7 @@ def code_only(text):
     """The text with comments and string literals blanked (line numbers kept)."""
     text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
     text = re.sub(r"//[^\n]*", "", text)
-    return re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+    return re.sub(r'"(?:\\.|[^"\\\n])*"', '""', text)
 
 
 def main():

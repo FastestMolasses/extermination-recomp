@@ -407,7 +407,12 @@ at row 957 (LEVEL2_BINDING.md).
   entry's file, sector and count, issued within 2 counters of it (the
   stream's anchors map the counter), takes the entry's busy polls; any
   other read takes the measured table or host speed as before
-  (MODULE_LOADER.md 1.7). The entries come from the fork recordings
+  (MODULE_LOADER.md 1.7). A file of `L` lines alone is taken too (lane
+  FIN-SWEEP round 11): the stream reads then keep the measured drive and
+  EM_START_AT_COUNTER0 maps the counters; `tools/find_compare.py
+  --loader-replay <scout root>` makes one from a creatures_capture.py scout
+  run with `CREATURES_PROBES=00112440,00200740` (FINISH_LINE.md section 65,
+  fc_k3e's status-page module loads). The entries come from the fork recordings
   themselves (`tools/drive_replay.py loader_reads`): the recorder samples
   the slot-2 loader record once per main-loop tick and the task dispatches
   once per tick, so a read issued in tick i and completed by the poll of
