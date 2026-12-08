@@ -3,5 +3,40 @@
   "owner": "lane FIN-SWEEP (STATUS_FIELD.md 3i: HEALING drawn as the GS field, merge 525241e2)",
   "reason": "g76_area21_prep: 2 transfers with another depth decision (pinned 0): ticks 3973 and 6450, blocks (511,0) / (508,0), the original reads Z 0xFFFFFF, the port nothing drawn. Bisected over main's first-parent merges 2098e8a0..09fec67c (quick run, the decision count only): good through 76592aed, bad from 525241e2 (Merge lane fin-sweep-2: HEALING drawn as the GS field; em_status_pages_live.c binds page 002160B0 and routes 00208AD0's leaves to the sink). Not the GS model: the GS-MODEL rounds 1-7 came later, and with round 7 every in-phase Z of g75..g77 is exact (the Z pins went to 0, FINISH_LINE.md section 67). A regression to fix; do not pin it",
   "status": "FAIL"
+ },
+ "make:area-load-reference": {
+  "owner": "port orchestrator (New Game / area-load lane)",
+  "reason": "replay_chain: at tick 9 (state 1 sub 0, callee 001AD230) the native run writes D_00810CA7 = 7 and the original 001ACEC0 replay does not (tools/test_area_load_reference.py compares all 208 snapshot bytes; 0x810CA7 is the only difference). The oracle stubs the callee, so either the native 001AD230 path now writes the equipment byte earlier than the original or the stub boundary lost a write. Not bisected (last known passing: before the 2026-11-18 snapshot-layout growth 7ca4757e, unverified)",
+  "status": "FAIL"
+ },
+ "make:far-light-readback-reference": {
+  "owner": "lane GS-MODEL (same cause as far_light_readback)",
+  "reason": "make target of the baselined far_light_readback: g76_area21_prep against its pins (see that entry); the lane decides regression vs new pins",
+  "status": "FAIL"
+ },
+ "make:fb2-pixels": {
+  "owner": "lane GS-MODEL (rounds 1-5 of 2026-12-07, 32b5afe8..5fa139b8)",
+  "reason": "first_control exact-match fraction 0.0095476 (1,095 of 114,688 pixels) is one pixel under its floor 0.0095564 (1,096); deterministic; the point is camera-not-exact and its floor was set before the 2026-12-07 GS model rounds changed the CPU rasterizer. Not bisected; the floor is the GS lane to re-measure or the pixel to restore (tools/test_fb2_pixels.py FLOORS). Not lowered here",
+  "status": "FAIL"
+ },
+ "make:level14-player-frame-strict": {
+  "owner": "lane PLAYER-STATES (the strict 0015BCF0 oracle, docs/LEVEL_ORACLE_AUDIT.md section on level14 player frame)",
+  "reason": "by design: the strict oracle exits nonzero (1,384 of 1,384 cases) until main applies the proposal; the Makefile says it is opt-in and in no aggregate. The gating check is make:level14-player-frame-reference (the expected-failure check)",
+  "status": "FAIL"
+ },
+ "make:spu2-a2-tools": {
+  "owner": "lane SOUND (docs/SPU2_OUTPUT.md \"Exact observation patch for main\")",
+  "reason": "tools/prepare_spu2_observer.py applies the diff documented in docs/SPU2_OUTPUT.md to a copy of src/; 2 of 9 hunks fail in src/game/em_iop_stream.c (frame_end observer after the voice sum; sd_set_param EVOLL/EVOLR). The context moved when e6cbc9e5 (SOUND-6 item 3, SPU2 core stage) and 4704aafb (S01 Gaussian) changed that file. The documented patch must be regenerated against current main; not a test-side fix",
+  "status": "FAIL"
+ },
+ "make:spu2-output-compare": {
+  "owner": "nobody: opt-in tool (needs a private capture manifest)",
+  "reason": "the target runs tools/spu2_output_compare with SPU2_COMPARE_MANIFEST unset and exits 2 (\"set SPU2_COMPARE_MANIFEST to a private capture manifest\"); it compares against private original captures and cannot run in a sweep without them",
+  "status": "FAIL"
+ },
+ "make:unfilled-slots": {
+  "owner": "lane SOUND-9 (15c2a8cd)",
+  "reason": "tools/unfilled_slots.py: NEW unfilled EmStreamLanesWorkers|w_00204080 read in src/game/em_stream_lanes_original.c (the D_00275B4C < 0 branch of the movie-sound exchange added by 15c2a8cd, SOUND-9). The slot is read, never assigned (a fail-stop NULL worker if reached). Needs either the binding or a reasoned entry in tools/unfilled_slots.json; a ledger entry without a reachability proof would be a guess",
+  "status": "FAIL"
  }
 }

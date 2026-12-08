@@ -57,7 +57,12 @@ SKIP = {
 }
 # Oracles whose quick run legitimately exceeds the default cap (name -> seconds).
 # Measured under load 25+ (quick mode, solo CPU time is about a third of these).
-TIMEOUTS = {'unfilled_slots': 300, 'area11_return': 300, 'area11_sfx': 900, 'area11_sfx_runtime': 300, 'area21_groups': 300, 'far_light_readback': 900, 'gs_second_half': 900, 'sound_second_half': 600, 'area01_revisit_runtime': 240, 'area00_delivery': 240}
+TIMEOUTS = {'unfilled_slots': 300, 'area11_return': 300, 'area11_sfx': 900, 'area11_sfx_runtime': 300, 'area21_groups': 300, 'far_light_readback': 900, 'gs_second_half': 900, 'sound_second_half': 600, 'area01_revisit_runtime': 240, 'area00_delivery': 240,
+            # make targets measured over their 120 s default under load (2026-12-08, all PASS when given the time)
+            'make:app': 600, 'make:area11-sfx': 600, 'make:area01-exploration': 900, 'make:boss-fight': 1500,
+            'make:fast-from': 900, 'make:fb2-pixels-area01': 900, 'make:level-smoke-aim': 1500,
+            'make:level-smoke-audio': 1200, 'make:level-smoke-branch': 1500, 'make:level-smoke-damage': 1500,
+            'make:level-smoke-damage-fan': 1200, 'make:level-smoke-options': 1500}
 SEVERITY = {'PASS': 0, 'SKIP': 0, 'FAIL': 1, 'TIMEOUT': 2, 'BUILD': 3}
 
 BUILD_RE = re.compile(r"Undefined symbols|ld: |linker command failed|error: |"
