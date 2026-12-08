@@ -96,19 +96,20 @@ class Envelope:
         if self.level<=0:self.level,self.phase=0,'off'
 
     def step(self):
+        # The rate counter gains 0x8000 / wait a sample and a step empties it; a phase change
+        # does not, and the decay counts its sample before comparing with the sustain level
+        # (measured on the fork, docs/SPU2_OUTPUT.md "Loops, releases and the sustain").
         a1,a2=self.adsr1,self.adsr2
-        if self.phase=='decay':
-            target=((a1&0xF)+1)*0x800
-            if self.level<=target:self.phase,self.count='sustain',0;return
-            wait,step=envelope_rate((a1>>4&0xF)*4,True,True,self.level)
+        if self.phase=='decay':wait,step=envelope_rate((a1>>4&0xF)*4,True,True,self.level)
         elif self.phase=='attack':wait,step=envelope_rate(a1>>8&0x7F,False,a1>>15,self.level)
         elif self.phase=='sustain':wait,step=envelope_rate(a2>>6&0x7F,a2>>14&1,a2>>15,self.level)
         elif self.phase=='release':wait,step=envelope_rate((a2&0x1F)*4,True,a2>>5&1,self.level)
         else:return
-        self.count+=1
-        if self.count<wait:return
-        self.count=0
-        self.level+=step
+        self.count+=0x8000//wait
+        due=self.count>=0x8000
+        if due:
+            self.count=0
+            self.level+=step
         if self.phase=='attack' and self.level>=0x7FFF:self.level,self.phase=0x7FFF,'decay'
         elif self.phase=='decay':
             self.level=max(self.level,0)
@@ -156,7 +157,7 @@ class Spu:
             pitch=min(self.registers[v]['pitch'],0x3FFF)
             left,right=(q14_word(w) for w in self.registers[v]['volume'])
             for i in range(first,first+count):
-                due=voice['n']*48000//self.rate
+                due=(voice['n']+1)*48000//self.rate   # the envelope steps before the sample it scales (SPU2_OUTPUT.md)
                 while voice['steps']<due and envelope.phase!='off':
                     envelope.step();voice['steps']+=1
                 voice['steps']=due

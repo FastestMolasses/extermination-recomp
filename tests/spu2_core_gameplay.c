@@ -113,6 +113,12 @@ int main(int argc, char **argv)
     core.mmix[1] = 0x0FFC;
     core.effect_write[0] = core.effect_write[1] = 1;
     core.avol[0] = core.avol[1] = 0x7FFF;
+    /* the fork's decode of core 1's DIFF pair (a): this compares against the fork */
+#ifndef EM_SPU2_MUTATE_CORE1_DIFF   /* test-only: core 1 decoded as written (b) */
+    core.core1_diff_exchanged = 1;
+#else
+    core.core1_diff_exchanged = 0;
+#endif
     for (unsigned c = 0; c < 2; ++c) {
         if (em_spu2_core_effect_mode(&core, &effects, c, effects.initial_mode[c])) return 3;
         em_spu2_core_effect_volume(&core, c, evol, evol);

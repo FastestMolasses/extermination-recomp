@@ -2,6 +2,7 @@
 
 > **What is applied and what is a proposal (status 2026-12-05, checked against the tree).**
 > - **Applied (on main):** the DSP modules `src/game/em_spu2_dsp.*`, `em_spu2_reverb.*`, `em_spu2_effects.*` and `em_spu2_output.*`; the comparison-only switch `EM_SPU2_OUTPUT_TEST=voice` (recorded in STARTUP.md "Developer switches" and LAUNCHER_OPTIONS.md "Not launcher options"); the tests `make test-spu2-output` and `make test-spu2-a2-tools`; since 2026-12-07 the voice model `em_spu2_voice.*` and `make test-spu2-voice` ("Voice path"). None of that changes the Original output: reverb and core master volumes are not enabled. **Changed in the Original output on 2026-12-07 (lane SOUND-2):** the ADPCM decode rounds and every live renderer uses the Gaussian with Q15 products ("The live voice path").
+> - **In the Original output since 2026-12-07 (lane SOUND-6): the SPU2 core stage** (`em_spu2_core`, run live by `em_spu2_live`; "The stage in the Original output"). `EM_SOUND_DRY_MIX=1` keeps the earlier dry mix as a comparison switch.
 > - **Back in scope (user, 2026-12-05): the SPU2 core stage.** The source rule that kept it out is withdrawn (Sony's SDK manuals are permitted sources now); the first version of it, removed on 2026-10-21, is preserved on two local branches. See "Sources" below and `FINISH_LINE.md` section 33.
 > - **Proposal only, NOT applied:** the code patch under "Exact observation patch for main (not applied)" (`em_iop_stream_set_output_observers` and the rest of that diff are not in `src/`), and the six items of "Integration still required".
 > - **Proposal only, superseded:** the documentation diff under "Proposed audit wording" was never applied as written. On 2026-12-05 the statements it targets were corrected in place in other words (FIDELITY_FEATURES.md, FIRST_LEVEL_AUDIT.md 1b item 1, LEVEL_SMOKE.md); do not apply the diff.
@@ -332,7 +333,9 @@ the title voice never reached, each with a mutation the test must catch:
   Overview v6.0 does not settle it (lane SOUND-5): of the effect registers its register list
   (chapter 3, pp. 39-67) documents only ESAH/L (p. 59), EEAH (p. 60) and EVOLL/R (p. 64), and
   section 2.5 (p. 33) leaves the effect's procedures to the sound library document. The choice
-  is the user's (LAUNCHER_OPTIONS.md "Core 1's reverb DIFF source pair").
+  is the user's (LAUNCHER_OPTIONS.md "Core 1's reverb DIFF source pair"). Until they answer both
+  decodes are built behind one switch (`EM_SPU2_CORE1_DIFF_EXCHANGED`, `EmSpu2Core.
+  core1_diff_exchanged`): Original decodes as written (b); the fork comparisons select (a).
 The title tests (`make test-spu2-effect-output`, `test-spu2-reverb-memory`) still pass with all
 three rules (their levels never reach them). Still not proven: saturation of the reflections'
 and combs' words (never reached), modes other than 4, register writes at their event-log sample
@@ -362,9 +365,10 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    initialization (`probe_spu2_initialization.py --game-effects --full-game`, run again by this
    lane: PASS, 1,018 stable bytes) writes VMIXL / VMIXR = all 24 voices on both cores and VMIXEL /
    VMIXER = 0, so every voice is dry and only EON makes a voice wet; the SFX driver's bus render
-   follows that (`em_sfx_driver_render_bus`). Not known: how the startup sounds and the movie's
-   sound reach the SPU2 (voices or the sound data input, BVOL 0), and whether anything after the
-   initialization rewrites VMIX (a working `spu2_regs` on the fork would show it).
+   follows that (`em_sfx_driver_render_bus`). Measured since (lane SOUND-6, "The startup and
+   movie routing"): the startup sounds are core 0 voices 4..9, dry and wet; the movie is core 1's
+   sound data input, dry only; the stream voices are core 0, dry only (VMIXEL / VMIXER leave
+   voices 0..3 out); the movie wrapper writes MMIX 0xFFCC on both cores.
 2. **Register timing.** EVOL: every 0x16 the game sends (`func_001AC480` 0x5998 at the title
    menu, 0x3FFF in `anim_frame_top_b`, 0 / table values in `func_001B82D0`, `func_001B6AE0`,
    `func_00118828`), applied at the driver wake that runs it (`em_iop_stream` keeps the words).
@@ -373,14 +377,17 @@ What wiring it into the live output needs, item by item (each is evidence, not c
    An EVOL write takes effect from its event-log sample, on the return mixed there (AREA11,
    "Register writes at their sample", lane SOUND-5).
    MVOL: zero after the initialization; the movie wrapper mutes and restores it
-   (`probe_spu2_master_restore.py`); the sample at which each write lands needs the fork's
-   register-access sample times (lane FORK-SPU2).
+   (`probe_spu2_master_restore.py`); measured on the boot capture (lane SOUND-6): each write
+   lands from its event-log sample, the tail's mute 4,093 samples before the movie's ADMA stops.
 3. **Effect memory at start.** The original's effect areas hold whatever ran before (the boot's
    tail); the port starts them at zero. Inaudible after the first few seconds of decay, but a
    first-seconds comparison must start from a read of the area.
 4. **Envelope, loops, pitches.** The live voices' envelopes and loops are not proven against an
    isolated original voice (the measured voice's attack is inside its silent first block; the
-   rate-0x7F sustain steps -5 about every 32,768 samples, from ENVX snapshots only).
+   rate-0x7F sustain steps -5 about every 32,768 samples, from ENVX snapshots only). **Since
+   lane SOUND-6:** releases, the rate-0x7F steps (the first 30,720 samples into the sustain) and
+   28 pitch values are proven on two windows ("Loops, releases and the sustain"); a SFX loop
+   wrap is still not captured.
 5. **Comparison.** The stage against the fork's tap over isolated sounds (done, the title
    voice), then real gameplay windows: AREA18 done on the fork's own per-core sums ("Step 4 on
    gameplay"); next the port's own producers' sums against the same columns, then windows with
@@ -410,6 +417,138 @@ three sounds end by the non-loop end rule (ENVX 0 at the read after it). Not cov
 sustain phase's steps (voice 25 holds 32,767 at rate 0x7F for 18,500 samples, under one step's
 32,768), core 0 (its stream voices sound from before the window), loops, releases, the command
 timing (the IOP tick phase).
+
+**Core 0's stream voices (lane SOUND-6, 2026-12-07; in the Original output).** The stream
+backend's own voices (`em_iop_stream.c` `spu_key_on` / `spu_sample_bus`, the live music producer's
+SPU2 side) equal the original's core 0 voice sum sample for sample. Capture:
+`capture_sound_original.py g42_area18_area14 0 130 --spu --iop-ticks --events --stages
+--spu-ram 0x5010:0x8000` (decomp `build/sndpics/orig/g42_area18_area14/spu_stream_r0_130`,
+kept; `--spu-ram` is new: a span of SPU2 memory at every vsync, `spuram.tbl`). It replays the
+same machine as `spu_fx_r0_130` (the tap and event log are byte-identical). Core 0 is silent
+until the music stream's key-on inside the window (core 0 voices 0 and 1, tap sample 14,816),
+which makes it a silent-start window for core 0. The stream's data is not in the event log: the
+driver DMAs it through core 1's transfer address into word 0x2808..0x6808 (each voice's two
+0x1000-word halves, voice 0 at 0x2808 and voice 1 at 0x4808, pitch 0x1000, looping over both
+halves), one half about every 14,400 samples. The test rebuilds each DMA at the sample its
+transfer ends (ATTR's transfer bits back to 0), with the bytes of the first vsync row after it,
+after checking that every change between rows lies in a DMA's span and each span holds until the
+next DMA to it (16 DMAs). Driven with the window's register state, the event log's VOL writes and
+key-ons and those DMAs, the backend's frame equals core 0's `voices_dry` on all 103,306 samples
+(86,778 sounding), and core 0's `voices_wet` is 0 throughout: its VMIXEL/R (0xFFF0) keep voices
+0..3 out of the effect, so **the streams play dry only** (`make test-spu2-stream-voices`,
+`tools/test_spu2_stream_voices_reference.py`, `tests/spu2_stream_voices.c`, about 3 s). The
+truncating decode (`EM_IOP_MUTATE_TRUNCATE`: 85,498 samples) and the plain decoded sample
+without the Gaussian (`EM_IOP_MUTATE_NO_GAUSS`: 86,617) must fail. One live change: the
+backend's envelope now steps before the sample it scales, the SFX voices' measured rule ("The
+envelope steps first"); this window cannot see the order (`EM_IOP_MUTATE_ENV_LATE` passes too):
+the stream's first 1,635 samples after the key-on are silent data, and its exponential attack
+(ADSR1 0x8080) and fast exponential sustain increase (ADSR2 0x808A) reach 32,767 inside them.
+Not covered: the backend's own disc reads, buffer fills and tick timing (the DMA bytes and the
+key-on sample come from the capture; `IOP_STREAM.md` has the command-level proofs), volume
+sweeps.
+
+**The startup and movie routing; the movie wrapper's master mute and restore (lane SOUND-6,
+2026-12-07).** Capture: `capture_spu2_voice.py boot_movie` (decomp
+`build/fork_refs/spu2_voice/boot_movie`, kept; the new `boot` job taps from a cold boot's first
+step with the event log and the stage taps, 187.4 s: the initialization, the attract E900 movie
+played out, the title). What it shows:
+- **The movie's sound is core 1's sound data input** (its ADMA: core 1's 0x1B0 bit 1, BVOL
+  0x7FFF), not voices: core 0 and every voice are silent from the boot to the title. The movie
+  wrapper writes MMIX 0xFFCC on both cores (MSND and MSNDE, MIN dry but not MINE, SIN dry): the
+  movie plays dry, without reverb. The input as the tap shows it before BVOL is the port's
+  decoded PCM (`build/movie_test --pcm` over `assets/startup/intro.mov`) times 0x7FFF, floored;
+  then BVOL and the master, each product floored. PCM frame k plays at tap sample 1,102,312 + k
+  (vsync 1565 + 411 samples), except the first 6,144 frames (12 x 512, all -1..0 in the PCM),
+  which play as zeros. The ADMA runs from sample 1,090,042 to 8,813,716; the PCM's last 34,388
+  frames (at most 2 in magnitude) are not played.
+- **Masters:** both 0 from the initialization; 0x3FFF at sample 1,085,155 (as the movie starts),
+  0 at 8,809,623 / 8,809,624 (core 0, then core 1: the wrapper's tail mute, 4,093 samples before
+  the ADMA stops) and 0x3FFF again at 8,815,276, followed by the effects' reconfiguration and EVOL
+  0x5998 (the title). Each MVOL write lands from its own event-log sample, like EVOL.
+- **The startup sounds** (the title's notes, `em_startup_audio`) are core 0 voices 4..9, keyed
+  from sample 8,848,866, wet as well as dry (core 0's VMIXEL / VMIXER 0x3F0; their wet sum equals
+  their dry sum on all 146,313 sounding samples).
+
+The stage now has the sound data input (`em_spu2_core_step_input`: MIN / MINE, BVOL, the 0x7FFF
+factor; `em_spu2_core_master`). Driven by the event log's MMIX, ATTR, MVOL, EVOL, AVOL, BVOL and
+ADMA writes and the movie's PCM on core 1's input, it equals the fork's output on all 8,848,866
+samples up to the title's first key-on (7,698,879 sounding; `make test-spu2-movie-route`,
+`tools/test_spu2_movie_route_reference.py`, `tests/spu2_movie_route.c`, about 15 s). The input
+without the 0x7FFF factor (`EM_SPU2_MUTATE_INPUT_UNITY`) gives 4,697,491 differences, and the
+masters held through the tail's mute 4,092 (the movie's last 85 ms, which the port plays today:
+it sends no 0x28 master command). Whether the 0x7FFF comes from the game's IOP side or the SPU2 is
+not separable on this capture; the port applies it in the stage. Measured on E900 only: the other
+movies' silent start and tail are assumed the same.
+
+**The stage in the Original output (lane SOUND-6, 2026-12-07).** The live mixer (`em_bgm.c`
+`bgm_render`, the audio thread and the offline replay pull alike) now runs every producer
+through `em_spu2_core` (`src/game/em_spu2_live.{c,h}`): each producer gives its 48 kHz frames as
+per-core integer sums from the same pass that made its float output before (`em_sfx_mix_bus`:
+the SFX driver's buses, voices 0..23 core 0 and 24..47 core 1, dry and EON-wet;
+`em_stream_live_mix_bus`: the stream voices, core 0 dry only, with the 0x16 command's EVOL writes
+at the ring frame the backend rendered them; `em_startup_audio_mix_bus`: the title's notes, core
+0 dry and wet; `em_movie_sound_mix_input`: the movie's PCM on core 1's sound data input), and the
+stage's output (core 1's) is the device's, x / 32768. The registers are those the captures show
+in play: MMIX 0xFFCC on both cores, ATTR's effect write on, both effects in mode 4
+(`assets/spu2/effects.emrv`; missing, the effects stay off with a message), AVOL and core 1's
+BVOL 0x7FFF, the masters 0x3FFF, EVOL from the 0x16 commands. `EM_SOUND_DRY_MIX=1`
+(`EmSettings.sound_dry_mix`) keeps the dry mix as a comparison switch. Every part is proven on
+the fork: the stage itself (`make test-spu2-effect-output`, `test-spu2-core-gameplay`,
+`test-spu2-movie-route`), the SFX voices (`test-spu2-sfx-voices`) and the stream voices
+(`test-spu2-stream-voices`) on their buses; the replayed New Game movie's WAV is the stage's
+transform of the PCM bit for bit (`tools/test_replay_movie_audio.py`).
+
+Before / after, on the comparison windows (the original's final output, core 1's out):
+
+| Window | Samples | The dry mix (the Original output until now) | The stage |
+|---|---|---|---|
+| AREA18 g42 rows 0..130 (core 0: the port's stream voices; core 1: the fork's sums) | 206,612 per side | 206,131 differ | 0 (203,404 compared after the effect's warm-up row) |
+| AREA11 g02 rows 0..250 (core 1: the port's SFX voices; core 0: the fork's sums) | 398,804 per side | 398,243 differ | 0 (395,598 compared after the warm-up row) |
+| The E900 boot (the movie on core 1's input) | 8,848,866 frames | 5,000,295 frames differ (up to 10,741: the tail's mute) | 0 |
+
+The dry mix differs on nearly every sounding sample (no master volume, no reverb return, the
+movie unscaled). The rows are per-window proofs of each producer's buses through the stage,
+not a whole-game run: the live command timing (the IOP tick phase, SOUND_SECOND_HALF.md 5) is
+not part of them. The sound comparison chain (`tools/test_sound_second_half_reference.py`, the
+command level) is unchanged by the stage.
+
+**Loops, releases and the sustain (lane SOUND-6, 2026-12-07; in the Original output).** Two
+longer windows with the event log's register reads (`capture_sound_original.py <take> R0 R1
+--spu --iop-ticks --events --event-reads --stages`, decomp `build/sndpics/orig/`, kept):
+g02_area11 rows 0..1500 (`g02_area11/spu_reads_r0_1500`, 25 s of AREA11 from the take's start,
+of which the earlier `spu_reads_r0_250` is the first 250 rows) and g46_area17_ramp rows 230..600
+(`g46_area17_ramp/spu_reads_r230_600`). AREA17's first 230 rows DMA its banks into SPU2 memory
+(core 0's transfer address: words 0xD0000, 0x99000, 0xB6C40, 0x91000), so a window from row 0
+decodes stale samples; from row 230 its first SPU2 memory read holds what the window plays (the
+row-0 capture `spu_reads_r0_600` is kept as the record of that). The test now drives both cores:
+every SFX voice's register writes and keys, the EON changes (VMIXEL writes, command 0xC), and
+each core's sum is compared wherever the voices the model cannot know are silent (core 0's
+stream voices 0..3, and voices sounding from before the window: from a zero ENVX read to their
+next key-on). Both windows: **0 of 1,569,629 and 0 of 408,578 core samples differ, 0 of 258,258
+and 0 of 66,761 ENVX reads** (`make test-spu2-sfx-voices`, about 3 s), over 17 + 11 samples at 15
++ 13 pitch values, 74 + 25 key-ons and 4 + 20 key-offs (linear releases from the sustain and
+from the attack: AREA17 keys four voices off one sample after their key-on, and the release runs
+from the first attack step, 14,336 - 8 a sample), and three looping samples.
+
+The rule it settled: **the envelope's rate counter is emptied only by a key-on or a step, not by
+a phase change, and the decay phase counts its sample before it compares the level with the
+sustain level.** Every voice here uses ADSR1 0x80FF (exponential attack at rate 0, decay rate
+0xF, sustain level 0xF = 0x8000): the attack ends at 0x7FFF, one decay sample adds the decay
+rate's 0x800 of the 0x8000 a step needs (one step every 16 samples at rate 60) and hands over to
+the sustain, whose rate 0x7F (linear decrease, ADSR2 0x5FD0 / 0x5FCB: one step of -5 every
+0x8000 samples) then takes its first step 30,720 samples later, not 32,768: the ENVX reads put
+it 30,717..30,745 samples after the key-on on every voice of both windows (14 voices; then every
+32,768). The port emptied the counter at the change (`EM_SFX_MUTATE_SUSTAIN_FRESH` restores it
+and must fail: 4,885 + 783 samples one LSB off, 496 + 121 reads 5 high). The change is in
+`em_sfx_envelope_step`, which the stream backend shares. A key-off still empties the counter,
+unmeasured: every release in these windows steps every sample (AREA11's game writes ADSR 0 / 0
+before its key-offs, a release at rate 0; AREA17's ADSR2 0x5FCB releases at rate 0x2C, -8 a
+sample), so a carried counter would not show (a build that keeps it passes both windows).
+
+Not covered: no voice in either window plays past its loop end (the three looping samples are
+keyed off at most 30,322 of 43,428 source samples in), so the SFX side's loop wrap is unproven
+on the fork; the stream voices' loop is proven (`test-spu2-stream-voices`). Exponential
+releases and other ADSR1 values (the windows use 0x80FF and 0x80C0) are not in these windows.
 
 **The non-loop end (`SOUND_SECOND_HALF.md` 5 item 8; lane SOUND, 2026-12-07; open).** The
 title voice (30,324 samples, end flag 0x1) is still on at the driver's ENVX snapshot of the
@@ -457,7 +596,7 @@ differences "Voice path" found are fixed, and the live path is proven against th
 2. **Gaussian over i..i+3 in every live renderer**, through one header (`em_spu2_gauss.h`: the
    public table, the floored products, Q15 gains; `em_spu2_dsp` now uses it too): the SFX driver
    (`em_sfx_driver_render`: ENVX and the volume as floored Q15 products, the voice's float output
-   an exact multiple of 1/32768), the stream voices (`em_iop_stream` `spu_sample`: the next
+   an exact multiple of 1/32768), the stream voices (`em_iop_stream` `spu_sample_bus`: the next
    block's first three samples decoded ahead from the current history, without touching NAX, LSA
    or the flags, which change only when the voice enters the block as before) and the startup
    sounds (`em_startup_audio_mix`; its notes' ADSR is still not applied, as before).
@@ -484,18 +623,19 @@ test's "independent SPU2 model" was written with linear interpolation, and the r
 cross-checked itself against the decomp's truncating `decode_adpcm`. The rule was a stated model
 ("no rounding", IOP_STREAM.md) until an isolated original voice measured it.
 `make test-spu2-stream-voice` (`tests/spu2_stream_voice_test.c`) runs the stream backend's own
-voice (`spu_key_on`, `spu_sample`) and `em_spu2_voice` over the same ADPCM in SPU2 memory (every
+voice (`spu_key_on`, `spu_sample_bus`) and `em_spu2_voice` over the same ADPCM in SPU2 memory (every
 filter and shift, a loop start, a repeating end, a non-repeating end) at pitches 0x1000, 0xEB3 and
 0x2000 with a held envelope: 0 of 12,400 samples differ, and the model's window one sample
 earlier is caught in every case (3,985 / 3,958 / 3,990 / 332 differences).
-**Not proven:** the stream path has no isolated stream voice on the fork (it equals the proven
-model, but not on a stream capture of its own); the envelope's curves on the live paths; pitches other than 0xEB3, envelope curves, the attack's
+**Not proven:** ~~the stream path has no isolated stream voice on the fork~~ (proven on a stream
+capture of its own by lane SOUND-6: "Core 0's stream voices"); the envelope's curves on the live paths; pitches other than 0xEB3, envelope curves, the attack's
 first samples (the measured voice's first block is silent) and the core stage.
 
-**State of the output today.** The live render has no core stage, so the Original
-profile plays without SPU2 reverb, effect return, core master volumes and
-core routing. That is an audible gap against the original, and closing it is
-on the roadmap (`FINISH_LINE.md` section 33).
+**State of the output today (since 2026-12-07, lane SOUND-6).** The live render runs the core
+stage ("The stage in the Original output"): the Original profile plays the SPU2 reverb, the
+effect return, the master volumes and the core routing. Not reproduced yet: the movie wrapper's
+master mute at a movie's tail (the port sends no 0x28 command) and the movies' silent first
+6,144 PCM frames.
 
 What remains uses only the public sources: the voice stages (Gaussian, ADSR,
 voice volume, from PSX-SPX), the per-core dry/wet voice sums (24 voices per
@@ -991,7 +1131,7 @@ applied yet:
    state instead of treating a forwarded request as applied hardware state.
 2. Feed stream voices and SFX voices into the same 48 kHz two-core output
    owner, before reverb, core routing and clipping. The existing
-   `em_iop_stream_set_tap` exposes decoded stream samples in `spu_sample`;
+   `em_iop_stream_set_tap` exposes decoded stream samples in `spu_sample_bus`;
    voice and clock accessors can supply their native modeled state. The
    tap skips source samples at pitches above one sample per output frame
    and follows the legacy envelope lifetime, so it cannot alone supply

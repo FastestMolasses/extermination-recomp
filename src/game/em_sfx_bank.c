@@ -370,6 +370,21 @@ void em_sfx_envelope_key_off(EmSfxEnvelope *envelope)
     }
 }
 
+/* The rate counter: each sample adds 0x8000 / cycles (cycles is a power of two up to 0x8000), and a
+ * step is due when it reaches 0x8000, which empties it. Measured on the fork (lane SOUND-6,
+ * docs/SPU2_OUTPUT.md "Loops, releases and the sustain"): only a key-on or a step empties it, not
+ * a phase change, and the decay phase counts its sample before it compares the level with the
+ * sustain level. So a voice whose attack ends at the sustain level (ADSR1 0x80FF) carries one
+ * decay sample's 0x800 into the sustain, whose first rate-0x7F step then comes 30,720 samples
+ * later, not 32,768. */
+static int envelope_due(EmSfxEnvelope *envelope, uint32_t cycles)
+{
+    envelope->counter += 0x8000u / cycles;
+    if (envelope->counter < 0x8000u) return 0;
+    envelope->counter = 0;
+    return 1;
+}
+
 void em_sfx_envelope_step(EmSfxEnvelope *envelope)
 {
     const uint16_t a1 = envelope->adsr1, a2 = envelope->adsr2;
@@ -379,8 +394,7 @@ void em_sfx_envelope_step(EmSfxEnvelope *envelope)
     case EM_SFX_ENV_ATTACK:
         envelope_rate((a1 >> 8) & 0x7F, 0, a1 >> 15, envelope->level,
                       &cycles, &step);
-        if (++envelope->counter < cycles) return;
-        envelope->counter = 0;
+        if (!envelope_due(envelope, cycles)) return;
         envelope->level += step;
         if (envelope->level >= 0x7FFF) {
             envelope->level = 0x7FFF;
@@ -389,28 +403,24 @@ void em_sfx_envelope_step(EmSfxEnvelope *envelope)
         return;
     case EM_SFX_ENV_DECAY: {
         const int32_t target = ((a1 & 0xF) + 1) << 11;
-        if (envelope->level <= target) {
-            envelope->phase = EM_SFX_ENV_SUSTAIN;
-            envelope->counter = 0;
-            return;
-        }
         envelope_rate(((a1 >> 4) & 0xF) << 2, 1, 1, envelope->level,
                       &cycles, &step);
-        if (++envelope->counter < cycles) return;
-        envelope->counter = 0;
-        envelope->level += step;
-        if (envelope->level < 0) envelope->level = 0;
+        if (envelope_due(envelope, cycles)) {
+            envelope->level += step;
+            if (envelope->level < 0) envelope->level = 0;
+        }
         if (envelope->level <= target) {
             envelope->phase = EM_SFX_ENV_SUSTAIN;
-            envelope->counter = 0;
+#ifdef EM_SFX_MUTATE_SUSTAIN_FRESH
+            envelope->counter = 0;          /* the port before 2026-12-07 */
+#endif
         }
         return;
     }
     case EM_SFX_ENV_SUSTAIN:
         envelope_rate((a2 >> 6) & 0x7F, (a2 >> 14) & 1, a2 >> 15,
                       envelope->level, &cycles, &step);
-        if (++envelope->counter < cycles) return;
-        envelope->counter = 0;
+        if (!envelope_due(envelope, cycles)) return;
         envelope->level += step;
         if (envelope->level < 0) envelope->level = 0;
         if (envelope->level > 0x7FFF) envelope->level = 0x7FFF;
@@ -418,8 +428,7 @@ void em_sfx_envelope_step(EmSfxEnvelope *envelope)
     case EM_SFX_ENV_RELEASE:
         envelope_rate((a2 & 0x1F) << 2, 1, (a2 >> 5) & 1, envelope->level,
                       &cycles, &step);
-        if (++envelope->counter < cycles) return;
-        envelope->counter = 0;
+        if (!envelope_due(envelope, cycles)) return;
         envelope->level += step;
         if (envelope->level <= 0) {
             envelope->level = 0;
@@ -1080,6 +1089,12 @@ int em_sfx_driver_render(EmSfxDriver *driver, float *out, unsigned frames,
 int em_sfx_driver_render_bus(EmSfxDriver *driver, int32_t (*bus)[2][2][2], unsigned frames)
 {
     return render_voices(driver, NULL, bus, frames, 48000);
+}
+
+int em_sfx_driver_render_into(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
+                              unsigned frames, unsigned device_rate)
+{
+    return render_voices(driver, out, device_rate == 48000 ? bus : NULL, frames, device_rate);
 }
 
 static int render_voices(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],

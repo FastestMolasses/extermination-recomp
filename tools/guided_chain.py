@@ -120,6 +120,10 @@ CHAINS = {
     # -> item 0x28 -> AREA14 entry 1 -> the fork-back into AREA18 again -> AREA14 entry 1 -> [6]'s
     # Use -> AREA17 entry 0 (g45 from a real area change, not the card g45) -> ... as g17
     'g18': ('g41', G18_ROUTE, G18_TAKES[1:] + G17_TAKES + G49_TAKES),
+    # AREA14 from card g40 (in play) -> the status screen at g40 row 2210 (START: the MAIN hub in
+    # AREA14, where the placement 001B07C0 dresses the player in the suit D_00810C60 = 2, so the
+    # hub's menu player is the variant D_0028A58C) -> the cargo ramp: AREA18 entry 0 -> ... as g18
+    'g40': ('g40', G18_ROUTE, G18_TAKES + G17_TAKES + G49_TAKES),
     # AREA11 entry 3 in play after the cable ride's scene (g48's end; the scene itself, script
     # 0x828C70, is not ported yet: the g17 chain stops there) -> AREA01 sub 1 -> AREA02 sub 1 -> ...
     'g11': ('g49', G49_ROUTE, G49_TAKES),
@@ -489,7 +493,8 @@ def main(argv):
                         help='write the Original profile\'s exact GS field of these rows (a take prefix and its '
                         'trace row; EM_GS_DUMP_AT, comparison only) into build/gspics/<name>/port/f<chain frame>'
                         '.gsfield; the run draws every frame and quits after the last one '
-                        '(tools/compare_gs_frame.py, DRAW_LIST_AUDIT.md section 4)')
+                        '(tools/compare_gs_frame.py, DRAW_LIST_AUDIT.md section 4); an item c<n> dumps the frame of '
+                        'engine counter n as c<n> (a status screen\'s frames, which have no trace row)')
     parser.add_argument('--snd-dump', metavar='TAKE:R0-R1[,TAKE:R0-R1...]',
                         help='write the EE sound state and the RPC 0x64 exchanges of these trace-row ranges (a take '
                         'prefix and its rows; EM_SOUND_DUMP keyed by the recording\'s counter, comparison only; it '
@@ -550,6 +555,21 @@ def main(argv):
         source = json.loads((refs.capture(route) / takes[0] / 'trace.json').read_text()).get('source_state')
         # a recorded absolute path names the decomp's location when it was recorded
         source_ram = refs.recorded_path(source).parent / 'eeMemory.bin' if source else None
+        if source_ram and not source_ram.exists():
+            # A guided take's folder keeps its end state (end.p2s) but no RAM image; a route
+            # tree that recorded the source take holds it as that take's end snapshot (its
+            # snapshot.json derived_from names the same end.p2s). Without it chain g16 (card
+            # g59) started the status background D_002655A0 from the ELF's .data, and g60's
+            # rand() word left the recording inside the status page (FINISH_LINE.md 48).
+            src = refs.recorded_path(source)
+            for snap in sorted(refs.capture(Path(route).parent).glob(f'route_*/{src.parent.name}/snapshot.json')):
+                try:
+                    derived = json.loads(snap.read_text()).get('derived_from', '')
+                except ValueError:
+                    continue
+                if derived.endswith(f'{src.parent.name}/{src.name}') and (snap.parent / 'eeMemory.bin').exists():
+                    source_ram = snap.parent / 'eeMemory.bin'
+                    break
         more = []
         for take in RESTORE_AT_TAKES.get(args.chain, ()):
             if take in takes:
@@ -558,8 +578,11 @@ def main(argv):
                 more.append((refs.recorded_path(state['source_state']).parent / 'eeMemory.bin', starts[k]))
         extra = list(args.set)
         if args.gs_dump:
-            frames = []
+            frames, counters = [], []
             for item in args.gs_dump.split(','):
+                if item[:1] == 'c' and item[1:].isdigit():
+                    counters.append(item)   # an engine counter (EM_GS_DUMP_AT's c<n>: the dump c<n>)
+                    continue
                 prefix, _, row = item.partition(':')
                 k = [i for i, t in enumerate(takes) if t.startswith(prefix)]
                 if not k or not row.isdigit():
@@ -567,15 +590,16 @@ def main(argv):
                 frames.append(starts[k[0]] + int(row))
             dump_dir = ROOT / 'build/gspics' / name / 'port'
             dump_dir.mkdir(parents=True, exist_ok=True)
-            extra += [f'EM_GS_DUMP_AT={",".join(map(str, sorted(frames)))}', f'EM_GS_DUMP_DIR={dump_dir}']
-            if source_ram and source_ram.exists():
+            extra += [f'EM_GS_DUMP_AT={",".join([*map(str, sorted(frames)), *counters])}', f'EM_GS_DUMP_DIR={dump_dir}']
+            if source_ram and source_ram.exists() and not any(x.startswith('EM_START_AT_FIELD=') for x in args.set):
                 # the field's half line follows D_00810E88: the recording's relation to the frame index
                 # D_00810E80 at a loop top (EM_START_AT_FIELD; the card's source state holds both)
                 ram = source_ram.read_bytes()
                 extra.append(f'EM_START_AT_FIELD={(ram[0x810E80] ^ ram[0x810E88]) & 1}')
             (dump_dir / 'points.json').write_text(json.dumps(
                 {f'{takes[[i for i, t in enumerate(takes) if t.startswith(it.partition(":")[0])][0]]}:'
-                 f'{it.partition(":")[2]}': f'f{f}' for it, f in zip(args.gs_dump.split(','), frames)}, indent=1) + '\n')
+                 f'{it.partition(":")[2]}': f'f{f}' for it, f in zip([i for i in args.gs_dump.split(',')
+                                                                       if i not in counters], frames)}, indent=1) + '\n')
         if args.snd_dump:
             ranges = []
             for item in args.snd_dump.split(','):

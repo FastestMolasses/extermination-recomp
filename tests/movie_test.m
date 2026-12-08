@@ -9,8 +9,8 @@
  * asks for a picture when its field clock shows it (em_movie_field.h).
  *   build/movie_test [E900.mov E001.mov]
  *   build/movie_test --pcm <movie> <frames> <out.raw>   the first <frames>
- *       PCM frames as read (interleaved PCM16 LE), for
- *       tools/test_replay_movie_audio.py */
+ *       PCM frames as read (interleaved PCM16 LE; 0: all of them), for
+ *       tools/test_replay_movie_audio.py and test_spu2_movie_route_reference.py */
 #include "em_movie.h"
 #import <Foundation/Foundation.h>
 #include <math.h>
@@ -93,6 +93,7 @@ static int dump_pcm(const char *path, long frames, const char *out)
     EmMovieInfo info;
     FILE *f = fopen(out, "wb");
     int bad = !movie || em_movie_info(movie, &info) != 0 || !f || frames < 0;
+    if (!bad && frames == 0) frames = (long)info.audio_frames;
     int16_t pcm[2 * 4096];
     while (!bad && frames > 0) {
         const long got = em_movie_read_audio(movie, pcm, frames < 4096 ? frames : 4096);

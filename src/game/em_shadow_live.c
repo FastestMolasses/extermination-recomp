@@ -84,6 +84,7 @@ static struct {
     EmShadowOriginalWorkers workers;
     const uint8_t *nodes[NODES];
     uint32_t node_count;                   /* the running call's actor nodes */
+    int16_t collapsed;                     /* the running call's actor +0x94 (001C7420's collapsed bone) */
     /* The recorded 001DA6A0 calls of the frame (their draw workers), in
      * call order; `cur` is the running call's. */
     uint32_t frame;
@@ -414,7 +415,19 @@ static int w_silhouette(void *ctx, int32_t kind, const float vp[16])
     p->sil_kind = kind;
     p->sil_count = S.node_count;
     memcpy(p->sil_vp, vp, sizeof p->sil_vp);
-    for (unsigned i = 0; i < S.node_count; ++i) memcpy(p->sil_nodes + 16 * i, S.nodes[i] + 0x90, 0x40);
+    for (unsigned i = 0; i < S.node_count; ++i) {
+        float *m = p->sil_nodes + 16 * i;
+        if ((int32_t)i == S.collapsed) {
+            /* 001C7420's collapsed bone (the actor's halfword +0x94): its
+             * matrix is the zeroed scratch matrix with only the node's
+             * translation row, so every vertex of that bone lands on the
+             * node's origin (decomp src/func_001C7420.c). */
+            memset(m, 0, 0x30);
+            memcpy(m + 12, S.nodes[i] + 0x90 + 0x30, 0x10);
+        } else {
+            memcpy(m, S.nodes[i] + 0x90, 0x40);
+        }
+    }
     return push(CMD_SIL, 0);
 }
 
@@ -654,6 +667,7 @@ static int call_001DA6A0(const EmPlayerLiveActor *player)
     if (begin_pass(0, EM_SHADOW_LIVE_PLAYER) < 0) return -1;
     S.sfault = (EmShadowOriginalFault){ 0, 0 };
     S.node_count = NODES;
+    memcpy(&S.collapsed, player->bytes + 0x94, 2);
     const int r = em_shadow_original_001DA6A0(player->bytes, S.nodes, NODES, &S.scene, &S.state, &S.plan,
                                               &S.workers, &S.sfault);
     if (r < 0) return fail(S.sfault.address, "001DA6A0 faulted");
@@ -774,6 +788,7 @@ int em_shadow_live_actor_001DA6A0(uint32_t record, const uint8_t *bytes, uint32_
         S.nodes[i] = i < node_count ? nodes[i] : NULL;
     }
     S.node_count = node_count;
+    memcpy(&S.collapsed, bytes + 0x94, 2);
     if (load_scene() < 0) return -1;
     const EmShadowLiveActorLog keep = S.alog;
     memset(&S.alog, 0, sizeof S.alog);

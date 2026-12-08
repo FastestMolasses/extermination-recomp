@@ -930,9 +930,15 @@ original does.
   equals the native values on all 108 batches (3,456 vertices). Level smoke
   `check_shadow`: 10,631 calls on the full route, 40 sampled calls re-executed
   as original instructions give the port's plan. `SHADOW_DECAL.md` 5. Commits
-  c8e658f, d7ef847.
-- Status: **PARTIAL**. Inputs and draw plan verified; pixels compared only
-  by eye. The decal route is captured only at the ends of beats 02 and 04.
+  c8e658f, d7ef847. Since 2026-12-07 (FINISH_LINE.md section 44) the
+  silhouette keeps 001C7420's collapsed bone (the actor's +0x94: that
+  bone's vertices fall on its node's origin): at g73:2700 (+0x94 = 7) the
+  Original profile's field, shadow included, is 0 pixels off the original's
+  own GS stream through the port's GS model (it was 24 off at the shadow's
+  edge).
+- Status: **PARTIAL**. Inputs and draw plan verified; pixels compared by
+  eye, and in the Original profile's GS field at the captured world frames
+  (FINISH_LINE.md L10). The decal route is captured only at the ends of beats 02 and 04.
   Since chain C8b's OPENING step it is computed during the opening too.
   Needs framebuffer fetch
   (Apple GPUs). Decal texture from the disc (a sub-rectangle of module
@@ -1185,14 +1191,15 @@ long notices stay up.
   the guided run's MAP take are 0 of 114,688 pixels off the fields the
   original displayed at three captured rows, and the black frames of its
   opening (the page module's load) and of its close fall on the
-  original's frames. A hub with a costume or the infected menu player
-  takes the same field path since 3k (the variant models were already
-  exported raw), not compared by pixels (no capture with a costume). Still
-  drawn by the renderer as described above: a hub frame that draws the
-  infected menu player's glow (0020EC80 -> 001F4BF0 -> 001CD520, its logic
-  oracle-proven; the sprite's place in the list not compared;
-  FINISH_LINE.md L18). The MAIN hub away from the count-up takes the same
-  field path but has not been compared by pixels.
+  original's frames; and since 2026-12-07 (`STATUS_FIELD.md` 3l) every
+  hub frame: the MAIN hub opened with START (5 of 114,688 pixels off a
+  constructed fork capture), a costume's hub (AREA14's suit: 4 off) and
+  the infected menu player's glow frame (001CD520's sprite the list's last
+  primitive, the original's rand word seeded: 6 off), each pixel one level
+  and each frame 0 pixels off the original's own GS stream through the
+  port's GS model (GS-model residue, FINISH_LINE.md L10); the hub's open,
+  its ITEM child and page, and its close fall on the original's frames
+  black for black and picture for picture at every captured loop top.
 - Status: **PARTIAL**. Glyph pixels are
   drawn from the port's own atlas (the original's TEX0 / CLUT, TEST and
   ALPHA are not modelled) and are not compared (no fb2 frame shows text).
@@ -1243,6 +1250,27 @@ the recorded 24.
   and with the PS2 disc-drive timing switch they load at host speed (no
   recorded drive time exists for them). The area load is the loader's
   since chain step H7 (see the load veil entry).
+
+**The player's texture after a status page, in a costume or infected**
+
+Leaving a status page runs the original's 00200970(1): the library slot 0x35
+and then 00200890, which picks the player's texture packet by the live
+infected mode and costume. In AREA14 and AREA17 (the suits) and while
+infected, the player keeps the right texels after any page.
+
+- How: the status runtime applies the exported restore step (slot 0x35 and
+  costume 0's packet), then the host's PLAYER_TEXTURE event sends 00200890
+  over the live D_00810707 / D_00810C60 through the module loader to the GS
+  model (em_area11_interaction_host.c); every packet covers costume 0's
+  blocks, so the result is the original's memory.
+- Evidence: original capture g40 (AREA14, costume 2) row 2700, after its own
+  page closes: GS blocks 0x1B80..0x1C7F hold slot 0xA's bytes; a constructed
+  port run from card g40 (START, ITEM, back, close) holds the same 256 blocks
+  (before the fix: costume 0's texels in 128 of them, 1,123 player pixels
+  off). FINISH_LINE.md section 48.
+- Status: **VERIFIED** for costume 2 in AREA14 (GS memory against the
+  original's); the infected and costume-1 picks follow the same code path,
+  not captured.
 
 **The original camera: follow camera, scripted shots and director beats**
 
@@ -1726,9 +1754,10 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   first level, relative to PCSX2 save states. The audio output itself has not
   been certified against a PCSX2 recording (corrected 2026-12-05: it was
   measured against a fork recording, whole mix only, `SPU2_OUTPUT.md` Part A
-  and A2). Not in the Original output: SPU2 reverb, Gaussian interpolation of
-  the stream voices, core master volumes (`SPU2_OUTPUT.md`: its DSP stages
-  exist but are not wired into the stream / core path). Transfer completion
+  and A2). Since 2026-12-07 the Original output has the Gaussian (lane
+  SOUND-2) and the core stage (lane SOUND-6: reverb, master volumes, see
+  below); the stream voices equal the original's core 0 sum over an AREA18
+  window (`make test-spu2-stream-voices`). Transfer completion
   tick and driver tick phase are stated models. Progress on the core stage
   (2026-12-07, FINISH_LINE.md section 33), none of it in the Original output
   yet: its rules agree with Sony's SPU2 Overview manual (`SPU2_OUTPUT.md`
@@ -1758,8 +1787,8 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   walk equals that proven model over the same memory (`make
   test-spu2-stream-voice`: loops, a non-repeating end, three pitches), but no
   stream voice has an isolated capture of its own. Still not in the
-  Original output: the core stage (reverb, effect return, master volumes);
-  of the reverb, the input downsampler is now matched to the original's
+  Original output then (in since lane SOUND-6): the core stage (reverb,
+  effect return, master volumes); of the reverb, the input downsampler is now matched to the original's
   effect memory on every step of seven intervals (`make
   test-spu2-effect-input`), and since lane SOUND-3 (2026-12-07) the output
   path too: the upsampler rounds each doubled tap's product half up, EVOL is
@@ -1777,16 +1806,53 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   DIFF source pair follows the fork's decode (exchanged relative to core 0;
   the console's is unknown). Since lane SOUND-5 it equals the fork over an
   AREA11 window too (core 0's effect, an EVOL write placed at its event-log
-  sample: 395,598 samples). Comparison-only: still not in the Original output
-  (FINISH_LINE.md section 33 step 4).
+  sample: 395,598 samples). **In the Original output since 2026-12-07 (lane
+  SOUND-6):** the live mixer runs every producer's per-core sums through the
+  stage (`em_spu2_live`; the reverb, the effect return, the master volumes,
+  core 0 into core 1, the movie on core 1's sound data input; `SPU2_OUTPUT.md`
+  "The stage in the Original output"); on the comparison windows the dry mix
+  differed from the original's output on nearly every sounding sample
+  (206,131 of 206,612 AREA18, 398,243 of 398,804 AREA11, 5,000,295 of
+  8,848,866 frames over the E900 boot) and the stage on none. Core 1's DIFF
+  pair is built as written (b), pending the user's review (LAUNCHER_OPTIONS.md).
+  Not reproduced: the movie wrapper's master mute at a movie's tail (85 ms
+  that still play) and the movies' silent first 6,144 PCM frames.
+  `EM_SOUND_DRY_MIX=1` keeps the dry mix for comparisons.
   **The envelope steps first (in the Original output since 2026-12-07, lane
   SOUND-5):** each SFX voice's envelope now steps before the sample it scales
   (it stepped after: one sample late). With that, the port's SFX voices,
   driven from the fork's event log, equal the original's core 1 voice sums on
   all 199,402 samples of an AREA11 window and every one of 24,528 ENVX reads
   (`make test-spu2-sfx-voices`, `SPU2_OUTPUT.md` "The envelope steps first");
-  before, a fast attack's decay ran one LSB high (1,060 samples). Not yet
-  covered there: core 0's stream voices, loops, releases, the sustain's steps.
+  before, a fast attack's decay ran one LSB high (1,060 samples).
+  **The sustain's steps and releases (in the Original output since
+  2026-12-07, lane SOUND-6):** two longer windows (AREA11 rows 0..1500 on both
+  cores, AREA17 rows 230..600) put the SFX voices equal to the original's
+  per-core sums on every compared sample (1,569,629 and 408,578) and all
+  325,019 ENVX reads, with releases, 28 pitch values and three looping
+  samples (`make test-spu2-sfx-voices`, `SPU2_OUTPUT.md` "Loops, releases and
+  the sustain"). The fix: the envelope's rate counter carries across the
+  decay-to-sustain change, so a held sound's first slow sustain step (-5)
+  comes 30,720 samples into the sustain, not 32,768 (it came 0.04 s late).
+  Not covered: a sound effect playing past its loop end, exponential and slow
+  releases. Since lane SOUND-6 the
+  music stream's voices step their envelope first too, and the stream
+  backend's voices equal the original's core 0 voice sum on all 103,306
+  samples of an AREA18 window (`make test-spu2-stream-voices`, `SPU2_OUTPUT.md`
+  "Core 0's stream voices"; the stream's attack lies in its silent start, so
+  the order is not visible there).
+  **Every global sound effect (in the Original output since 2026-12-07, lane
+  SOUND-6):** the registry now holds every id of the game's two global
+  ranges whose record names the global group (201 more ids), not only those a
+  recording had requested; AREA18's 0x15C (a two-note sound at g42 counter
+  420286) had been silently dropped. Chain g18 against the original, g42
+  0..600: the allocator's serial now equal on every tick (47 differing ticks
+  before), the tracks' volume requests too (38 before), the voice records
+  and their ENVX on all but one tick (47 / 45 before)
+  (`SOUND_SECOND_HALF.md` 5 item 8). Known difference: a key-on and key-off
+  in one exchange always loses the key-off in the port; the original
+  sometimes releases the voices, by sub-sample IOP timing (AREA17 g46
+  438395; `LAUNCHER_OPTIONS.md`, open).
   **The non-loop end (in the Original output since 2026-12-07, lane SOUND-3):**
   a non-looping SFX voice ends (ENVX 0) when its source index reaches its
   length minus 16, from the fork's per-voice end events over AREA18's 0x7E6
@@ -1922,8 +1988,9 @@ game's own randomised fade-in.
 - Status: **PARTIAL**. The fade length draws from rand(). The draw sits
   where the original's does, but its value follows the port's stream, so one
   run's fade length can differ from the recording's (`RAND_ORDER.md`). The
-  reverb-return volume call is kept but inaudible (no reverb). Sound output is
-  not compared. `FIRST_LEVEL_AUDIT.md` 1 still says the menu sounds are
+  reverb-return volume call is kept and, since 2026-12-07 (lane SOUND-6, the
+  SPU2 core stage in the Original output), audible: it sets EVOL at the frame
+  the stream backend applies it. Sound output is not compared here. `FIRST_LEVEL_AUDIT.md` 1 still says the menu sounds are
   silent, which later docs contradict; reconcile before quoting.
 
 **First-level sound effects at their original pitch and volume (277-entry registry)**
@@ -3580,14 +3647,14 @@ whole prioritized list is `FIRST_LEVEL_AUDIT.md` section 1b, re-made on
 four items below are the 2026-09-28 state. Since then the GS-exact frame is
 built and wired (`GS_EXACT.md` section 9), the pixel harness exists
 (`make test-fb2-pixels`), and the level smoke compares the sound state; the
-current remaining-work list is `FINISH_LINE.md`. Still true: no reverb or
-core master volumes in the Original output, and no Windows or Linux
-renderer.
+current remaining-work list is `FINISH_LINE.md`. Still true: no Windows or
+Linux renderer (the reverb and core master volumes are in the Original output
+since 2026-12-07, lane SOUND-6).
 
 - audio output (on the roadmap since 2026-12-05: `FINISH_LINE.md` section 33, row S01):
-  no SPU2 reverb or master volumes (the Gaussian interpolation and the
-  rounding ADPCM decode are in since 2026-12-07, measured on one isolated voice);
-  sounds are not compared in the smoke;
+  ~~no SPU2 reverb or master volumes~~ (in since 2026-12-07, lane SOUND-6: the
+  SPU2 core stage; the Gaussian interpolation and the rounding ADPCM decode
+  since lane SOUND-2); sounds are not compared in the smoke;
 - visuals: pixels not compared with the reference frames (no harness);
   the GS-exact renderer is queued (the clean-room GS model of `GS_EXACT.md`
   is measured but not wired); the draws of the disclosure entry above are
@@ -3614,4 +3681,4 @@ renderer.
 - No disassembly, game text or game data in this file
   (`python3 tools/check_no_disassembly.py`).
 
-Last updated: 2026-12-07 (lane FIN-CAPS round 5: the rooms entry gains AREA02, AREA03, AREA08 and AREA15). Before: 2026-12-07 (lane FIN-CAPS round 4: the entry "Rooms behind doors no recording entered" (the AREA07 / AREA18 room lights and the player's event byte after a room move, two port defects fixed; AREA19 sub 1 entry 0); the sights entry gains the camera block's equality on twelve played runs, no new pixel claim). Before: 2026-12-07 (lane FIN-SWEEP: the cutscene-skip entry, the fade step on the capture's frame and the whole game's skips; the status GS-field entry names the infected glow and the HEALING gauge among the pages still drawn by the renderer, no new claim). Before: 2026-11-18 (lane PORT-SIGHTS: the entry "The weapon sights' packets"). Before: 2026-11-18 (lane PORT-OPTIONS: the options entry gains the title's OPTIONS 00200A40, its evidence and the black background caveat). Before: 2026-10-31 (lane M1: the entry "AREA13's later story from its start cards"). Before: 2026-10-30 (lane J1: the entry "AREA19 from its start cards"). Before: 2026-10-30 (lane K1: the entry "AREA15 and AREA03 from their start cards"). Before: 2026-10-30 (lane F1: the entry "The first boss at AREA04's lift, the shotgun and the dog tag"). Before: 2026-10-30 (lane C1's second pass: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss"). Before: 2026-10-30 (lane E1: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss", row-exact through a06_00). Before: 2026-10-30 (lane D1: the entry "AREA04's main line: the event at door [45] to door [37]"). Before: 2026-10-30 (lane C1: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss", PARTIAL from start cards). Before, 2026-10-30 (lane B1: the entry "AREA02's progression exit: door [25] into AREA04, its arrival and control", VERIFIED for the recorded route a02_05). Before, 2026-10-30 (lane A2: the entry "AREA02 from door [16] to the battery panel, and the medical bed", VERIFIED for the recorded route a02_s0, a02_00..a02_04). Before, 2026-10-29 (lane G1: the entry "A killed creature dissolves as in the original (later levels)", VERIFIED for the 0012A5D0 creature against a fork capture). Before, 2026-10-29 (lane K1: the cutscene-skip entry gains the later levels, AREA01, AREA00 and the revisit's event, VERIFIED for eight scenes against fork captures). Before, 2026-10-21 (save2 round 5, not merged yet: the options entry's LOAD GAME on the boot's title, its evidence and status). Before, 2026-10-20 (the save lane's card-screen binding, not merged yet: the options entry's card screen past the slot choice, its evidence and status). Before, 2026-10-16 (the sound-bank DMA step: the load veil entry with the switch runs the PS2's 258 frames (the SIF DMA pending at its first query, user decision 2026-10-15), its evidence and status; the frame-order entry's switch windows one tick later; no new claim at host speed). Before, 2026-10-15 (the specialized span loops step, PERFORMANCE.md "Progress" P14: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-15 (the decoded texture cache step, PERFORMANCE.md "Progress" P13: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-12 (the early Z test step, PERFORMANCE.md "Progress" P12: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-10 (the like-for-like fb2 step: the GS-frame entry's status (each point against the same-phase original; point 10 95.47 %), no new claim. Before, the fork switch's second stage: the GS model entry's evidence names part G, the half-pixel scissor edge against the fork, no new claim. Before, 2026-10-09, the disc-lead step: the PS2 disc-drive timing switch models the first stream read after a module-loader read (17 seek fields): the disc-drive entry's How, Evidence and Status (the opening on the original's frame and the music's status-page resume on the captures' rows with the switch; the teardown's lane-0 phase in both directions), the opening entry's status, policy question 2. Before, the music-lead step: the disc-drive entry's music caveat (the music resumes 17 / 15 fields early after every status page, the seek after a module load) and the opening seek's corrected attribution (the New Game's last module-loader read, not the intro movie), no new claim. Before, the overlay-line fix: the field entry's overlay pass placed with the field's line, its evidence and caveat. Before, the presentation step: the entry "Each field shown at its interlaced height, and the options screen's SCREEN ADJUST moves the picture" (PARTIAL); the GS-frame entry's placeholder sentence replaced; census 1.68 in the census entry; the options entry's screen-position caveat. Before, 2026-10-08, chain step ROUTE: the census entry's headline and recount 1.67 (99.2%, every row re-measured over the whole route and every side run); the route entry's evidence (through a01_arrival with every side run, port HEAD 2e5fa30); the load veil drawn by the GS model since GSFRAME, and the legacy-draw disclosure's stale veil claim replaced by the status frames still on the GPU; the fb2 numbers re-measured, unchanged. Before, chain step OPTIONS: the entry "The options screen, the memory-card load screen and the title's LOAD GAME, as in the original" (PARTIAL); census 1.65 in the census entry; the damage entry's title Load entry. Before, the merge of chain step CAMERAS: the opening's camera timeline and camera actions 0, 9, 10, 11 and 14 on the original code (in the camera entries); the examine camera and the opening's timeline removed from the stand-in lists; census 1.61. Before, 2026-10-02, chain step AIMLIVE's fix round: the entry "Aiming, firing, the gun lamp and the knife on the original code" (PARTIAL); the aim camera removed from the stand-in lists; the security gun entry covers the cable hit. Before, chain step AIMLIVE: no new claim).
+Last updated: 2026-12-07 (lane FIN-SWEEP round 6: the entry "The player's texture after a status page, in a costume or infected"). Before: 2026-12-07 (lane FIN-CAPS round 5: the rooms entry gains AREA02, AREA03, AREA08 and AREA15). Before: 2026-12-07 (lane FIN-CAPS round 4: the entry "Rooms behind doors no recording entered" (the AREA07 / AREA18 room lights and the player's event byte after a room move, two port defects fixed; AREA19 sub 1 entry 0); the sights entry gains the camera block's equality on twelve played runs, no new pixel claim). Before: 2026-12-07 (lane FIN-SWEEP: the cutscene-skip entry, the fade step on the capture's frame and the whole game's skips; the status GS-field entry names the infected glow and the HEALING gauge among the pages still drawn by the renderer, no new claim). Before: 2026-11-18 (lane PORT-SIGHTS: the entry "The weapon sights' packets"). Before: 2026-11-18 (lane PORT-OPTIONS: the options entry gains the title's OPTIONS 00200A40, its evidence and the black background caveat). Before: 2026-10-31 (lane M1: the entry "AREA13's later story from its start cards"). Before: 2026-10-30 (lane J1: the entry "AREA19 from its start cards"). Before: 2026-10-30 (lane K1: the entry "AREA15 and AREA03 from their start cards"). Before: 2026-10-30 (lane F1: the entry "The first boss at AREA04's lift, the shotgun and the dog tag"). Before: 2026-10-30 (lane C1's second pass: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss"). Before: 2026-10-30 (lane E1: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss", row-exact through a06_00). Before: 2026-10-30 (lane D1: the entry "AREA04's main line: the event at door [45] to door [37]"). Before: 2026-10-30 (lane C1: the entry "AREA22, AREA01's upper floor and AREA06 on the way to the first boss", PARTIAL from start cards). Before, 2026-10-30 (lane B1: the entry "AREA02's progression exit: door [25] into AREA04, its arrival and control", VERIFIED for the recorded route a02_05). Before, 2026-10-30 (lane A2: the entry "AREA02 from door [16] to the battery panel, and the medical bed", VERIFIED for the recorded route a02_s0, a02_00..a02_04). Before, 2026-10-29 (lane G1: the entry "A killed creature dissolves as in the original (later levels)", VERIFIED for the 0012A5D0 creature against a fork capture). Before, 2026-10-29 (lane K1: the cutscene-skip entry gains the later levels, AREA01, AREA00 and the revisit's event, VERIFIED for eight scenes against fork captures). Before, 2026-10-21 (save2 round 5, not merged yet: the options entry's LOAD GAME on the boot's title, its evidence and status). Before, 2026-10-20 (the save lane's card-screen binding, not merged yet: the options entry's card screen past the slot choice, its evidence and status). Before, 2026-10-16 (the sound-bank DMA step: the load veil entry with the switch runs the PS2's 258 frames (the SIF DMA pending at its first query, user decision 2026-10-15), its evidence and status; the frame-order entry's switch windows one tick later; no new claim at host speed). Before, 2026-10-15 (the specialized span loops step, PERFORMANCE.md "Progress" P14: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-15 (the decoded texture cache step, PERFORMANCE.md "Progress" P13: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-12 (the early Z test step, PERFORMANCE.md "Progress" P12: the GS-frame entry's frame cost, the same bytes, no new claim). Before, 2026-10-10 (the like-for-like fb2 step: the GS-frame entry's status (each point against the same-phase original; point 10 95.47 %), no new claim. Before, the fork switch's second stage: the GS model entry's evidence names part G, the half-pixel scissor edge against the fork, no new claim. Before, 2026-10-09, the disc-lead step: the PS2 disc-drive timing switch models the first stream read after a module-loader read (17 seek fields): the disc-drive entry's How, Evidence and Status (the opening on the original's frame and the music's status-page resume on the captures' rows with the switch; the teardown's lane-0 phase in both directions), the opening entry's status, policy question 2. Before, the music-lead step: the disc-drive entry's music caveat (the music resumes 17 / 15 fields early after every status page, the seek after a module load) and the opening seek's corrected attribution (the New Game's last module-loader read, not the intro movie), no new claim. Before, the overlay-line fix: the field entry's overlay pass placed with the field's line, its evidence and caveat. Before, the presentation step: the entry "Each field shown at its interlaced height, and the options screen's SCREEN ADJUST moves the picture" (PARTIAL); the GS-frame entry's placeholder sentence replaced; census 1.68 in the census entry; the options entry's screen-position caveat. Before, 2026-10-08, chain step ROUTE: the census entry's headline and recount 1.67 (99.2%, every row re-measured over the whole route and every side run); the route entry's evidence (through a01_arrival with every side run, port HEAD 2e5fa30); the load veil drawn by the GS model since GSFRAME, and the legacy-draw disclosure's stale veil claim replaced by the status frames still on the GPU; the fb2 numbers re-measured, unchanged. Before, chain step OPTIONS: the entry "The options screen, the memory-card load screen and the title's LOAD GAME, as in the original" (PARTIAL); census 1.65 in the census entry; the damage entry's title Load entry. Before, the merge of chain step CAMERAS: the opening's camera timeline and camera actions 0, 9, 10, 11 and 14 on the original code (in the camera entries); the examine camera and the opening's timeline removed from the stand-in lists; census 1.61. Before, 2026-10-02, chain step AIMLIVE's fix round: the entry "Aiming, firing, the gun lamp and the knife on the original code" (PARTIAL); the aim camera removed from the stand-in lists; the security gun entry covers the cable hit. Before, chain step AIMLIVE: no new claim).

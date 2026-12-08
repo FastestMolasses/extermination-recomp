@@ -20,7 +20,9 @@ in step n's movie vblank hook and pulled in the same step. This check:
   4. asserts the WAV over the movie's sounding fields (from the first
      sounding field's step on, floor(n * 800.8) per field) holds the
      movie's PCM16 frames exactly as the decoder reads them
-     (build/movie_test --pcm), nothing added, dropped or scaled.
+     (build/movie_test --pcm), nothing added or dropped, scaled only as the
+     SPU2 core stage plays core 1's sound data input (x 0x7FFF x BVOL
+     0x7FFF x the master 0x3FFF, each floored; EM_SOUND_DRY_MIX=1: unscaled).
 """
 import os
 from pathlib import Path
@@ -36,7 +38,7 @@ E900 = 'assets/startup/intro.mov'
 
 
 def run(env, out, name):
-    e = {k: v for k, v in os.environ.items() if not k.startswith('EM_')}
+    e = {k: v for k, v in os.environ.items() if not k.startswith('EM_') or k == 'EM_SOUND_DRY_MIX'}
     e.update(EM_HEADLESS='1', EM_UNCAPPED='1', EM_NEW_GAME='1', EM_NEW_GAME_STATE_TEST=str(out / f'{name}.img'))
     e.update(env)
     p = subprocess.run([BIN], env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
@@ -76,18 +78,24 @@ def main():
         pcm = data[44:44 + size]
         assert len(pcm) >= 4 * hi, ('the WAV ends before the movie\'s last sounding field', len(pcm) // 4, hi)
         got = pcm[4 * lo:4 * lo + len(want)]
+        if os.environ.get('EM_SOUND_DRY_MIX') != '1':
+            # the SPU2 core stage (em_spu2_live.h): core 1's sound data input, x 0x7FFF, x BVOL
+            # 0x7FFF, x the master 0x3FFF (32766), each product floored (docs/SPU2_OUTPUT.md "The
+            # startup and movie routing"); nothing else sounds during the movie
+            x = struct.unpack(f'<{len(want) // 2}h', want)
+            want = struct.pack(f'<{len(x)}h', *((((v * 32767 >> 15) * 32767 >> 15) * 32766 >> 15) for v in x))
         if got != want:
             k = next(i for i in range(0, len(want), 4) if got[i:i + 4] != want[i:i + 4]) // 4
-            raise AssertionError(('the WAV does not hold the movie\'s PCM unchanged', 'first frame off', k,
-                                  struct.unpack_from('<2h', got, 4 * k), struct.unpack_from('<2h', want, 4 * k)))
+            raise AssertionError(('the WAV does not hold the movie\'s PCM as the stage plays it', 'first frame off',
+                                  k, struct.unpack_from('<2h', got, 4 * k), struct.unpack_from('<2h', want, 4 * k)))
         # past the PCM (none here: the movie's PCM outlasts its skip) the SPU2 plays silence
         rest = pcm[4 * lo + len(want):4 * hi]
         assert rest == bytes(len(rest)), 'the sounding fields past the PCM are not silent'
         nonzero = sum(1 for i in range(0, len(want), 2) if want[i:i + 2] != b'\0\0')
         print(f'replay movie audio: the New Game movie {outcome} after {fields} sounding fields (steps {first}..'
               f'{first + fields - 1}); {pushed} frames pushed, 0 overruns, 0 pulls at another rate; the WAV\'s '
-              f'frames {lo}..{hi - 1} hold the movie\'s {pcm_frames} PCM frames bit for bit ({nonzero} non-zero '
-              f'samples)')
+              f'frames {lo}..{hi - 1} hold the movie\'s {pcm_frames} PCM frames bit for bit as the stage plays '
+              f'them ({nonzero} non-zero samples)')
     print('replay movie audio: PASS')
 
 

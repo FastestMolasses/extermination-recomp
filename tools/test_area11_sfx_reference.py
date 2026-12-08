@@ -652,10 +652,13 @@ def _slide_case(job):
     sid,scope,(left,right)=job[:3]
     report,path=_SFX['report'],_SFX['path']
     entry=[e for e in report['entries'] if e['id']==sid and tuple(e['scope'])==scope][0]
-    ram=(refs.capture(SLIDE_CAPTURES[scope])/'eeMemory.bin').read_bytes()
-    assert tuple(ram[0x810700:0x810702])==scope,(hex(sid),scope)
+    # A global entry runs over AREA11's capture: 001FB9F0 resolves a global id
+    # the same in every scope, through the global bank every scope loads.
+    cap=(11,0) if scope==(-1,-1) else scope
+    ram=(refs.capture(SLIDE_CAPTURES[cap])/'eeMemory.bin').read_bytes()
+    assert tuple(ram[0x810700:0x810702])==cap,(hex(sid),scope)
     assert struct.unpack_from('<H',ram,0x27F740+0x3A)[0]==60      # the tick divisor
-    registry=Registry(_SFX['elf'],ram,report,path,area=scope)
+    registry=Registry(_SFX['elf'],ram,report,path,area=cap)
     scenario={0:[('start',sid,left,right)]}
     last=max(e['tick'] for e in entry['events'] if 'op' in e)
     # a looping script: through its first turn and on past the jump
@@ -673,13 +676,20 @@ def _slide_case(job):
                 volume=stats['volume'],slide_steps=stats.get('slide_steps',0))
 
 
+# The global sounds with volume slides (and portamenti), exported by the
+# registry's global pass (every global group-1 id, lane SOUND-6): 0x14C (two
+# looping voices, slides at ticks 279 and 577, key-offs at 721) and 0x1AF (one
+# voice, a slide at 48, key-off at 120), both in the global bank.
+GLOBAL_SLIDES=[(0x14C,(-1,-1)),(0x1AF,(-1,-1))]
+
+
 def slide_oracle(elf,lib,report,path):
     import export_sfx_registry as X
     entries=[(e['id'],tuple(e['scope'])) for e in report['entries'] if e['state']==X.STATE_AUDIBLE and
              any(ev.get('op')==X.OP_VOLUME for ev in e['events'])]
     ids=(0x44E,0x4E3,0x58A,0x58E,0x592,0x596,0x59A)
     pinned=[(0x89E,(0,0)),(0x8A0,(0,0)),(0x89E,(0,1)),(0x8A0,(0,1)),(0x8B4,(2,0))]+[(i,(15,1)) for i in ids]+\
-        [(0x44E,(13,0)),(0x44E,(11,0))]
+        [(0x44E,(13,0)),(0x44E,(11,0))]+GLOBAL_SLIDES
     assert set(pinned)<=set(entries),entries
     entries=pinned   # the scopes with a capture here (SLIDE_CAPTURES)
     pairs=((0x1000,0x1000),(0x800,-0x400))
@@ -692,7 +702,8 @@ def slide_oracle(elf,lib,report,path):
          (0x44E,(15,1),pairs[0],1300),
          # AREA11's 0x44E through its key-ons, the first volume slides
          # (ticks 240..300) and the soft stop
-         (0x44E,(11,0),pairs[1],320)]
+         (0x44E,(11,0),pairs[1],320)]+\
+        [(sid,scope,pairs[i%2]) for i,(sid,scope) in enumerate(GLOBAL_SLIDES)]
     jobs+=[(0x44F,(0x13,0),pairs[0])]
     _SFX.update(elf=elf,lib=lib,report=report,path=path)
     return parallel_map(_slide_case,jobs,cost=lambda job:job[3] if len(job)>3 else
@@ -849,12 +860,13 @@ def registry_oracle(elf,ram):
     area11=[e for e in area11 if e['state']!=X.STATE_UNSUPPORTED]
     # A script with a volume / pan slide or a B0 60 loop runs in pass V (the
     # slide fields compared too; AREA11's is the forced outdoor ambient 0x44E,
-    # unreached without event flag 0x30 == 0xFF, above). Passes A/B/C/M assume
+    # unreached without event flag 0x30 == 0xFF, above; the global ones,
+    # GLOBAL_SLIDES, run there over AREA11's capture). Passes A/B/C/M assume
     # a voice keeps its start volume and the script ends by itself, and a
     # 7000-tick loop in each of them cost most of this test's time.
     def sliding(e):
         return any(ev.get('op') in (X.OP_VOLUME,X.OP_PAN,X.OP_JUMP) for ev in e.get('events',()))
-    assert [(e['id'],tuple(e['scope'])) for e in area11 if sliding(e)]==[(0x44E,(11,0))]
+    assert sorted((e['id'],tuple(e['scope'])) for e in area11 if sliding(e))==sorted(GLOBAL_SLIDES+[(0x44E,(11,0))])
     area11=[e for e in area11 if not sliding(e)]
     # Quick: every preset entry (the pre-census registry) and a covering
     # sample of 12 census additions (every bank, looping and key-off and
@@ -865,8 +877,15 @@ def registry_oracle(elf,ram):
         return (entry['state'],entry.get('bank'),any(e.get('loops') for e in ops),
                 any(e['op']==X.OP_KEY_OFF for e in ops),any(e['op']==X.OP_PORTAMENTO for e in ops))
     census_run=select([e for e in area11 if e['id'] in added],12,0x14,axes=(form,))
+    # The registry's global pass (every global group-1 id, lane SOUND-6: ~200
+    # ids no census row names) the same way: a covering sample of 12 in quick
+    # mode, every entry in the full sweep (all passed the registry pass on
+    # 2026-12-07).
+    named={row['id'] for row in census['rows']}
+    extra=[e for e in area11 if e['scope']==[-1,-1] and e['id'] not in named]
+    global_run=select(extra,12,0x15,axes=(form,))
     area11_all=len(area11)
-    area11=[e for e in area11 if e['id'] not in added or e in census_run]
+    area11=[e for e in area11 if (e['id'] not in added or e in census_run) and (e not in extra or e in global_run)]
     # Pass A: the old register-word check, now in lockstep. Feedback 0 (the
     # driver reaps a voice two ticks after it may be reaped) and five
     # request pairs: absent ids return -1; every exported key-on starts

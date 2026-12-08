@@ -182,7 +182,7 @@ row 300 went from 23,841 to 114,278 exact.
 | g73 3500 | AREA20 | a letterboxed scene with its message | 114,671 RGB, **35,140 RGBA** | **114,671 RGB and RGBA** (lane PORT-GS-PICS2: (g) below) |
 | g42 300 / 1500 / 2400 | AREA18 | cargo hold, weather node | 114,278 / 114,507 / 114,547 | **114,643 / 114,653 / 114,550 (max 4 / 55 / 2)** (lane PORT-GS-PICS2: (f) below) |
 | g42 2600 / 3000 / 5600 | AREA18 | deck, crates | 114,577 / 114,642 / 114,671 (max 2) | same |
-| g12 17500 / 20000, g13 300 / 2600 / 3600 | AREA15 sub 0 | the weather node's area (+0x2520, 001E5AC0's strips) | not compared | **114,688 / 114,682 / 114,681 / 114,675 / 114,677 (max 0 / 3 / 1 / 4 / 2)** (lane PORT-GS-PICS2: the continuous chain from the title, `watch_takes.py --gs-dump`, before the g73 interleave fix; nothing to fix) |
+| g12 17500 / 20000, g13 300 / 2600 / 3600 | AREA15 sub 0 (g13 2600 / 3600: sub 1, the snow 001E67C0 in view; FINISH_LINE.md section 48) | the weather node's area (+0x2520, 001E5AC0's strips) | not compared | **114,688 / 114,682 / 114,681 / 114,675 / 114,677 (max 0 / 3 / 1 / 4 / 2)** (lane PORT-GS-PICS2: the continuous chain from the title, `watch_takes.py --gs-dump`, before the g73 interleave fix; nothing to fix) |
 | g79 1718 / 3131 | AREA21 phase 3 | the grenade launcher's sight while aiming | not compared | **114,566 / 114,581 (max 2 / 4)** (lane PORT-GS-PICS2) |
 
 - **(a) The sea grid's colour (+0x1E8): verified.** In g77 5000 and 8000 every

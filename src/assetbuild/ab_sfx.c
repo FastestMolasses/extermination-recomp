@@ -979,6 +979,21 @@ void ab_sfx_export(ab_ctx *c, const char *dir, const ab_sfx_scope *scopes, int n
                 E = ab_realloc(c, E, sizeof *E * (size_t)++cap);
             resolve(c, scopes, nscopes, 0x44E, 11, 0, &S, &E[n++]);
         }
+        /* GLOBAL_IDS: every global id (0..0x3E7, 0x5DC..0x7CF) whose record names group 1, once,
+           through (11, 0)'s binding, after every other entry */
+        for (int id = 0; id < 0x7D0; id++) {
+            if (id == 0x3E8)
+                id = 0x5DC;
+            int global = 0;
+            uint32_t record = sound_record(c, id, 11, 0, &global);
+            if (!record || (int8_t)ab_elf_va(c, record, 1)[0] != 1 || has_global(E, n, id))
+                continue;
+            if (n == cap) {
+                cap *= 2;
+                E = ab_realloc(c, E, sizeof *E * (size_t)cap);
+            }
+            resolve(c, scopes, nscopes, id, 11, 0, &S, &E[n++]);
+        }
     }
     qsort(E, (size_t)n, sizeof *E, entry_cmp);
 

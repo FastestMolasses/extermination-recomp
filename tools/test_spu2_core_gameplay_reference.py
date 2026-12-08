@@ -30,7 +30,9 @@ that must fail:
     EM_SPU2_MUTATE_UP_CENTER (output);
   - core 1 applies its DIFF source pair (0x724, 0x728) to the opposite channels from core 0:
     EM_SPU2_MUTATE_CORE1_DIFF (memory). A cold boot's event log shows the game writing the same
-    words to both cores; the fork reads core 1's back exchanged. The console's decode is unknown.
+    words to both cores; the fork reads core 1's back exchanged. The console's decode is unknown:
+    the stage carries both (EmSpu2Core.core1_diff_exchanged; the Original default is as written,
+    pending the user's review), and this test selects the fork's.
 A second window, AREA11 (tools/capture_sound_original.py g02_area11 0 250 --spu --iop-ticks
 --events --stages --fx; decomp build/sndpics/orig/g02_area11/spu_fx_r0_250, kept), has core 0's
 effect sending (the SFX of core 0's voices) and one EVOL write inside it: 0x16 sets 0x1999 then
