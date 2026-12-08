@@ -555,6 +555,21 @@ def main(argv):
         source = json.loads((refs.capture(route) / takes[0] / 'trace.json').read_text()).get('source_state')
         # a recorded absolute path names the decomp's location when it was recorded
         source_ram = refs.recorded_path(source).parent / 'eeMemory.bin' if source else None
+        if source_ram and not source_ram.exists():
+            # A guided take's folder keeps its end state (end.p2s) but no RAM image; a route
+            # tree that recorded the source take holds it as that take's end snapshot (its
+            # snapshot.json derived_from names the same end.p2s). Without it chain g16 (card
+            # g59) started the status background D_002655A0 from the ELF's .data, and g60's
+            # rand() word left the recording inside the status page (FINISH_LINE.md 48).
+            src = refs.recorded_path(source)
+            for snap in sorted(refs.capture(Path(route).parent).glob(f'route_*/{src.parent.name}/snapshot.json')):
+                try:
+                    derived = json.loads(snap.read_text()).get('derived_from', '')
+                except ValueError:
+                    continue
+                if derived.endswith(f'{src.parent.name}/{src.name}') and (snap.parent / 'eeMemory.bin').exists():
+                    source_ram = snap.parent / 'eeMemory.bin'
+                    break
         more = []
         for take in RESTORE_AT_TAKES.get(args.chain, ()):
             if take in takes:
