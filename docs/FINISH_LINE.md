@@ -4892,3 +4892,43 @@ user, and none blocks the finish line):
 
 Not rows and not open: section 32's four verification debts are all settled; section 67's 3,168 Z32 words of probe
 24 are a conformance case the game never draws (its Z is 24-bit; GS_EXACT.md 8.1).
+
+## 76. Lane CHAIN-FIX (2026-12-08): the guided chain stopped at g02's map pick-up; the slot-1 walk of a frame that drew its picture
+
+**The regression.** On port main from 38bce6c6 (the merge of section 71) the whole guided chain
+(`watch_takes.py --check --root ../extermination-decomp/build/guided_play g01_title_newgame`) stopped in its 25th
+segment, frame 7170, with "status GS page: fault: a slot-1 DMA tag other than CNT / NEXT / REF / REFS: tag 00368CD0"
+(16d8c737 on sound10: 1463 of 1463). The frame is the third of g02's map pick-up script (take rows 3957..4045, beat
+br_01_map_item), and every frame of that script faulted the same way, with and without `--render`.
+
+**The cause.** Two things together. (1) Section 71's `em_sgp_memory_frame` runs in every step V with no world frame
+recorded, and it walked the kicked list's slot-1 segment before `em_gfx_gs_memory_gif` decided whether the frame
+reaches the GS model's memory at all. The pick-up script's frames are drawn by the GPU renderer (the backend's
+"drew a picture" test is true on all 82 of them, both modes), so the walk's result was thrown away, and before
+38bce6c6 nothing walked these frames. (2) The walk refused the tag it found, and the refusal rested on a label:
+"001D2300's segments hold none". The tag is a CALL (id 5) to 0x0023C750, the VU1 object kernel, preceded by a REF
+of 8 quadwords of D_00816440 and a REF of 1 quadword of D_00275674's block. That is 001D38A0 -> 001D37D0 ->
+vif_append_ref_tag (001D2090, byte-matched C: a REF of one quadword, then a CALL tag of qwc 0 to the kernel)
+appending an object unit to channel 1. The segment is sent by the VIF1 channel in source-chain mode (001D21E0,
+byte-matched), and that walker takes CALL and RET (two-deep address stack) and END. So this is a tag kind the
+original's walker accepts, on a frame whose list the port's model does not take.
+
+**The fix** (em_status_gs_page.c, em_gfx.h and the four backends). New `em_gfx_gs_memory_wanted` (Metal: a GS model
+and no picture drawn; offscreen: a GS model, no recorded world frame or shown field; d3d12 / Vulkan: 0). The same
+test `em_gfx_gs_memory_gif` already made, now asked before the walk, so a frame that drew its picture some other way
+is not walked. `slot1_gif` now walks CALL / RET / END as the VIF1 source chain does (as `list_gif` already did): a
+CALL pushes the tag after its data and jumps, RET pops (an empty stack ends the transfer), END ends, and the
+segment-bound checks apply at depth 0 only. A picture-less frame whose slot 1 CALLs a VU1 kernel still stops, now
+with a message naming why ("a slot-1 CALL's target is not in the render context's storage (an object unit's VU1
+kernel: this walk runs no VU1 program)"): running such a unit's VU1 output into the memory would be `unit_gif`'s
+job, and no recording has reached that case. GS_EXACT.md section 11 is updated.
+
+**Port code changed:** src/game/em_status_gs_page.c, src/em_gfx.h, src/gfx/metal/em_gfx_metal.m,
+src/gfx/offscreen/em_gfx_offscreen.c, src/gfx/d3d12/em_gfx_d3d12.c, src/gfx/vulkan/em_gfx_vk.c; docs GS_EXACT.md 11.
+
+**Gates:** the whole guided chain (the command above, the recorded drive timing): 676,358 ticks compared, all on
+the recording, **1463 of 1463 segments exact**, no fault (67 minutes); `make test-far-light-readback-reference` PASS (every transfer's point, source and status;
+in phase its decision, coverage and Z; the flare calls); the sweep's far_light_readback is the same script (`tools/test_far_light_readback_reference.py`, its 900 s cap; the
+sweep itself waited on another lane's sweep lock, so the make target's run stands for it); test-newgame-control PASS (9.599849);
+`make -j8 INC=1` zero warnings; `check_no_disassembly.py --staged` clean; the staged index builds in isolation.
+No emulator was run.
