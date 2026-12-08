@@ -1662,10 +1662,14 @@ Claude's guided run, from the title to the credits.
   SOUND-8 the movie player's sound prologue and epilogue (001F9B20 and
   001F9BF0: the stream voices freed, both cores' masters and effect mode,
   the lanes' initial state again) run at every movie, and each movie end's
-  exchange equals the original's command for command.
-- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 item 10);
+  exchange equals the original's command for command. Since lane SOUND-9
+  the movie player's own commands (00206210's set-up, 00206520's key-on,
+  the tail's master mute, 00206320's stop) are sent too, and each exchange
+  around a movie belongs to the same field as in the original (the
+  epilogue no longer leaves one row early).
+- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 items 10-12);
   `tools/test_sound_second_half_reference.py`; `make
-  test-movie-sound-reference`.
+  test-movie-sound-reference`; `make test-movie-exchange-order`.
 - Status: **PARTIAL**. The EE command boundary only: the mixed output (IOP
   driver, SPU2 voices, reverb, the cores) is not compared
   (`SPU2_OUTPUT.md`); the open items are listed in `SOUND_SECOND_HALF.md`.

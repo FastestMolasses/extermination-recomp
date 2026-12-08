@@ -142,7 +142,8 @@ the original calls 001F9BF0 once, and the port's epilogue exchange equals the or
 x 4, 0x28 x 2, 0x15 x 2, then 001F9820's 0x3C, 0x3E / 0x40 / 0x41 x 4), as do the prologue's stream
 commands (0x16 x 2, 0x3F x 4, 0x3D). compare_sound_ticks.py still marks two exchanges per movie end: the
 movie tick (the wrapper's own 0x46..0x4E and its 0x28 mute are not sent) and the next row (the epilogue
-lands one row early, item 11).
+lands one row early, item 11). Both fixed by lane SOUND-9 (items 11 and 12): at g02's movie end every key
+is equal on all nine rows.
 
 | Movie end (take rows, 001F9BF0's counter) | Paired | Differences besides the two exchanges |
 |---|---|---|
@@ -461,23 +462,94 @@ comparison and each first visible in every area (the first level included):
      original's next exchange, and the lanes, D_002820F4, D_00282154..56, D_00275B2C and the
      records equal the next loop top. In the continuous run (section 3, "The movie ends") every
      movie end's exchange equals the original's command for command.
-   - *Left.* The movie wrapper's own commands while the movie plays (0x46..0x4E and a 0x28 with
-     zero masters, the tail's mute) are not sent: the port's movie sound is a separate path
-     (SPU2_OUTPUT.md). After a movie the port takes one field more than the original before the
-     main loop's next top (item 11).
-11. **One field more after each movie (found 2026-12-07, lane SOUND-8; open).** In the original
-   the movie's last vblank arrives inside 00203350 (its second closing 001009C8 wait), the sound
-   thread's exchange runs, 001F9BF0 runs, and the main loop goes on to its next top in the same
-   field: step P finds that vblank already pending. The next exchange (carrying 001F9BF0's
-   commands) comes after that top. The port ends the movie in one step (movie_pump, then N..W) and
-   starts the next iteration with a new field (`em_frame_step`: vblank, exchange, then the input
-   and the top), so 001F9BF0's exchange comes before the top, and every later tick runs one field
-   later relative to the movie's end. Measured at g02's movie end (fork watch table on 001F9BF0,
-   decomp `build/sndpics/orig/g02_area11/r17032_17040`): in the original an empty exchange,
-   001F9BF0 and top 20246 all at vsync 21785, then the epilogue's exchange and top 20247 at 21786; the port's epilogue exchange
-   lands in row 20246 instead of 20247, the commands themselves equal. Also measured there: from
-   the prologue's exchange to the epilogue's the original counts 4,751 vblanks and the port 4,740
-   (the movie's own pacing, FRAME timing; not this item). The fix belongs in `em_frame.c`: the
-   step after a movie's end takes no new field (the one 00203350 consumed). It moves every
-   post-movie field and the frame comparisons keyed on them, so it waits for the movie-timing
-   owner.
+   - *Left.* ~~The movie wrapper's own commands while the movie plays (0x46..0x4E and a 0x28 with
+     zero masters, the tail's mute) are not sent~~ (sent since lane SOUND-9, item 12). ~~After a
+     movie the port takes one field more than the original before the main loop's next top~~
+     (fixed by lane SOUND-9, item 11).
+11. **~~One field more after each movie~~ (found 2026-12-07, lane SOUND-8; fixed by lane SOUND-9,
+   2026-12-07).** In the original the movie's last vblank arrives inside 00203350 (its second
+   closing 001009C8 wait), the sound thread's exchange runs, 001F9BF0 runs, and the main loop goes
+   on to its next top in the same field: step P finds that vblank already pending. The next
+   exchange (carrying 001F9BF0's commands) comes after that top. The port's step delivers one
+   vblank at its top and runs the sound field's exchange there, standing for the previous
+   iteration's P vblank (the exchange carries what steps B..K queued). Inside the movie each
+   vblank's exchange runs before the work after the wait it ends, so a movie step's exchange is
+   its own vblank's: the port ran one exchange too few at the movie's start and one too many at
+   the step after its end, and 001F9BF0's commands left one row early (row 20246 instead of 20247
+   at g02's movie end).
+   - *The fix* (`em_frame.c`, from the decomp's C of 00203350 and 001AAE40). The arming step runs
+     one more exchange right after the movie's prologue (001FBC50 / 001F9B20): the first 001009C8
+     wait's, which carries the iteration's commands and the prologue's. The step after the movie
+     runs no exchange at its top (the original's P found the last vblank pending, its exchange
+     already made); it only samples the EE sound state for the dump (`EmFrameSoundService.top`,
+     `em_stream_live_top_sample`). Every step keeps its vblank and its field toggle (the field rule
+     of GS_EXACT.md 10.4 is unchanged); only which step owns each exchange moved, so the rows
+     around a movie hold the same number of exchanges.
+   - *Evidence.* `make test-movie-exchange-order` (`tools/test_movie_exchange_order.py`): on the
+     eight movie-end captures (decomp `build/sndpics/orig`: g01 262..270, g02 17032..17040, g04
+     8546..8554 and 11096..11104, g05 2444..2452 and 14982..14990, g11 3174..3182, g13 5117..5125)
+     the original's exchanges between loop tops equal its vsyncs, the prologue is the movie
+     iteration's first exchange, 00206210's 0x46 its third, the last movie exchange is empty, the
+     epilogue is the first exchange after the next top, and step W runs in the field of that top;
+     then em_frame.c, built with stubs, plays movies of 2, 3, 4, 7 and 27 vblanks and must put
+     each command group in the same exchange (the build before the fix fails: "pump call 0 queued,
+     sent with exchange 1, want 2"). In the guided run's dump (`watch_takes.py --snd-dump
+     g01:262-270,g02:17032-17040`, `build/sndpics/watch_g01_title_newgame`, kept with the
+     earlier dumps `sound8_*` and `sound9a_*`) the epilogue lands in rows 1579 and 20247, as in
+     the original, and `compare_sound_ticks.py` finds every key of g02's nine rows equal, the
+     movie row included (its exchanges with commands, head and tail: the prologue, 00206210's
+     set-up, 00206520's key-on, the tail mute and the stop). Before the fix row 20246 held the
+     epilogue (clip 25 against 0, the four stream voices taken) and the movie row lacked the
+     wrapper's commands.
+   - *The tools.* None of the comparison tools compensated for the extra field: `watch_takes.py`
+     pairs by the engine counter and skips the movie rows in take.rec, and `guided_chain.py`,
+     `mid_route_beats.py`, `find_compare.py`, the drive replays and `record_beat_rands.py` have no
+     movie or vblank alignment. The whole guided chain from the title gives the same result as
+     before (FINISH_LINE.md section 70).
+12. **The movie wrapper's own sound commands (lane SOUND-9, 2026-12-07; sent).** Besides 001F9B20
+   and 001F9BF0, the movie player sends the IOP driver's PCM-input commands. From the decomp's C:
+   002034C0's set-up 00206210 (after the two opening waits) sends 0x46, 0x48 for core 0
+   (0x10400, the IOP buffer D_00275B4C, 0x6000) and core 1 (0x1010400, the buffer + 0x200,
+   0x6000), and 0x4E(8), and fills the sound object D_002DF800; 00206520 (at the gate) sends 0x4D
+   (0, 0) and (1, 0), 0x4A(1, 0x7FFF, 0) and (2, 0, 0x7FFF) (both 0x3000 / 0x3000 when the
+   output-mode byte D_0081011C is set) and 0x4B(3); 002036E0's feed loop ends with two
+   00119978(core, 0, 0) (0x28: both masters 0, the tail's mute); 00206320 (the end) sends 0x4A(1,
+   0, 0), 0x4A(2, 0, 0), 0x4C(3), 0x49(0), 0x49(1), 0x47 and clears the object. The packers
+   0011A758..0011A918 check their arguments as the SDK's C does (0x48: the block's word 0, signed,
+   below 0x10 and words 2 and 3 at most 0x1FFFFF, then word 0 << 24 | word 1; 0x49 / 0x4D: the
+   channel, signed, below 0x10, 0x4D's second argument at most 0x1FFFFF; 0x4B / 0x4C: the value,
+   the whole 64-bit register, at most 0xFFFF; 0x46, 0x47, 0x4A and 0x4E unchecked).
+   - *The port.* `em_stream_lanes_00206210` / `_00206520` / `_00206320` /
+     `_002036E0_tail_mute` and the packers (`em_stream_lanes_original.c`), run by
+     `em_stream_live_*` from `em_frontend.c` movie_pump where the original runs them: the set-up
+     once the field model leaves its second opening wait, the key-on at the gate, the tail mute
+     when the feed loop ends, the stop when the play loop ends (before 001F9BF0). The IOP side's
+     PCM input path is not translated (IOP_STREAM.md "Boundaries"): the driver counts the commands
+     and the movie's PCM keeps its own path into core 1's sound data input, while the tail mute's
+     0x28 does set both masters to 0 in the SPU2 stage (SPU2_OUTPUT.md).
+   - *Evidence.* `make test-movie-sound-reference`: the original instructions of the four
+     functions and the nine packers (every instruction run but one word of compiler padding in
+     00206520) against the native module in 816 cases over three RAM images (captured and random
+     sound objects, both output modes, IOP buffers 0, -1, -0x200, 0xADC00, 0x1FFE00, 0x7FFFFE00,
+     packer arguments on both sides of each bound): every command, return value and the object's
+     0x58 bytes equal. On the eight movie-end captures the native set-up equals the original's
+     third movie exchange, the key-on its first exchange with 0x4B, the tail mute the 0x28 pair
+     before the stop and the stop the exchange with 0x47, command for command (136 commands).
+   - *Left.* The key-on's exchange: in the original it comes after the opening's disc and IOP time
+     (item 13), in the port at the gate's host-speed field. The mono setting's 0x3000 volumes act
+     only in the untranslated IOP path (the port's movie PCM ignores the output mode).
+13. **The movies' length (lane SOUND-9, 2026-12-07; the code's part reproduced, the rest is disc
+   and IOP time).** The guided run's movies take 11 to 23 fields more in the original than in the
+   port. What 00203350 counts itself (two opening waits, the gate on a field-0 vblank, the
+   field-0 / field-1 sends of each picture, the end stall, the two closing waits) the port
+   reproduces (GS_EXACT.md 10.4, `make test-movie-field`). The rest is waiting on the disc and the
+   IOP, which the Original profile answers at host speed (CLAUDE.md "The original code is the
+   oracle"): the stream's open and its search (00113C68's loop in 002034C0), the ring's first
+   fill before the gate (00113C38 in 00203350, 00203990), and in E007 and E010 one more field in
+   the teardown's stream stop (00203C90's loop on 00113CD0). At g02 (E001) the original counts
+   4,751 exchanges from the prologue's to the epilogue's, the port 4,741 since item 11 (4,740
+   before); the fork's E001 iteration is 12 vblanks longer than the port's, all before the gate
+   (gate to end 4,735 on both). Not reproduced by default; the disc-drive switch
+   (`EM_PS2_DISC_DRIVE_TIMING`) does not time the movie's stream reads yet. Next step, if the
+   switch should cover movies: record each movie's stream-read and stop timing with the drive
+   replay recorder and serve them to the field model's opening and teardown.
