@@ -879,8 +879,8 @@ owns readiness publication.
 
 All 50 U rows for this level in the checked-in readiness map were audited:
 38 have passing original/native function tests at their stated boundaries,
-11 remain intentional hardware adapters, and `0015BCF0` is a confirmed
-protected-owner mismatch with a strict failing oracle. Where relevant, passing counts include the new unwired initialization
+11 remain intentional hardware adapters, and `0015BCF0` passes its strict
+protected-owner oracle since 2026-12-08 (a mismatch until then; LEVEL_ORACLE_AUDIT.md). Where relevant, passing counts include the new unwired initialization
 candidates; their existing live bindings retain partial scope. No assertion was weakened and `LEVEL_READINESS.md` was not regenerated.
 See `LEVEL_ORACLE_AUDIT.md` for the per-entry evidence, defect causes, exact
 proposal for main, and the four level-15 source blockers. The native application

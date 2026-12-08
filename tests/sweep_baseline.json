@@ -14,16 +14,6 @@
     "reason": "PORT bug, not a test fault: on port main 20901915 the side run stops at phase status_pages frame 5496 with 'the scene coordinator faulted at 0020CDC0 (code 2); the game task is stopped' (build/level_smoke_side/run.log). The earlier status GS page slot-1 tag fault was fixed by main; this is the next failure behind it. Reproduce: make test-level-smoke-side",
     "status": "FAIL"
   },
-  "make:level14-player-frame-strict": {
-    "owner": "lane PLAYER-STATES (the strict 0015BCF0 oracle, docs/LEVEL_ORACLE_AUDIT.md section on level14 player frame)",
-    "reason": "by design: the strict oracle exits nonzero (1,384 of 1,384 cases) until main applies the proposal; the Makefile says it is opt-in and in no aggregate. The gating check is make:level14-player-frame-reference (the expected-failure check)",
-    "status": "FAIL"
-  },
-  "make:spu2-a2-tools": {
-    "owner": "lane SOUND (docs/SPU2_OUTPUT.md \"Exact observation patch for main\")",
-    "reason": "tools/prepare_spu2_observer.py applies the diff documented in docs/SPU2_OUTPUT.md to a copy of src/; 2 of 9 hunks fail in src/game/em_iop_stream.c (frame_end observer after the voice sum; sd_set_param EVOLL/EVOLR). The context moved when e6cbc9e5 (SOUND-6 item 3, SPU2 core stage) and 4704aafb (S01 Gaussian) changed that file. The documented patch must be regenerated against current main; not a test-side fix",
-    "status": "FAIL"
-  },
   "make:spu2-output-compare": {
     "owner": "nobody: opt-in tool (needs a private capture manifest)",
     "reason": "the target runs tools/spu2_output_compare with SPU2_COMPARE_MANIFEST unset and exits 2 (\"set SPU2_COMPARE_MANIFEST to a private capture manifest\"); it compares against private original captures and cannot run in a sweep without them",

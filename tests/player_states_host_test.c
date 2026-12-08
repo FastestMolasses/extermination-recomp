@@ -37,6 +37,7 @@
 #include "game/em_coll_probe_original.h"
 #include "game/em_effect_color.h"
 #include "game/em_ee_float.h"
+#include "game/em_glue_original.h"
 #include "game/em_area11_boxes.h"
 #include "game/em_camera_leftovers.h"
 #include "game/em_player.h"
@@ -87,6 +88,9 @@ void player_pose_legacy_hold(const char *owner) { (void)owner; }
  * fixture's subject. */
 int32_t *em_area11_boxes_carry31F0(void) { static int32_t carry; return &carry; }
 int em_camleft_0015CBA0(EmPlayerLiveActor *p) { (void)p; return 0; }
+/* 0015BCF0's 0015CF90 (em_glue_0015CF90, its own oracle in
+ * test_census_unverified_reference): not this fixture's subject either. */
+int em_glue_0015CF90(const uint8_t *record, const EmGlueVitals *v) { (void)record; (void)v; return 0; }
 /* 0015BCF0's 00187350 on the record runs only when the closure binder bound
  * 00161020 / 001612D0 (census L12); this fixture binds the legacy callbacks. */
 int em_player_closure_live_footstep(EmPlayerLiveActor *p) { (void)p; assert(!"footstep"); return -1; }

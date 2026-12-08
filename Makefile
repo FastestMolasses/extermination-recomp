@@ -2851,24 +2851,19 @@ test-level5-shared-audio-reference:
 test-level15-shared-services-reference:
 	python3 tools/test_level15_shared_services_reference.py
 
-.PHONY: test-level14-shared-player-reference test-level14-player-frame-reference test-level14-player-frame-strict
+.PHONY: test-level14-shared-player-reference test-level14-player-frame-reference
 test-level14-shared-player-reference:
 	python3 tools/test_level14_shared_player_reference.py --suite closure
 	python3 tools/test_level14_shared_player_reference.py --suite ladder
 	python3 tools/test_level14_shared_player_reference.py --suite major2
 	python3 tools/test_level14_shared_player_reference.py --suite heal
 
-# Expected-failure check: passes only while the strict 0015BCF0 oracle rejects
-# the unfixed production owner with exactly the pinned failure signature
-# (per-signature case counts plus a per-case digest over all 1,384 cases); any
-# new owner regression, partial fix or full match fails it. It then runs two
-# sensitivity controls (an injected owner regression must be rejected; the
-# private proposal, when present, must be rejected as matching). The strict
-# oracle itself (exits nonzero until main applies the proposal) is opt-in and
-# in no aggregate.
+# The strict 0015BCF0 oracle: the complete original wrapper against the live
+# owner's frame (call order, boundary arguments, every actor byte at each
+# boundary and at return, the hip/Euler/busy publication), all 1,384 cases.
+# The expected-failure wrapper that pinned the old owner's failure signature
+# was retired when the owner matched (docs/LEVEL_ORACLE_AUDIT.md, FINISH_LINE 81).
 test-level14-player-frame-reference:
-	python3 tools/test_level14_player_frame_expected_failure.py
-test-level14-player-frame-strict:
 	python3 tools/test_level14_player_frame_reference.py
 
 # Explicit offline comparison tooling checks; no device/emulator is started.

@@ -5168,3 +5168,52 @@ So there is nothing to capture. A scene's lines advance on their own, as the gui
   - build_start_saves.py, from a new route set made by capture_from_take.py (`route_g39`);
   - guided_chain.py's chain g39.
 - **capture_from_take.py:** resolves an old moved state path through reference_root.recorded_path.
+
+## 81. Lane BASELINE-ZERO (2026-12-08): the player frame 0015BCF0 under its strict oracle; the SPU2 observation patch regenerated
+
+Two entries of `tests/sweep_baseline.json` closed; both are removed from it.
+
+**`make:level14-player-frame-strict`.** The strict original-instruction oracle for the player frame
+(`tools/test_level14_player_frame_reference.py`: the complete original wrapper, decomp `src/func_0015BCF0.c`, against the
+live owner, its callees symmetric scripted boundaries) failed 1,384 of 1,384 cases; an expected-failure wrapper pinned
+the signature. Read against the original and the report, **both sides were wrong**, the port in the part that matters:
+- **The port** ran 0015BCF0's tail in another order. The original, after 0015BA50: +BC = 1.0, the skeleton step,
+  0015CF90, 0015CBA0, 00187350, the -200 check, the loop-sound stop, the copies. The owner ran the -200 check and the
+  stop first, 0015CBA0 before the skeleton step and 0015CF90 last, outside the wrapper. The 0011A070 argument mismatch
+  (425 cases) was this order. It also published Euler X and Z at 0x70003B50 as zero; the original publishes the record's
+  +C0 quadword, which the translated states write (the fall's lean, the 10/12/19 closures, the floor's pitch).
+  Fixed in em_player.c (the original order; `em_player_stage_kill_stop`, the tail's second half, em_player_floor.c),
+  em_player_frame.c (0015CF90 not run twice: `player_states_vitals_ran`) and em_player_pose_host.c
+  (`player_pose_finish_palette(staged)` publishes the staged record's X, Z, W; Y stays g.yaw, stored at +C4).
+- **The oracle** reported "final +B0 keeps the feet" in every case. Not an owner defect: `stage_position_publish`
+  has loaded +B0 from bone 1's node since 1ef869d4, but the bridge never mapped the node records into the pose host.
+  The bridge now maps them at 0x007D5840 (as `em_player_record_pose_attach` does). With only the bridge fixed,
+  main's unchanged owner shows no +B0 difference.
+- The reorder probably changed nothing on the routes: the top-level bodies of 0015CBA0, 00187350, 0015CF90,
+  001C68C0 and 001C6960 touch none of +4, +5, +B4, +275, +31A..+31C. The guided chain could not have seen it (it
+  compares position, heading, area bytes, rand() and vitals). The order is now the original's either way.
+
+Now 1,384 of 1,384 PASS, 44/44 outcomes; `--mutant` and main's old owner both fail all 1,384. The expected-failure
+wrapper is retired (CLAUDE.md "Retiring tests" 4: the strict oracle supersedes it); `test-level14-player-frame-reference`
+runs the strict oracle, `test-level14-player-frame-strict` is gone, test_sweep.py runs the oracle directly.
+LEVEL_ORACLE_AUDIT.md part B and the eleven level-route docs say so.
+
+**`make:spu2-a2-tools`.** SPU2_OUTPUT.md's "Exact observation patch for main" (still a proposal, not in `src/`) is
+regenerated against c1140f65: `frame_end` at the end of `spu_sample_bus` (the voice sum both render loops share),
+`register_write` after every applied write, now MMIX / MVOL / BVOL too (supported since the core stage), the EVOL effect
+view unchanged. `tools/prepare_spu2_observer.py`'s private mix-range hook now goes into both ring readers on each side
+(em_iop_stream_mix / _mix_bus_input, em_sfx_mix / _mix_bus). A synthetic ASan/UBSan check of the patched copy: one
+`frame_end` per sample over 4,004 samples (silent ones included), the applied EVOL returns, nothing after clearing.
+
+**Port code changed:** src/game/em_player.c, em_player.h, em_player_frame.c, em_player_floor.c, em_player_floor.h,
+em_player_pose_host.c, em_game_internal.h; tests level14_player_frame_bridge.c, player_states_host_test.c (a
+0015CF90 stub), player_pose_host_test.c, area11_interaction_host_test.c; tools test_level14_player_frame_reference.py,
+prepare_spu2_observer.py, test_sweep.py, test_player_pose_host_reference.py (removed:
+test_level14_player_frame_expected_failure.py).
+
+**Gates:** `make -j8 INC=1` zero warnings; test-newgame-control PASS (9.599849); the guided chain's first 20,000 ticks
+(`watch_takes.py --check --ticks 20000 --root ../extermination-decomp/build/guided_play g01_title_newgame`): 18,420 of
+18,420 compared ticks on the recording, every segment exact; test-level14-player-frame-reference,
+test-level14-shared-player-reference, test-spu2-a2-tools, test-iop-stream, test-spu2-voice, test-player-states-host,
+test-player-pose-host, test-area11-interaction-host PASS; the full reference sweep (`tools/test_sweep.py`, quick mode) 417 of 417 PASS (card_screen after its serial retry); `check_no_disassembly.py --staged` clean; the
+staged index builds in isolation. No emulator was run.

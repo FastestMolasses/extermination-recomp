@@ -795,7 +795,7 @@ static void setup(int reset_inventory)
                               &stage_globals));
     assert(player_pose_record_displayed());   /* the source is the record from the attach */
     bind_release(&stage_scene, &stage_globals);
-    player_pose_finish_palette();
+    player_pose_finish_palette(NULL);
     /* The live message service (step F) the panel and terminal lines run on. */
     assert(em_message_live_install("assets/message/message_data.emmd"));
     /* No voiced line here: the voice lanes stay idle (the lanes' 001FAAC0 on
@@ -940,7 +940,7 @@ static int outer(unsigned pressed)
     }
     ++g.frame_no;
     assert(player_stage() >= 0);
-    player_pose_finish_palette();
+    player_pose_finish_palette(NULL);
     EmPanel *panel = &em_area11_interaction_host_panel()->owner;
     int aligning = panel->phase == 0 && (panel->armed & 4);
     float old_feet[3], old_hip[3];

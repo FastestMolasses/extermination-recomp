@@ -736,190 +736,68 @@ source hashes and scopes are in
 
 ```sh
 EM_TEST_FULL=1 EM_TEST_JOBS=2 make test-level14-shared-player-reference
-# Expected-failure check: passes while the strict oracle rejects the unfixed
-# live owner with exactly the pinned failure signature; fails on any change.
+# The strict 0015BCF0 oracle (all 1,384 cases, exact):
 make test-level14-player-frame-reference
-# Strict regression reproducer: exits nonzero on the live owner until main
-# applies the proposal below. Opt-in; no aggregate target runs it.
-make test-level14-player-frame-strict
 ```
 
-The full `0015BCF0` frame oracle is deliberately a separate opt-in target
-(`test-level14-player-frame-strict`). `test-level14-player-frame-reference`
-wraps it as an expected-failure check
-(`tools/test_level14_player_frame_expected_failure.py`): it runs the unchanged
-strict oracle and passes only when the comparison completes (a harness error
-is not accepted as the expected failure), all 1,384 cases run with 44/44
-outcomes, no case matches, and the mismatch signature is exactly the pinned
-one. The pin has two layers, both measured from the oracle's own report
-(call addresses and record offsets only): tables of the distinct mismatch key
-sets (710 / 425 / 249 cases), call orders (6), final-record offset sets (5),
-publication slot sets (`[5,7]` x1384 since 2026-11-18; before, `[5,7]` x1334 and `[5,7,9]` x50), boundary record offsets
-(14) and boundary argument mismatches (`0011A070` x425), each with its case
-count; and a SHA-256 over every case's index, inputs and mismatches. Any
-added, removed or moved difference, so a new owner regression as well as a
-partial fix, fails the check and prints the changed signatures. Two
-sensitivity controls run after it: a private include root
-(`build/later-oracle-player/regression-control`, removed afterwards) with a
-production `em_player_frame.c` copy that also flips record byte 0x10 must be
-rejected as a signature change, and the private proposal tree
-(`build/later-oracle-player/proposed-include`, skipped when absent) passes the
-strict oracle and must be rejected as "now matches". When main applies the
-proposal, retire the wrapper and point the target back at the strict oracle.
-The strict oracle compiles the actual frame,
+`test-level14-player-frame-reference` runs the strict `0015BCF0` frame oracle
+(`tools/test_level14_player_frame_reference.py`). It compiles the actual frame,
 stage glue, pose selector/publication and stage-tail sources, and runs the
 complete pinned original wrapper. Stage, skeleton, vitals, camera, footstep
-and stop are symmetric scripted callee boundaries; the original copy helper
-executes. It compares call order, every actor byte at each boundary and return,
-carry/hip/Euler publication, and the canonical busy byte. Unknown native host
-branches abort. Scope is the bound translated-stage path (damage-state zero,
-locomotion/display enabled); it does not certify the legacy path or the
-scripted callee bodies.
+and stop are symmetric scripted callee boundaries (the same scripted writes on
+both sides, so a callee placed elsewhere shows up as a different call order and
+different record bytes at the boundaries); the original copy helper executes.
+It compares call order, every actor byte at each boundary and return, the
+boundary arguments, carry/hip/Euler publication, and the canonical busy byte.
+Unknown native host branches abort. Scope is the bound translated-stage path
+(damage-state zero, locomotion/display enabled); it does not certify the
+legacy path or the scripted callee bodies.
 
-The current production owner is **FAIL** and remains U. Confirmed causes:
-camera precedes animation; kill-plane/loop-stop runs before its original
-place; vitals runs after footstep; final actor `+B0` retains feet instead of
-bone-1 position; published Euler X/Z are zeroed; and the original stage busy
-state is replaced by legacy host locks (fixed since: the wrapper publishes
-`player_states_busy()`, so slot 9 matches in all 1,384 cases; re-pinned
-2026-11-18 by TEST-HEALTH-3, which also seeded the bridge's progress-block
-vitals D_00810858 / D_0081085C, the storage the stage loads +0x220 / +0x228
-from since 2fb30313; without them every case showed +0x222/+0x223 at every
-boundary, a harness gap, not an owner change). These independent differences are
-not normalized away. The exact protected-owner proposal and its final private
-validation are recorded below; no shared production file is edited here.
+**Resolved 2026-12-08 (lane BASELINE-ZERO, FINISH_LINE section 81): 1,384 of
+1,384 cases PASS, 44/44 outcomes.** Until then the owner failed every case and
+an expected-failure wrapper (`test_level14_player_frame_expected_failure.py`)
+pinned the failure signature; it is retired and the make target runs the strict
+oracle again. The old failure list was read against the original wrapper
+(decomp `src/func_0015BCF0.c`, byte-matched) and the oracle's report:
 
-### Requests for main: protected player wrapper
+- **Port defects (fixed in `em_player.c`, `em_player_frame.c`,
+  `em_player_pose_host.c`, `em_player_floor.c`).** The original runs, after
+  `0015BA50`: `+BC = 1.0`, the skeleton step, `0015CF90`, `0015CBA0`,
+  `00187350`, the `-200` check, the loop-sound stop, then the copies. The owner
+  ran the `-200` check and the stop first, the camera before the skeleton step,
+  and `0015CF90` last, outside the wrapper. It now runs them in the original's
+  order (`em_player_stage_kill_stop` is the tail's second half;
+  `em_player_0015BCF0` skips its own `0015CF90` when the stage ran it,
+  `player_states_vitals_ran`). The `0011A070` argument mismatch (425 cases) was
+  this order: the stop read `+31B` before the scripted footstep wrote it.
+  The published Euler at `0x70003B50` zeroed X and Z; the original publishes the
+  record's `+C0` quadword, and the translated states do write `+C0` (the fall's
+  lean, the 10/12/19 closures, the floor's pitch). `player_pose_finish_palette`
+  now publishes the staged record's X, Z and W (Y stays `g.yaw`, which the stage
+  stores at `+C4`).
+- **Oracle gap (fixed in `tests/level14_player_frame_bridge.c`).** "Final
+  `+B0` retains feet instead of bone-1 position" was not an owner defect: the
+  live tail `stage_position_publish` has loaded `+B0` from bone 1's node since
+  1ef869d4 (2026-10-07), through `player_pose_record_bytes`, but the bridge
+  never mapped the node records into the pose host, so the load found nothing.
+  The bridge now maps them at `0x007D5840` as `em_player_record_pose_attach`
+  does, and the oracle's `+110` words name that address. With only the bridge
+  fixed, main's unchanged owner showed no `+B0` difference in any case (call
+  order, Euler X/Z and the stop's `+31A/+31B` remained).
+- **Not reachable with the real callees, fixed anyway.** None of the top-level
+  bodies of `0015CBA0`, `00187350`, `0015CF90`, `001C68C0` or `001C6960` reads
+  or writes `+4`, `+5`, `+B4`, `+275` or `+31A..+31C` (the loop sound is
+  started by the state callbacks inside `0015BA50`), so the old order probably
+  changed nothing on the routes; the guided chain could not have seen it either
+  way (it compares position, heading, area bytes, rand() and vitals). The order
+  is the original's, so it no longer rests on that argument.
 
-The current production wrapper fails all **1,384 cases**; the private proposal
-passes all 1,384 with **44/44 conditional outcomes**. Four cases explicitly
-change the stage child busy output in both directions. Before canonical B3
-publication was added, those four cases failed while the other 1,380 passed
-(`frame-busy-before-fix.json`). Merely preserving the previous busy byte is
-insufficient: the completed stage view must publish its result.
-
-A deliberate change to the exported Euler-X result buffer is rejected in all
-1,384 cases, solely at that output. This is comparator-sensitivity evidence,
-not a production-source mutation. Independent review also removed an unrelated
-`player_pose_align()` edit; the proposal generator now asserts the entire
-suffix following `player_pose_finish_palette()` remains unchanged.
-
-Final receipts are `build/later-oracle-player/frame-production.json`,
-`frame-proposal.json`, and `frame-mutant.json`; their source hashes and the
-private proposal are indexed by `player-oracle-handoff.json`. Proposal SHA-256:
-`7a537098195528269490483f673950f966757f9f4d9fd95f45bf58083bd6bd85`.
-The exact unapplied diff follows. Main owns these files; apply only after its
-current work is free, then rerun the shared player/scene/pose regressions and
-all native gates. The unchanged-app smoke receipts do **not** validate this
-proposal in a live route. The production entry remains U.
-
-```diff
---- a/src/game/em_player.c
-+++ b/src/game/em_player.c
-@@ -18,6 +18,7 @@
- #include "game/em_player.h"
- #include "game/em_ee_float.h"
- #include "game/em_effect_color.h"
-+#include "game/em_glue_original.h"
- #include "game/em_player_closure_live.h"
- #include "game/em_player_floor.h"
- #include "game/em_player_heading.h"
-@@ -1219,37 +1220,40 @@
-         live_fault("0015BA50 D_008106F1/D_00810CB6 not bound");
-         return;
-     }
-+    /* Publish the completed 0015BA50 busy result before the wrapper tail. */
-+    em_scene_state()->req[EM_SCENE_REQ_B3] = live.scene.busy;
-     /* 0015B130 / 00182D70 write 0x70003B8F through the stage's view. */
-     if (live.scene.spad3B8F != live.loaded3B8F) em_scene_state()->spad3B8F = live.scene.spad3B8F;
-     /* 00183250's exit (+4 = 5's walk-out) clears 0x70003B8D through the view. */
-     if (live.scene.spad3B8D != live.loaded3B8D) em_scene_state()->spad3B8D = live.scene.spad3B8D;
--    /* 0015BCF0 after 0015BA50: +BC, the -200 check and the loop-sound stop. */
-+    /* 0015BCF0: establish position W, then evaluate before vitals,
-+     * camera and footstep. The kill-plane and loop-stop tail follows them. */
-     for (unsigned axis = 0; axis < 3; ++axis) em_live_set_f32(&live.a, 0xB0 + 4 * axis, g.pos[axis]);
--    if (em_player_stage_tail(&live.a, &live.b.stage) < 0) {
--        live_fault("0011A070 worker fault");
--        return;
--    }
--    /* 0015BCF0's 0015CBA0: the state byte +1F0 -> the action code +230 the
--     * camera dispatches on (em_camera_leftovers' translation; it reads +1F0,
--     * +1F1, +236 and +0D, none of which the tail writes). */
--    if (em_camleft_0015CBA0(&live.a) < 0) {
--        live_fault("0015CBA0 fault");
--        return;
--    }
--    /* 0015BCF0's animate step (after +BC = 1.0, which the tail writes; the
--     * -200 check and the loop-sound stop touch none of its inputs): the
--     * record's skeleton at its +B0 / +C4. */
-+    em_live_set_u32(&live.a, 0xBC, 0x3F800000u);
-     em_live_set_f32(&live.a, 0xC4, g.yaw);
-     if (player_pose_animate() < 0) {
-         live_fault("0015BCF0 skeleton evaluation fault");
-         return;
-     }
--    /* 0015BCF0's 00187350 after the evaluation (its 0015CF90 runs in
--     * em_player_0015BCF0; neither reads what the other writes): the step
--     * sounds and surface effects from the record's clip clock, +1F0's
--     * mailbox and nodes 17 / 18 (census L12). */
-+    EmSceneState *scene = em_scene_state();
-+    const EmGlueVitals vitals = {em_scene_progress_at(scene, 0x00810706u, 1),
-+                                 em_scene_progress_at(scene, 0x00810707u, 1),
-+                                 (uint8_t *)&g.status.health, (uint8_t *)&g.status.infection,
-+                                 &scene->req[EM_SCENE_REQ_B9]};
-+    if (em_glue_0015CF90(live.a.bytes, &vitals) < 0) {
-+        live_fault("0015CF90 fault");
-+        return;
-+    }
-+    if (em_camleft_0015CBA0(&live.a) < 0) {
-+        live_fault("0015CBA0 fault");
-+        return;
-+    }
-     if (loco_live() && em_player_closure_live_footstep(&live.a) < 0) {
-         live_fault("00187350 worker fault");
-+        return;
-+    }
-+    if (em_player_stage_tail(&live.a, &live.b.stage) < 0) {
-+        live_fault("0011A070 worker fault");
-         return;
-     }
-     stage_position_publish();
---- a/src/game/em_player_frame.c
-+++ b/src/game/em_player_frame.c
-@@ -514,6 +514,8 @@
-     actor_update();          /* func_0015BCF0 — player actor update   */
-     player_pose_finish_palette(); /* original hip/Euler scratch publication */
-     player_struggle_tick();  /* legacy bug-latch struggle (mash CROSS) */
-+    if (g.pd_state != 2 && player_states_stage_live())
-+        return 0; /* Preserve the original stage busy byte and its vitals call order. */
-     EmSceneState *scene = em_scene_state();
-     scene->req[EM_SCENE_REQ_B3] = (uint8_t)(player_damage_locked() ||
-                                             em_examine_input_locked() ||
-@@ -522,8 +524,7 @@
-     const EmPlayerLiveActor *record = player_states_actor();
-     if (!record)
-         return -1;
--    if (g.pd_state == 2 || !player_states_stage_live())
--        player_states_vitals_publish();
-+    player_states_vitals_publish();
-     const EmGlueVitals vitals = {em_scene_progress_at(scene, 0x00810706u, 1),
-                                  em_scene_progress_at(scene, 0x00810707u, 1),
-                                  (uint8_t *)&g.status.health, (uint8_t *)&g.status.infection,
---- a/src/game/em_player_pose_host.c
-+++ b/src/game/em_player_pose_host.c
-@@ -787,8 +787,8 @@
-      * scratch vectors after the player callback, including script-owned ticks. */
-     memcpy(source.hip, g.player_palette + 16 + 12, sizeof source.hip);
-     source.hip_valid = 1;
--    source.saved_euler[0] = source.saved_euler[2] = 0;
--    source.saved_euler[1] = g.yaw;
-+    memcpy(source.record.actor->bytes + 0xB0, g.player_palette + 16 + 12, 16);
-+    memcpy(source.saved_euler, source.record.actor->bytes + 0xC0, sizeof source.saved_euler);
-     source.saved_euler_w = em_live_f32(source.record.actor, 0xCC);
-     source.saved_euler_valid = 1;
- }
-
-```
+Sensitivity: the `--mutant` run (an exported Euler word flipped) fails all
+1,384 cases; main's previous owner under the fixed bridge fails all 1,384.
+Live checks: test-newgame-control **9.599849**; the guided chain's first
+20,000 ticks (`watch_takes.py --check --ticks 20000 --root
+../extermination-decomp/build/guided_play g01_title_newgame`) 18,420 of
+18,420 compared ticks on the recording, every segment exact.
 
 ### Part B rollup
 
@@ -927,15 +805,15 @@ The checked-in levels 5–15 inventory contains **81 unique U entries**:
 67 existing native bodies/wrappers now have passing original-entry evidence
 within their stated boundaries, two complete new unwired initialization
 candidates pass, eleven intentional hardware adapters retain their model
-classification, and the protected player wrapper remains a strict failing
-oracle. Counts and limits are reflected in all eleven route documents.
+classification, and the protected player wrapper, a strict failing oracle at
+the time, passes it since 2026-12-08. Counts and limits are reflected in all eleven route documents.
 The four ownerless level-15 game definitions remain source blockers, as the
 user directed. No readiness regeneration, route wiring, shared production
 repair, or audio integration is included.
 
 The new initialization candidate fixes original memory-read ordering, preserving
 observable reset callbacks; five deliberate source mutations are rejected.
-The other confirmed translation defects are in the protected player wrapper
-and are handed to main above. Existing native regressions remain New Game
+The other confirmed translation defects were in the protected player wrapper
+(handed to main above; resolved 2026-12-08). Existing native regressions remain New Game
 **9.599849**, host smoke **PASS**, and PS2-drive smoke **PASS**, with both tick
 logs byte-identical to the pre-B baseline (hashes recorded above).

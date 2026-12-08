@@ -1229,7 +1229,14 @@ switches" and LAUNCHER_OPTIONS.md "Not launcher options":
 
 ### Exact observation patch for main (not applied)
 
-> Status 2026-12-05: still a proposal. Nothing of this diff is in `src/`; main has moved since it was written, so it must be re-checked before anyone applies it.
+> Status 2026-12-08: still a proposal (nothing of this diff is in `src/`), regenerated against main c1140f65 by lane BASELINE-ZERO
+> (FINISH_LINE section 81) after e6cbc9e5 (the SPU2 core stage), 4704aafb (the Gaussian) and SOUND-10 moved its context. The
+> observation points keep their meaning: `frame_end` once per rendered sample after every voice, now at the end of
+> `spu_sample_bus` (the voice sum both render loops share); `register_write` after each supported write is applied, which since
+> the core stage also covers MMIX, MVOLL/R and BVOLL/R (they faulted when the diff was written); the EVOL effect view is
+> unchanged. `make test-spu2-a2-tools` applies it to a private copy (`tools/prepare_spu2_observer.py`); a synthetic check on the
+> patched copy (ASan/UBSan) saw one `frame_end` per sample over 4,004 samples, silent ones included, the applied EVOL returns,
+> and no callback after the observers were cleared. Re-check it before anyone applies it.
 
 The following diff is an initial integration prerequisite, not a completed
 output replacement. It exposes the existing backend's modeled sample clock,
@@ -1263,7 +1270,7 @@ Part A requirements.
 ```diff
 --- a/src/game/em_iop_stream.h
 +++ b/src/game/em_iop_stream.h
-@@ -428,6 +428,60 @@
+@@ -536,6 +536,60 @@
   * ADPCM sample before envelope and volume (NULL clears). Game thread. */
  typedef void (*EmIopStreamTap)(void *ctx, int voice, int16_t sample);
  void em_iop_stream_set_tap(EmIopStream *s, EmIopStreamTap fn, void *ctx);
@@ -1323,10 +1330,10 @@ Part A requirements.
 +
  /* FNV-1a over the rendered stereo frames (float bits), game thread. */
  uint64_t em_iop_stream_pcm_digest(const EmIopStream *s);
-
+ 
 --- a/src/game/em_iop_stream.c
 +++ b/src/game/em_iop_stream.c
-@@ -55,6 +55,9 @@
+@@ -56,6 +56,9 @@
      void *forward_ctx;
      EmIopStreamTap tap;
      void *tap_ctx;
@@ -1335,46 +1342,64 @@ Part A requirements.
 +    uint64_t output_command_sequence;
      EmIopSpuVoice spu[EM_IOP_VOICES];
      uint16_t evol[2][2];
-     uint8_t trans_busy;
-@@ -284,6 +287,8 @@
+     uint16_t mvol[2][2];      /* MVOLL / MVOLR (command 0x28) */
+@@ -330,6 +333,8 @@
                  spu_block_end(s, p);
          }
      }
 +    if (s->output_observers.frame_end)
 +        s->output_observers.frame_end(s->output_observers.ctx, s->samples);
-     *l = (float)sum[0] / 32768.0f;
-     *r = (float)sum[1] / 32768.0f;
  }
-@@ -276,17 +281,35 @@
+ 
+ /* The ring the audio thread drains; every frame also feeds the digest. The
+@@ -456,6 +461,14 @@
+         return NULL;
+     }
      return &s->spu[core * 24 + v];
- }
-
++}
++
 +static void output_register_write(EmIopStream *s, EmIopOutputWriteKind kind,
 +                                  uint16_t reg, uint32_t value)
 +{
 +    if (s->output_observers.register_write)
 +        s->output_observers.register_write(s->output_observers.ctx, s->samples,
 +                                            kind, reg, value);
-+}
-+
+ }
+ 
  static void sd_set_param(void *ctx, uint16_t reg, uint16_t value)
- {
-     EmIopStream *s = ctx;
-     EmIopSpuVoice *p;
+@@ -465,28 +478,39 @@
+     if ((reg & 0xFFFE) == 0x0800) {       /* MMIX (command 0x4E) */
+         s->mmix[reg & 1] = value;
+         change_push(s, reg & 1, EM_IOP_CHANGE_MMIX);
++        output_register_write(s, EM_IOP_OUTPUT_PARAM, reg, value);
+         return;
+     }
      if (reg & 0x80) {                     /* core parameters */
 +        int side;
+         if ((reg & 0xFF7E) == 0x0900 || (reg & 0xFF7E) == 0x0A00) {
+             s->mvol[reg & 1][(reg & 0xFF7E) == 0x0A00] = value;  /* MVOLL / MVOLR */
+             change_push(s, reg & 1, EM_IOP_CHANGE_MASTER);
++            output_register_write(s, EM_IOP_OUTPUT_PARAM, reg, value);
+             return;
+         }
+         if ((reg & 0xFF7E) == 0x0F00 || (reg & 0xFF7E) == 0x1000) {
+             s->bvol[reg & 1][(reg & 0xFF7E) == 0x1000] = value;  /* BVOLL / BVOLR */
+             change_push(s, reg & 1, EM_IOP_CHANGE_BVOL);
++            output_register_write(s, EM_IOP_OUTPUT_PARAM, reg, value);
+             return;
+         }
          if ((reg & 0xFF7E) == 0x0B00)
 -            s->evol[reg & 1][0] = value;  /* EVOLL */
-+            side = 0;
++            side = 0;                     /* EVOLL */
          else if ((reg & 0xFF7E) == 0x0C00)
 -            s->evol[reg & 1][1] = value;  /* EVOLR */
--        else
-+            side = 1;
-+        else {
++            side = 1;                     /* EVOLR */
+         else {
              fault(s, EM_IOP_DRV(0x314C), EM_IOP_FAULT_UNSUPPORTED);
-+            return;
-+        }
+             return;
+         }
 +        s->evol[reg & 1][side] = value;
+         evol_push(s, reg & 1);
 +        EmIopOutputEffectView *view = &s->output_effect[reg & 1];
 +        view->return_volume[side] = value;
 +        view->return_sample[side] = s->samples;
@@ -1384,35 +1409,34 @@ Part A requirements.
          return;
      }
      if (!(p = reg_voice(s, reg)))
-@@ -297,8 +320,9 @@
+@@ -497,8 +521,9 @@
      case 0x0200: p->pitch = value; break;
      case 0x0300: p->adsr1 = value; break;
      case 0x0400: p->adsr2 = value; break;
 -    default: fault(s, EM_IOP_DRV(0x314C), EM_IOP_FAULT_UNSUPPORTED); break;
--    }
 +    default: fault(s, EM_IOP_DRV(0x314C), EM_IOP_FAULT_UNSUPPORTED); return;
-+    }
+     }
 +    output_register_write(s, EM_IOP_OUTPUT_PARAM, reg, value);
  }
-
+ 
  static uint16_t sd_get_param(void *ctx, uint16_t reg)
-@@ -329,6 +353,7 @@
+@@ -529,6 +554,7 @@
          else if (p->on)
              em_sfx_envelope_key_off(&p->env);
      }
 +    output_register_write(s, EM_IOP_OUTPUT_SWITCH, reg, value);
  }
-
+ 
  static void sd_set_addr(void *ctx, uint16_t reg, uint32_t value)
-@@ -340,6 +365,7 @@
+@@ -540,6 +566,7 @@
          return;
      }
      p->ssa = value;
 +    output_register_write(s, EM_IOP_OUTPUT_ADDR, reg, value);
  }
-
+ 
  /* NAX: the block being played, plus the data halfword of the current sample
-@@ -501,6 +527,22 @@
+@@ -831,6 +858,22 @@
  {
      s->tap = fn;
      s->tap_ctx = ctx;
@@ -1433,9 +1457,9 @@ Part A requirements.
 +    *out = s->output_effect[core];
 +    return 0;
  }
-
+ 
  /* ======================================================================== *
-@@ -1298,6 +1340,7 @@
+@@ -1782,6 +1825,7 @@
      EmIopStreamVoice *p;
      int32_t core, v, vv;
      uint32_t mask, bit;
@@ -1443,7 +1467,7 @@ Part A requirements.
      if (latched(s))
          return -1;
      switch (c[0]) {
-@@ -1390,9 +1433,33 @@
+@@ -1891,9 +1935,33 @@
          if (!s->forward)
              return fault(s, EM_IOP_DRV(0x634), EM_IOP_FAULT_UNSUPPORTED);
          s->forward(s->forward_ctx, c);
@@ -1476,7 +1500,7 @@ Part A requirements.
 +        s->output_observers.command(s->output_observers.ctx, &event);
 +    return 0;
  }
-
+ 
  /* 0x544: channel 0's transfer callback (command 0x1E registers it): the
 ```
 

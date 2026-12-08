@@ -434,10 +434,15 @@ int em_player_stage_dispatch(EmPlayerLiveActor *actor, const EmPlayerStageWorker
  * -1 (nothing written) when the scene's D_008106F1 or D_00810CB6 pointer
  * is missing. */
 int em_player_stage_end(EmPlayerLiveActor *actor, EmPlayerStageScene *scene);
-/* 0015BCF0's writes after 0015BA50 returns: +BC = 1.0, then (after
- * 0015CF90 / 0015CBA0 / 00187350, which write none of these bytes) the
- * +B4 < -200 check (+4 = 6, +5 = 0) and the +31B loop-sound stop. */
+/* 0015BCF0's writes after 0015BA50 returns, with its callees left out:
+ * +BC = 1.0, then the +B4 < -200 check (+4 = 6, +5 = 0) and the +31B
+ * loop-sound stop (the floor reference's unit). The live owner runs the two
+ * halves at their original places, the skeleton step, 0015CF90, 0015CBA0
+ * and 00187350 between them. */
 int em_player_stage_tail(EmPlayerLiveActor *actor, const EmPlayerStageWorkers *workers);
+/* The second half of em_player_stage_tail alone, at its original place:
+ * after 0015CF90 / 0015CBA0 / 00187350 (em_player.c player_states_stage). */
+int em_player_stage_kill_stop(EmPlayerLiveActor *actor, const EmPlayerStageWorkers *workers);
 /* 0015B130 and 0015B770; context is an EmPlayerStage. */
 int em_player_stage_0015B130(void *stage, EmPlayerLiveActor *actor);
 int em_player_stage_0015B770(void *stage, EmPlayerLiveActor *actor);
