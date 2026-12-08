@@ -177,6 +177,11 @@ void em_status_pages_live_deactivate(EmStatusPagesLive *live);
  * windows' halfwords: 0020CDC0's health count-up commit (em_status_runtime).
  * 0, or -1. */
 int em_status_pages_live_0015C700(EmStatusPagesLive *live);
+/* HEALING's count-up (002160B0 state 5): 1 with *health the counted value the
+ * original holds in D_00810858 until the commit (the scene word keeps the
+ * player record's +0x220 meanwhile, vitals_out), else 0. For the reload
+ * trace (EM_RELOAD_TRACE's "hp"). */
+int em_status_pages_live_counted_health(const EmStatusPagesLive *live, float *health);
 /* For tests: the calls the last tick made, by original callee address. */
 unsigned em_status_pages_live_calls(const EmStatusPagesLive *live, uint32_t callee);
 

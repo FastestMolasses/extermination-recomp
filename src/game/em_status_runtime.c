@@ -643,6 +643,15 @@ static int heal_tick(EmStatusRuntime *runtime)
     return 1;
 }
 
+int em_status_runtime_counted_health(const EmStatusRuntime *runtime, float *health)
+{
+    if (!runtime || !health) return 0;
+    const EmStatusPage *page = &runtime->page;
+    if ((page->phase != 1 && page->phase != 2) || page->step != 2 || page->transition_step != 1) return 0;
+    memcpy(health, &runtime->heal_health, 4);
+    return 1;
+}
+
 /* 0020CDC0 phase 1 (em_status_hub) and phase 2 (page id 8: its sub-state
  * 0 there, then heal_tick). */
 static int hub_tick(EmStatusRuntime *runtime)
