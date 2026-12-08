@@ -320,7 +320,9 @@ The GIF tag fields are NLOOP, EOP, PRE, PRIM, FLG and NREG / REGS.
   edge t-m are x = f32(xt + f32((y - yt) dx/dy)); from Ym on, the long edge
   restarts from its binary32 value at the middle vertex's Y, xlm = f32(xt +
   f32((ym - yt) dl)), as x = f32(xlm + f32((y - ym) dl)), and the short edge
-  m-b is x = f32(xm + f32((y - ym) dx/dy)). The pixels are ceil(xl) ..
+  m-b likewise from the top short edge's binary32 value there, x2m =
+  f32(xt + f32((ym - yt) d1)), as x = f32(x2m + f32((y - ym) dx/dy)) (m's
+  own x when the top two vertices share a Y). The pixels are ceil(xl) ..
   ceil(xr) - 1. It is the setup's per-half shape (the attributes take the
   middle vertex as their base from Ym on, 4.5): where the long edge's
   restart lands beside an exact pixel centre, a sample exactly on the edge
@@ -349,6 +351,22 @@ The GIF tag fields are NLOOP, EOP, PRE, PRIM, FLG and NREG / REGS.
     edge m-b from the bottom vertex (`cov_nd_2`); the long edge's restart
     from the bottom vertex (`cov_nd_0`, `gouraud_strip`). Not separated:
     the top half evaluated exactly instead (every test and dump the same).
+  - **The short edge restarts too** (same round, after the rest). In game
+    g40_costume_close row 2700's last pixel (13, 195), max 4 under three
+    additive STQ sprites, was a coverage pixel: a fogged STQ triangle
+    (PRIM 0x03C, vertices (38.75, 184.5), (12.5625, 190.1875), (13.5,
+    200.5)) whose short edge m-b has slope 1/11 and passes exactly through
+    (13, 195); from m's own x the binary32 edge is 13.0 there (drawn), the
+    reference leaves it out (leaving that pixel out makes the dump exact),
+    and the top short edge's binary32 value at m's Y, 12.562502, gives
+    13.000002. Then probe 23, designed and captured after the rule (decomp
+    `build/gs_model6_capture/probe_cov.py`, kept in
+    `build/fork_refs/pixels/b16/gscap23`; test part K): 400 flat
+    triangles whose edge m-b passes through a pixel centre, 280 of them
+    placed where the two starts draw differently. The restart draws all 400
+    exactly; m's own x misses 889 pixels in all 280; the restart value
+    rounded once (a fused multiply-add) misses 158 pixels in 56. The
+    conformance set and the other 14 dumps do not see it (no change).
 - Evidence (before round 6, the exact rule; all still exact):
   - GSCAP: 500 triangles and 38,809 pixels with 0 mismatches, including
     the XYOFFSET, half-pixel and scissor tests. The other 23 candidate
@@ -1601,18 +1619,19 @@ the original (decomp `build/gspics/{orig,gsdump}/<take>/r<R>/`, made by
   disc-derived is committed.
 - The pins since round 6 (2026-12-07; round 5's in brackets): g42_l10 row
   1500 0 (2), g42_l10b 1498 0 (3, max 55), g61_water 40 / 200 / 400 0 / 0 /
-  10, max 5 (1 / 0 / 15), g40_costume_close 2700 / 3400 1, max 4 / 0 (2 /
+  10, max 5 (1 / 0 / 15), g40_costume_close 2700 / 3400 0 / 0 (2 /
   3), g73 2700 / 3500 0 / 0 (0 / 2), the haze frames +6480 / +6500 0 / 0,
   and FIN-SWEEP round 9's four dumps (FINISH_LINE.md section 58: g16 rows
   6148 and 6150, g15 row 3238, h_a04c_gs row 2250 at FBP 0x38) 0 each (4
   max 27, 12, 15 and 4 with round 4's model; round 5's STQ setup had
-  already taken them to 0): 11 pixels in 15 dumps (round 5: 28 in 11;
-  round 4: 178). Quick mode runs g42_l10b 1498, g61_water 400 and
-  h_a04c_gs 2250. What is left is 8.2's round-6 list.
+  already taken them to 0): 10 pixels in 15 dumps, all g61_water 400's Z
+  start (8.1; round 5: 28 in 11; round 4: 178). Quick mode runs g42_l10b
+  1498, g61_water 400 and h_a04c_gs 2250. What is left is 8.2's round-6
+  list.
 
 ## 8. Open items (exact counts, 2026-09-27)
 
-### 8.1 Z starts (16,569 values in 101 tests)
+### 8.1 Z starts (16,568 values in 100 tests; in game g61_water 400's 10 pixels)
 
 The top-vertex / f32(1/A) start is exact on p4_z except one triangle, and
 makes the model independent of vertex order. 14,694 of the values are one
@@ -1847,9 +1866,12 @@ looks for the change that makes the field exact:
   setup of 4.5 applied to Z gives +75 (and breaks p4_z), the model's rule
   0. Next: 8.1's capture (below), with a far-vertex sliver among its
   triangles.
-- Left in game: g61_water 400 10 (the Z above) and g40_costume_close 2700's
-  one pixel (13, 195), max 4, last written by a blended STQ sprite (0x056,
-  TBP 0x1ED8), not read this round.
+- g40_costume_close 2700's last pixel (13, 195), max 4, under three
+  additive STQ sprites (0x056): the sprites add the same in both; the
+  pixel below them is a coverage pixel of a fogged STQ triangle whose
+  short edge passes exactly through it (3.1: the short edge restarts at
+  the middle vertex's Y as the long edge does; probe 23).
+- Left in game: g61_water 400 10 (the Z above), nothing else.
 
 ### 8.3 Colour starts at edge-exact rows (closed 2026-12-07)
 

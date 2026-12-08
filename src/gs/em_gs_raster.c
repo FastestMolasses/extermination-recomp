@@ -2677,17 +2677,21 @@ static inline int64_t lane128(const Plane *p, int64_t A, int d)
  * the top vertex, x = f32(xt + f32((y - yt) dx/dy)); from Ym on the long
  * edge from its binary32 value at the middle vertex's Y, xlm = f32(xt +
  * f32((ym - yt) dl)), as x = f32(xlm + f32((y - ym) dl)), and the short edge
- * m-b from the middle vertex, x = f32(xm + f32((y - ym) dx/dy)). The left
+ * m-b likewise from the top short edge's binary32 value there, x2m =
+ * f32(xt + f32((ym - yt) d1)), as x = f32(x2m + f32((y - ym) dx/dy)) (m's
+ * own x when Yt = Ym; probe 23, lane GS-MODEL round 6). The left
  * x is inclusive, the right exclusive: the row's pixels are ceil(xl) ..
  * ceil(xr) - 1 (an exact-edge sample counts on a left edge, as the
  * top-left rule; a horizontal top edge is drawn, a bottom one is not). Where
  * the binary32 x of an edge lands beside an exact pixel centre the
  * reference draws by it: below the middle vertex the long edge's restart
  * moves samples that lie exactly on it (p4_misc cov_nd_0 / cov_nd_2, GSCAP
- * gouraud_strip, z_range16; in game g42_l10b row 1498's (223, 75)). */
+ * gouraud_strip, z_range16; in game g42_l10b row 1498's (223, 75)), and
+ * so does the short edge's (in game g40_costume_close row 2700's (13, 195);
+ * probe 23's 280 designed triangles). */
 typedef struct {
     int Yt, Ym, Yb, longleft;
-    float xt, yt, xm, ym, dl, d1, d2, xlm;
+    float xt, yt, xm, ym, dl, d1, d2, xlm, x2m;
 } TriEdges;
 static void tri_edges(TriEdges *c, const int X[3], const int Y[3])
 {
@@ -2708,6 +2712,15 @@ static void tri_edges(TriEdges *c, const int X[3], const int Y[3])
     c->d2 = Y[b] > Y[m] ? (xb - xm) / (yb - ym) : 0.0f;
     const float pm = (ym - yt) * c->dl;
     c->xlm = xt + pm;
+    /* the short edge m-b restarts as the long edge does: from the top
+     * short edge's binary32 value at ym (m's own x when the top two share
+     * a Y) */
+    if (Y[m] > Y[t]) {
+        const float p1 = (ym - yt) * c->d1;
+        c->x2m = xt + p1;
+    } else {
+        c->x2m = xm;
+    }
     /* the long edge is the left one when m lies right of it (exact) */
     c->longleft = (int64_t)(X[b] - X[t]) * (Y[m] - Y[t]) - (int64_t)(Y[b] - Y[t]) * (X[m] - X[t]) < 0;
 }
@@ -2725,7 +2738,7 @@ static inline int tri_span(const TriEdges *c, int y, int64_t *lo, int64_t *hi)
     } else {
         const float dy = fy - c->ym, pl = dy * c->dl, ps = dy * c->d2;
         xl = c->xlm + pl;
-        xs = c->xm + ps;
+        xs = c->x2m + ps;
     }
     const float L = c->longleft ? xl : xs, R = c->longleft ? xs : xl;
     *lo = (int64_t)ceilf(L);

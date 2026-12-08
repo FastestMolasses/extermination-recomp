@@ -70,7 +70,7 @@ PINS = {
     'g61_water:40': ('orig/g61_water', 40, 0, 0),
     'g61_water:200': ('orig/g61_water', 200, 0, 0),
     'g61_water:400': ('orig/g61_water', 400, 10, 5),
-    'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 1, 4),
+    'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 0, 0),
     'g40_costume_close:3400': ('orig/g40_costume_close', 3400, 0, 0),
     'gsdump_g73:2700': ('gsdump/g73_area04_area20', 2700, 0, 0),
     'gsdump_g73:3500': ('gsdump/g73_area04_area20', 3500, 0, 0),

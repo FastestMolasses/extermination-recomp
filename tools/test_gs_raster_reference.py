@@ -65,6 +65,12 @@ section 3.7) and compares:
      read to one unit (U - 1/2 just below a power of two, lane offsets
      where f32(3 dU/dx) rounds across a unit, general triangles). All 351
      tests bit-exact.
+  K. Triangle coverage where the short edge below the middle vertex passes
+     exactly through a pixel centre (section 3.1; lane GS-MODEL round 6):
+     the fork's capture of probe 23 (build/fork_refs/pixels/b16/gscap23),
+     400 flat triangles, 280 of them placed where the edge's two candidate
+     starts (the middle vertex's x, or the top short edge's binary32 value
+     at its Y) draw different pixels. All bit-exact.
 
 A refusal or a span fault in any capture packet fails.
 
@@ -153,6 +159,11 @@ STQ18_OPEN: dict[str, int] = {}
 # p22_gen general triangles, scissored starts and both filters.
 STQ20_SETS = [('gscap20', ['p20_g', 'p20_d', 'p20_q']), ('gscap21', ['p21_tie', 'p21_mid']),
               ('gscap22', ['p22_pow', 'p22_lane', 'p22_gen'])]
+# Part K: coverage of the short edge below the middle vertex (lane GS-MODEL round 6, 2026-12-07; GS_EXACT.md 3.1):
+# the fork's capture of decomp build/gs_model6_capture/probe_cov.py, kept in build/fork_refs/pixels/b16/gscap23:
+# 400 flat triangles (64 x 32 each) whose edge m-b passes through a pixel centre; in 280 the edge from m's own x
+# (the rule before) draws 889 pixels differently from the edge restarted at the top short edge's binary32 value.
+COV23_SETS = [('gscap23', ['p23_short', 'p23_short2'])]
 FREEZE_VRAM, LOCALMEM, PAGE = 425, 4 << 20, 8192
 PSM = {"CT32": 0x00, "CT24": 0x01, "CT16": 0x02, "CT16S": 0x0A, "T8": 0x13, "T4": 0x14,
        "Z32": 0x30, "Z24": 0x31, "Z16": 0x32, "Z16S": 0x3A}
@@ -803,9 +814,10 @@ def check_stq18(lib, maps) -> int:
 
 
 def check_stq20(lib, maps) -> int:
-    """J: STQ triangles with Q varying and the setup's vertex order (probes 20 and 21), bit for bit."""
+    """J: STQ triangles with Q varying and the setup's vertex order (probes 20 and 21), the affine rule's
+    U to a unit (probe 22); K: the short edge's coverage (probe 23); bit for bit."""
     fails = 0
-    for set_name, batches in STQ20_SETS:
+    for set_name, batches in STQ20_SETS + COV23_SETS:
         root = refs.FORK / 'pixels/b16' / set_name
         if not (root / batches[0] / 'snap/gs.bin').exists():
             print(f'  stq20: FAIL no fork capture at {root} (decomp build/gs_model5_capture)')
@@ -814,7 +826,7 @@ def check_stq20(lib, maps) -> int:
             r = run_batch(lib, root, name, maps)
             got = {k: v['colour'] for k, v in r['tests'].items() if v['colour'] or v['z']}
             bad = got or r['uploads_bad'] or r['fence_bad'] or not r['consumed'] or r['refusals'] or r['span_faults']
-            print(f"  stq20 {set_name}/{name:9s} tests {len(r['tests']):3d} exact {len(r['tests']) - len(got):3d} "
+            print(f"  {'cov23' if set_name == 'gscap23' else 'stq20'} {set_name}/{name:9s} tests {len(r['tests']):3d} exact {len(r['tests']) - len(got):3d} "
                   f"(the fork){'  FAIL ' + str(got) if bad else ''}")
             if bad and (r['refusals'] or r['span_faults']):
                 print(f"      FAIL strict refusals {r['refusals']:#x} ({r['reason']}) span faults {r['span_faults']}")
