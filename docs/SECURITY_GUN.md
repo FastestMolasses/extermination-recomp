@@ -506,9 +506,18 @@ are deleted.
   sight hit there, so lifecycle 1 and the shot are not yet exercised live);
   the binding has no oracle of its own (the translation's is
   test_security_gun_rest_reference).
-- **Fail-stop:** the lifecycle-2 swing, which only D_00810788 == 0xFF
-  reaches (its lamp view, 00102958 and 0x70003A20 are not bound in
-  em_gun_tick's typed path), still faults.
+- **The lifecycle-2 swing (bound, lane FIN-CAPS round 14, FINISH_LINE.md
+  section 72):** only D_00810788 == 0xFF reaches it, so only the return
+  visit: a cable cut on that visit, or (every tick) a cable cut on the
+  first visit, whose taken bit 0x50 the cable's lifecycle 0 reads. Its
+  lamp view (r_child_220: the lamp record at +0x220 found in the pool, its
+  live slot 3 and node +0xA0), 00102958 (the gun's bone 3 +0x90 copied to
+  the lamp's slot 3, em_indicator_bind_live_set_node) and the 0x70003A20
+  word (handed to em_player_closure_live_store_3A20 when written) are
+  bound in em_area11_bindings.c's gun workers; before that a return visit
+  after the cut faulted at once (FAULT at 007ACCDC). Evidence:
+  fc_k5c_x_cut_g49 (599 ticks, the gun and the lamp every tick) and
+  fc_k5c_g49_cut (the cut on the return visit) equal.
 - **The lamp** (001C5680 on model 0x7A) keeps its (0, 0, 0, 0.25) colour on
   the first visit and draws its one 001F54E0 rand() per tick
   (`tick_indicator`); its +0x4C 001CACB0 draws nothing yet (OWNER_DRAW.md

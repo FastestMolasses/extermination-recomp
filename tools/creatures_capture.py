@@ -285,6 +285,47 @@ JOBS = {
                           kinds='0', wait=0, delay=3, shift=0,
                           route=[('control',), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
                           + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    # lane FIN-CAPS round 14, K5: the return visit's one hostile is the security gun 0x825940 (pool [4] on g49, in
+    # lifecycle 4 since event flag 0x30 is 0xFF; its cable 0x827490 [5]; AREA11 has no creature behaviour). The player is
+    # placed where g49 stood on the roof at the gun's z (469.9, 269.6, 290.0, its rows 500..550: one write, what g49's
+    # climbs reached), walks west until the parapet stops him (x 456.6, the stall rule), aims ('gunat': R1, the kill
+    # aim's steer, R1 let go after each shot) and fires the fitted unit's sub-weapon (SQUARE). The aim point (387, 224,
+    # 295.5) is below and north of the gun's centre (387, 231.8, 290.3): a launcher's round leaves above the sight's line
+    # and the housing stands out north of the pillar's face (z 290.27). A hit is the gun's +0x36 (the projectile's 0x50,
+    # the missile's and the shell's damage) and its alert block (+0x208 480); `track` logs the grenade rounds. The
+    # counters CA8 shells, CAA grenades, CAC / CAE fuel, CB0 missiles are logged on change
+    **{f'fc_k5c_g49_{v}': dict(dir='fincaps', card=f'x_{v}_g49', pad='policy', policy='route', play=900,
+                               records=(4, 5), kinds='825940,827490', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                               stall=40, watchb=(0x810CA8, 0x810CAA, 0x810CAC, 0x810CAE, 0x810CB0),
+                               place=(70, 469.9, 270.0, 290.0), track=((0x18AF50,), 4, 1),
+                               route=[('control',), ('idle', 80), ('walk', 451.0, 290.4, 0.8),
+                                      ('gunat', 387.0, 224.0, 295.5, SQUARE, 700, 30), ('idle', 900)])
+       for v in ('gl1', 'icpt', 'missile', 'shot')},
+    # the flamethrower: its bursts (001E3630) write no damage; the hazard passes do (001A9000: class-4 targets whose +3
+    # is 6, 0xA, 0xC, 0x18, 0x1C, 0x1E, 0x1F, 0x2A or 0x50; 001A97B0: class-7 targets). The gun is class 4 with +3 0x1A,
+    # so no burst can hit it. Placed on the yard's floor north of the pillar (where the first visit's aim_10 stood), the
+    # gun 47 units up: the bursts at the gun, no hit
+    'fc_k5c_g49_flame': dict(dir='fincaps', card='x_flame_g49', pad='policy', policy='route', play=900,
+                             records=(4, 5), kinds='825940,827490', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                             watchb=(0x810CAC, 0x810CAE),
+                             place=(70, 387.0, 184.8, 305.0),
+                             route=[('control',), ('idle', 80),
+                                    ('gunat', 387.0, 231.8, 293.0, SQUARE, 700, 30),
+                                    ('idle', 900)]),
+    # the gun after a first-visit cut (constructed card x_cut_g49: g49 with taken bit 0x50, as aim_11's cut leaves it):
+    # the cable's lifecycle 0 reads the bit and puts the gun in lifecycle 2 (its swing toward -pi/2; +0x21C 0); a stand
+    'fc_k5c_x_cut_g49': dict(dir='fincaps', card='x_cut_g49', pad='policy', policy='route', play=600,
+                             records=(4, 40), kinds='825940,1c5680', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                             route=[('control',), ('idle', 600)]),
+    # the cable cut on the return visit: rounds at the strand end on the pillar's face (the first visit's aim_10: six
+    # rounds at z 290.27, the cable kept +0x36 0), so the cut is the knife at its foot (386.8, 184.8, 294.95) as aim_11.
+    # Placed on the yard's floor north of the pillar; Circle facing -z. With flag 0x30 0xFF the gun goes to lifecycle 2
+    # with +0x21C 90: its swing every tick and the lamp's 90-tick colour ramp
+    'fc_k5c_g49_cut': dict(dir='fincaps', card='g49', pad='policy', policy='route', play=900,
+                           records=(4, 5, 40), kinds='825940,827490,1c5680', span=(0x1F0, 0x40), wait=0, delay=3,
+                           shift=0, stall=40, place=(70, 387.0, 184.8, 305.0),
+                           route=[('control',), ('idle', 80), ('walk', 386.8, 297.5, 0.6), ('face', 180.0),
+                                  ('press', CIRCLE, 2), ('idle', 900)]),
     # lane FIN-CAPS, K16 / L15: the AREA17 creature 00133E30 [58]'s haze (move 0's phase 1: the cry 0x84B and
     # 001E04E0's ring, ~70 frames) comes only when move 0's step 0 rolls clip 6 or one time in 16 clip 0 (rand());
     # the move recurs about every 430 frames, so b_g47_idle's 9000 ticks and pagewalk's 3000 missed it. A long
@@ -1502,6 +1543,51 @@ class Route:
                     print(f'  frame {k}: behaviour {st[3]:08x} at ({st[1]}, {st[2]}) is pool [{best[1]}] '
                           f'({best[0]:.1f} away)', flush=True)
                 st = ('shoot', self.shootat[key], st[4])
+            if st[0] == 'gunat':         # lane FIN-CAPS round 14 (K5): ('gunat', x, y, z, button, n[, every]): aim at a
+                self.n += 1              # fixed point (the security gun on AREA11's return visit: no +4 1, so not
+                if self.n > st[5]:       # 'shoot'): the body turned toward it (the stick, camera-relative), R1 20 ticks,
+                    self.events.append((k, 'gunat end', self.n))   # then the 'kill' aim's yaw / pitch steer under R1
+                    print(f'  frame {k}: gunat ends after {self.n}', flush=True)   # with `button` 2 ticks of every
+                    self.i, self.n, self.gph = self.i + 1, 0, None                  # `every` (16) on target, or after
+                    return (0, 128, 128)                                            # 150 aiming ticks whatever the
+                if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0:                     # error: CIRCLE the main gun,
+                    return (0, 128, 128)                                            # SQUARE the fitted unit's
+                tx, ty, tz = st[1], st[2], st[3]                                    # sub-weapon (fc_k5b: R1 + SQUARE
+                bearing = math.degrees(math.atan2(tx - px, tz - pz))                # fires it)
+                yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
+                if getattr(self, 'gph', None) is None:
+                    if abs(fl.wrap(bearing - yaw)) > 6.0:
+                        return (0,) + stick_toward(s, bearing)
+                    self.gph, self.gt = 'r1', 0
+                self.gt += 1
+                if self.gph == 'rest':           # after each shot: R1 let go 40 ticks, then turn, R1 and aim again
+                    if self.gt <= 40:            # (the kill aim's pitch stops following the stick after a shot)
+                        return (0, 128, 128)
+                    self.gph = None
+                    return (0, 128, 128)
+                if self.gph == 'r1':
+                    if self.gt <= 20:
+                        return (R1, 128, 128)
+                    self.gph, self.gt = 'aim', 0
+                gun = struct.unpack('<I', s.read(P + 0x20, 4))[0]
+                mx, my, mz = f3(s, gun + 0xA0)
+                dx, dy, dz = f3(s, gun + 0xC0)
+                dyaw = fl.wrap(math.degrees(math.atan2(tx - mx, tz - mz) - math.atan2(dx, dz)))
+                dpitch = math.degrees(math.atan2(ty - my, math.hypot(tx - mx, tz - mz))
+                                      - math.atan2(dy, math.hypot(dx, dz)))
+                every = st[6] if len(st) > 6 else 16
+                if k % 20 == 0:
+                    print(f'  frame {k}: gunat yaw {dyaw:.1f} pitch {dpitch:.1f}', flush=True)
+                g_ = lambda e: max(-127, min(127, round(e * 127 / 10.0)))  # noqa: E731
+                on = (abs(dyaw) < 4.0 and abs(dpitch) < 4.0) or self.gt > 150
+                fire = st[4] if on and k % every < 2 else 0
+                if getattr(self, 'gfk', None) is not None and k - self.gfk >= 2:
+                    self.gph, self.gt, self.gfk = 'rest', 0, None
+                    return (0, 128, 128)
+                if fire:
+                    self.gfk = getattr(self, 'gfk', None) or k
+                    print(f'  frame {k}: gunat fires (yaw {dyaw:.1f} pitch {dpitch:.1f})', flush=True)
+                return (R1 | fire, 128 - g_(dyaw), 128 + g_(dpitch))
             if st[0] == 'go':
                 if math.hypot(st[1] - px, st[2] - pz) <= st[3]:
                     self.i += 1
