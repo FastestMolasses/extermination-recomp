@@ -418,8 +418,19 @@ static int status_page_event(void *context, EmStatusPageEvent event, unsigned ar
         /* 001AFE60: clears all 24 static records. */
         return em_status_models_clear(world.models);
     case EM_STATUS_PAGE_PLAYER_TEXTURE:
-        /* Native textures are per-mesh resources, so UI pages cannot
-         * overwrite the player's shared GS VRAM. Require actual residency. */
+        /* 00200970(1)'s second half, 00200890: the player's texture packet
+         * picked by the live D_00810707 / D_00810C60 (slot 8, 9, 0xA, 0xB
+         * or 0xC), not the slot 8 the status pages' restore step carries
+         * (exported for mode 0, costume 0). The runtime's step has just
+         * written slot 0x35 and slot 8's blocks 0x1B80..0x1BFF into the GS
+         * model; every packet covers those blocks (the others reach
+         * 0x1C7F), so after this send the model holds what the original's
+         * 00200830(D_0028A564) + 00200890() leave. Without it a page closed
+         * in a costume (AREA14, AREA17) or while infected left costume 0's
+         * texels in the player's first 128 blocks (FINISH_LINE.md section
+         * 48). Native textures are per-mesh resources: require residency. */
+        if (em_scene_bindings_00200890() < 0)
+            return 0;
         return g.mesh && g.model.tex_count && g.model.texs;
     case EM_STATUS_PAGE_END_PROJECTION:
         /* 0020E080's 0021BAE0(0): the fog record +0xA0 restored from slot
