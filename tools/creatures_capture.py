@@ -1011,6 +1011,16 @@ for _card in ('sight_night', 'sight_delta', 'sight_interceptor', 'sight_missile'
 # later, on the port's index (scouts of section 68)
 for _card in ('sight_night', 'sight_delta', 'sight_interceptor'):
     JOBS['fc_k4h_' + _card] = dict(JOBS['fc_k4g_' + _card], card_idle=62)
+# lane FIN-CAPS round 13, K4: night vision in a dark room. The constructed card x_night_a08 (tools/build_start_saves.py:
+# the lift's arrival into AREA08 sub 0, whose fog record starts at 0 and is black at 300, with item 0x09 and CA7 = 9);
+# the same route and GS stops. `card_idle` is the scouted value that ends the load on the port's frame index
+JOBS['fc_k4n_x_night_a08'] = dict(JOBS['fc_k4g_sight_night'], card='x_night_a08_00')   # (captured as x_night_a08:
+# the same card bytes; the port names a constructed card x_<tag>_<base point>)
+# (fc_k4n: the arrival's scripted walk-in (+4 4) holds the player to +190, so rows 100 / 170 are the arrival scene, and
+# the load ended on the other frame index than the port's; equal for 300 ticks, ~1,000 pixels at r297.) Again with
+# card_idle 62 (section 68's move onto the port's index) and the route 160 ticks later (the stance from control)
+JOBS['fc_k4p_x_night_a08_00'] = dict(JOBS['fc_k4g_sight_night'], card='x_night_a08_00', card_idle=62, play=500,
+                                     route=[('control',), ('idle', 220)] + SIGHT_ROUTE[2:], gs=(260, 330, 457))
 
 
 # lane FIN-CAPS round 2: constructed captures. A job's `pokes` [(frame from control, field, value)] and `heal`
