@@ -208,6 +208,12 @@ samples and indices; 34,500 entries in all. `src/assetbuild/ab_sfx.c` does
 the same (both registry steps identical in `compare_native.py --python`),
 and `em_sfx.c` now reports any id the registry lacks. Ids whose record
 names another group stay with the per-area lists.
+`make test-area11-sfx-reference` checks them as AREA11 resolves them: two
+carry volume slides (0x14C, 0x1AF) and run in pass V over AREA11's capture
+(in lockstep with the original's 001181B0 / 00116598); the other 199 passed
+the registry pass (five requests each, the commands equal to the original
+001FB9F0 + 001152D8 + 00115850) in one run on 2026-12-07, and quick mode keeps a covering
+sample of 12 of them (every entry under `EM_TEST_FULL=1`).
 
 ## 3. How the export is checked
 
