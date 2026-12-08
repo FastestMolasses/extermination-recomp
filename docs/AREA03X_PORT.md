@@ -115,7 +115,10 @@ in (3, 1) and (4, 1).
   `tools/export_coat_face.py` now adds rows 0x1A and 0x1B too (extract/chunk03 f18_id1a,
   f19_id1b, equal to RAM at the table's words in the a04c_00 fork capture); run it once
   on assets/scene_snow/roger/resources.emrs. The texels of these faces are not compared
-  with an original frame.
+  with an original frame. The frame's picture (h_a04c_gs row 2250, FINISH_LINE.md section 56):
+  the depth-of-field pass equals the original's; the port's field differs before the pass
+  (27 of the aura's 66 haze sprites at other places, and grey sprites and strips the original
+  does not draw): open, the next step in section 56.
 - The chains a03b and a04c (they stop where the single beats stop).
 - 0019DB50's no-span path (the original walks its caller's registers) returns -1, as
   0019D770 does; it needs a corner-to-corner segment of the area's collision box
