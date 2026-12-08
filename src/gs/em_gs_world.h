@@ -204,6 +204,23 @@ int em_gs_world_list_frame(EmGsWorld *w, const EmGfxGsPrim *prims, const EmGfxGs
 int em_gs_world_gif_frame(EmGsWorld *w, const void *gif, size_t bytes, uint64_t display_frame,
                           uint64_t display_scissor);
 
+/* A frame that presents no picture of its own (docs/GS_EXACT.md section 11
+ * "Frames that draw nothing": no world frame recorded, no list frame): the
+ * GIF data its kicked list sends that the port holds (the head, then slot
+ * 1), checked and run as em_gs_world_gif_frame runs a list, on the GS local
+ * memory and registers alone: the field, the frame handed and what is
+ * presented stay as they were. The original's GS runs every kicked list, so
+ * its memory holds what such a frame wrote (the clear's Z, the transition
+ * fade's Z): a later local -> host transfer reads it (001D7410's Z read-back,
+ * em_gs_world_store_image). With keep_fbw nonzero the PSMCT32 buffer at
+ * keep_fbp (keep_fbw pages wide, keep_rows rows) keeps its bytes: the
+ * renderer presents such a frame as its buffer's kept picture with the
+ * overlay pass over it and checks a later showing of that buffer against
+ * the memory (em_gfx_gs_head), so the colour the list drew there is the
+ * presentation's, not the memory's. 0, or -1 (the fault latched). */
+int em_gs_world_gif_memory(EmGsWorld *w, const void *gif, size_t bytes, uint32_t keep_fbp, uint32_t keep_fbw,
+                           uint32_t keep_rows);
+
 /* 1 when `gif` is whole GIF packets of register data only (PACKED tags, no
  * A+D write of a transfer register): what em_gs_world_gif takes. */
 int em_gs_gif_registers_only(const void *gif, size_t bytes);
