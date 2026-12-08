@@ -1064,6 +1064,12 @@ JOBS['fc_k4p_x_night_a08_00'] = dict(JOBS['fc_k4g_sight_night'], card='x_night_a
                                      route=[('control',), ('idle', 220)] + SIGHT_ROUTE[2:], gs=(260, 330, 457))
 
 
+# lane FIN-CAPS round 14, K16 (the haze's pixel proof with the camera on [58]): fc_l15b_g47_haze_face's run (card g47,
+# the heal writes, the face toward the disc centre at +6410) with card_idle 62, so the LOAD GAME ends on the port's frame
+# index (section 68), under the software renderer (the `gs` stops), the GIF stream at the three haze frames
+JOBS['fc_k16b_g47_haze_face'] = dict(JOBS['fc_l15b_g47_haze_face'], card_idle=62)
+
+
 # lane FIN-CAPS round 2: constructed captures. A job's `pokes` [(frame from control, field, value)] and `heal`
 # (first, every, value: health and the record's +0x220 rewritten) write the original's memory before that frame's
 # step; tools/find_compare.py gives the port the same writes (tools/finb_poke.patch's FINB_POKES, a private build)
