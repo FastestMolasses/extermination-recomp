@@ -60,6 +60,14 @@ JOBS = {
     'h_g77_overheat': dict(take='g77_area21_phase1', at=4450, records=(60, 8), span=(0x1F0, 0x60),
                            kinds='8297c0,14ec00', gun=60, target=8,
                            steps=[('fn', 'aimfire', 1000, dict(fire='always')), ('idle', 2200)]),
+    # lane FIN-CAPS round 13, K23 (constructed): h_g77_overheat's play (the same branch and aim, so the same ticks up to the
+    # first knock-under's end) with the mailbox write of `sinkend` (Player.sinkend) armed: the sink then ends in
+    # 001504D0 (+5 1) instead of the rise. The port side: tools/guided_chain.py g20 --until g77 --branch <job> with the
+    # FINB_POKES build (tools/finb_poke.patch's prh_ field; the write keyed on the chain frame, t<n>)
+    'h_g77_sinkshot': dict(take='g77_area21_phase1', at=4450, records=(60, 8), span=(0x1F0, 0x60),
+                           kinds='8297c0,14ec00', gun=60, target=8,
+                           steps=[('arm', 'sinkend', dict(rec=8, value=0x8032)),
+                                  ('fn', 'aimfire', 1000, dict(fire='always')), ('idle', 1200)]),
 }
 
 
@@ -95,9 +103,17 @@ class Player:
 
     def row(self, s, k):
         self.log(s, k)
+        self.pending = []
+        arm = getattr(self, 'armed', None)
+        if arm is not None and getattr(self, arm[0])(s, k, **arm[1]):
+            self.armed = None
         steps = self.spec['steps']
         while self.i < len(steps):
             st = steps[self.i]
+            if st[0] == 'arm':   # lane FIN-CAPS round 13: ('arm', test, kwargs): from here on, before each tick, the test
+                self.armed = (st[1], st[2])   # method may queue writes (self.pending); it returns True once done
+                self.i += 1
+                continue
             if st[0] in ('hold', 'idle'):
                 if self.n >= st[-1]:
                     self.i, self.n = self.i + 1, 0
@@ -118,6 +134,24 @@ class Player:
                 return getattr(self, st[1])(s, k, **(st[3] if len(st) > 3 else {}))
             raise ValueError(st)
         return (0, 0x7F, 0x7F)
+
+    def sinkend(self, s, k, rec=8, value=0x8032):
+        """K23 (constructed, FINISH_LINE section 69): the first form's knock-under ends in 00150260's state 1 on the tick
+        its clip-end flag (+0x1F0 word & 0x1000) comes with its origin y (+0xB4) at -130 or lower; 001513B0 (the tally)
+        clears the mailbox +0x36 after it every tick, so a hit's bit 0x8000 decides that tick only if it was stored after
+        the creature's previous tick. Here, between two ticks, when the record still sinks (+4 2 +5 0 +6 1) with the
+        flag set and y <= -130 (the next tick is the end), the mailbox is written as a hit with bit 0x8000 leaves it
+        (001B41F0's flagged branch: p5 | p6 * 5 | 0x8000; 0x8032 is the Gatling's (0, 10) on such a hull part)."""
+        a = POOL + rec * REC
+        h = s.read(a, 8)
+        flag = struct.unpack('<I', s.read(a + 0x1F0, 4))[0]
+        y = struct.unpack('<f', s.read(a + 0xB4, 4))[0]
+        if h[0] and h[4] == 2 and h[5] == 0 and h[6] == 1 and flag & 0x1000 and y <= -130.0:
+            self.pending.append((a + 0x36, '<H', value, f'prh_{rec:x}_36'))
+            self.events.append((k, 'write', rec, hex(value), round(y, 2)))
+            print(f'  tick {k}: [{rec}] sink end next tick (y {y:.2f}): mailbox +0x36 = {value:#x}', flush=True)
+            return True
+        return False
 
     def aimfire(self, s, k, fire='always', aim_dy=0.0, lead=1.0, tol=0.03):
         """The Gatling's aim at the job's `target` record (scouts.g79_track's rule, decomp tools/guided_run: yaw =
@@ -228,9 +262,15 @@ def run(job):
                 print(f'{job}: replayed {spec["take"]} to vsync {spec["at"]} (tick {tick0}); '
                       f'live {records_live(s, {0x14EC00, 0x151590, 0x8297C0, 0x828700})}', flush=True)
                 k = 0
-                total = sum(st[2] if st[0] == 'fn' else st[1] if st[0] == 'until' else st[-1] for st in spec['steps'])
+                total = sum(st[2] if st[0] == 'fn' else st[1] if st[0] == 'until' else st[-1] for st in spec['steps']
+                            if st[0] != 'arm')
                 while k < total:
                     b, lx, ly = pl.row(s, k)
+                    for addr, fmt, value, field in pl.pending:   # lane FIN-CAPS round 13: the step's writes, before
+                        data = struct.pack(fmt, value).hex()       # its tick (find their row: the take's row at + k)
+                        c.call('write_memory', cpu='ee', address=hex(addr), data=data)
+                        meta['writes'].append(dict(k=k, row=spec['at'] + k, field=field, addr=hex(addr), bytes=data,
+                                                   value=value, counter=s.u32(0x70003B64)))
                     if spec['at']:
                         c.call('input_timeline', entries=[[spec['at'] + k, b, lx, ly, 0x7F, 0x7F]], index='vsync',
                                mode='append')

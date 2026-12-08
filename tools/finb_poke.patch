@@ -1,13 +1,13 @@
---- a/src/game/em_start_at.c
-+++ b/src/game/em_start_at.c
-@@ -979,9 +979,54 @@
-     int set, has_pos;
+--- a/src/game/em_start_at.c	2026-12-07 23:19:36
++++ b/src/game/em_start_at.c	2026-12-07 23:19:47
+@@ -980,8 +980,62 @@
      uint8_t s8d;                       /* 0x70003B8D */
  } frame_start;
-+
  
++
 +/* FINB scratch test aid (never committed): FINB_POKES="[c]n:field:value,..." at the n-th frame end
-+ * (or, with c, at the frame end whose engine counter is n). */
++ * (or, with c, at the frame end whose engine counter is n; with t, at the frame end before script frame n:
++ * pad.t + 1 == n, the guided chain's frame, tools/guided_chain.py --branch with a heavy_capture.py write). */
 +#include "game/em_game_internal.h"
 +#include "game/em_player_floor.h"
 +#include "game/em_pickup.h"
@@ -16,20 +16,22 @@
 +static void finb_poke(unsigned counter)
 +{
 +    static int n, parsed, cnt;
-+    static struct { int n, by_counter; char f[16]; float v; } pk[4096];
++    static struct { int n, by_counter, by_t; char f[16]; float v; } pk[4096];
 +    if (!parsed) {
 +        parsed = 1;
 +        const char *e = getenv("FINB_POKES");
 +        while (e && *e && cnt < 4096) {
 +            int used = 0;
 +            pk[cnt].by_counter = *e == 'c';
-+            if (pk[cnt].by_counter) e++;
++            pk[cnt].by_t = *e == 't';
++            if (pk[cnt].by_counter || pk[cnt].by_t) e++;
 +            if (sscanf(e, "%d:%15[^:]:%f%n", &pk[cnt].n, pk[cnt].f, &pk[cnt].v, &used) != 3) break;
 +            cnt++; e += used; if (*e == ',') e++;
 +        }
 +    }
 +    n++;
-+    for (int i = 0; i < cnt; ++i) if (pk[i].by_counter ? pk[i].n == (int)counter : pk[i].n == n) {
++    for (int i = 0; i < cnt; ++i) if (pk[i].by_t ? pk[i].n == pad.t + 1 :
++                                      pk[i].by_counter ? pk[i].n == (int)counter : pk[i].n == n) {
 +        if (!strcmp(pk[i].f, "pend_inf")) g.pd_pend_inf = pk[i].v;
 +        else if (!strcmp(pk[i].f, "pend_hp")) g.pd_pend_hp = pk[i].v;
 +        else if (!strcmp(pk[i].f, "health")) em_scene_state()->d810858 = pk[i].v;
@@ -46,7 +48,13 @@
 +            char *e; uint32_t ix = (uint32_t)strtoul(pk[i].f + 4, &e, 16), off = (uint32_t)strtoul(e + 1, NULL, 16);
 +            if (em_scene_poke_record(ix, off, &pk[i].v, 4) < 0) fprintf(stderr, "FINB poke %s refused\n", pk[i].f);
 +        }
-+        fprintf(stderr, "FINB poke frame-end %d (counter %u): %s = %g\n", n, counter, pk[i].f, pk[i].v);
++        else if (!strncmp(pk[i].f, "prh_", 4)) {   /* prh_<index>_<offset> (hex): a pool record's halfword */
++            char *e; uint32_t ix = (uint32_t)strtoul(pk[i].f + 4, &e, 16), off = (uint32_t)strtoul(e + 1, NULL, 16);
++            const uint16_t h = (uint16_t)pk[i].v;
++            if (em_scene_poke_record(ix, off, &h, 2) < 0) fprintf(stderr, "FINB poke %s refused\n", pk[i].f);
++        }
++        fprintf(stderr, "FINB poke frame-end %d (counter %u, script frame %d): %s = %g\n", n, counter, pad.t,
++                pk[i].f, pk[i].v);
 +    }
 +}
  void em_start_at_frame_end(unsigned counter, const float pos[3], float heading)
