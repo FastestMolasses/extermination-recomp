@@ -673,7 +673,9 @@ recording-derived and stay in the ignored `build/`.
   (the loaded game's frames before the run quits, default 120, also for the
   options' Load row); `EM_RELOAD_TRACE=<file>` (one JSON line per engine frame
   at its end: the fixture's phases, the title state, the game task record,
-  D_00810040, the fade, the player's +0 / +4 / +5, position, health, pending
+  D_00810040, the fade, the player's +0 / +4 / +5, position, health (during a
+  status count-up the counted D_00810858 the original holds, which the port keeps
+  apart until the commit: FINISH_LINE.md section 59), pending
   damage, rand() word, 0x70003B8D, the area bytes, D_00810E70, D_00810E80; and
   the progress block at each control); `EM_RELOAD_HOLD=<EM_PAD_* word, hex>`
   (that pad held from the first card screen's end to 300 frames after

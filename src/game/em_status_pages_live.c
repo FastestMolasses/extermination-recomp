@@ -1552,6 +1552,13 @@ int em_status_pages_live_tick(EmStatusPagesLive *l, uint32_t page, const EmStatu
     return vitals_out(l, f);
 }
 
+int em_status_pages_live_counted_health(const EmStatusPagesLive *l, float *health)
+{
+    if (!l || !l->counting || !health) return 0;
+    memcpy(health, &l->counted_health, 4);
+    return 1;
+}
+
 int em_status_pages_live_render(EmStatusPagesLive *l, EmGfx *gfx)
 {
     return l && em_page_draw_render(l->draw, gfx) == 1 ? 1 : 0;

@@ -29,7 +29,8 @@ original bytes are embedded here):
    port's translation em_vu1_grid_program_mscal (em_vu1_page_programs.h),
    run over the same upload, kicks the same packets qword for qword (the
    GIF tag, every ST and XYZ2 qword, all four words). ERLENG is evaluated by
-   the same model in both (1/sqrt in double, truncated); see
+   the same model in both (each step truncated as the VU's, fitted to the
+   original's GS stream: FINISH_LINE.md section 59); see
    docs/BACKGROUND.md. EM_TEST_FULL=1 adds a sweep of synthetic matrices
    and zooms.
 6. The asset texels are the disc's: the area's level-load GS upload
@@ -204,9 +205,13 @@ def kernel_program(elf):
 
 
 def erleng(v):
-    """The EFU ERLENG model shared with em_background_gs.h."""
-    x, y, z = flt(v[0]), flt(v[1]), flt(v[2])
-    return trunc(1.0 / math.sqrt(x * x + y * y + z * z))
+    """The EFU ERLENG model shared with em_vu1_page_programs.h: 1 / sqrt((x*x +
+    y*y) + z*z), every step truncated as the VU's (FINISH_LINE.md section 59)."""
+    import ee_float_model as fm
+    s = fm._vu_add_raw(fm._vu_add_raw(fm._vu_mul_raw(v[0], v[0]), fm._vu_mul_raw(v[1], v[1])),
+                       fm._vu_mul_raw(v[2], v[2]))
+    check(not fm._is_zero(fm._daz(s)), 'ERLENG of a zero vector (not established)')
+    return flt(fm._quotient(0x3F800000, fm.vu_sqrt(s), False))
 
 
 def run_kernel(prog, dmem_in, start=0):

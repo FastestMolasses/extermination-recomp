@@ -935,19 +935,26 @@ static inline int emvup_particle_program(EmVu1PCtx *c, int variant)
 
 /* ========================================================== streak ===== */
 
-/* The EFU of the streak program (CHAIN_PAGE.md section 3). No capture holds
- * an EFU result, so this is a model, shared with the background's grid
- * program (em_vu1_grid_program_mscal below, docs/BACKGROUND.md): ERLENG = 1 / sqrt(x*x + y*y + z*z) and ERCPR = 1 / x,
- * truncated to binary32 with denormals flushed; ERCPR's quotient is VDIV's.
- * A zero operand (ERCPR) or a zero length (ERLENG) has no established
- * result. The port's one choice here (2026-11-01; docs/AREA19_PORT.md,
+/* The EFU of the streak program (CHAIN_PAGE.md section 3), shared with the
+ * background's grid program (em_vu1_grid_program_mscal below,
+ * docs/BACKGROUND.md) and the floor and ripple programs. ERLENG is
+ * 1 / sqrt((x*x + y*y) + z*z) with every step truncated as the VU's own
+ * operations are: the three products and the two sums by the lane rule
+ * (in that order), the root as VSQRT's, the reciprocal as VDIV's. Fitted
+ * to the original's GS stream (FINISH_LINE.md section 59, L15): the grid's
+ * ST in fc_l15b's three haze fields, 1,024 vertices each, all equal from
+ * the port's own inputs; the earlier model (1 / sqrt in double, truncated)
+ * matched 224 of them, the other sum orders 972 and 950, a nearest
+ * reciprocal 572, a nearest root 609. Measured on the fork (PCSX2), as
+ * every float rule of the port is. ERCPR = 1 / x is VDIV's quotient. A
+ * zero operand (ERCPR) or a zero sum (ERLENG) has no established result.
+ * The port's one choice here (2026-11-01; docs/AREA19_PORT.md,
  * docs/FIDELITY_FEATURES.md): the streak and kind-2 programs drop that one
  * primitive and draw the rest of the batch; the fork's measured values are
- * the emulator's, not hardware's, so none is used. The primitive's remaining
- * arithmetic runs on P = 0, which writes nothing a later primitive reads.
- * Every other program keeps the fault (EM_VU1P_FAULT_OPERAND). ERLENG's
- * double arithmetic runs in the caller's FP environment, never in the host
- * lanes' (emvup_erleng_outside). */
+ * the emulator's, not hardware's, so none is used. The primitive's
+ * remaining arithmetic runs on P = 0, which writes nothing a later
+ * primitive reads. Every other program keeps the fault
+ * (EM_VU1P_FAULT_OPERAND). */
 static inline uint32_t emvup_efu_zero(EmVu1PCtx *c)
 {
     if (c->drops) c->drop = 1u; else c->bad = 1u;
@@ -960,45 +967,16 @@ static inline uint32_t emvup_ercpr(EmVu1PCtx *c, uint32_t x)
     if (c->bad) return 0;
     return c->host ? emvuh_div(EM_EE_ONE, x) : em_eei_quotient(EM_EE_ONE, x, 0);   /* x finite, normal */
 }
-static inline double emvup_efu_lane(uint32_t w)
-{
-    float f;
-    w = em_eei_daz(w);
-    memcpy(&f, &w, sizeof f);
-    return (double)f;
-}
-EM_VU_HOST_STATIC_NOINLINE uint32_t emvup_erleng_double(EmVu1PCtx *c, const uint32_t v[4])
-{
-    const double x = emvup_efu_lane(emvup_chk(c, v[0]));
-    const double y = emvup_efu_lane(emvup_chk(c, v[1]));
-    const double z = emvup_efu_lane(emvup_chk(c, v[2]));
-    if (c->bad) return 0;
-    /* One product or sum per statement: no fused multiply-add. */
-    const double xx = x * x, yy = y * y, zz = z * z;
-    double s = xx + yy;
-    s = s + zz;
-    if (s == 0.0) return emvup_efu_zero(c);
-    const double root = sqrt(s);
-    const double inv = 1.0 / root;
-    float f = (float)inv;
-    uint32_t w;
-    memcpy(&w, &f, sizeof w);
-    if ((double)f > inv) w -= 1u;                                       /* truncate */
-    return (w & 0x7F800000u) == 0u ? 0u : w;                             /* flush */
-}
-/* The host path's ERLENG: out of the host environment for the double
- * arithmetic, back in before it returns. */
-EM_VU_HOST_STATIC_NOINLINE uint32_t emvup_erleng_outside(EmVu1PCtx *c, const uint32_t v[4])
-{
-    EmVuHostEnv again;
-    em_vu_host_leave(&c->env);
-    const uint32_t w = emvup_erleng_double(c, v);
-    em_vu_host_enter(&again);
-    return w;
-}
 static inline uint32_t emvup_erleng(EmVu1PCtx *c, const uint32_t v[4])
 {
-    return c->host ? emvup_erleng_outside(c, v) : emvup_erleng_double(c, v);
+    const uint32_t xx = emvup_mul(c, v[0], v[0]);
+    const uint32_t yy = emvup_mul(c, v[1], v[1]);
+    const uint32_t zz = emvup_mul(c, v[2], v[2]);
+    const uint32_t sum = emvup_add(c, emvup_add(c, xx, yy), zz);
+    if (c->bad) return 0;
+    if (em_eei_is_zero(em_eei_daz(sum))) return emvup_efu_zero(c);
+    const uint32_t root = em_vu_sqrt_bits(sum);                         /* normal: the sum is */
+    return c->host ? emvuh_div(EM_EE_ONE, root) : em_eei_quotient(EM_EE_ONE, root, 0);
 }
 
 /* One particle's record at VI10 (micro 0x0C3..0x0F3): the sprite program's
