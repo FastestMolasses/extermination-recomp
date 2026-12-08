@@ -110,6 +110,10 @@ JOBS = {
     # indices D_0081F950 per tick (`lanes`: table 'ln')
     'h_a04c_g15': dict(card='a04c_00', pad='idle', shift=0, play=2260, records=(15, 21, 22), kinds='1becc0,147390',
                        span=(0x1F0, 0x90), lanes=True),
+    # lane FIN-SWEEP round 10 (the held face, row 2180): h_a04c_gs's dump of row 2180 began 13 primitives into its
+    # field; the dump from loop top 2180 (row 2179) holds the field port frame 2181 draws (section 50's pairing)
+    'h_a04c_gs2179': dict(card='a04c_00', pad='idle', shift=0, play=2190, records=(21, 22), kinds='1becc0',
+                          span=(0x1F0, 0x40), gs=(2179,), gs_dump=True),
     # FIN-H: AREA13 sub 9 (card a13c_03, the route beat "blast"), stand still: the player drifts into the
     # blast effect 0x828F40 [31] whose +0x34 contact word is the empty 0x828F30 (001A8660 calls it)
     'h_a13c_idle': dict(card='a13c_03', pad='idle', play=900, records=(31,), kinds='828f40'),

@@ -935,6 +935,24 @@ gauge no longer faults through `unsunk`. em_status_gs_page's sink gained
   capture's loop tops, not the module loads, is the first thing to check;
   it needs the latched port run (the private FINB_POKES build of
   FINISH_LINE.md section 35).
+  **Closed (lane FIN-SWEEP round 10, FINISH_LINE.md section 63): the
+  clock was the pairing; the latched HEALING page equals the original with
+  no write but the latch.** The latched chain (`FINB_POKES=c32330:
+  pend_inf:60`, g66 row 2 in today's chain, which starts with the title's
+  dwell one tick longer) needs g66's rand() words from the constructed
+  capture itself (`tools/finb_chain_rands.py` over decomp
+  `build/fork_refs/finb/c04_cure_latched`): with the take's words the
+  player turns at row 4 and the run parts from the capture (it dies at
+  row 1312); with the capture's words every g66 row (3259) equals the
+  capture's position, health and infection. The clock then runs 1 after
+  c35096 to 33 after c35128 (one per frame), and the original holds 33
+  at loop top 2801, the start of c35129 (port counter = original
+  counter - 520164): equal. The fields, against the plain latched capture
+  `c04_cure_latched` (no background or clock write): c35128 = s1 / s2 at
+  FBP 0, **c35129 = s2 at FBP 0x38 (row 2800's list)**, c35130 = s3 at
+  FBP 0, each **0 of 114,688 pixels**. Round 2's "3 clock steps" came
+  from pairing c35133 with row 2800, four frames late; the 2.'s
+  constructed clock write is no longer needed as evidence.
 **Comparison aids (new).** EM_GS_DUMP_AT's json carries `ui_clock`
 (UI+0x20 after the frame) next to `bg`. A `c<n>` dump's field is the list
 the frame before built (the field is presented one frame after its list,
