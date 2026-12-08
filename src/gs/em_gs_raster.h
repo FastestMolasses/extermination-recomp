@@ -157,6 +157,12 @@ typedef struct EmGs {
      * after it, so a chain of band EmGs takes one stream in lockstep. NULL:
      * none. */
     struct EmGs *tee;
+    /* Diagnostic hook (tools/gs_replay_residue.py: the last primitive that
+     * wrote each pixel): called after every primitive is drawn, with its
+     * PRIM, kind (0 point, 1 line, 3 triangle, 6 sprite), vertices and
+     * context. NULL: none (one test per primitive). Changes nothing drawn. */
+    void (*draw_hook)(void *ctx, uint64_t prim, unsigned kind, const EmGsVertex *v, const EmGsContext *c);
+    void *draw_hook_ctx;
     /* The last accepted primitive setup and its kind, kept until a register
      * write other than PRIM's vertex registers (RGBAQ, ST, UV, FOG, XYZ):
      * the next primitive of that kind takes the same setup (heap, freed by

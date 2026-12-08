@@ -48,6 +48,7 @@ static void parser_from(EmGs *gs, const uint8_t *blob, uint8_t *mem, EmGsList *l
     gs->pend = NULL; gs->pend_n = gs->pend_cap = 0;
     gs->setup_cache = NULL; gs->setup_valid = 0;
     gs->swz = NULL; gs->tc = NULL; gs->spec_log = NULL; gs->spec_log_cap = 0; gs->tee = NULL;
+    gs->draw_hook = NULL; gs->draw_hook_ctx = NULL;
     gs->tc_off = 1;
     gs->list = l;
 }
