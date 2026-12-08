@@ -1319,6 +1319,37 @@ The capture sets are regenerated with the decomp tools (decomp
 `docs/GS_CONFORMANCE.md` sections 3, 8 and 9). Their inputs are designed
 primitives only, nothing disc-derived.
 
+**The in-game replay: `tools/gs_replay_residue.py`** (`make
+test-gs-replay-residue`, about 1 s; `EM_TEST_FULL=1` every pinned dump,
+about 4 s; since 2026-12-07, lane GS-MODEL round 4). Every lane measures the
+model's in-game residue with this one harness (rounds 1-3 rebuilt it in
+scratch each time and twice got different counts). For each kept GS dump of
+the original (decomp `build/gspics/{orig,gsdump}/<take>/r<R>/`, made by
+`capture_gs_original.py --gs-dump` under the fork's software renderer):
+- the dump's field-0 GIF transfers (every transfer before its first vsync,
+  every path, in order) go through the model as ONE `em_gs_gif` call and ONE
+  `em_gs_flush`, from stop 1's GS memory (`s1.vram`) and the reset
+  registers. A flush per transfer ends a span at each transfer boundary,
+  which the original's stream does not (3.7): g40_costume_close row 2700
+  gives 532 pixels that way against 14. Starting the registers from the
+  dump's GS state instead changes no count (round 3).
+- the drawn field (FBP 0, FBW 8, 512 x 224, CT32) is compared with the
+  fork's finished buffer at stop 3 (`s3.vram`): pixels whose R, G or B
+  differ, and the largest difference.
+- a stop whose json says `renderer` 17 (hardware) is refused: only software
+  stops (13) are the pixel reference (FINISH_LINE.md section 54).
+- `-v` lists each off pixel with the last four primitives that changed its
+  word (a second replay with `EmGs.draw_hook` watching those words: the
+  primitive's number among the field's draws, PRIM's attribute bits and type,
+  vertices in window pixels, TEX0, ALPHA, TEST). The summary names, per
+  pixel, the last writer that is not a field-wide overlay (a primitive
+  covering half the field blends every pixel and carries an earlier
+  writer's difference).
+- The counts are pinned (`PINS` in the tool); a model change that moves them
+  fails the target until the pins and this document state the new numbers.
+  The dumps are local captures: missing ones are skipped, nothing
+  disc-derived is committed.
+
 ## 8. Open items (exact counts, 2026-09-27)
 
 ### 8.1 Z starts (16,569 values in 101 tests)

@@ -3564,6 +3564,8 @@ static void draw_one(EmGs *gs, struct EmGsPending *p)
         gs->tcs.rows = t->rows;
         gs->tcs.texels = t->texels;
     }
+    if (gs->draw_hook)
+        gs->draw_hook(gs->draw_hook_ctx, p->d.prim, p->kind, p->v, &p->c);
 }
 
 /* The span ends: draw the queue. `measured` says whether a capture showed
