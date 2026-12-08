@@ -137,6 +137,8 @@ static const struct {
     {"a04d_00", 0x04},
     {"a04d_01", 0x04},
     {"a04d_02", 0x04},
+    {"a04e_00", 0x04},   /* lane FIN-CAPS round 7: the built cards of route_a04e */
+    {"a04e_01", 0x04},
     /* AREA19 (lane J1; area byte 0x13) */
     {"area19", 0x13},
     {"a19_01", 0x13},
