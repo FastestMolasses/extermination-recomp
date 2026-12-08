@@ -146,7 +146,10 @@ FREEZE_VRAM, LOCALMEM, PAGE = 425, 4 << 20, 8192
 PSM = {"CT32": 0x00, "CT24": 0x01, "CT16": 0x02, "CT16S": 0x0A, "T8": 0x13, "T4": 0x14,
        "Z32": 0x30, "Z24": 0x31, "Z16": 0x32, "Z16S": 0x3A}
 
-# Open items (docs/GS_EXACT.md section 8): 'set/batch/test' -> (colour, z) mismatch counts.
+# Open items (docs/GS_EXACT.md section 8): 'set/batch/test' -> (colour, z) mismatch counts. Round 6 of lane
+# GS-MODEL (2026-12-07) closed thirteen: the binary32 colour / fog row start (gouraud_rand_3, gouraud_strip's start,
+# pk_junk_adc_ad_nop, p7_lvl ct32_3 / small_3), the binary32 edges (cov_nd_0, cov_nd_2, gouraud_strip, z_range16)
+# and the affine rule for UV triangles (tri_uv, uv_tri_bil, s0_rev_prim_fst, s1_rev_prim_fst, pk_uv_xyzf2_fog).
 OPEN: dict[str, tuple[int, int]] = {
     'gscap/pixel/ztri_geq': (0, 90),
     'gscap/probe2/gouraud_order_0_0': (0, 90),
@@ -162,20 +165,15 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap/probe2/gouraud_order_1_4': (0, 61),
     'gscap/probe2/gouraud_order_1_5': (0, 61),
     'gscap/shade/gouraud_line': (2, 0),
-    'gscap/shade/gouraud_rand_3': (1, 0),
-    'gscap/shade/gouraud_strip': (4, 0),
     'gscap/shade/z_interp_z24': (0, 390),
     'gscap/shade/z_interp_z32': (0, 1888),
-    'gscap/shade/z_range16': (1, 1),
     'gscap/texture/level_class': (0, 34),
-    'gscap/texture/tri_uv': (1, 0),
     'gscap3/p3_start/lines_x': (3, 0),
     'gscap3/p3_start/lines_y': (4, 0),
     'gscap3/p3_stq/level_0': (0, 390),
     'gscap3/p3_stq/level_1': (0, 253),
     'gscap3/p3_stq/level_2': (0, 134),
     'gscap3/p3_stq/level_3': (0, 254),
-    'gscap3/p3_stq/uv_tri_bil': (9, 0),
     'gscap3/p3_z/z16_c1': (0, 1),
     'gscap3/p3_z/z24_frac_large_c1': (0, 18),
     'gscap3/p3_z/z24_frac_large_s1': (0, 1),
@@ -191,8 +189,6 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap3/p3_z/z32_s4': (0, 15),
     'gscap3/p3_z/z32_v1000': (0, 36),
     'gscap3/p3_z/zlines': (0, 5),
-    'gscap4/p4_misc/cov_nd_0': (2, 0),
-    'gscap4/p4_misc/cov_nd_2': (1, 0),
     'gscap4/p4_z/z24_7ff000_u2': (0, 22),
     'gscap5/p5_s/s_c2_1': (1, 0),
     'gscap5/p5_s/s_s3_1': (2, 0),
@@ -217,7 +213,7 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap7/p7_lvl/ct32_0': (0, 390),
     'gscap7/p7_lvl/ct32_1': (0, 253),
     'gscap7/p7_lvl/ct32_2': (0, 134),
-    'gscap7/p7_lvl/ct32_3': (1, 255),
+    'gscap7/p7_lvl/ct32_3': (0, 255),
     'gscap7/p7_lvl/decal_0': (0, 390),
     'gscap7/p7_lvl/decal_1': (0, 253),
     'gscap7/p7_lvl/decal_2': (0, 134),
@@ -241,7 +237,7 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap7/p7_lvl/small_0': (0, 390),
     'gscap7/p7_lvl/small_1': (0, 253),
     'gscap7/p7_lvl/small_2': (0, 134),
-    'gscap7/p7_lvl/small_3': (1, 255),
+    'gscap7/p7_lvl/small_3': (0, 255),
     'gscap7/p7_lvl/tris_0': (0, 390),
     'gscap7/p7_lvl/tris_1': (0, 253),
     'gscap7/p7_lvl/tris_2': (0, 134),
@@ -262,10 +258,6 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap7/p7_z/strip2_zw': (0, 134),
     'gscap7/p7_z/strip3_zge': (0, 255),
     'gscap7/p7_z/strip3_zw': (0, 255),
-    'gscap8/p8_gif/pk_junk_adc_ad_nop': (1, 0),
-    'gscap8/p8_gif/pk_uv_xyzf2_fog': (1, 0),
-    'gscap8/p8_span/s0_rev_prim_fst': (8, 0),
-    'gscap8/p8_span/s1_rev_prim_fst': (5, 0),
 }
 
 SHIM = r'''
