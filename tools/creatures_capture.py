@@ -401,6 +401,70 @@ JOBS = {
                                  kinds='0', wait=0, delay=3, shift=0,    # AREA01 sub 0, slider id 4 (room move e8 / e9)
                                  route=[('control',), ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 400),
                                         ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 1500)]),
+    # lane FIN-CAPS round 7, K13 (00191D40's entry-keyed camera clamp): AREA16 sub 1 from g63 (entry 0): west along
+    # the entry corridor, the slider id 4 (room move e1 / e2) southward: entry 2; the middle room's scene (counter
+    # 0x31 0 -> 1, decomp tools/guided_run/segments.py g66_middle), the east room into the west room, the slider id 5
+    # (room move e4 / e3) eastward: entry 3, and back west: entry 4 (the guided g66_slider2's way)
+    'fc_k13q_g63_a16s1': dict(dir='fincaps', card='g63', pad='policy', policy='route', play=4000, records=(),
+                              kinds='0', wait=0, delay=3, shift=0,
+                              route=[('control',), ('walk', 200.0, 326.0, 1.5), ('walk', 130.0, 325.0, 1.5),
+                                     ('walk', 121.0, 295.0, 1.5), ('walk', 121.0, 281.0, 1.0),
+                                     ('doorat', 120.0, 268.5, 7.0, 240), ('idle', 300),
+                                     ('walk', 132.0, 240.0, 1.5), ('walk', 137.0, 228.0, 1.0),
+                                     ('gountil', 137.0, 200.0, 0x00810809, 1), ('control',),
+                                     ('walk', 162.0, 195.0, 1.0), ('walk', 158.0, 180.0, 1.0),
+                                     ('walk', 156.0, 174.0, 1.0), ('walk', 146.0, 171.0, 1.0),
+                                     ('walk', 135.0, 168.0, 1.0), ('walk', 128.0, 145.0, 1.0),
+                                     ('walk', 128.0, 133.0, 1.0), ('walk', 130.0, 130.0, 0.6, 1),
+                                     ('doorat', 136.5, 130.0, 6.5, 240), ('idle', 300),
+                                     ('doorat', 136.5, 130.0, 6.5, 240), ('idle', 4000)]),
+    # lane FIN-CAPS round 7, K13: AREA01 sub 0's slider id 4 (128.6, 0, -610) faces x (spawn e8 (143, -609.7) east,
+    # e9 (115.5, -609.7) west); fc_k13p's card a01_05 (77, -563) is north of the wall along z -575, so this one starts
+    # from a01r_01 (32.2, -645.5), south of it
+    'fc_k13r_a01r01_door4': dict(dir='fincaps', card='a01r_01', pad='policy', policy='route', play=2500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0,
+                                 route=[('control',), ('walk', 80.0, -625.0, 1.5), ('walk', 112.0, -610.0, 1.0),
+                                        ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 400),
+                                        ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 2500)]),
+    # lane FIN-CAPS round 7, K13: AREA13 sub 0 hinged id 4 (1069, 160, 884.8; room move e5 / e10) from a13d_07, which
+    # loads at entry 5 (1064, 160, 872) beside it (fc_k13s_a13d07_door4, kept, was the 'doorat' version: no door reached)
+    'fc_k13s2_a13d07_door4': dict(dir='fincaps', card='a13d_07', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0,
+                                 # (the 'door' step's front point (1069, 877.8) is not reachable: the walk stops at
+                                 # (1066.1, 874.1); so straight north from the spawn, face the door, Cross pulses)
+                                 route=[('control',), ('walk', 1064.0, 878.0, 0.6, 1), ('face', 0.0)]
+                                 + [('press', 0x4000, 6), ('idle', 6)] * 4 + [('idle', 400), ('face', 180.0)]
+                                 + [('press', 0x4000, 6), ('idle', 6)] * 4 + [('idle', 1500)]),
+    # lane FIN-CAPS round 7, K13: AREA19 sub 0 hinged id 5 (739.5, 200, 1081.8; room move e8 / e7) from a19_02 (entry 8,
+    # later than fc_k13l's a19_01, whose walk a creature knocked back)
+    'fc_k13t_a1902_door5': dict(dir='fincaps', card='a19_02', pad='policy', policy='route', play=1500, records=(),
+                                kinds='0', wait=0, delay=3, shift=0, poolscan=(60.0, 250),
+                                route=[('control',), ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 400),
+                                       ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 1500)]),
+    # the same with the room's two creatures (behaviour 0012A5D0, pool [28] at (734.5, 200.4, 1066.8) and [29], a pool scan
+    # of a scouting run: they knock the walk back, +4 2) shot first
+    'fc_k13t2_a1902_door5': dict(dir='fincaps', card='a19_02', pad='policy', policy='route', play=2500, records=(28, 29),
+                                 kinds='0', wait=0, delay=3, shift=0,
+                                 route=[('control',), ('shoot', 28, 900), ('shoot', 29, 900),
+                                        ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 2500)]),
+    # lane FIN-CAPS round 7, K13 lock-gated doors from cards whose lock bit is already set (no write):
+    # AREA04 sub 1 hinged id 3 (501.5, 14.9, 162; room move e4 / e3; D_00810845 bit 3) from a04e_01 (entry 8)
+    'fc_k13u_a04e01_door3': dict(dir='fincaps', card='a04e_01', pad='policy', policy='route', play=1800, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0,
+                                 route=[('control',), ('walk', 470.0, 150.0, 1.5), ('walk', 490.0, 160.0, 1.5),
+                                        ('doorat', 501.5, 162.0, 7.0, 240), ('idle', 400),
+                                        ('doorat', 501.5, 162.0, 7.0, 240), ('idle', 1800)]),
+    # AREA19 sub 1 hinged id 3 (973, 370, 940; room move e2 / e3; D_00810854 bit 3) from a19d_19 (entry 8, beside it)
+    'fc_k13v_a19d19_door3': dict(dir='fincaps', card='a19d_19', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0,
+                                 route=[('control',), ('doorat', 973.0, 940.0, 7.0, 240), ('idle', 400),
+                                        ('doorat', 973.0, 940.0, 7.0, 240), ('idle', 1500)]),
+    # AREA00 sub 0 hinged id 2 (215.3, -60, -1681.2; room move e3 / e4; D_00810841 bit 2) from a00_04 (beside it)
+    'fc_k13w_a0004_door2': dict(dir='fincaps', card='a00_04', pad='policy', policy='route', play=1500, records=(),
+                                kinds='0', wait=0, delay=3, shift=0,
+                                route=[('control',), ('doorat', 215.3, -1681.2, 7.0, 240), ('idle', 400),
+                                       ('doorat', 215.3, -1681.2, 7.0, 240), ('idle', 1500)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
@@ -805,6 +869,15 @@ class Route:
             self.last['p'] = (ph[4], ph[5])
             self.events.append((k, 'p', ph[4], ph[5], round(px, 1), round(py, 1), round(pz, 1)))
             print(f'  frame {k}: player +4 {ph[4]} +5 {ph[5]} at ({px:.1f}, {py:.1f}, {pz:.1f})', flush=True)
+        if self.spec.get('poolscan') and k % self.spec['poolscan'][1] == 0:   # lane FIN-CAPS round 7 (scouting): every
+            raw = s.read(POOL, 0x100 * REC)      # live record within poolscan[0] units of the player, with its behaviour
+            for j in range(0x100):
+                if raw[j * REC]:
+                    q = struct.unpack_from('<3f', raw, j * REC + 0xB0)
+                    if math.hypot(q[0] - px, q[2] - pz) <= self.spec['poolscan'][0]:
+                        print(f'  frame {k}: pool [{j}] behaviour {struct.unpack_from("<I", raw, j * REC + 0x10)[0]:08x} '
+                              f'+4 {raw[j * REC + 4]} +5 {raw[j * REC + 5]} at ({q[0]:.1f}, {q[1]:.1f}, {q[2]:.1f})',
+                              flush=True)
         if self.spec.get('watch') and k % 300 == 0:     # lane BOSSES: log records of these behaviours too
             raw = s.read(POOL, 0x100 * REC)
             self.watched = [j for j in range(0x100) if raw[j * REC] and
