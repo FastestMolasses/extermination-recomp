@@ -54,6 +54,15 @@ The stream voice record is `+0x76C0 + v * 0x34` (see `EmIopStreamVoice`).
 | 0x42 | 0011A6A0 | Key-on. Per masked voice it queues a transfer of the first half-size chunk at the IOP buffer start into the SPU buffer start, typed as the second-half target (loop flags 6 ... 2). It then queues the key-on entry |
 | 0x43 | 0011A6E8 | Key-off. It queues the key-off entry, which also zeroes the cursor |
 | 0x16 | 00119828 (001FBC50, 001FC280, the opening) | Sets the effect return volume of core word1: EVOLL = word2, EVOLR = word3. It is the reverb return. The port models no reverb, so 0x16 is inaudible there; the backend keeps the words |
+| 0x46 | 0011A758 (00206210) | The PCM input's start: clears the staging buffer (`+0x46B0`, 0x800 bytes) and the sixteen records (`+0x8680`), starts core 1's Auto DMA over the staging buffer (libsd block transfer, channel 1, mode 0x10), registers channel 1's callback 0x580, and sets core 1's BVOLL / BVOLR = 0x7FFF. Section "The PCM input path" |
+| 0x47 | 0011A770 (00206320) | The stop: the Auto DMA stopped (mode 2), channel 1's callback cleared, core 1's BVOL = 0 |
+| 0x48 | 0011A788 (00206210) | Record word1 >> 24: end offset 0x200000, step = word1 & 0xFFFF, the shift switch = word1 & 0xFF0000, buffer = word2, size = word3. The movie sends record 0 at the IOP buffer and record 1 at buffer + 0x200, both with 0x10400 (step 0x400, shift 1) |
+| 0x49 | 0011A7F0 (00206320) | Clears record word1 |
+| 0x4A | 0011A918 (00206520, 00206320) | The volumes of each record in the mask word1: left = word2, right = word3. The key-on sends stereo as record 0 = (0x7FFF, 0) and record 1 = (0, 0x7FFF); with the mono setting D_0081011C set, both records (0x3000, 0x3000). The stop sends zeros |
+| 0x4B / 0x4C | 0011A848 (00206520) / 0011A888 (00206320) | The records in the mask: shift on (step word \|= the switch) / off |
+| 0x4D | 0011A8C8 (00206520) | Record word1's offset = word2 (the key-on sends 0 for records 0 and 1) |
+| 0x4E | 0011A830 (00206210) | MMIX of both cores: word1 4 gives 0xFFFC, 8 gives 0xFFCC, other values nothing. The movie sends 8 (dry sound data input, no reverb) |
+| 0x4F | none in the game | The end offset of the masked records: word2 when word3 is 1, else 0x200000 |
 
 This settles docs/STREAM_LANES.md's open meanings:
 - 0x42 / 0x43 are key-on / key-off, as inferred.
@@ -778,6 +787,78 @@ sector against the disc and that every listed cue's sectors are present; run wit
 sectors are what the original held: every lane-0 IOP buffer half and every stream SPU half in the 16 save states
 equals them.
 
+## The PCM input path (lane SOUND-10, 2026-12-08)
+
+The movies' sound reaches the SPU2 as core 1's sound data input, not through voices (SPU2_OUTPUT.md "The startup
+and movie routing"). The driver's input path is translated in `em_iop_stream.c` (`pcm_command`, `pcm_mix`,
+`em_iop_stream_drv_pcm_callback`). The EE side's movie functions are translated in `em_stream_lanes_original.c`
+(00206210, 00206520, 00206320, 002063B0, 00206470, 00206500, 002065D0, 00206770, 00206810, 00206970, 0011A938),
+and `em_stream_live.c` binds them. The host stand-in `em_movie_sound` is gone.
+
+- **The input area.** Core 1's input area is a double buffer of 256 samples per channel (Sony, SPU2 Overview
+  v6.0, 2.2.1, p. 28). The input is scaled by BVOL (2.2.2 and the BVOL register, p. 66). The Auto DMA moves one
+  0x400-byte half of the driver's 0x800-byte staging buffer per input half: 256 left samples, then 256 right.
+  At each half boundary:
+  - the half the last request filled starts to play;
+  - the next staging half is requested;
+  - the transfer's completion runs channel 1's callback 0x580.
+- **The callback.** 0x580 reads which half is in flight (bit 24 of libsd's block transfer status). It clears the
+  other half and runs the mixer 0x3030 into it:
+  - It skips each record whose shift switch is off.
+  - An offset at the record's size wraps to 0. An offset at the end offset takes a path the movies never
+    reach; the port faults there.
+  - Sample i of 256 comes from the IOP buffer at offset + 2 x ((2i) >> shift).
+  - Each sample is added to the left half times the left volume and to the right half times the right volume.
+    Each step is `out + ((volume x source) low word >> 15, unsigned)`, and the low 16 bits are stored
+    (no saturation).
+  - The offset advances by the step.
+
+  So stereo plays the left block at x 0x7FFF on the left and the right block on the right. Mono mixes both
+  blocks at x 0x3000 into both sides. The tap's 0x7FFF factor on the movie (SPU2_OUTPUT.md) is this record
+  volume.
+- **Timing (the fork's, one capture).**
+  - Every boundary of the E900 boot lies on one 256-sample grid.
+  - The first boundary is 238 samples after the Auto DMA's start. The start came 6 samples into the driver tick
+    that ran 0x46.
+  - The port runs a tick's commands at its first sample, so `EM_IOP_ADMA_FIRST` = 244 counts from the tick.
+  - Data the callback mixes at a boundary plays from the third boundary on: 768 samples later.
+- **The EE feed.** The movie player's demultiplexer gives the sound stream's 0x28-byte header and then its PCM
+  packets to 00206470, which writes them into the EE ring D_006FE540 (0x20000 bytes). After each RPC exchange,
+  002065D0 sends the ring's whole 1 KB blocks to the IOP buffer D_00275B4C (0x6000 bytes) by SIF DMA. In mode 2
+  (after the key-on, 00206520) it places them by the driver's record offset, read from status word 96 through
+  0011A938.
+  - **The skipped opening.** At the key-on that status word is still 0: the reply predates the key-on's 0x4D.
+    The first pass after the key-on therefore overwrites the buffer from offset 0 with frames 6,144 on. The
+    original never plays the PCM's first 6,144 frames, although they hold sound (-10,741..8,592 in E900).
+- **Reply age at the movie ends.** In the kept movie-end captures, the reply the EE reads at the feed loop's top
+  is one exchange older than the backend's. Two captures also have a late loop top. The movie-end check
+  compares the stop exchange's reply instead (below). The backend does not model this.
+- **The end.** 00206320 sends the zero volumes, 0x4C, two 0x49 and 0x47. The Auto DMA stops and core 1's BVOL is
+  0 from the 0x47's tick: SPU2_OUTPUT.md's ADMA off and BVOL 0 at a movie's end, from the code.
+  - The original's ADMA write comes up to 2 samples after the tick's start. The port stops at the tick's first
+    sample, so the input ends up to 2 samples early. This is inaudible: the masters are already 0 from the tail
+    mute.
+
+**Proof.**
+- **`make test-iop-pcm-input`** (`tools/test_iop_pcm_input_reference.py`, `tests/iop_pcm_input.c`, about 9 s).
+  - **The script.** It is built from the fork's boot capture (decomp `build/fork_refs/spu2_voice/boot_movie`):
+    - every driver tick and RPC exchange at its tap sample (event-log IOP cycles map at 768 per sample, anchored
+      on the ADMA write; the mapping rounds up);
+    - the movie functions called natively;
+    - the decoder's PCM fed by a stand-in demultiplexer.
+  - **The result.** The port's core 1 input equals the original's on 8,848,864 of 8,848,866 samples. The other
+    2 lie inside the stop's tick. Its BVOL and MMIX writes land within 8 samples of the event log's.
+  - **Mutations.** The records' volume ignored gives 4,703,179 differences. A latency one half shorter gives
+    7,613,732.
+  - **Movie ends.** On the 8 kept movie ends (decomp `build/sndpics/orig`), the port stops with ADMA off and
+    BVOL 0, and the offsets after the stop are 0 at all 8. The offsets at the stop equal the original's at 5,
+    are one half apart at 1 (g11, a late loop top), and are not in the capture at 2.
+- **`make test-iop-stream`.** Every handler and the callback run against the driver's own instructions, including
+  the mono volumes.
+- **`make test-movie-sound-reference`.** The EE feed functions run against the EE's instructions (318 cases).
+
+Mono has no capture. It is proven at the instruction level only: 00206520's mono case and the mixer with 0x3000.
+
 ## Verification
 
 `python3 tools/test_iop_stream_reference.py`: quick mode runs in about 6 s. `EM_TEST_FULL=1` runs in 35.5 s.
@@ -886,11 +967,9 @@ Last runs, 2026-09-23 (the co-simulation, 2026-09-27 with the drive model):
 ## Boundaries
 
 - Not translated: the driver's SFX commands (1, 3, 5, 6, 0xA..0xD, ...), which go to the forward sink; commands 0x21
-  (the SPU-to-IOP read of a bank) and 0x22 (a transfer status query), which no first-level caller sends; its PCM
-  input path (0x46..0x4F, the `+0x8680` records); and the non-0x64 RPC function. Since lane SOUND-9 (2026-12-07)
-  the movie player's 0x46..0x4E arrive (SOUND_SECOND_HALF.md 5 item 12): `em_iop_stream_drv_command` counts them
-  (`pcm_input_commands`) and changes nothing; the movie's PCM keeps its own path to core 1's sound data input
-  (SPU2_OUTPUT.md), so the volumes 0x4A sets (the mono setting's 0x3000) are not applied.
+  (the SPU-to-IOP read of a bank) and 0x22 (a transfer status query), which no first-level caller sends; and the
+  non-0x64 RPC function. The PCM input path (0x46..0x4F) is translated since lane SOUND-10 (2026-12-08; section
+  "The PCM input path"); its mixer's end-offset path faults (no movie reaches it).
 - Not modelled: SPU2 reverb, which makes 0x16 inaudible; Gaussian interpolation; core master volumes; the drive's
   sub-field timing (the one-field spreads of section "Drive model"); the SIF DMA's timing (at host speed it is done
   at its first query; the switch's one pending query is the measured case, section "The sound-bank transfer"); and the

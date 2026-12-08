@@ -380,8 +380,9 @@ player pressed New Game on: both outcomes are original.
   the gate 002061B0(1) on a field-0 vblank, the vblank handler 00206030's
   field-0 / field-1 sends, the two-slot ring and the decoder thread, the
   play loop's end, two closing waits. The pictures come from the system
-  decoder one by one when the model shows them, the PCM through the shared
-  mixer (`em_movie_sound.h`); no host player, no host clock. The START skip
+  decoder one by one when the model shows them, the PCM through the movie
+  player's translated sound feed into the sound driver's PCM input path
+  (core 1's sound data input; IOP_STREAM.md "The PCM input path"); no host player, no host clock. The START skip
   is honoured once the decoder has output 11 pictures (002036E0).
 - Evidence: the decomp's C (00203350, 002061B0, 00206030, 00206170,
   00206010, 00206D10 byte-matched; 002036E0, 002034C0 and the decoder
@@ -1670,10 +1671,21 @@ Claude's guided run, from the title to the credits.
   the movie player's own commands (00206210's set-up, 00206520's key-on,
   the tail's master mute, 00206320's stop) are sent too, and each exchange
   around a movie belongs to the same field as in the original (the
-  epilogue no longer leaves one row early).
-- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 items 10-12);
+  epilogue no longer leaves one row early). Since lane SOUND-10
+  (2026-12-08) the sound driver's side of those commands is translated
+  too (the PCM input path 0x46..0x4F, its callback and record mixer, and
+  the EE feed that moves the PCM to the IOP buffer): the movies play at
+  the driver's record volume (stereo 0x7FFF per side; mono 0x3000 of both
+  sides to both), silent for the PCM's first 6,144 frames, and stop with
+  core 1's BVOL 0 and the Auto DMA off. Over the fork's E900 boot the
+  port's core 1 input equals the original's on 8,848,864 of 8,848,866
+  samples (the 2 inside the stop's driver tick).
+- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 items 10-12, 14);
   `tools/test_sound_second_half_reference.py`; `make
-  test-movie-sound-reference`; `make test-movie-exchange-order`.
+  test-movie-sound-reference`; `make test-movie-exchange-order`; `make
+  test-iop-pcm-input` and `make test-iop-stream` (the PCM input path;
+  `IOP_STREAM.md` "The PCM input path"). Mono is proven at the instruction
+  level only (no mono capture).
 - Status: **PARTIAL**. The EE command boundary only: the mixed output (IOP
   driver, SPU2 voices, reverb, the cores) is not compared
   (`SPU2_OUTPUT.md`); the open items are listed in `SOUND_SECOND_HALF.md`.
@@ -1832,8 +1844,11 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   (206,131 of 206,612 AREA18, 398,243 of 398,804 AREA11, 5,000,295 of
   8,848,866 frames over the E900 boot) and the stage on none. Core 1's DIFF
   pair is built as written (b), pending the user's review (LAUNCHER_OPTIONS.md).
-  Not reproduced: the movie wrapper's master mute at a movie's tail (85 ms
-  that still play) and the movies' silent first 6,144 PCM frames.
+  ~~Not reproduced: the movie wrapper's master mute at a movie's tail (85 ms
+  that still play) and the movies' silent first 6,144 PCM frames~~ (the
+  mute is sent since lane SOUND-9; the silent start, the record volume and
+  the end's BVOL 0 and ADMA off come from the translated PCM input path
+  since lane SOUND-10, 2026-12-08).
   `EM_SOUND_DRY_MIX=1` keeps the dry mix for comparisons.
   **The envelope steps first (in the Original output since 2026-12-07, lane
   SOUND-5):** each SFX voice's envelope now steps before the sample it scales
