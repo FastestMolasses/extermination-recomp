@@ -900,3 +900,86 @@ int em_stream_lanes_001F9820(EmStreamLanes *L)
     ring_reset(s);                                                 /* 001FA570(D_00275B20) */
     return 0;
 }
+
+/* ------------------------------------------------------------------------
+ * The movie player's sound prologue 001F9B20 and epilogue 001F9BF0 (00203350
+ * calls the first before the movie and the second after its two closing
+ * vblank waits). Both byte-matched C in the decomp. */
+
+/* 00119890(0, voice): 1, 2 or 4 when the record's +0x00 is 1 and its +0x1A
+ * is 1, 2 or 3; else 0 (its a0 = 1 arm reads the tracks and is not reached
+ * from here). */
+static int voice_status0(EmStreamLanes *L, int32_t voice, int32_t *out)
+{
+    uint16_t state = 0, kind = 0;
+    if (voice < 0 || voice >= EM_STREAM_VOICE_STATUS)
+        return fault(L, 0x00119890u, EM_STREAM_FAULT_BAD_INDEX);
+    if (!L->workers.w_voice_get)
+        return fault(L, 0x00119890u, EM_STREAM_FAULT_NULL_WORKER);
+    if (leave(L, 0x00119890u, L->workers.w_voice_get(L->workers.ctx, voice, &state, &kind)))
+        return -1;
+    *out = state != 1 ? 0 : kind == 1 ? 1 : kind == 2 ? 2 : kind == 3 ? 4 : 0;
+    return 0;
+}
+
+/* 0011A470(voice): for voice < 0x30 whose +0x1A is 3 (a voice 0011A2B0
+ * took), +0x00 = +0x1A = 0. Its result (-1 otherwise) is not read here. */
+static int voice_free(EmStreamLanes *L, int32_t voice)
+{
+    uint16_t state = 0, kind = 0;
+    if (voice < 0 || voice >= EM_STREAM_VOICE_STATUS)
+        return fault(L, 0x0011A470u, EM_STREAM_FAULT_BAD_INDEX);
+    if (!L->workers.w_voice_get || !L->workers.w_voice_set)
+        return fault(L, 0x0011A470u, EM_STREAM_FAULT_NULL_WORKER);
+    if (leave(L, 0x0011A470u, L->workers.w_voice_get(L->workers.ctx, voice, &state, &kind)))
+        return -1;
+    if (kind != 3)
+        return 0;
+    return leave(L, 0x0011A470u, L->workers.w_voice_set(L->workers.ctx, voice, 0, 0));
+}
+
+/* The two loops both functions share: every voice 00119890(0, i) reports
+ * as 4 is freed (0011A470), then for each lane the low word of its voice
+ * mask (+0x08, read as a signed word and shifted right arithmetically
+ * once per voice) sends 0011A5C8(j) = 001157F0(0x3F, j, 0, 0) for each set
+ * bit j of 0..0x2F. */
+static int free_stream_voices(EmStreamLanes *L)
+{
+    int32_t i, j, k, status, m;
+    for (i = 0; i < 0x30; i++) {
+        if (voice_status0(L, i, &status))
+            return -1;
+        if (status == 4 && voice_free(L, i))
+            return -1;
+    }
+    for (k = 0; k < EM_STREAM_LANES; k++) {
+        m = (int32_t)(uint32_t)L->state.lane[k].voice_mask;
+        for (j = 0; j < 0x30; j++) {
+            if ((m & 1) && iop(L, EM_STREAM_CMD_0011A5C8, j, 0, 0))
+                return -1;
+            m >>= 1;
+        }
+    }
+    return 0;
+}
+
+/* 001F9B20: 001FABB0, the frees, 0011A4D0. */
+int em_stream_lanes_001F9B20(EmStreamLanes *L)
+{
+    if (latched(L) || stop_all(L) || free_stream_voices(L))
+        return -1;
+    return iop(L, EM_STREAM_CMD_0011A4D0, 0, 0, 0);
+}
+
+/* 001F9BF0: the frees, 00119978(0 / 1, 0x3FFF, 0x3FFF) (command 0x28, the
+ * cores' master volume words on the IOP), 00119810(0 / 1, 4) (command 0x15,
+ * the cores' effect mode), then 001F9820. */
+int em_stream_lanes_001F9BF0(EmStreamLanes *L)
+{
+    if (latched(L) || free_stream_voices(L))
+        return -1;
+    if (iop(L, EM_STREAM_CMD_00119978, 0, 0x3FFF, 0x3FFF) || iop(L, EM_STREAM_CMD_00119978, 1, 0x3FFF, 0x3FFF) ||
+        iop(L, EM_STREAM_CMD_00119810, 0, 4, 0) || iop(L, EM_STREAM_CMD_00119810, 1, 4, 0))
+        return -1;
+    return em_stream_lanes_001F9820(L);
+}

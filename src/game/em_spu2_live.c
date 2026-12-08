@@ -56,6 +56,15 @@ int em_spu2_live_active(int device_rate)
     return device_rate == 48000 && atomic_load_explicit(&L.ready, memory_order_acquire);
 }
 
+/* An EVOL write (0x16, 0x15's depths) or an MVOL write (0x28) from the IOP. */
+static void apply_change(const EmIopEvolChange *c)
+{
+    if (c->kind == EM_IOP_CHANGE_MASTER)
+        em_spu2_core_master(&L.core, c->core, c->left, c->right);
+    else
+        em_spu2_core_effect_volume(&L.core, c->core, c->left, c->right);
+}
+
 void em_spu2_live_render(float *out, int frames, int device_rate)
 {
     static int32_t bus[CHUNK][2][2][2];
@@ -72,8 +81,7 @@ void em_spu2_live_render(float *out, int frames, int device_rate)
         int next = 0;
         for (int f = 0; f < n; ++f) {
             for (; next < k && changes[next].frame <= (uint64_t)f; ++next)
-                em_spu2_core_effect_volume(&L.core, changes[next].core, changes[next].left,
-                                           changes[next].right);
+                apply_change(&changes[next]);
             int32_t dry[2][2], wet[2][2];
             for (unsigned c = 0; c < 2; ++c)
                 for (unsigned side = 0; side < 2; ++side) {
@@ -87,7 +95,7 @@ void em_spu2_live_render(float *out, int frames, int device_rate)
             out[2 * (done + f) + 1] = (float)o[1] / 32768.0f;
         }
         for (; next < k; ++next)
-            em_spu2_core_effect_volume(&L.core, changes[next].core, changes[next].left, changes[next].right);
+            apply_change(&changes[next]);
         done += n;
     }
 }

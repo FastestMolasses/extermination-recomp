@@ -478,7 +478,8 @@ samples up to the title's first key-on (7,698,879 sounding; `make test-spu2-movi
 `tools/test_spu2_movie_route_reference.py`, `tests/spu2_movie_route.c`, about 15 s). The input
 without the 0x7FFF factor (`EM_SPU2_MUTATE_INPUT_UNITY`) gives 4,697,491 differences, and the
 masters held through the tail's mute 4,092 (the movie's last 85 ms, which the port plays today:
-it sends no 0x28 master command). Whether the 0x7FFF comes from the game's IOP side or the SPU2 is
+the mute is not sent; since lane SOUND-8 the port does send 001F9BF0's 0x28 that sets the masters
+back to 0x3FFF at the movie's end). Whether the 0x7FFF comes from the game's IOP side or the SPU2 is
 not separable on this capture; the port applies it in the stage. Measured on E900 only: the other
 movies' silent start and tail are assumed the same.
 
@@ -658,8 +659,12 @@ first samples (the measured voice's first block is silent) and the core stage.
 **State of the output today (since 2026-12-07, lane SOUND-6).** The live render runs the core
 stage ("The stage in the Original output"): the Original profile plays the SPU2 reverb, the
 effect return, the master volumes and the core routing. Not reproduced yet: the movie wrapper's
-master mute at a movie's tail (the port sends no 0x28 command) and the movies' silent first
-6,144 PCM frames.
+master mute at a movie's tail (MVOL 0 on both cores six fields before the movie's end, then core
+1's BVOL 0 and ADMA off; the port sends neither) and the movies' silent first 6,144 PCM frames.
+The movie's end itself is sent since lane SOUND-8 (2026-12-07): 001F9BF0's 0x28 (both masters
+0x3FFF) and 0x15 (effect mode 4, EVOL 0 until the next 0x16; IOP_STREAM.md). The fork's event log
+shows 0x15 turning the effect off and on again within 2 samples around the mode's registers; the
+stage keeps the effect on through it (its registers already hold mode 4).
 
 What remains uses only the public sources: the voice stages (Gaussian, ADSR,
 voice volume, from PSX-SPX), the per-core dry/wet voice sums (24 voices per

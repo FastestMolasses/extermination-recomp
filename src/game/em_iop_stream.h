@@ -158,17 +158,28 @@ typedef struct {
     void (*voice_trans)(void *ctx, int16_t channel, uint16_t mode, const uint8_t *data,
                         uint32_t spu_addr, uint32_t size);
     int32_t (*voice_trans_status)(void *ctx, int16_t channel, int16_t flag); /* libsd 19 */
+    /* libsd 11 (core | attribute, value): command 0x15 calls it with the
+     * effect enable (2) after libsd 23. */
+    void (*set_core_attr)(void *ctx, uint16_t entry, uint16_t value);
+    /* libsd 23 (core, the attribute block's mode and depths): command 0x15
+     * passes mode = its word 2 and both depths 0; the block's delay and
+     * feedback words are not written by the driver (its stack) and are not
+     * passed (mode 4, the only one sent, does not use them). */
+    void (*set_effect_attr)(void *ctx, int32_t core, int32_t mode, int16_t depth_left, int16_t depth_right);
 } EmIopLibsd;
 
 /* Commands the stream subset does not handle (the SFX driver's 1/3/5/6/0xA..
  * 0xD, ...) go to this sink at the same point of the driver tick. */
 typedef void (*EmIopStreamForward)(void *ctx, const uint32_t command[4]);
 
-/* An EVOL write (the 0x16 command) for the SPU2 core stage: the ring frame (or, from
- * em_iop_stream_mix_bus, the offset in its call) it lands before, the core, its two words. */
+/* An EVOL write (the 0x16 command, and command 0x15's effect depths) or, with kind
+ * EM_IOP_CHANGE_MASTER, an MVOL write (command 0x28) for the SPU2 core stage: the ring
+ * frame (or, from em_iop_stream_mix_bus, the offset in its call) it lands before, the
+ * core, its two words. */
+enum { EM_IOP_CHANGE_EVOL = 0, EM_IOP_CHANGE_MASTER = 1 };
 typedef struct {
     uint64_t frame;
-    uint16_t core, left, right;
+    uint16_t core, left, right, kind;
 } EmIopEvolChange;
 
 /* SPU2 voice model (hardware; stated semantics in docs/IOP_STREAM.md). */
@@ -419,6 +430,11 @@ uint8_t *em_iop_stream_spu_ram(EmIopStream *s);
 EmIopSpuVoice *em_iop_stream_spu_voice(EmIopStream *s, int voice);
 /* The EVOL words command 0x16 sets: [core][0 left, 1 right]. */
 uint16_t em_iop_stream_effect_volume(const EmIopStream *s, int core, int side);
+/* The MVOL words command 0x28 sets ([core][side]; 0x3FFF before the first, the
+ * boot's, SPU2_OUTPUT.md) and the effect mode command 0x15 last requested
+ * (-1 before the first: the boot's mode 4 is the live stage's own). */
+uint16_t em_iop_stream_master_volume(const EmIopStream *s, int core, int side);
+int32_t em_iop_stream_effect_mode(const EmIopStream *s, int core);
 /* The driver tick grid's phase (a comparison-only developer switch,
  * EM_IOP_TICK_PHASE: docs/STARTUP.md "Developer switches", IOP_STREAM.md
  * "Timing"; not a launcher option). The driver's hard timer wakes its thread
