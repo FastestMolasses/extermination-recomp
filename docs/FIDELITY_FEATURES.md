@@ -2588,6 +2588,21 @@ starting stance they end in the same place.
   not on the route and are not exercised. The movement sounds are not
   compared.
 
+**A game loaded at low health starts the hurt idle at its first frame**
+
+When a game is loaded, or an area entered, with the low-health row set, the
+character stands in the hurt idle from the first frame, as in the original,
+instead of blending into it from the healthy stance and running 13 frames
+behind.
+
+- How: 001B07C0 stores the row +0x235 (D_00810706 & 1) into the player
+  record, and 0015C420's default pose takes clip D_00248A00[+0x235].
+- Evidence: FINISH_LINE.md section 46: card a15_00 (health 27), the hip
+  (+0xB0) bit-exact against the original's on the first 99 ticks; captures
+  fc_k13k and fc_k13i equal on all 1499 ticks including the camera block.
+- Status: **VERIFIED** on one card at low health (AREA15) and one at
+  AREA07; other rows (bit 1, clips 0x4B / 0x55) are not captured.
+
 **Walking, running and stopping cover the same distances as the original**
 
 From first control, the character accelerates, walks, runs down and stops
