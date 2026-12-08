@@ -3212,7 +3212,9 @@ sizes) instead of the measurement. The fork's E001 iteration takes 4,752
 vblanks against the port's 4,740: its 12 more are before the gate, the
 emulated disc and IOP set-up of the opening (from the gate to the end both
 take 4,735); likewise 21 vblanks between 002036E0's entry and the gate's
-call in the New Game movie. They are not reproduced (host speed).
+call in the New Game movie. They are not reproduced (host speed). In E007 and E010 the teardown's
+stream stop (00203C90's loop on 00113CD0) takes one field more as well. The split between
+code and disc time: SOUND_SECOND_HALF.md 5 item 13 (lane SOUND-9, 2026-12-07).
 
 **The START skip.** 002036E0 honours START once the decoder's picture count
 (D_002DF740 +8) is 11 (`EM_MOVIE_FIELD_SKIP_COUNT`); pictures 0..11 show.

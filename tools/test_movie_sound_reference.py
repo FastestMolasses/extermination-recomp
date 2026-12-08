@@ -29,6 +29,19 @@ two 0x16 for the prologue; the whole exchange for the epilogue) and leave the
 lanes, D_00275B2C and the stream records as the next loop top holds them.
 Skipped with a line when the capture is absent.
 
+The movie player's own sound commands (SOUND_SECOND_HALF.md 5 item 11): the ORIGINAL instructions of
+00206210 (002034C0's set-up), 00206520 (the gate's key-on), 00206320 (the end's stop), 002036E0's
+two 00119978 calls after its feed loop and the SDK packers they reach (0011A758, 0011A770,
+0011A788, 0011A7F0, 0011A830, 0011A848, 0011A888, 0011A8C8, 0011A918) run over the same RAM images
+with 001157F0 and 00204080 scripted, against em_stream_lanes_00206210 / _00206520 / _00206320 /
+_002036E0_tail_mute and the packers: every command, every return value and the sound object
+D_002DF800's 0x58 bytes, for captured and poked objects, both output modes (D_0081011C), negative
+and positive IOP buffers (D_00275B4C) and packer arguments on both sides of each bound. Against the
+movie-end captures (decomp build/sndpics/orig, every movie end of the guided run): the native set-up
+equals the original's exchange 3 after the movie's loop top command for command, the key-on the
+first exchange with 0x4B, the tail mute the exchange with 0x28 before the stop, and the stop the
+exchange with 0x47.
+
 No original instruction bytes, disassembly or data are written by this file.
 """
 import ctypes as C
@@ -69,6 +82,34 @@ void records_load(const uint16_t *s, const uint16_t *k)
 { memcpy(rec_state, s, sizeof rec_state); memcpy(rec_kind, k, sizeof rec_kind);
   L.workers.w_voice_get = w_vget; L.workers.w_voice_set = w_vset; }
 void records_save(uint16_t *s, uint16_t *k) { memcpy(s, rec_state, sizeof rec_state); memcpy(k, rec_kind, sizeof rec_kind); }
+static EmMovieSoundObject mobj;
+static int w_204080(void *x, uint32_t m) { (void)x; return push(10, (int)m, 0, 0, 0); }
+void wrapper_load(const int32_t *words)
+{ memcpy(mobj.w, words, sizeof mobj.w); L.workers.w_00204080 = w_204080;
+  L.fault.code = 0; L.fault.address = 0; nev = 0; }
+void wrapper_save(int32_t *words) { memcpy(words, mobj.w, sizeof mobj.w); }
+int call_wrapper(int fn, int64_t a0, int32_t a1, int32_t a2, int32_t a3, int32_t *result)
+{
+    int32_t p[4];
+    *result = 0;
+    switch (fn) {
+    case 0x206210: return em_stream_lanes_00206210(&L, &mobj, a1, a2, a3, (int32_t)a0, result);
+    case 0x206520: return em_stream_lanes_00206520(&L, &mobj, (uint8_t)a0);
+    case 0x206320: return em_stream_lanes_00206320(&L, &mobj);
+    case 0x2036E0: return em_stream_lanes_002036E0_tail_mute(&L);
+    case 0x11A758: return em_stream_lanes_0011A758(&L);
+    case 0x11A770: return em_stream_lanes_0011A770(&L);
+    case 0x11A788: p[0] = (int32_t)a0; p[1] = a1; p[2] = a2; p[3] = a3;
+                   return em_stream_lanes_0011A788(&L, p, result);
+    case 0x11A7F0: return em_stream_lanes_0011A7F0(&L, (int32_t)a0, result);
+    case 0x11A830: return em_stream_lanes_0011A830(&L, (int32_t)a0);
+    case 0x11A848: return em_stream_lanes_0011A848(&L, (uint64_t)a0);
+    case 0x11A888: return em_stream_lanes_0011A888(&L, (uint64_t)a0);
+    case 0x11A8C8: return em_stream_lanes_0011A8C8(&L, (int32_t)a0, (uint32_t)a1, result);
+    case 0x11A918: return em_stream_lanes_0011A918(&L, a0, a1, a2);
+    }
+    return -99;
+}
 int call_movie(int fn)
 {
     if (fn == 0x1F9BF0) return em_stream_lanes_001F9BF0(&L);
@@ -195,6 +236,183 @@ def cases(elf, captures, native, rng):
     return count, len(chosen), len(names)
 
 
+# ------------------------------------------------------------ the movie player's own commands
+
+OBJ, OBJ_SIZE = 0x2DF800, 0x58          # D_002DF800, the words 00206210 / 00206520 / 00206320 write
+D275B4C, D81011C = 0x275B4C, 0x81011C
+PARAMS = 0x2DF900                       # 0011A788's four-word block in the cases (untracked scratch)
+WRAPPER_EXECUTED = ((0x206210, 0x104), (0x206520, 0xA4), (0x206320, 0x80), (0x11A758, 0x14),
+                    (0x11A770, 0x14), (0x11A788, 0x68), (0x11A7F0, 0x3C), (0x11A830, 0x14),
+                    (0x11A848, 0x3C), (0x11A888, 0x3C), (0x11A8C8, 0x50), (0x11A918, 0x1C))
+# 002036E0's tail mute is its two calls of 00119978 (covered above) with (core, 0, 0).
+REPORT = 10                             # the bridge's event kind for 00204080
+# 00206520: the word after the D_0081011C == 0 path's closing branch and its delay slot; the
+# other path enters at the word after it and no branch targets it (compiler padding; the decomp
+# unit is byte-identical), so neither output mode runs it.
+WRAPPER_UNREACHABLE = {0x206580}
+
+
+def wrapper_case(elf, base, native, fn, args, obj, pokes=(), label=''):
+    """One call on both sides; returns the original's commands."""
+    o = EE(elf, base)
+    events = []
+    def iop(e):
+        events.append((SL.IOP, *[SL.sx(e.r[4 + i]) for i in range(4)])); e.r[2] = 0
+    def report(e):
+        events.append((REPORT, SL.sx(e.r[4]), 0, 0, 0)); e.r[2] = 0
+    o.calls.update({0x1157F0: iop, 0x204080: report})
+    for i, w in enumerate(obj):
+        o.save(OBJ + 4 * i, w & 0xFFFFFFFF, 4, track=False)
+    for address, value, size in pokes:
+        o.save(address, value & ((1 << (8 * size)) - 1), size, track=False)
+    native.lib.wrapper_load((C.c_int32 * (OBJ_SIZE // 4))(*[SL.sx(w) for w in obj]))
+    if fn == 0x2036E0:      # the tail mute: 002036E0's two calls, as it makes them
+        o.run(0x119978, (0, 0, 0)); o.run(0x119978, (1, 0, 0))
+        ret_o = None
+    else:
+        call_args = list(args)
+        if fn == 0x206210:
+            call_args = [OBJ] + call_args[1:4]
+        elif fn in (0x206520, 0x206320):
+            call_args = [OBJ]
+        elif fn == 0x11A788:
+            for i, w in enumerate(args[:4]):
+                o.save(PARAMS + 4 * i, w & 0xFFFFFFFF, 4, track=False)
+            call_args = [PARAMS]
+        o.run(fn, call_args, wide=fn in (0x11A848, 0x11A888, 0x11A918))
+        ret_o = SL.sx(o.r[2])
+    result = C.c_int32()
+    if fn == 0x206210:
+        native_args = (C.c_int64(SL.sx(o.load(D275B4C, 4, False))), args[1], args[2], args[3])
+    elif fn == 0x206520:
+        native_args = (C.c_int64(o.load(D81011C, 1, False)), 0, 0, 0)
+    elif fn in (0x206320, 0x2036E0, 0x11A758, 0x11A770):
+        native_args = (C.c_int64(0), 0, 0, 0)
+    elif fn == 0x11A788:
+        native_args = (C.c_int64(SL.sx(args[0])), SL.sx(args[1]), SL.sx(args[2]), SL.sx(args[3]))
+    elif fn in (0x11A848, 0x11A888, 0x11A918):
+        native_args = (C.c_int64(SL.sx(args[0], 64)), *[SL.sx(a) for a in args[1:3]], 0) if fn == 0x11A918 \
+            else (C.c_int64(SL.sx(args[0], 64)), 0, 0, 0)
+    else:
+        native_args = (C.c_int64(SL.sx(args[0])), *[SL.sx(a) for a in (list(args[1:]) + [0, 0, 0])[:3]])
+    rc = native.lib.call_wrapper(fn, *native_args, C.byref(result))
+    assert rc == 0 and native.lib.fault_code() == 0, (label, rc, native.lib.fault_code(), hex(native.lib.fault_address()))
+    count = native.lib.take(native.events)
+    got = [tuple(native.events[5 * i:5 * i + 5]) for i in range(count)]
+    want = [tuple(list(e) + [0] * (5 - len(e))) for e in events]
+    assert got == want, dict(case=label, native=got, original=want)
+    # the C's return value (void functions: not compared)
+    if fn in (0x206210, 0x11A788, 0x11A7F0, 0x11A8C8):
+        assert result.value == ret_o, (label, 'return', result.value, ret_o)
+    words = (C.c_int32 * (OBJ_SIZE // 4))()
+    native.lib.wrapper_save(words)
+    orig_words = [SL.sx(o.load(OBJ + 4 * i, 4, False)) for i in range(OBJ_SIZE // 4)]
+    assert list(words) == orig_words, (label, 'D_002DF800', list(words), orig_words)
+    stray = {a for a in o.writes if not OBJ <= a < OBJ + OBJ_SIZE}
+    assert not stray, (label, 'writes outside the sound object', sorted(hex(a) for a in stray)[:8])
+    allowed = set(range(OBJ, OBJ + OBJ_SIZE)) | set(range(D275B4C, D275B4C + 4)) | {D81011C} | \
+        set(range(PARAMS, PARAMS + 16))
+    stray = o.reads - allowed
+    assert not stray, (label, 'reads outside the modelled bytes', sorted(hex(a) for a in stray)[:8])
+    return [e[1:] for e in events if e[0] == SL.IOP]
+
+
+def wrapper_cases(elf, captures, native):
+    names = sorted(captures)
+    chosen = select(names, 3, 0x206210, keep=lambda i, n: n == 'ref/opening_ee.bin')
+    rng = random.Random(0x206210)
+    count = 0
+    edge32 = (0, 1, 0xF, 0x10, 0x11, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x1FFFFF, 0x200000)
+    for name in chosen:
+        base = captures[name]
+        captured = [int.from_bytes(base[OBJ + 4 * i:OBJ + 4 * i + 4], 'little') for i in range(OBJ_SIZE // 4)]
+        objs = [captured] + [[rng.getrandbits(32) for _ in range(OBJ_SIZE // 4)] for _ in range(pick(3, 1))]
+        for k, obj in enumerate(objs):
+            for buf in (0xADC00, 0x1FFE00, 0, -1, -0x200, 0x7FFFFE00):
+                for a3 in (0x6000, 0x1FFFFF, 0x200000):
+                    wrapper_case(elf, base, native, 0x206210, (OBJ, 0x6FE540, 0x20000, a3), obj,
+                                 [(D275B4C, buf & 0xFFFFFFFF, 4)], f'{name} 00206210 obj {k} buf {buf:#x} a3 {a3:#x}')
+                    count += 1
+            for mode in (0, 1, 0x80, 0xFF):
+                wrapper_case(elf, base, native, 0x206520, (OBJ,), obj, [(D81011C, mode, 1)],
+                             f'{name} 00206520 obj {k} mode {mode:#x}')
+                count += 1
+            wrapper_case(elf, base, native, 0x206320, (OBJ,), obj, (), f'{name} 00206320 obj {k}')
+            wrapper_case(elf, base, native, 0x2036E0, (), obj, (), f'{name} 002036E0 tail mute obj {k}')
+            count += 2
+        obj = captured
+        for fn in (0x11A758, 0x11A770):
+            wrapper_case(elf, base, native, fn, (), obj, (), f'{name} {fn:#x}'); count += 1
+        for a0 in edge32 + (0xFFFFFFFF_FFFFFFFF, 0x1_00000003, 0xFFFF, 0x10000):
+            for fn in (0x11A848, 0x11A888):
+                wrapper_case(elf, base, native, fn, (a0,), obj, (), f'{name} {fn:#x} {a0:#x}'); count += 1
+            wrapper_case(elf, base, native, 0x11A918, (a0, rng.getrandbits(32), rng.getrandbits(32)), obj, (),
+                         f'{name} 0011A918 {a0:#x}'); count += 1
+        for a0 in edge32:
+            wrapper_case(elf, base, native, 0x11A7F0, (a0,), obj, (), f'{name} 0011A7F0 {a0:#x}')
+            wrapper_case(elf, base, native, 0x11A830, (a0,), obj, (), f'{name} 0011A830 {a0:#x}')
+            count += 2
+            for a1 in edge32[::pick(1, 3)]:
+                wrapper_case(elf, base, native, 0x11A8C8, (a0, a1), obj, (), f'{name} 0011A8C8 {a0:#x} {a1:#x}')
+                count += 1
+        for p0 in (0, 1, 0xF, 0x10, 0xFFFFFFFF, 0x80000000):
+            for p2 in edge32[::pick(1, 2)]:
+                for p3 in (0x6000, 0x1FFFFF, 0x200000, 0xFFFFFFFF):
+                    wrapper_case(elf, base, native, 0x11A788, (p0, 0x10400 + p0, p2, p3), obj, (),
+                                 f'{name} 0011A788 {p0:#x} {p2:#x} {p3:#x}')
+                    count += 1
+    return count, len(chosen)
+
+
+MOVIE_ENDS = ('g01_title_newgame/r262_270', 'g02_area11/r17032_17040', 'g04_area00/r8546_8554',
+              'g04_area00/r11096_11104', 'g05_area02/r2444_2452', 'g05_area02/r14982_14990',
+              'g11_area19/r3174_3182', 'g13_area15/r5117_5125')
+
+
+def wrapper_capture_evidence(native):
+    """The native set-up, key-on, tail mute and stop against each movie end's exchanges."""
+    found = [DECOMP / 'build/sndpics/orig' / rel for rel in MOVIE_ENDS]
+    found = [d for d in found if (d / 'xchg.tbl').exists() and (d / 'w_001F9BF0.tbl').exists()]
+    if not found:
+        print('wrapper capture evidence: skipped (no movie-end capture in decomp build/sndpics/orig)')
+        return 0, 0
+    sys.path.insert(0, str(DECOMP / 'tools')); __import__('pcsx2_session').fork_python()
+    from pcsx2dbg.tables import Table
+    def native_cmds(fn, a0=0):
+        native.lib.wrapper_load((C.c_int32 * (OBJ_SIZE // 4))())
+        result = C.c_int32()
+        args = (C.c_int64(a0), 0x6FE540, 0x20000, 0x6000) if fn == 0x206210 else (C.c_int64(a0), 0, 0, 0)
+        assert native.lib.call_wrapper(fn, *args, C.byref(result)) == 0 and native.lib.fault_code() == 0, hex(fn)
+        count = native.lib.take(native.events)
+        return [tuple(native.events[5 * i + 1:5 * i + 5]) for i in range(count) if native.events[5 * i] == SL.IOP]
+    checks = 0
+    for d in found:
+        w = Table(d / 'w_001F9BF0.tbl').rows()[0]
+        buf = struct.unpack_from('<i', w['iopbuf'], D275B4C - 0x275B18)[0]
+        tops = [r['ee_cycle'] for r in Table(d / 'snd.tbl').rows()]
+        top = max(t for t in tops if t < w['ee_cycle'])
+        xs = []
+        for r in Table(d / 'xchg.tbl').rows():
+            if not top < r['ee_cycle'] < w['ee_cycle']:
+                continue
+            bank, n = struct.unpack_from('<ii', r['lib'], 0x3C)
+            q = r['queue'][bank * 0x1000:]
+            xs.append((r['ee_cycle'], [tuple(SL.sx(v) for v in struct.unpack_from('<4I', q, 16 * i))
+                                       for i in range(max(0, min(n, 255)))]))
+        xs = [c for _, c in sorted(xs)]
+        assert native_cmds(0x206210, buf) == xs[2], (d.name, 'set-up', xs[2])
+        keyon = next(c for c in xs if any(x[0] == 0x4B for x in c))
+        assert native_cmds(0x206520, 0) == keyon, (d.name, 'key-on', keyon)
+        stop_at = next(i for i, c in enumerate(xs) if any(x[0] == 0x47 for x in c))
+        mute_at = max(i for i, c in enumerate(xs[:stop_at + 1]) if any(x[0] == 0x28 for x in c))
+        mute = [x for x in xs[mute_at] if x[0] == 0x28]
+        stop = [x for x in xs[stop_at] if x[0] != 0x28]
+        assert native_cmds(0x2036E0) == mute, (d.name, 'tail mute', mute)
+        assert native_cmds(0x206320) == stop, (d.name, 'stop', stop)
+        checks += len(xs[2]) + len(keyon) + len(mute) + len(stop)
+    return checks, len(found)
+
+
 # ------------------------------------------------------------ capture evidence
 
 def capture_evidence(native):
@@ -292,11 +510,21 @@ def main():
                 continue
             assert not missed, ('original instructions not exercised', hex(lo), [hex(a) for a in missed])
         evidence = capture_evidence(native)
+        SL.COVERED.clear()
+        wcount, wused = wrapper_cases(elf, captures, native)
+        for lo, size in WRAPPER_EXECUTED:
+            missed = [a for a in range(lo, lo + size, 4)
+                      if a not in SL.COVERED and a not in WRAPPER_UNREACHABLE and EE(elf, b'').code(a) != 0]
+            assert not missed, ('original instructions not exercised', hex(lo), [hex(a) for a in missed])
+        wchecks, wends = wrapper_capture_evidence(native)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     banner(f'{count} single-call cases', f'{used} of {total} RAM images')
     print(f'Original 001F9B20 / 001F9BF0: PASS {count} cases over {used} RAM images, '
-          f'{evidence} capture checks; {"; ".join(coverage)} ({time.time() - start:.1f} s)')
+          f'{evidence} capture checks; {"; ".join(coverage)}')
+    print(f'Original 00206210 / 00206520 / 00206320 / 002036E0 tail mute and their packers: PASS {wcount} cases '
+          f'over {wused} RAM images, every instruction; {wchecks} commands equal at {wends} movie ends '
+          f'({time.time() - start:.1f} s)')
 
 
 if __name__ == '__main__':
