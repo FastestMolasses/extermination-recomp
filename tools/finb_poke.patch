@@ -2,7 +2,7 @@ diff --git a/src/game/em_start_at.c b/src/game/em_start_at.c
 index 9e60844d..c5281b66 100644
 --- a/src/game/em_start_at.c
 +++ b/src/game/em_start_at.c
-@@ -979,8 +979,47 @@ static struct {
+@@ -979,8 +979,48 @@ static struct {
      uint8_t s8d;                       /* 0x70003B8D */
  } frame_start;
  
@@ -39,6 +39,7 @@ index 9e60844d..c5281b66 100644
 +        else if (!strcmp(pk[i].f, "posx")) g.pos[0] = pk[i].v;
 +        else if (!strcmp(pk[i].f, "posz")) g.pos[2] = pk[i].v;
 +        else if (!strncmp(pk[i].f, "item_", 5)) ((uint8_t *)em_pickup_items())[strtoul(pk[i].f + 5, NULL, 16)] = (uint8_t)pk[i].v;
++        else if (!strncmp(pk[i].f, "prog_", 5)) { uint8_t *b = em_scene_progress_at(em_scene_state(), (uint32_t)strtoul(pk[i].f + 5, NULL, 16), 1); if (b) *b = (uint8_t)pk[i].v; }
 +        else if (!strncmp(pk[i].f, "rec8_", 5)) player_states_actor_mut()->bytes[strtoul(pk[i].f + 5, NULL, 16)] = (uint8_t)pk[i].v;
 +        else if (!strncmp(pk[i].f, "recf_", 5)) memcpy(player_states_actor_mut()->bytes + strtoul(pk[i].f + 5, NULL, 16), &pk[i].v, 4);
 +        fprintf(stderr, "FINB poke frame-end %d (counter %u): %s = %g\n", n, counter, pk[i].f, pk[i].v);

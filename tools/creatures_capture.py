@@ -605,6 +605,56 @@ JOBS = {
                                       ('unstick', 966.0, 812.0, 2.0),
                                       ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 400),
                                       ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 2400)]),
+    # lane FIN-CAPS round 11, K23's cannon (constructed: the way up to it is not known, section 30): AREA21 card g77 (phase
+    # 1), the cannon [61] 0x828700 (pool [55] at (100, 63, 69), yaw 0); the player placed at its mount point, 8 along its
+    # local +z as the Gatling's (G79_GUN_USE), facing -z; Use pulses until the seat (+0x1F0 0x39), then CIRCLE shots
+    # (0x828410's fire test D_00810E70 & (D_70003B74 | D_70003B78)) with the stick swinging the barrel
+    'fc_k23c_g77_cannon': dict(dir='fincaps', card='g77', pad='policy', policy='route', play=2400, records=(55,),
+                               kinds='828700', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                               place=(40, 100.0, 63.0, 77.0), watchb=(P + 0x1F0, P + 0x1F1, P + 0x230),
+                               route=[('control',), ('idle', 50), ('face', 180.0)]
+                               + [('press', 0x4000, 6), ('idle', 12)] * 6 + [('idle', 60)]
+                               + [('press', 0x2000, 3), ('idle', 40)] * 6
+                               + [('pad', 0, 0x40, 0x80, 30), ('press', 0x2000, 3), ('idle', 40),
+                                  ('pad', 0, 0xC0, 0x80, 60), ('press', 0x2000, 3), ('idle', 40)] * 3
+                               + [('pad', 0x0800, 128, 128, 3), ('idle', 40)] * 4 + [('idle', 2400)]),
+    # lane FIN-CAPS round 11, K13 placed (constructed): the player written at the door's own spawn point (where a room move
+    # places him) at frame 40, and where the door is lock-gated its area's lock byte written with the bit set (the value
+    # the card holds | the bit; the door reads the bit at each Use: 001BB860 / 001BC350 sub-state 0), then Use both ways.
+    # AREA00 sub 0 slider id 4 (-185.7, -60, -1492.2; room move e12 / e11, D_00810841 bit 4) from a00_01 (lock byte 0)
+    'fc_k13ah_a0001_slider4': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, place=(40, -173.7, -60.0, -1492.2),
+                                   pokes=[(40, 'lock810841', 0x10)],
+                                   route=[('control',), ('idle', 50), ('doorat', -185.7, -1492.2, 7.0, 240), ('idle', 400),
+                                          ('doorat', -185.7, -1492.2, 7.0, 240), ('idle', 1500)]),
+    # AREA00 sub 2 the same slider from k01_01 (sub 2 entry 0; its lock byte 0x14 has bit 4): placed only
+    'fc_k13ai_k0101_slider4': dict(dir='fincaps', card='k01_01', pad='policy', policy='route', play=1500, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, place=(40, -173.7, -60.0, -1492.2),
+                                   route=[('control',), ('idle', 50), ('doorat', -185.7, -1492.2, 7.0, 240), ('idle', 400),
+                                          ('doorat', -185.7, -1492.2, 7.0, 240), ('idle', 1500)]),
+    # AREA06 sub 1 hinged id 1 (-348.8, 60, -654.5; room move e2 / e1, no gate; west of the pit) from g60, placed at e1
+    'fc_k13ae_g60_door1': dict(dir='fincaps', card='g60', pad='policy', policy='route', play=1500, records=(),
+                               kinds='0', wait=0, delay=3, shift=0, place=(40, -336.8, 60.0, -649.5),
+                               route=[('control',), ('idle', 50), ('doorat', -348.8, -654.5, 7.0, 240), ('idle', 400),
+                                      ('doorat', -348.8, -654.5, 7.0, 240), ('idle', 1500)]),
+    # AREA19 sub 0 slider id 0 (771.5, 220, 1035.8; room move e6 / e5, D_00810854 bit 0: set on g56) from g56, placed at e6
+    'fc_k13af_g56_slider0': dict(dir='fincaps', card='g56', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, place=(40, 783.5, 220.0, 1035.8),
+                                 route=[('control',), ('idle', 50), ('doorat', 771.5, 1035.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 771.5, 1035.8, 7.0, 240), ('idle', 1500)]),
+    # AREA04 sub 0 hinged id 6 (486.3, 14.9, 349.8; room move e11 / e12, D_00810845 bit 6) from a04_00 (lock byte 0), placed
+    # at e11 (491.3, 14.9, 364.8)
+    'fc_k13aj_a0400_door6': dict(dir='fincaps', card='a04_00', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, place=(40, 491.3, 14.9, 364.8),
+                                 pokes=[(40, 'lock810845', 0x40)],
+                                 route=[('control',), ('idle', 50), ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1500)]),
+    # AREA04 sub 1 the same door from a04e_01 (lock byte 0xAD), placed at e11
+    'fc_k13ak_a04e01_door6': dict(dir='fincaps', card='a04e_01', pad='policy', policy='route', play=1500, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, place=(40, 491.3, 14.9, 364.8),
+                                  pokes=[(40, 'lock810845', 0xED)],
+                                  route=[('control',), ('idle', 50), ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
+                                         ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1500)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
@@ -654,7 +704,9 @@ POKE_FIELDS = {'health': (0x00810858, '<f', 'health'), 'vit': (P + 0x220, '<f', 
                'posx': (P + 0xA0, '<f', 'posx'), 'posy': (P + 0xA4, '<f', 'posy'), 'posz': (P + 0xA8, '<f', 'posz'),
                'pos2x': (P + 0xB0, '<f', None), 'pos2y': (P + 0xB4, '<f', None), 'pos2z': (P + 0xB8, '<f', None),
                # lane FIN-CAPS round 8 (K3): booster B's count D_00810C86 (= D_00810C64[0x22]; the poke build's item_22)
-               'boosterb': (0x00810C86, '<B', 'item_22')}
+               'boosterb': (0x00810C86, '<B', 'item_22'),
+               # lane FIN-CAPS round 11 (K13): the area lock bytes D_00810841 + area (the poke build's prog_<address>)
+               **{f'lock{a:x}': (a, '<B', f'prog_{a:x}') for a in range(0x00810841, 0x00810858)}}
 
 
 def job_pokes(spec):

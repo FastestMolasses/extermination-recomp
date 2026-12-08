@@ -3673,3 +3673,19 @@ The port's run with the same writes takes the jump at counter 2154 (+507), steps
 | fc_k13y_a0806_door6 (a08_06) | 1499 | AREA08 sub 3 hinged id 6 (pool [16]): entry 2 -> **1** (+252) -> 2 (+715); **all equal** |
 | fc_k13z_a0400_door6 (a04_00) | 1799 | AREA04 sub 0 hinged id 6: the walk east stopped at (465.7, 354.7) (a wall; the infected player's seizures +5 0xB / 0xC); no seal hit, no room move (kept) |
 | fc_k13aa_a03b05_door3 (a03b_05) | 1799 | AREA03 sub 1 hinged id 3: the walk stopped at (560.4, 710.5) (entry 2's room); no seal hit (kept) |
+| fc_k13ab_a03b02_door3 (a03b_02) | 1799 | AREA03 sub 1 hinged id 3 (pool [45]) from the door's e4 side: the new `shootat` step on the seal 001581A0 (pool [44] at (604.2, 32.7, 772.6)): hit at +173, D_00810844 0 -> 8 (the lock bit 3, as a player opens it); then the door: entry 0 -> **5** (+491) -> **4** (+912); **all equal** (played, no write) |
+| fc_k13ac_a0400_door6 (a04_00) | 1799 | AREA04 sub 0 hinged id 6 by the north: the walk east stopped at (465.9, 371.2) (the same wall at x 466); no room move; all equal (kept) |
+| fc_k13ad_g56_door4 (g56) | 2399 | AREA19 sub 0 hinged id 4 from g56 (the same floor, y 265): the walk stopped at (1009.8, 865.4); no room move; all equal (kept) |
+
+**K20 (the large creature's fall 0012FA50): not reached; its condition read.** 001328D0 (the creature's collision probe)
+switches it to state 4 only when none of four downward probes (D_00244FE0's offsets, a 15-unit ray each) finds a floor,
+the floor under its centre (001B2F70) is 10 or more below it and its vertical speed is below -0.5: the creature must
+walk off an edge with no floor within the probes' reach, not only 10 units down. The 10-unit step in front of AREA19 sub
+1's door id 8 (section 42) is too shallow for that. A constructed form would write the creature's record over a drop
+(the port's poke build has no pool-record field yet: em_actor_pool keeps translated records, so a write needs each
+behaviour's position storage). Not done this round.
+
+**K7: unchanged but K17.** The hits on a ladder / while hanging: 0021C440 clears a pending hit while 0021BB00 answers 1
+(the ladder and hang kinds) unless the request is 7 (a blast), and the only +5 4 entry is a blast (request 7) during
+action 0x17; the +5 5 / 6 entries are elsewhere (not traced). They stay oracle-proven (L02); a capture needs a blast on a
+hanging or climbing player. The tower-top fall is FIN-B's l02_fall150 (constructed, section 10).
