@@ -1903,7 +1903,11 @@ int player_pose_publish(const float *palette);
 int player_pose_hip(float out[3]);
 /* The hip an owner moved (00183010's push, em_player.c external_publish). */
 void player_pose_set_hip(const float hip[3]);
-void player_pose_finish_palette(void);
+struct EmPlayerLiveActor;
+/* 0015BCF0's last stores: 0x70003B40 = the hip, 0x70003B50 = the actor's
+ * +C0..+CC. `staged` is the record the live stage ran over this frame (its
+ * Euler is published as it is); NULL keeps the yaw-only stand-in. */
+void player_pose_finish_palette(const struct EmPlayerLiveActor *staged);
 int player_pose_align(const float position[3]);
 int player_pose_face(float yaw);
 int player_pose_script_euler(float out[3]);

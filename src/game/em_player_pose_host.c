@@ -834,16 +834,27 @@ int player_pose_hip(float out[3])
     return 1;
 }
 
-void player_pose_finish_palette(void)
+void player_pose_finish_palette(const EmPlayerLiveActor *staged)
 {
     if (!source.started || !source.valid || g.model.bone_count != 22) return;
     /* 0015BCF0 tail publishes bone1 position and actor Euler to the shared
      * scratch vectors after the player callback, including script-owned ticks. */
     memcpy(source.hip, g.player_palette + 16 + 12, sizeof source.hip);
     source.hip_valid = 1;
-    source.saved_euler[0] = source.saved_euler[2] = 0;
-    source.saved_euler[1] = g.yaw;
-    source.saved_euler_w = em_live_f32(source.record.actor, 0xCC);
+    if (staged) {
+        /* The record's +C0 quadword: Euler X and Z as the translated states
+         * wrote them (a lean, a climb's rotation). Y is the yaw the stage
+         * stored at +C4 before its skeleton step (g.yaw; a port stand-in
+         * after the stage still turns it there). */
+        source.saved_euler[0] = em_live_f32(staged, 0xC0);
+        source.saved_euler[1] = g.yaw;
+        source.saved_euler[2] = em_live_f32(staged, 0xC8);
+        source.saved_euler_w = em_live_f32(staged, 0xCC);
+    } else {
+        source.saved_euler[0] = source.saved_euler[2] = 0;
+        source.saved_euler[1] = g.yaw;
+        source.saved_euler_w = em_live_f32(source.record.actor, 0xCC);
+    }
     source.saved_euler_valid = 1;
 }
 

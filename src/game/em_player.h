@@ -258,6 +258,8 @@ int player_states_engaged(unsigned mechanism);
 void player_states_report(FILE *out);
 /* 1 while STAGE is engaged (player_states_stage runs the original stage). */
 int player_states_stage_live(void);
+/* 1 when this frame's stage ran 0015CF90 at its place in 0015BCF0. */
+int player_states_vitals_ran(void);
 /* One player stage while STAGE is engaged (the caller, em_player_frame.c's
  * actor_update, uses the port's legacy path otherwise): the vitals view
  * load, 0015BA50 (begin, the switch with the display's advance and the +4

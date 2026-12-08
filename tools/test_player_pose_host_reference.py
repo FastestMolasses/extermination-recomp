@@ -65,7 +65,7 @@ void align_input(const float *feet, const float *hip, const float *euler) {
     memcpy(g.pos, feet, 12);
     memcpy(g.player_palette + 28, hip, 12);
     g.yaw = euler[1];
-    player_pose_finish_palette();
+    player_pose_finish_palette(NULL);
 }
 int align_to(const float *target, float *out) {
     if (!player_pose_align(target)) return 0;

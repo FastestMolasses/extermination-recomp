@@ -135,6 +135,13 @@ int lp_frame(const uint8_t *raw, const int16_t *rows, const float *hip, uint32_t
     source.record.actor = &live.a;
     memcpy(source.record.row0, rows, sizeof source.record.row0);
     memcpy(source.record.nodes + EM_POSE_NODE_BYTES + 0xC0, hip, 16);
+    /* The node records at the record's +110 words, as
+     * em_player_record_pose_attach maps them (the tail's bone-1 load reads
+     * them through player_pose_record_bytes). */
+    source.record.host.region[0] = (EmPoseRegion){EM_PLAYER_POSE_NODE_ADDRESS,
+                                                  sizeof source.record.nodes,
+                                                  source.record.nodes, 1};
+    source.record.host.region_count = 1;
     int status = em_player_0015BCF0();
     memcpy(result, live.a.bytes, EM_PLAYER_ACTOR_SIZE);
     published[0] = lp_carry;

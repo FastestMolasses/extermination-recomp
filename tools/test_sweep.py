@@ -15,7 +15,7 @@ that fails and is not in the baseline, or whose status got worse (e.g. FAIL -> B
 A baselined test that passes is reported as FIXED (remove it from the baseline).
 Tests that fail outside the baseline are re-run once serially, so a shared-build race
 between parallel jobs is not reported as rot. COMMANDS runs an oracle the way its make
-target does (a fresh log from the binary, or an expected-failure wrapper).
+target does (a fresh log from the binary).
 
 EM_TEST_FULL is never set here: this is the quick mode of CLAUDE.md "Tests". Nothing
 opens a window.
@@ -46,10 +46,6 @@ FIXTURES = {
 # sweep runs the target (it rebuilds the binary first, incrementally), never a stale log.
 COMMANDS = {
     'player_pose_live': ['make', '-s', '-j8', 'INC=1', 'test-first-control-reference'],
-    # The strict 0015BCF0 oracle fails by design (docs/LEVEL_ORACLE_AUDIT.md
-    # "Requests for main: protected player wrapper"); its make target runs the
-    # expected-failure check that pins the exact failure signature.
-    'level14_player_frame': [sys.executable, os.path.join(ROOT, 'tools', 'test_level14_player_frame_expected_failure.py')],
 }
 # Oracles that need a local capture the repo cannot ship (disc-derived): reported SKIP.
 SKIP = {

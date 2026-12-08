@@ -347,7 +347,7 @@ int main(void)
 
     /* Alignment and orientation update caches without advancing channels.
      * Op4 changes live yaw; saved Euler changes only at align/player tail. */
-    player_pose_finish_palette();
+    player_pose_finish_palette(NULL);
     float saved[3], hip_before[3], hip_after[3];
     assert(player_pose_script_euler(saved) && player_pose_hip(hip_before));
     float target[3] = {g.pos[0] - 2, g.pos[1] + 1, g.pos[2] + 3};
@@ -362,7 +362,7 @@ int main(void)
     assert(player_pose_script_euler(current) && current[1] == saved[1]);
     assert(player_pose_hip(hip_after));
     assert(!memcmp(hip_before, hip_after, sizeof hip_before));
-    player_pose_finish_palette();
+    player_pose_finish_palette(NULL);
     assert(player_pose_script_euler(current) && current[1] == g.yaw);
     assert(player_pose_hip(hip_after));
     assert(!memcmp(hip_after, g.player_palette + 28, sizeof hip_after));
@@ -383,7 +383,7 @@ int main(void)
     assert(player_pose_align(lever));
     assert(player_pose_hip(hip_after));
     assert(!memcmp(hip_before, hip_after, sizeof hip_before));
-    player_pose_finish_palette();
+    player_pose_finish_palette(NULL);
     assert(player_pose_hip(hip_after));
     assert(!memcmp(hip_after, g.player_palette + 28, sizeof hip_after));
     release();
