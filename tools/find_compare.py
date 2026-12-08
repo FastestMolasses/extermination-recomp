@@ -206,6 +206,10 @@ def port_pokes():
     POKE_SHIFT (engine counter)."""
     import creatures_capture as cc
     pokes = cc.job_pokes(spec) if job in cc.JOBS else []
+    if spec.get('dynpokes'):   # lane FIN-CAPS round 11: closed-loop writes (Route's 'lead'): the capture's own list
+        meta = json.loads((cap / 'capture.json').read_text())
+        pokes = [(w['at_frame'], w['field'], struct.unpack(cc.POKE_FIELDS[w['field']][1], bytes.fromhex(w['bytes']))[0])
+                 for w in meta['writes']]
     if not pokes:
         return None
     run_port()

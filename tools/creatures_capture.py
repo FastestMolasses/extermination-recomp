@@ -410,6 +410,26 @@ JOBS = {
                                 records=(), watch=(0x00823D10,), kinds='0', wait=0, delay=3, shift=0,
                                 place=(845, 865.5, 420.0, 918.5), watchb=(P + 0xF, P + 0x1F0, P + 4, P + 5),
                                 route=[('control',), ('idle', 3000)]),
+    # lane FIN-CAPS round 11, K24's status variant (constructed, two writes): the fall itself is +0x1F0 0x0B (0021BB00
+    # answers 0), but a landing from 50 units or more that is not a gait-3 landing facing the stick is 0017C580's hard
+    # landing (+4 1 +5 8 +6 3, +0x1F0 0x0F: 0021BB00 answers 1). So the player is written 62 units up beside the fire (x
+    # 885.5, outside its contact volume) at frame 845, lands hard at about +905, and at +920 x alone is written over the
+    # fire (865.5): the contact 0x823CA0 meets him in the hard landing (no burn) until it ends, then burns him
+    'fc_k24v_a19d00_fall2': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=1500,
+                                 records=(), watch=(0x00823D10,), kinds='0', wait=0, delay=3, shift=0,
+                                 place=(845, 885.5, 432.0, 918.5),
+                                 pokes=[(920, 'posx', 865.5), (920, 'pos2x', 865.5)],
+                                 watchb=(P + 0xF, P + 0x1F0, P + 4, P + 5, P + 6),
+                                 route=[('control',), ('idle', 3000)]),
+    # lane FIN-CAPS round 11, K17 constructed (section 53's design): AREA14 (card g43), the heavy beasts [16] / [17]; stand
+    # until one stalks (001429D0, +5 2 step 2) within 60, then Route's 'lead': the player written 29 units ahead of it on
+    # its heading each tick (outside 001429D0's 27-unit charge test while his gait is below 3) with a full stick along its
+    # heading, and from gait 3 on 12 units ahead: the jump aside 00144C20 (+5 7) when its two probes are clear. Every write
+    # is in capture.json (find_compare's `dynpokes`)
+    'fc_k17_g43_lead': dict(dir='fincaps', card='g43', pad='policy', policy='route', play=2400, records=(16, 17),
+                            kinds='141d20', span=(0x1F0, 0x80), wait=0, delay=3, shift=1, dynpokes=True,
+                            watchb=(GAIT, P + 0x1F0),
+                            route=[('control',), ('lead', 60.0, 29.0, 12.0, 1500), ('idle', 2400)]),
     # lane FIN-CAPS round 8, K24's status variant: AREA19 sub 1 (card a19d_00, k24_fire's start), the fire [39] (0x823D10;
     # k24_fire's walking contacts at x 865 / 860, z 916): running jumps west into it from x 880 / 876 / 872 / 884, so the
     # contact 0x823CA0 meets the player in a jump or a fall (+0x1F0 0x0F outside (1, 8, 2 / 4 / 5): 0021BB00 answers 1);
@@ -537,6 +557,32 @@ JOBS = {
                                 kinds='0', wait=0, delay=3, shift=0,
                                 route=[('control',), ('doorat', 215.3, -1681.2, 7.0, 240), ('idle', 400),
                                        ('doorat', 215.3, -1681.2, 7.0, 240), ('idle', 1500)]),
+    # lane FIN-CAPS round 11, K13 (played, no write): the cheapest of section 51's 31. AREA00 sub 0 hinged id 1 (-48, -60,
+    # -1495.6; room move e1 / e2, no gate) from a00_01 (17 units from it)
+    'fc_k13x_a0001_door1': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                kinds='0', wait=0, delay=3, shift=0,
+                                route=[('control',), ('doorat', -48.0, -1495.6, 7.0, 240), ('idle', 400),
+                                       ('doorat', -48.0, -1495.6, 7.0, 240), ('idle', 1500)]),
+    # AREA08 sub 3 hinged id 6 (181, 250, 90.5; room move e2 / e1, no gate) from a08_06 (sub 3 entry 2, 22 units away)
+    'fc_k13y_a0806_door6': dict(dir='fincaps', card='a08_06', pad='policy', policy='route', play=1500, records=(),
+                                kinds='0', wait=0, delay=3, shift=0,
+                                route=[('control',), ('doorat', 181.0, 90.5, 7.0, 240), ('idle', 400),
+                                       ('doorat', 181.0, 90.5, 7.0, 240), ('idle', 1500)]),
+    # AREA04 sub 0 hinged id 6 (486.3, 14.9, 349.8; room move e11 / e12; D_00810845 bit 6, set by the seal 001581A0 beside
+    # it at (493.9, 22.6, 350.5) when hit) from a04_00 (sub 0 entry 0): shoot the seal, then the door both ways
+    'fc_k13z_a0400_door6': dict(dir='fincaps', card='a04_00', pad='policy', policy='route', play=1800, records=(),
+                                kinds='0', wait=0, delay=3, shift=0, watchb=(0x00810845,),
+                                route=[('control',), ('walk', 470.0, 355.0, 2.0), ('shootat', 493.9, 350.5, 0x001581A0, 600),
+                                       ('idle', 30), ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
+                                       ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1800)]),
+    # AREA03 sub 1 hinged id 3 (612, 25, 772.5; room move e5 / e4; D_00810844 bit 3, the seal at (604.2, 32.7, 772.6)) from
+    # a03b_05 (sub 1 entry 2)
+    'fc_k13aa_a03b05_door3': dict(dir='fincaps', card='a03b_05', pad='policy', policy='route', play=1800, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, watchb=(0x00810844,),
+                                  route=[('control',), ('walk', 590.0, 745.0, 2.0),
+                                         ('shootat', 604.2, 772.6, 0x001581A0, 600), ('idle', 30),
+                                         ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 400),
+                                         ('doorat', 612.0, 772.5, 7.0, 240), ('idle', 1800)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
@@ -990,6 +1036,19 @@ class Route:
                     self.doorat[key] = best[1]
                     print(f'  frame {k}: door at ({st[1]}, {st[2]}) is pool [{best[1]}] ({best[0]:.1f} away)', flush=True)
                 st = ('door', self.doorat[key], st[3], st[4])
+            if st[0] == 'shootat':       # lane FIN-CAPS round 11 (K13's seals): ('shootat', x, z, behaviour, n): the 'shoot'
+                key = (self.i, st[1], st[2])  # step on the live record of that behaviour (+0x10) nearest (x, z) (the world
+                if getattr(self, 'shootat', {}).get(key) is None:   # graph's lock writer position; a seal 001581A0 takes
+                    raw = s.read(POOL, 0x100 * REC)                 # +4 2 when hit, which ends the step)
+                    best = min((math.hypot(struct.unpack_from('<f', raw, j * REC + 0xB0)[0] - st[1],
+                                           struct.unpack_from('<f', raw, j * REC + 0xB8)[0] - st[2]), j)
+                               for j in range(0x100) if raw[j * REC] and
+                               struct.unpack_from('<I', raw, j * REC + 0x10)[0] == st[3])
+                    self.shootat = getattr(self, 'shootat', {})
+                    self.shootat[key] = best[1]
+                    print(f'  frame {k}: behaviour {st[3]:08x} at ({st[1]}, {st[2]}) is pool [{best[1]}] '
+                          f'({best[0]:.1f} away)', flush=True)
+                st = ('shoot', self.shootat[key], st[4])
             if st[0] == 'go':
                 if math.hypot(st[1] - px, st[2] - pz) <= st[3]:
                     self.i += 1
@@ -1183,6 +1242,44 @@ class Route:
                 self.n += 1
                 lx, ly = stick_toward(s, st[1])
                 return (0x4000 if self.n <= 3 else 0, lx, ly)
+            if st[0] == 'lead':          # lane FIN-CAPS round 11 (K17, constructed): ('lead', near, far, close, n): idle
+                recs = self.spec['records']   # until one of the job's records stalks (+0 set, +4 1, +5 2, +6 2) within
+                if getattr(self, 'lead', None) is None:   # `near`; then a full stick along its heading +0xC4 while the
+                    self.n += 1                             # player's x / z are written each tick `far` units ahead
+                    for j in recs:                          # of it on that heading until the gait byte is 3, then
+                        a = POOL + j * REC                  # `close` units ahead (inside 001429D0's 15-unit test, in
+                        h = s.read(a, 8)                    # its cone, his heading its heading): the jump aside
+                        x, _, z = f3(s, a + 0xB0)           # 00144C20 (+5 7) needs only its probes clear then.
+                        if h[0] and h[4] == 1 and h[5] == 2 and h[6] == 2 and math.hypot(x - px, z - pz) <= st[1]:
+                            self.lead, self.lph = j, 'far'
+                            self.events.append((k, 'lead', j, round(math.hypot(x - px, z - pz), 1)))
+                            print(f'  frame {k}: lead [{j}] from {math.hypot(x - px, z - pz):.1f}', flush=True)
+                            break
+                    if getattr(self, 'lead', None) is None:
+                        if self.n > st[4]:
+                            self.i, self.n = self.i + 1, 0
+                            print(f'  frame {k}: lead: no stalk in {st[4]} ticks', flush=True)
+                            continue
+                        return (0, 128, 128)
+                a = POOL + self.lead * REC
+                h = s.read(a, 8)
+                if not h[0] or h[4] != 1 or h[5] != 2 or self.n > st[4]:
+                    self.events.append((k, 'lead end', self.lead, h[0], h[4], h[5], h[6]))
+                    print(f'  frame {k}: lead [{self.lead}] ends: +0 {h[0]} +4 {h[4]} +5 {h[5]} +6 {h[6]}', flush=True)
+                    self.i, self.n, self.lead = self.i + 1, 0, None
+                    return (0, 128, 128)
+                self.n += 1
+                x, _, z = f3(s, a + 0xB0)
+                yw = struct.unpack('<f', s.read(a + 0xC4, 4))[0]
+                gait = s.read(GAIT, 4)[0]
+                if self.lph == 'far' and gait == 3:
+                    self.lph = 'close'
+                    self.events.append((k, 'close', self.lead))
+                    print(f'  frame {k}: gait 3: {st[3]} ahead of [{self.lead}]', flush=True)
+                dd = st[2] if self.lph == 'far' else st[3]
+                wx, wz = struct.unpack('<2f', struct.pack('<2f', x + dd * math.sin(yw), z + dd * math.cos(yw)))
+                self.pokes = [(k, 'posx', wx), (k, 'pos2x', wx), (k, 'posz', wz), (k, 'pos2z', wz)]
+                return (0,) + stick_toward(s, math.degrees(yw))
             if st[0] == 'face':
                 yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
                 if abs((st[1] - yaw + 180.0) % 360.0 - 180.0) <= 6.0:
@@ -1290,6 +1387,14 @@ def run(job):
                     if 0 <= f < spec['play']:
                         rows.append(policy.row(s, f))
                         b, lx, ly = rows[-1]
+                        # lane FIN-CAPS round 11: a policy's closed-loop writes for this frame (Route's 'lead'), written
+                        # before the step as `pokes` are; capture.json's writes list them (find_compare replays them)
+                        for pf, field, value in getattr(policy, 'pokes', None) or ():
+                            addr, fmt = POKE_FIELDS[field][:2]
+                            data = struct.pack(fmt, value).hex()
+                            c.call('write_memory', cpu='ee', address=hex(addr), data=data)
+                            meta['writes'].append(dict(at_frame=pf, at_step=r.n, field=field, addr=hex(addr), bytes=data))
+                        policy.pokes = None
                     else:
                         b, lx, ly = 0, 128, 128
                     s.step(1, buttons=b, lx=0x7F if lx == 128 else lx, ly=0x7F if ly == 128 else ly)
