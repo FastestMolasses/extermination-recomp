@@ -2841,8 +2841,9 @@ colour values off 1,874 -> 272 (p5 1,734 -> 184, p7 83 -> 28, GSCAP texture 10 -
 18 tests worse by 1..35, 77 better), Z unchanged; strict mode refuses nothing new. The 4-lane / 8-lane
 shape is a binary32 SIMD loop's: very likely PCSX2's software renderer's arithmetic, not the GS's (the
 GS manuals do not document its internal precision); the Original profile follows the fork as for 3.7.
-**Question for the user:** this is a reference artefact of the same kind as the span rule (3.7); the
-model follows the fork, as decided for the scissor edge (2026-10-09). Say if the port should not.
+**Covered by an existing decision:** this is a reference artefact of the same kind as the span rule
+(3.7). The user's decision of 2026-10-09 makes the fork the pixel reference (GS_EXACT "The fork is the
+pixel reference"), so the model follows the fork here too; no new question (coordinator, 2026-12-07).
 
 **In-game residue, re-measured** (the original's GS stream of field 0 of each kept dump, through the
 model from the dump's starting memory, against the fork's buffer at the third stop, where that frame is
