@@ -799,6 +799,123 @@ JOBS = {
     'fc_k7c_a02_walkin': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=900, records=(),
                               kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0, P + 0xF),
                               route=[('control',), ('walk', -200.0, 12.0, 1.0), ('idle', 900)]),
+    # lane FIN-CAPS round 13, K13 (FINISH_LINE section 69). AREA00 sub 0 door id 3 [51] 0x825170: its Use test (00183EF0, the
+    # tuning record D_002755F0 = radius 10, height 8) needs the player within 8 units of the door's y -60, so fc_k13au's
+    # placement at e6 (on the barricade's boxes, y -46) never reached it. Here the door from its south side, as a00_01's
+    # beat walks to it (east along z ~-1460), with flag 3 written (D_0081075B = 0xFF, as the entry-5 arrival leaves it):
+    # entry 7 -> 6 (into the north-east room, onto the barricade); then off the boxes east to the corridor (133, -1445.5)
+    # and the melee on the barricade as a00_09 played it (Circle on the upper boxes, Square on the floor boxes), the
+    # boxes 001551B0 and the room's creatures 0012A5D0 watched
+    'fc_k13az_a0001_door3s': dict(dir='fincaps', stall=60, card='a00_01', pad='policy', policy='route', play=2400, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, pokes=[(40, 'b81075b', 0xFF)],
+                                  watch=(0x001551B0, 0x0012A5D0),
+                                  route=[('control',), ('idle', 20), ('walk', -20.0, -1460.0, 2.0),
+                                         ('walk', 87.0, -1463.0, 2.0),
+                                         ('doorat', 123.0, -1458.3, 7.0, 240, (0x825170,)), ('idle', 60), ('control',),
+                                         ('idle', 30), ('walk', 133.0, -1445.5, 1.0), ('face', -91.0), ('idle', 10)]
+                                  + [('press', 0x2000, 2), ('idle', 40)] * 3 + [('press', 0x8000, 2), ('idle', 50)] * 3
+                                  + [('idle', 2400)]),
+    # AREA00 sub 0 slider id 4 [58] 001BB860 (-185.7, -60, -1492.2; e11 west at -197.7, e12 east at -173.7): its Use test
+    # (tuning D_002755E8 = radius 10, height 8) reaches 10 units from the slider's centre; e11's arrival point is 12 away and
+    # the player cannot walk off it (fc_k13av2). Placed on e11's side 4.3 from the slider, the lock bit written: the slider
+    # from the west (entry 12) if a player can stand there
+    'fc_k13ba_a0001_slider4w': dict(dir='fincaps', stall=60, card='a00_01', pad='policy', policy='route', play=1200, records=(),
+                                    kinds='0', wait=0, delay=3, shift=0, place=(40, -190.0, -60.0, -1492.2),
+                                    pokes=[(40, 'lock810841', 0x10)],
+                                    route=[('control',), ('idle', 5), ('doorat', -185.7, -1492.2, 4.0, 240),
+                                           ('idle', 1200)]),
+    # K7: fc_k7a's climb (the one attribute-0x32 ladder of AREA02 sub 0: the wall at z 49, x 124..134) held at its foot
+    # while the car runs, with the car's collision cell (uid 46: a 24.6 x 27.5 x 96 hull) logged each tick it changes
+    'fc_k7d_a02_ladder_cell': dict(dir='fincaps', stall=60, card='a02_02', pad='policy', policy='route', play=700, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0, P + 0xF), cells=(46,),
+                                   route=[('control',), ('walk', 129.0, 40.0, 0.8, 1), ('ladder', 0.0, 128, 600),
+                                          ('idle', 700)]),
+    # (fc_k7d kept: the stall rule fired before the card's first move, so the walk to the ladder never ran; the rule now
+    # counts only after the player has moved.) The same, again
+    'fc_k7e_a02_ladder_cell': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=700, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0, P + 0xF), cells=(46,),
+                                   stall=60, route=[('control',), ('walk', 129.0, 40.0, 0.8, 1),
+                                                    ('ladder', 0.0, 128, 600), ('idle', 700)]),
+    # (fc_k13bd kept: entry 6 reached (the Use from the south at +308, control at e6 +451), then the walk east to the
+    # corridor climbed the boxes, fell, and the 'face' step walked 16 units off, so no melee met a box.) Entry 7: e6's
+    # arrival point (118, -1445) is inside the barricade, 13.3 from door [51]'s leaf middle (118, -1458.3) and the box
+    # [43] at (118.6, -1453.9) between; the Use's reach is 10 (D_002755F0), so the door step stands 9 north of the leaf
+    'fc_k13be_a0001_door3n': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1800, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, stall=60, pokes=[(40, 'b81075b', 0xFF)],
+                                  watch=(0x001551B0,),
+                                  route=[('control',), ('idle', 20), ('walk', -20.0, -1460.0, 2.0),
+                                         ('walk', 87.0, -1463.0, 2.0),
+                                         ('doorat', 123.0, -1458.3, 6.0, 240, (0x825170,), True), ('idle', 60),
+                                         ('control',), ('idle', 30),
+                                         ('doorat', 123.0, -1458.3, 9.0, 240, (0x825170,), True), ('idle', 60),
+                                         ('control',), ('idle', 900)]),
+    # the same with the barricade broken first where the door step cannot stand ('smash': nearest box first)
+    'fc_k13bf_a0001_door3n': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=2400, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, stall=60, pokes=[(40, 'b81075b', 0xFF)],
+                                  watch=(0x001551B0,),
+                                  route=[('control',), ('idle', 20), ('walk', -20.0, -1460.0, 2.0),
+                                         ('walk', 87.0, -1463.0, 2.0),
+                                         ('doorat', 123.0, -1458.3, 6.0, 240, (0x825170,), True), ('idle', 60),
+                                         ('control',), ('idle', 30), ('smash', 0x001551B0, 118.0, -1450.0, 9.0, 900),
+                                         ('doorat', 123.0, -1458.3, 7.0, 240, (0x825170,), True), ('idle', 60),
+                                         ('control',), ('idle', 900)]),
+    # the approach to door [51] of fc_k13bd / fc_k13bf (a part stick turning 90 degrees at +290) with the player's
+    # words +0xC0..+0x25F logged on change: the port's player parted there by 0.05 (the camera's idle timer, which
+    # counts while +0x230 is 1 or 2, ran in the port only)
+    'fc_k13bg_a0001_door3s_pw': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=330, records=(),
+                                     kinds='0', wait=0, delay=3, shift=0, stall=60, pokes=[(40, 'b81075b', 0xFF)],
+                                     watchw=tuple(range(P + 0xC0, P + 0x260, 4)),
+                                     route=[('control',), ('idle', 20), ('walk', -20.0, -1460.0, 2.0),
+                                            ('walk', 87.0, -1463.0, 2.0),
+                                            ('doorat', 123.0, -1458.3, 6.0, 240, (0x825170,), True), ('idle', 300)]),
+    # the same with the pad block's stick bytes (D_00810E64..67) and level (D_00810E57) and the player's gait word
+    'fc_k13bh_a0001_door3s_pad': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=330, records=(),
+                                      kinds='0', wait=0, delay=3, shift=0, stall=60, pokes=[(40, 'b81075b', 0xFF)],
+                                      watchw=(0x810E54, 0x810E64, P + 0x23C, P + 0x230),
+                                      route=[('control',), ('idle', 20), ('walk', -20.0, -1460.0, 2.0),
+                                             ('walk', 87.0, -1463.0, 2.0),
+                                             ('doorat', 123.0, -1458.3, 6.0, 240, (0x825170,), True), ('idle', 300)]),
+    # (fc_k7e kept: the hull's owner was looked up by +0x14, so no position was logged; 001A2370 takes the uid from
+    # +0xE's high byte.) Again, 900 ticks, past the car's stop:
+    'fc_k7f_a02_ladder_cell': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=900, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, watchb=(P + 0x1F0, P + 0xF), cells=(46,),
+                                   stall=60, route=[('control',), ('walk', 129.0, 40.0, 0.8, 1),
+                                                    ('ladder', 0.0, 128, 800), ('idle', 900)]),
+    # (fc_k7f kept: hull 46's bounds never changed in 900 ticks and no record carried uid 46 at the first tick.) The car
+    # [32] itself in the table (its +0x00..+0x1F span: +0xF is 001A2370's uid), the hull's bounds again
+    'fc_k7g_a02_ladder_car': dict(dir='fincaps', card='a02_02', pad='policy', policy='route', play=900, records=(32,),
+                                  kinds='823930', span=(0x0, 0x20), wait=0, delay=3, shift=0,
+                                  watchb=(P + 0x1F0, P + 0xF), cells=(46,), stall=60,
+                                  route=[('control',), ('walk', 129.0, 40.0, 0.8, 1), ('ladder', 0.0, 128, 800),
+                                         ('idle', 900)]),
+    # (fc_k13az kept: the door step stood 10.1 from the door's Use point, the middle of its leaf (door x - 5 cos yaw,
+    # z + 5 sin yaw), so the Use was never taken; the 'doorat' step's 7th item now aims at the leaf.) Again
+    'fc_k13bd_a0001_door3s': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=2400, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, stall=60, pokes=[(40, 'b81075b', 0xFF)],
+                                  watch=(0x001551B0, 0x0012A5D0),
+                                  route=[('control',), ('idle', 20), ('walk', -20.0, -1460.0, 2.0),
+                                         ('walk', 87.0, -1463.0, 2.0),
+                                         ('doorat', 123.0, -1458.3, 6.0, 240, (0x825170,), True), ('idle', 60),
+                                         ('control',), ('idle', 30), ('walk', 133.0, -1445.5, 1.0), ('face', -91.0),
+                                         ('idle', 10)]
+                                  + [('press', 0x2000, 2), ('idle', 40)] * 3 + [('press', 0x8000, 2), ('idle', 50)] * 3
+                                  + [('idle', 2400)]),
+    # (fc_k13ba kept: the door step took its side before the placement, walked east through the slider's plane from
+    # x -190 (a floor there) and went through from the east: entry 11, the fall at +66 as before.) Entry 12 played: from
+    # e12 through to e11 (entry 11), then at once a full stick back east off the arrival point and the slider from the
+    # west (its reach 10 from the centre, e11 12 away)
+    'fc_k13bb_a0001_slider4back': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1500, records=(),
+                                       kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, -173.7, -60.0, -1492.2),
+                                       pokes=[(40, 'lock810841', 0x10)],
+                                       route=[('control',), ('idle', 50), ('doorat', -185.7, -1492.2, 7.0, 240),
+                                              ('idle', 5), ('control',), ('walk', -191.0, -1492.2, 0.5),
+                                              ('doorat', -185.7, -1492.2, 4.0, 240), ('idle', 1500)]),
+    # the same placed on e11's side 4.3 from the slider (the side taken after the placement)
+    'fc_k13bc_a0001_slider4w': dict(dir='fincaps', card='a00_01', pad='policy', policy='route', play=1200, records=(),
+                                    kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, -190.0, -60.0, -1492.2),
+                                    pokes=[(40, 'lock810841', 0x10)],
+                                    route=[('control',), ('idle', 60), ('doorat', -185.7, -1492.2, 4.0, 240),
+                                           ('idle', 1200)]),
     # lane FIN-CAPS round 12, K20 (constructed): the large creature's fall 0012FA50 (001328D0's +5 4: no floor under the four
     # 15-unit probes, the floor 10 or more below, the vertical speed below -0.5). AREA08 sub 0 (a08_00): the idle creature
     # [13] at (384.1, 220, 630.5) written 40 units up (+0xB4 and its copy +0xA4 = 260, one write); it hangs there while
@@ -1268,6 +1385,23 @@ class Route:
             if self.last.get(('w', a)) != v:
                 self.last[('w', a)] = v
                 self.events.append((k, 'w', hex(a & ~3), v))
+        # lane FIN-CAPS round 13 (K7): placed-object collision cells by uid, logged on change: the cell list's pointer
+        # 0x70003250, the uid's word at +4 + 4 * uid (low 30 bits: the cell's offset), its world AABB (6 floats), and
+        # the position +0xB0 (to 10 units) of the pool record whose +0xE high byte is that uid
+        for uid in self.spec.get('cells', ()):
+            base = struct.unpack('<I', s.read(0x70003250, 4))[0]
+            w = struct.unpack('<I', s.read(base + 4 + 4 * uid, 4))[0]
+            bb = struct.unpack('<6f', s.read(base + (w & 0x3FFFFFFF), 24)) if w & 0x3FFFFFFF else ()
+            if ('cellrec', uid) not in self.last:
+                raw = s.read(POOL, 0x100 * REC)
+                self.last[('cellrec', uid)] = next((j for j in range(0x100) if raw[j * REC] and   # 001A2370's uid:
+                                                    raw[j * REC + 0xF] == uid), None)              # +0xE's high byte
+            j = self.last[('cellrec', uid)]
+            q = f3(s, POOL + j * REC + 0xB0) if j is not None else ()
+            key = (hex(w), tuple(round(v, 2) for v in bb), tuple(round(v / 10) for v in q))
+            if self.last.get(('cell', uid)) != key:
+                self.last[('cell', uid)] = key
+                self.events.append((k, 'cell', uid, hex(w), [round(v, 3) for v in bb], j, [round(v, 3) for v in q]))
         steps = self.spec['route']
         while self.i < len(steps):
             st = steps[self.i]
@@ -1283,7 +1417,7 @@ class Route:
                     self.doorat = getattr(self, 'doorat', {})
                     self.doorat[key] = best[1]
                     print(f'  frame {k}: door at ({st[1]}, {st[2]}) is pool [{best[1]}] ({best[0]:.1f} away)', flush=True)
-                st = ('door', self.doorat[key], st[3], st[4])
+                st = ('door', self.doorat[key], st[3], st[4], len(st) > 6 and st[6])
             if st[0] == 'shootat':       # lane FIN-CAPS round 11 (K13's seals): ('shootat', x, z, behaviour, n): the 'shoot'
                 key = (self.i, st[1], st[2])  # step on the live record of that behaviour (+0x10) nearest (x, z) (the world
                 if getattr(self, 'shootat', {}).get(key) is None:   # graph's lock writer position; a seal 001581A0 takes
@@ -1311,10 +1445,20 @@ class Route:
                 return (0, lx, ly)
             if st[0] == 'walk':          # lane BOSSES: as 'go', a knockback or a scene waited out (a17_walk)
                 if math.hypot(st[1] - px, st[2] - pz) <= st[3]:
-                    self.i += 1
+                    self.i, self.wtrail, self.wmoved = self.i + 1, [], False
                     continue
                 if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0 or s.read(M1F0, 4)[0] in (0x3E, 0x41):
                     return (0, 128, 128)
+                if self.spec.get('stall'):       # lane FIN-CAPS round 13: the job's stall rule (ticks): a walk that has
+                    self.wtrail = (getattr(self, 'wtrail', []) + [(px, pz)])[-(self.spec['stall'] + 1):]   # moved and
+                    self.wmoved = getattr(self, 'wmoved', False) or \
+                        math.hypot(px - self.wtrail[0][0], pz - self.wtrail[0][1]) >= 0.05   # then not 0.05 in that
+                    if self.wmoved and len(self.wtrail) > self.spec['stall'] and \
+                            math.hypot(px - self.wtrail[0][0], pz - self.wtrail[0][1]) < 0.05:   # many ticks ends
+                        self.events.append((k, 'walk stall', round(px, 2), round(py, 2), round(pz, 2)))
+                        print(f'  frame {k}: walk stalled at ({px:.2f}, {py:.2f}, {pz:.2f})', flush=True)
+                        self.i, self.wtrail, self.wmoved = self.i + 1, [], False
+                        continue
                 lx, ly = stick_toward(s, math.degrees(math.atan2(st[1] - px, st[2] - pz)))
                 d = math.hypot(st[1] - px, st[2] - pz)
                 if d < 4.0 and len(st) > 4:      # an optional part stick near the point (a narrow floor)
@@ -1405,6 +1549,8 @@ class Route:
                     self.dph = 'go'
                     print(f'  frame {k}: door [{st[1]}] at ({dx_:.1f}, {dz_:.1f}) yaw {math.degrees(yw):.1f}, '
                           f'side {self.dside:+.0f}', flush=True)
+                if len(st) > 4 and st[4]:   # lane FIN-CAPS round 13: a hinged door whose Use point is its leaf's middle
+                    dx_, dz_ = dx_ - 5.0 * math.cos(yw), dz_ + 5.0 * math.sin(yw)   # (00183EF0: subtypes 3 / 0x15)
                 tx, tz = dx_ + self.dside * st[2] * math.sin(yw), dz_ + self.dside * st[2] * math.cos(yw)
                 h = s.read(a, 8)
                 if self.dph == 'press' and (h[5] != 0 or self.n > st[3]):
@@ -1440,6 +1586,63 @@ class Route:
                     self.dph, self.n = 'press', 0
                 self.n += 1
                 return (0x4000 if self.n % 12 < 6 else 0, 128, 128)
+            if st[0] == 'smash':         # lane FIN-CAPS round 13 (K13, door [51]'s barricade): ('smash', behaviour, x, z,
+                self.n += 1              # radius, n): the live records of that behaviour (+0 set) within radius of
+                raw = s.read(POOL, 0x100 * REC)   # (x, z), nearest first: walk to 4 units from the box on its line to
+                skip = getattr(self, 'smskip', set())   # the player (so the walk ends facing it), then Circle, Circle,
+                boxes = []                              # Square, Square (2 ticks each, 40 / 50 apart, as a00_09's
+                for j in range(0x100):                  # melee); a box still standing after them is skipped
+                    if raw[j * REC] and j not in skip and \
+                            struct.unpack_from('<I', raw, j * REC + 0x10)[0] == st[1]:
+                        q = struct.unpack_from('<3f', raw, j * REC + 0xB0)
+                        if math.hypot(q[0] - st[2], q[2] - st[3]) <= st[4]:
+                            boxes.append((math.hypot(q[0] - px, q[2] - pz), j, q))
+                cur = getattr(self, 'smbox', None)
+                if cur is not None and cur not in [b[1] for b in boxes]:
+                    self.events.append((k, 'smashed', cur))
+                    print(f'  frame {k}: box [{cur}] is down', flush=True)
+                    self.smbox = cur = None
+                if not boxes or self.n > st[5]:
+                    self.events.append((k, 'smash end', len(boxes), self.n))
+                    print(f'  frame {k}: smash ends: {len(boxes)} standing, after {self.n}', flush=True)
+                    self.i, self.n, self.smbox, self.smskip = self.i + 1, 0, None, set()
+                    continue
+                if cur is None:
+                    _, cur, q = min(boxes)
+                    self.smbox, self.smph, self.smt = cur, 'go', 0
+                    ux, uz = px - q[0], pz - q[2]
+                    m = math.hypot(ux, uz) or 1.0
+                    self.smpt = (q[0] + 4.0 * ux / m, q[2] + 4.0 * uz / m)
+                    self.events.append((k, 'smash', cur, [round(v, 1) for v in q]))
+                    print(f'  frame {k}: smash [{cur}] at ({q[0]:.1f}, {q[1]:.1f}, {q[2]:.1f})', flush=True)
+                if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0:
+                    return (0, 128, 128)
+                if self.smph == 'go':
+                    d = math.hypot(self.smpt[0] - px, self.smpt[1] - pz)
+                    self.smtrail = (getattr(self, 'smtrail', []) + [(px, pz)])[-41:]
+                    stuck = len(self.smtrail) == 41 and \
+                        math.hypot(px - self.smtrail[0][0], pz - self.smtrail[0][1]) < 0.05
+                    if d > 1.0 and not stuck:
+                        lx, ly = stick_toward(s, math.degrees(math.atan2(self.smpt[0] - px, self.smpt[1] - pz)))
+                        if d < 4.0:
+                            m = max(0.35, d / 4.0)
+                            lx, ly = round(128 + (lx - 128) * m), round(128 + (ly - 128) * m)
+                        return (0, lx, ly)
+                    self.smph, self.smt, self.smtrail = 'hit', 0, []
+                self.smt += 1
+                seq = ((0x2000, 40), (0x2000, 40), (0x8000, 50), (0x8000, 50))
+                t = self.smt
+                for b_, gap in seq:
+                    if t <= 2:
+                        return (b_, 128, 128)
+                    t -= 2 + gap
+                    if t <= 0:
+                        return (0, 128, 128)
+                self.smskip = skip | {cur}
+                self.events.append((k, 'smash skip', cur))
+                print(f'  frame {k}: box [{cur}] still stands: skipped', flush=True)
+                self.smbox = None
+                return (0, 128, 128)
             if st[0] == 'gountil':       # ('gountil', x, z, byte address, value): walk until the byte is value
                 if s.read(st[3] & ~3, 4)[st[3] & 3] == st[4]:
                     self.events.append((k, 'byte', hex(st[3]), st[4]))
