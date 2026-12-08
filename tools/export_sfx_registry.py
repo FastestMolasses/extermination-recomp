@@ -97,6 +97,13 @@ AREA19_IDS = AREA00_IDS
 # so every earlier entry keeps its samples and indices.
 AREA11_REVISIT_SCOPE = (11, 0)
 AREA11_REVISIT_IDS = (0x44E,)
+# The global sounds (001FB9F0's two global ranges, 0..0x3E7 and 0x5DC..0x7CF) whose record names
+# group 1, the global bank every scope binds alike: each exported once, area-independent, after
+# every other entry (so every earlier entry keeps its samples and indices), through AREA11's binding.
+# The scene lists name only the ids a recording had requested; AREA18's g42 requests 0x15C (row ~555,
+# counter 420286: a two-note sound the port then dropped as an unknown id; lane SOUND-6,
+# docs/SOUND_SECOND_HALF.md 5 item 8).
+GLOBAL_IDS = tuple(range(0, 0x3E8)) + tuple(range(0x5DC, 0x7D0))
 AREA19_SFX_DIRS = {0: ROOT / 'assets/area19/sub0/sfx', 1: ROOT / 'assets/area19s1/sub1/sfx'}
 
 STATE_AUDIBLE, STATE_ABSENT, STATE_UNSUPPORTED = 1, 2, 3
@@ -932,6 +939,13 @@ def export(out_dir: Path):
     # (a per-area export, export_area13_sfx.export_target, binds its own scope only)
     for sound_id in AREA11_REVISIT_IDS if AREA11_REVISIT_SCOPE in bindings else ():
         if not any(e['id'] == sound_id and e['scope'] in ([-1, -1], [area, sub]) for e in entries):
+            entries.append(resolve(elf, bindings, sound_id, area, sub, samples))
+    if AREA11_REVISIT_SCOPE in bindings:
+        exported = {e['id'] for e in entries if e['scope'] == [-1, -1]}
+        for sound_id in GLOBAL_IDS:
+            record, kind = sound_record(elf, sound_id, area, sub)
+            if sound_id in exported or record is None or struct.unpack('b', elf.read(record, 1))[0] != 1:
+                continue
             entries.append(resolve(elf, bindings, sound_id, area, sub, samples))
     entries.sort(key=lambda e: (e['scope'], e['id']))
     ordered = sorted(samples.values(), key=lambda s: s['index'])

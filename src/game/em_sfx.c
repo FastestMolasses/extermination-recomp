@@ -591,7 +591,13 @@ static const EmSfxEntry *sfx_accept(unsigned id)
         sfx_report(id, "is area-dependent and was not exported for the "
                        "em_sfx_set_area scope (or none is bound); silent");
         return NULL;
-    default: return NULL;        /* unmapped id: silent no-op */
+    default:                     /* unmapped id: silent, reported once */
+        /* No export lists it. Until 2026-12-07 this was silent without a word, which hid
+         * AREA18's 0x15C (a global sound no recording had requested; SOUND_SECOND_HALF.md 5
+         * item 8): the registry now holds every global group-1 id, so a report here names an
+         * area or group the exporter's scene lists still miss. */
+        sfx_report(id, "is not in the registry (no export names it); silent");
+        return NULL;
     }
 }
 

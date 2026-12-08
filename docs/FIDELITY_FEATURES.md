@@ -1806,6 +1806,18 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   samples of an AREA18 window (`make test-spu2-stream-voices`, `SPU2_OUTPUT.md`
   "Core 0's stream voices"; the stream's attack lies in its silent start, so
   the order is not visible there).
+  **Every global sound effect (in the Original output since 2026-12-07, lane
+  SOUND-6):** the registry now holds every id of the game's two global
+  ranges whose record names the global group (201 more ids), not only those a
+  recording had requested; AREA18's 0x15C (a two-note sound at g42 counter
+  420286) had been silently dropped. Chain g18 against the original, g42
+  0..600: the allocator's serial now equal on every tick (47 differing ticks
+  before), the tracks' volume requests too (38 before), the voice records
+  and their ENVX on all but one tick (47 / 45 before)
+  (`SOUND_SECOND_HALF.md` 5 item 8). Known difference: a key-on and key-off
+  in one exchange always loses the key-off in the port; the original
+  sometimes releases the voices, by sub-sample IOP timing (AREA17 g46
+  438395; `LAUNCHER_OPTIONS.md`, open).
   **The non-loop end (in the Original output since 2026-12-07, lane SOUND-3):**
   a non-looping SFX voice ends (ENVX 0) when its source index reaches its
   length minus 16, from the fork's per-voice end events over AREA18's 0x7E6

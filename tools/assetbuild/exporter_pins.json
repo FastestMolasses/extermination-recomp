@@ -108,7 +108,7 @@
   "tools/export_pickup_programs.py": "992aeba969da00c7"
  },
  "sfx_registry": {
-  "tools/export_sfx_registry.py": "637f99be4189ef86"
+  "tools/export_sfx_registry.py": "6a20bc12b1e20609"
  },
  "area11_scripts": {
   "tools/export_area11_scripts.py": "db6a06f678ac7364"
@@ -255,7 +255,7 @@
   "tools/export_module_loader.py": "274c2dd6a03ca036"
  },
  "sfx_registry_final": {
-  "tools/export_sfx_registry.py": "637f99be4189ef86"
+  "tools/export_sfx_registry.py": "6a20bc12b1e20609"
  },
  "streams_final": {
   "tools/export_streams.py": "66a7f3ddc56b9839"

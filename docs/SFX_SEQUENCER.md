@@ -86,6 +86,18 @@ CAPTURES_AUDIO.md; `tools/level_smoke_audio.py`):**
   AREA11; 0x44E at the AREA01 arrival is in none of them). The other
   twelve follow the same rule by the same mechanism (a key-off in the
   key-on's own tick), not by their own measurement.
+  **Not always lost in the original (lane SOUND-6, 2026-12-07).** The
+  current fork's event log of AREA17 (g46 rows 230..600) shows the pair at
+  the sample level: the key-off is written 104 IOP cycles after the key-on
+  (768 a sample) and each acts at the sample it lands in. When both land in
+  one sample the key-off is lost (four of the window's six pairs: 0x411's
+  single-voice key-ons from 438401); when the key-on falls in the last 104
+  cycles of a sample the key-off lands in the next one and the voices
+  release (two pairs, 438294 and 438395, four voices each), which frees
+  their track. Which happens is sub-sample IOP timing, not the code, so the
+  port keeps the rule above (the common case) for every pair;
+  `SOUND_SECOND_HALF.md` 5 item 8 has the one place a recorded window shows
+  the other outcome.
 - **The voice's +0x22 is the bank handle** 001FB9F0 reads from
   D_00281D50[group * 20 + bank] (track +0x24, then 00115850), not the
   record's (group, bank) pair: the panel cue's voice holds 4, the
