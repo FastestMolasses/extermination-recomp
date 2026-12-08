@@ -4047,8 +4047,8 @@ four 15-unit probes, the floor 40 below and the vertical speed below -0.5, and t
 (+6 1 at +195, the landing +6 2 at +217), then its walk again (+5 0 at +296, +5 1 at +298). Compared with the poke
 build (`find_compare.py fc_k20_a0800_fall --bin <poke build> --poke-shift 3`): **all 899 ticks equal** (the player, rand()
 and [13]'s +4 / +5 / +6, HP, position and its +0x1F0..+0x26F bytes); with `--poke-shift 2` the one row of the write
-differs (the port's write lands a row earlier in its trace). Why constructed: a player cannot lead a large creature off a
-ledge deeper than its probes reach in the areas checked (section 64); the write puts it in the state such a drop leaves.
+differs (the port's write lands a row earlier in its trace). Why constructed: no place was found where a player leads a large
+creature off a drop deeper than its probes reach (section 64); the write puts it in the state such a drop leaves.
 
 **K23 (the sink-frame shot): read, not reached.** The first form [8] (0014EC00) runs its knock-under as +4 2 through
 00150190: +5 0 is 00150260 and then the tally 001513B0 in the same tick. 00150260's state 1 ends when the clip-end flag
@@ -4088,3 +4088,23 @@ from the owner to the player, w 0), bound in both places (the owner from the pro
 `test_player_probe_reference.py`: the original's 001762E0 runs inside its 00176390 / 001764E0 cases and the native body's
 +0x0F and +0x70..+0x7F equal the original's stores in 136 cases (the probe position at the first call; later calls store
 nothing because +0 is then 2).
+
+**Left after round 12.** K13: AREA00 sub 0 entries 6 and 7 (door id 3: from the e6 placement the walk stops on the raised
+floor at y -46 and the door never takes the Use; next, read 001BBE40's Use reach and place the player where the door's
+own probe sees him, or reach e6 by a played route) and entry 12 (slider id 4 from e11's side, whose arrival point has no
+floor: the player stands 66 ticks and falls; next, check whether any route stands on e11's side without arriving there).
+K23: the constructed end-tick mailbox write branched from take g77 (a write step in `heavy_capture.py`, the poke path in
+`guided_chain.py --branch`, a `prh_` halfword field). K7: nothing a player can reach found; the next step would be a
+search of AREA02's ladder and hang nodes within reach of the car's track (x -284..211, z ~9).
+
+**Gates** (each commit): `check_no_disassembly.py --staged` clean, `make -j8 INC=1` zero warnings, test-newgame-control
+PASS (9.599849), test-player-probe-reference PASS (136 shove bodies), test-player-ladder-entry-reference PASS; after
+merging port main (713a313d) the same, and fc_k7c / fc_k13ao re-compared (equal). Emulator: 21 creatures_capture jobs
+under the run lock, sessions closed by the tool, none left running; captures kept in decomp `build/fork_refs/fincaps/`.
+
+**Lessons.** (1) A door into another area loads at the host's disc speed, so a per-tick comparison parts at the
+arrival; compare again from each side's own control after the area change (`--resync`) before calling it a divergence.
+(2) A closed-loop walk needs a stall rule: one capture spent 800 ticks walking into a lift car's wall 2.8 units from its
+point; a placement or a side test taken one tick early (still on the far side of a slider) sends the next step the wrong
+way. (3) A one-row difference at a write's own tick is the poke shift, not a defect; try the neighbouring shift before
+reading anything into it, and keep the one that leaves the camera block equal.
