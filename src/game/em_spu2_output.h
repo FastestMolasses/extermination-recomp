@@ -50,5 +50,10 @@ void em_spu2_output_core(EmSpu2Reverb *effect, EmSpu2Volume master[2],
 int em_spu2_output_render(EmSfxDriver *driver, float *out, unsigned frames,
                            unsigned rate, uint64_t first_frame,
                            const uint32_t (*pending)[4], unsigned pending_count);
+/* The same, also adding the voices' per-core buses (em_sfx_driver_render_bus) into bus (NULL:
+ * none) from the same pass: the SPU2 core stage's input (em_spu2_live.h). */
+int em_spu2_output_render_bus(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
+                              unsigned frames, unsigned rate, uint64_t first_frame,
+                              const uint32_t (*pending)[4], unsigned pending_count);
 
 #endif

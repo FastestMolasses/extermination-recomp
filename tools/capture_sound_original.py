@@ -108,6 +108,10 @@ def main(argv):
     ap.add_argument('--fx', action='store_true',
                     help='with --spu: both cores\' effect work areas at every loop top (fx.tbl, the spans of '
                          'capture_spu2_voice.py), the per-stage oracle of the reverb memory')
+    ap.add_argument('--spu-ram', action='append', default=[], metavar='ADDR:LEN',
+                    help='with --spu: a span of SPU2 local memory (byte address and length, hex) at every vsync '
+                         '(spuram.tbl, repeatable): the stream buffers the driver fills by DMA, whose contents '
+                         'the event log does not hold (SPU2_OUTPUT.md "Core 0\'s stream voices")')
     a = ap.parse_args(argv)
     import pcsx2_session as session
     import record_guided_run as rgr
@@ -170,6 +174,13 @@ def main(argv):
                    spans=[dict(name='fx0', src='spu2', addr=hex(0x0FC810 * 2), len=(0x100000 - 0x0FC810) * 2),
                           dict(name='fx1', src='spu2', addr=hex(0x0CC810 * 2), len=(0x0D0000 - 0x0CC810) * 2)])
             names.append('fx')
+        if a.spu and a.spu_ram:
+            ram = []
+            for k, arg in enumerate(a.spu_ram):
+                addr, length = (int(x, 16) for x in arg.split(':'))
+                ram.append(dict(name=f'ram{k}', src='spu2', addr=hex(addr), len=length))
+            c.call('table_add', name='spuram', path='spuram.tbl', trigger='vsync', spans=ram)
+            names.append('spuram')
         if a.spu:
             (out / 'spu2_ram_R0.bin').write_bytes(c.read(0, 0x200000, space='spu2'))
             (out / 'spu2_regs_R0.bin').write_bytes(c.read(0x1F900000, 0x800, space='iop'))

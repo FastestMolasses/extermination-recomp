@@ -79,7 +79,8 @@ enum {
     EM_IOP_STAGING = 0x2000,      /* transfer staging bytes (.bss 0x46B0)    */
     EM_IOP_STATUS_WORDS = 0x80,   /* status block (.bss 0x44B0, 0x200 bytes) */
     EM_EE_QUEUE = 255,            /* 001157F0 limit per exchange             */
-    EM_IOP_PCM_FRAMES = 16384     /* mixer ring (stereo frames)              */
+    EM_IOP_PCM_FRAMES = 16384,    /* mixer ring (stereo frames)              */
+    EM_IOP_EVOL_RING = 64         /* EVOL writes waiting for the mixer       */
 };
 
 /* Fault codes: 1, 2 and 4 are numerically the EM_STREAM_FAULT_* codes. */
@@ -162,6 +163,13 @@ typedef struct {
 /* Commands the stream subset does not handle (the SFX driver's 1/3/5/6/0xA..
  * 0xD, ...) go to this sink at the same point of the driver tick. */
 typedef void (*EmIopStreamForward)(void *ctx, const uint32_t command[4]);
+
+/* An EVOL write (the 0x16 command) for the SPU2 core stage: the ring frame (or, from
+ * em_iop_stream_mix_bus, the offset in its call) it lands before, the core, its two words. */
+typedef struct {
+    uint64_t frame;
+    uint16_t core, left, right;
+} EmIopEvolChange;
 
 /* SPU2 voice model (hardware; stated semantics in docs/IOP_STREAM.md). */
 typedef struct {
@@ -444,6 +452,13 @@ uint64_t em_iop_stream_pcm_digest(const EmIopStream *s);
  * 48000 Hz is supported (em_bgm's device rate); another rate adds nothing
  * and is counted. Missing frames are counted as underruns. */
 void em_iop_stream_mix(EmIopStream *s, float *out, int frames, int device_rate);
+/* The same frames as per-core integer buses for the SPU2 core stage (em_spu2_live.h): the
+ * stream voices' sums added to bus[f][core][0 (dry)][side] (dry only: the original's VMIXEL /
+ * VMIXER leave voices 0..3 out of the effect, docs/SPU2_OUTPUT.md "Core 0's stream voices"),
+ * and the EVOL writes (the 0x16 command) up to the last frame taken, each with its frame offset
+ * in this call (0 for one before it); returns how many (at most max_changes). */
+int em_iop_stream_mix_bus(EmIopStream *s, int32_t (*bus)[2][2][2], int frames, int device_rate,
+                          EmIopEvolChange *changes, int max_changes);
 /* Frames dropped because the ring was full / frames the mixer found missing /
  * mix calls at an unsupported rate. */
 void em_iop_stream_mix_counters(const EmIopStream *s, uint64_t *overruns, uint64_t *underruns,

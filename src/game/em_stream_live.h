@@ -202,6 +202,10 @@ void em_stream_live_drive_report(FILE *out);
 
 /* Audio thread: sum the rendered stream frames (em_iop_stream_mix). */
 void em_stream_live_mix(float *out, int frames, int device_rate);
+/* The same frames as per-core integer buses and the EVOL writes among them, for the SPU2 core
+ * stage (em_iop_stream_mix_bus, em_spu2_live.h). */
+int em_stream_live_mix_bus(int32_t (*bus)[2][2][2], int frames, int device_rate,
+                           EmIopEvolChange *changes, int max_changes);
 
 #ifdef __cplusplus
 }

@@ -105,6 +105,8 @@ static struct {
     /* the mixer ring: written by the game thread, drained by the audio
      * thread (em_sfx_mix); host output, not the driver's state */
     float    pcm[SFX_RING_FRAMES * 2];
+    int32_t  bus[SFX_RING_FRAMES][2][2][2]; /* the same frames as per-core integer buses
+                                             * (em_sfx_mix_bus, the SPU2 core stage) */
     _Atomic uint64_t pcm_write, pcm_read;
     _Atomic uint64_t overruns, underruns, bad_rate;
 } s;
@@ -131,7 +133,7 @@ static void sfx_fault(const char *what)
 /* The field: the sequencer tick, then the field's SPU2 samples         */
 /* ------------------------------------------------------------------ */
 
-static void ring_push(const float *frames, unsigned count)
+static void ring_push(const float *frames, const int32_t (*bus)[2][2][2], unsigned count)
 {
     for (unsigned i = 0; i < count; ++i) {
         uint32_t bits[2];
@@ -150,6 +152,7 @@ static void ring_push(const float *frames, unsigned count)
         }
         s.pcm[(w % SFX_RING_FRAMES) * 2] = frames[2 * i];
         s.pcm[(w % SFX_RING_FRAMES) * 2 + 1] = frames[2 * i + 1];
+        memcpy(s.bus[w % SFX_RING_FRAMES], bus[i], sizeof bus[i]);
         atomic_store_explicit(&s.pcm_write, w + 1, memory_order_release);
     }
 }
@@ -175,13 +178,15 @@ static void queue_push(void *context, int command, int voice, uint32_t a, uint32
 static void render_to(uint64_t target)
 {
     float out[2 * SFX_FIELD_MAX];
+    int32_t bus[SFX_FIELD_MAX][2][2][2];
     while (s.samples < target) {
         unsigned count = target - s.samples > SFX_FIELD_MAX ? SFX_FIELD_MAX
                                                             : (unsigned)(target - s.samples);
         memset(out, 0, sizeof(float) * 2u * count);
-        s.frames_mixed += em_spu2_output_render(&s.driver, out, count, SFX_DEV_RATE,
+        memset(bus, 0, sizeof bus[0] * count);
+        s.frames_mixed += em_spu2_output_render_bus(&s.driver, out, bus, count, SFX_DEV_RATE,
             s.samples, s.ring, s.samples + count == target ? s.ring_n : 0);
-        ring_push(out, count);
+        ring_push(out, (const int32_t (*)[2][2][2])bus, count);
         s.samples += count;
     }
 }
@@ -283,6 +288,28 @@ void em_sfx_mix(float *out, int frames, int device_rate)
     for (uint64_t i = 0; i < n; ++i) {
         out[2 * i] += s.pcm[((r + i) % SFX_RING_FRAMES) * 2];
         out[2 * i + 1] += s.pcm[((r + i) % SFX_RING_FRAMES) * 2 + 1];
+    }
+    atomic_store_explicit(&s.pcm_read, r + n, memory_order_release);
+    if (n < (uint64_t)frames)
+        atomic_fetch_add_explicit(&s.underruns, (uint64_t)frames - n, memory_order_relaxed);
+}
+
+void em_sfx_mix_bus(int32_t (*bus)[2][2][2], int frames, int device_rate)
+{
+    if (frames <= 0 || !bus) return;
+    if (device_rate != SFX_DEV_RATE) {
+        atomic_fetch_add_explicit(&s.bad_rate, 1, memory_order_relaxed);
+        return;
+    }
+    const uint64_t r = atomic_load_explicit(&s.pcm_read, memory_order_relaxed);
+    const uint64_t w = atomic_load_explicit(&s.pcm_write, memory_order_acquire);
+    const uint64_t n = w - r < (uint64_t)frames ? w - r : (uint64_t)frames;
+    for (uint64_t i = 0; i < n; ++i) {
+        const int32_t (*b)[2][2] = s.bus[(r + i) % SFX_RING_FRAMES];
+        for (unsigned c = 0; c < 2; ++c)
+            for (unsigned k = 0; k < 2; ++k)
+                for (unsigned side = 0; side < 2; ++side)
+                    bus[i][c][k][side] += b[c][k][side];
     }
     atomic_store_explicit(&s.pcm_read, r + n, memory_order_release);
     if (n < (uint64_t)frames)
@@ -564,7 +591,13 @@ static const EmSfxEntry *sfx_accept(unsigned id)
         sfx_report(id, "is area-dependent and was not exported for the "
                        "em_sfx_set_area scope (or none is bound); silent");
         return NULL;
-    default: return NULL;        /* unmapped id: silent no-op */
+    default:                     /* unmapped id: silent, reported once */
+        /* No export lists it. Until 2026-12-07 this was silent without a word, which hid
+         * AREA18's 0x15C (a global sound no recording had requested; SOUND_SECOND_HALF.md 5
+         * item 8): the registry now holds every global group-1 id, so a report here names an
+         * area or group the exporter's scene lists still miss. */
+        sfx_report(id, "is not in the registry (no export names it); silent");
+        return NULL;
     }
 }
 

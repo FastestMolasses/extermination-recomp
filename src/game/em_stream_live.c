@@ -898,3 +898,10 @@ void em_stream_live_mix(float *out, int frames, int device_rate)
     EmIopStream *iop = atomic_load_explicit(&s_mixer, memory_order_acquire);
     if (iop) em_iop_stream_mix(iop, out, frames, device_rate);
 }
+
+int em_stream_live_mix_bus(int32_t (*bus)[2][2][2], int frames, int device_rate,
+                           EmIopEvolChange *changes, int max_changes)
+{
+    EmIopStream *iop = atomic_load_explicit(&s_mixer, memory_order_acquire);
+    return iop ? em_iop_stream_mix_bus(iop, bus, frames, device_rate, changes, max_changes) : 0;
+}

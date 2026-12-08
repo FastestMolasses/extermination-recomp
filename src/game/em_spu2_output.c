@@ -125,6 +125,14 @@ int em_spu2_output_render(EmSfxDriver *driver, float *out, unsigned frames,
                            unsigned rate, uint64_t first_frame,
                            const uint32_t (*pending)[4], unsigned pending_count)
 {
+    return em_spu2_output_render_bus(driver, out, NULL, frames, rate, first_frame, pending,
+                                     pending_count);
+}
+
+int em_spu2_output_render_bus(EmSfxDriver *driver, float *out, int32_t (*bus)[2][2][2],
+                              unsigned frames, unsigned rate, uint64_t first_frame,
+                              const uint32_t (*pending)[4], unsigned pending_count)
+{
     /* Owned by the game thread. Reset follows the existing render clock;
      * there is no change to driver initialization or shutdown. */
     static EmSpu2Output probe;
@@ -140,12 +148,12 @@ int em_spu2_output_render(EmSfxDriver *driver, float *out, unsigned frames,
     }
     next_frame = first_frame + frames;
     if (!enabled)
-        return em_sfx_driver_render(driver, out, frames, rate);
+        return em_sfx_driver_render_into(driver, out, bus, frames, rate);
     if (rate != 48000 || probe.noise) {
         fprintf(stderr, "spu2 output: unsupported probe rate or noise routing\n");
         abort();
     }
-    const int produced = em_sfx_driver_render(driver, NULL, frames, rate);
+    const int produced = em_sfx_driver_render_into(driver, NULL, bus, frames, rate);
     for (unsigned f = 0; f < frames; ++f) {
         int16_t dry[2][2], wet[2][2];
         if (em_spu2_output_step(&probe, dry, wet, NULL, NULL) < 0) abort();

@@ -77,8 +77,8 @@ DWELL = {
     '_R': (1, 'em_render_context_live.c: step V\'s kick count (R.kicks), one per frame'),
     '_s': (2, 'em_sfx.c: the IOP driver\'s clock at the next field (s.half_line) and the SPU2 samples '
               'rendered since the clock started (s.samples): the IOP clock as the sound effects keep it'),
-    '_em_spu2_output_render.next_frame': (1, 'em_spu2_output.c: the render clock (first frame + frames), '
-                                             's.samples\' copy'),
+    '_em_spu2_output_render_bus.next_frame': (1, 'em_spu2_output.c: the render clock (first frame + frames), '
+                                                 's.samples\' copy'),
     'loader': (1, 'the module loader\'s drive clock: fields since the boot'),
     'iop': (4, 'the IOP clock (half lines, ticks, samples) and its SPU2 DMA stamp (ch0_tick)'),
     '_s_sound_sample': (1, 'em_stream_live.c: the main-loop-top sound sample\'s copy of D_00810E90'),

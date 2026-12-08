@@ -93,8 +93,8 @@ a voice into the stream voices 0..3).
 | g02 100..160 | 61 | none | none |
 | g12 16485..17085 | 601 | f30 (stale, 5.3); vo / envx 2 at the window's first row (before the first alignment entry) | + lane 4 |
 | g40 4000..4600 | 601 | lane 4 (413216); f30; cur 93 (413155) | lane 8, vo 3, envx 3, cur 147 |
-| g42 0..600 | 601 | 0x7E6 still reset a tick late (419783: vo 59, envx 57), the key-on at 420286 still two voices short (ser 47, xsfx 1), tlr 38, cur 234; lane 8; f30 | vo 66, envx 64, tlr 39, xsfx 2 |
-| g46 0..600 | 601 | 0x411 still on track 0 (438399: b70 / c30 180, vo / envx 186, tlr 185, cur 184); f30 | + lane 4 |
+| g42 0..600 | 601 | 0x7E6 still reset a tick late (419783: vo 59, envx 57), the key-on at 420286 still two voices short (ser 47, xsfx 1), tlr 38, cur 234; lane 8; f30. 2026-12-07 (SOUND-3, SOUND-6): both fixed; vo 1, envx 1, ser 0, tlr 0, cur 37 left (item 8) | vo 66, envx 64, tlr 39, xsfx 2 |
+| g46 0..600 | 601 | 0x411 still on track 0 (438399: b70 / c30 180, vo / envx 186, tlr 185, cur 184); f30. 2026-12-07 (SOUND-6): explained, a same-exchange key-off that the original's sub-sample timing let through (item 8) | + lane 4 |
 | g60 1334..1761 | 364 | the run faults at counter ~525336 (5.7); from the window's first row vo 115 / envx 113, from 525284 serial, exchanges, b70 / c30 | not reached |
 | g73 2440..2680 (chain g20) | 241 | f30 (the card start's) | the same |
 | g75 1884..2484 (chain g20) | 245 | the load row 605901 (clip 3, xsfx / xstr 1); lane 4 (606000); f30 | not compared |
@@ -262,5 +262,43 @@ comparison and each first visible in every area (the first level included):
    differing ticks, envx 57 -> 45, both now first at 420286); **the key-on at
    420286 is still two voices short** (ser 47): not the end rule, open. AREA17's
    0x411 was not re-measured.
+   **The 420286 key-on found and fixed 2026-12-07 (lane SOUND-6):** the request
+   is AREA18's 0x15C (a two-note sound, notes 78 and 68), a global id that no
+   recording before g42 had requested, so no scene list, census or range list
+   named it and the registry did not hold it; `em_sfx.c` dropped an id missing
+   from the registry without a word. The registry exporter
+   (`export_sfx_registry.py`, mirrored in `src/assetbuild/ab_sfx.c`) now adds
+   every id of 001FB9F0's two global ranges (0..0x3E7, 0x5DC..0x7CF) whose
+   record names group 1, once, area-independent, after every other entry (201
+   more ids: 184 audible, 17 absent; 34,500 entries; the earlier entries keep
+   their samples and indices), and `em_sfx.c` reports an id the registry lacks.
+   Chain g18 (`--steer g41`, `--iop-align`), g42 0..600 against the original,
+   before -> after: ser 47 -> 0, tlr 38 -> 0, vo 47 -> 1, envx 45 -> 1 differing
+   ticks, cur 84 -> 37. Left: one tick at 420323 (the port's voice 29, note 59,
+   held a tick longer), the cursor from 419864 (the card start's history), lane
+   8, f30 and the 0x40 stream reads (xsfx / xstr: the music position the card's
+   LOAD GAME leaves; the same in the baseline build).
+   **AREA17's 0x411 explained 2026-12-07 (lane SOUND-6): sub-sample timing,
+   not the code.** At 438395 the original's exchange keys four voices on and
+   off in one exchange (notes 40 / 37 / 43 / 38; the same-exchange key-off of
+   `SFX_SEQUENCER.md`). The fork's event log of g46 rows 230..600 (decomp
+   `build/sndpics/orig/g46_area17_ramp/spu_reads_r230_600`, kept) shows how
+   the SPU2 takes such a pair: the IOP writes the key-on and, 104 IOP cycles
+   later, the key-off (a sample is 768 cycles), and each acts at the sample it
+   lands in. Of the window's six same-exchange pairs, four land in one sample
+   and the key-off is lost (149869, 150650, 151432, 152212: the voice attacks
+   to 0x7FFF); two straddle a sample boundary and the voices release one
+   sample after the key-on (64161 and 144989, four voices each: ENVX 14336,
+   then 14312 / 14304). The 438395 pair straddled, so the original's four
+   voices released and were reaped by 438399, freeing track 0 for 0x411; the
+   port always drops such a key-off (the flame's rule), keeps the four voices
+   at 0x7FFF, and 0x411 takes track 1 (b70 / c30 180 differing ticks, vo /
+   envx 186, tlr 185, cur 184, as before). Which way a pair goes depends on
+   where the IOP's write falls inside a 768-cycle sample: hardware timing,
+   which the port does not reproduce (PORT_PROFILES.md). The port's rule is
+   the outcome of the common case (the key-off lands in the key-on's sample
+   unless the key-on is within 104 cycles of the sample's end: about 1 in 7.4
+   on a uniform phase). Not changed; a deterministic choice for these pairs is
+   a decision for the user (`LAUNCHER_OPTIONS.md`).
 9. **Not compared:** the mixed PCM and everything below the IOP command
    boundary (SPU2_OUTPUT.md).

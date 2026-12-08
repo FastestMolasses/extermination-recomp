@@ -196,6 +196,25 @@ Probe notes:
 - 0x3EE was the one request where 001FB9F0 itself returned -1. It is
   exported ABSENT.
 
+**Every global group-1 id (lane SOUND-6, 2026-12-07).** The lists above
+name only ids a recording had requested, so a global sound first requested
+in a later area was missing: AREA18's 0x15C (g42, counter 420286), which
+`em_sfx.c` then dropped without a word (`SOUND_SECOND_HALF.md` 5 item 8).
+The exporter now also adds, through AREA11's binding, every id of
+001FB9F0's two global ranges (0..0x3E7, 0x5DC..0x7CF) whose record names
+group 1 and that no earlier entry exports globally: 201 ids (184 audible,
+17 absent), after every other entry so the earlier entries keep their
+samples and indices; 34,500 entries in all. `src/assetbuild/ab_sfx.c` does
+the same (both registry steps identical in `compare_native.py --python`),
+and `em_sfx.c` now reports any id the registry lacks. Ids whose record
+names another group stay with the per-area lists.
+`make test-area11-sfx-reference` checks them as AREA11 resolves them: two
+carry volume slides (0x14C, 0x1AF) and run in pass V over AREA11's capture
+(in lockstep with the original's 001181B0 / 00116598); the other 199 passed
+the registry pass (five requests each, the commands equal to the original
+001FB9F0 + 001152D8 + 00115850) in one run on 2026-12-07, and quick mode keeps a covering
+sample of 12 of them (every entry under `EM_TEST_FULL=1`).
+
 ## 3. How the export is checked
 
 - **Existing entries byte-identical.** The 71 previous entries (header and

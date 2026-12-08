@@ -29,6 +29,10 @@ uint32_t em_movie_sound_push(const int16_t *pcm, uint32_t frames);
 /* Audio thread: add the queued frames into `out` (interleaved float
  * stereo). Only at 48000 Hz (the movie's rate); other rates are counted. */
 void em_movie_sound_mix(float *out, int frames, int device_rate);
+/* The same frames as PCM16 for the SPU2 core stage's sound data input on core 1
+ * (em_spu2_live.h; docs/SPU2_OUTPUT.md "The startup and movie routing"): input[f] = the
+ * frame, frames with nothing queued left as they are. */
+void em_movie_sound_mix_input(int16_t (*input)[2], int frames, int device_rate);
 /* The device thread, once: drop the ring's queued samples (em_bgm_fast_end). */
 void em_movie_sound_flush(void);
 /* Frames pushed / dropped so far (diagnostics). */
