@@ -4740,7 +4740,8 @@ on `tests/sweep_baseline.json`; both are now removed.
 - unsigned range checks;
 - route-dependent leftovers in state tests.
 
-**Gates** (after merging port main 38bce6c6, and again after c88dd17f):
+**Gates** (after merging port main 38bce6c6, and again after c88dd17f and cdda48a9; the chain stops at the same
+status GS page fault on each merged tree):
 - `check_no_disassembly.py --staged` clean; `make -j8 INC=1` zero warnings.
 - PASS: test-newgame-control (9.599849), test-movie-sound-reference, test-movie-exchange-order, test-iop-stream,
   test-stream-lanes, test-spu2-voice, test-startup-audio, test-replay-audio, test-spu2-movie-route,
