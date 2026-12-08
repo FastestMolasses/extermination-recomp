@@ -43,6 +43,17 @@ section 3.7) and compares:
      Where PCSX2 2.6.3's evidence capture of the same packets exists
      (build/b16/gscap9), the model must differ from it in exactly the
      tests where the fork does (24: the primitives 2.6.3 dropped whole).
+  H. STQ sprites and Q-equal STQ triangles (sections 4.4, 4.5; lane
+     GS-MODEL round 2): the fork's capture of probe 16 (build/fork_refs/
+     pixels/b16/gscap16, in both EM_REFERENCE modes): 30 STQ sprite tests
+     (S or T varying, Q 1, 0.75, 1.5, 3, 0.4) bit-exact, and 20 STQ
+     triangle tests with Q equal at the three vertices at their pinned
+     counts (STQ16_OPEN: the open row start of section 8.2).
+  I. STQ triangles with designed S planes (section 8.2; lane GS-MODEL
+     round 3): the fork's captures of probes 18 and 19 (build/fork_refs/
+     pixels/b16/gscap18, gscap19): each row's reading names its S to about
+     an ulp; 133 of the 139 triangle tests bit-exact, the rest at pinned counts
+     (STQ18_OPEN).
 
 A refusal or a span fault in any capture packet fails.
 
@@ -94,6 +105,27 @@ SCISSOR_FORK = refs.FORK / 'pixels/b16' / SCISSOR_SET[0]
 SCISSOR_V263 = refs.v263('b16/' + SCISSOR_SET[0], 'the evidence that part G discriminates: the rule 2.6.3 '
                          'did not follow (decomp PCSX2_FORK_GS_DIFF.md 3.3)')
 SCISSOR_V263_DIFFER = 24
+# Part H: STQ sprites and Q-equal STQ triangles (GS_EXACT.md 4.4, 4.5; lane GS-MODEL round 2,
+# 2026-12-07): the fork's capture of the lane's probe (decomp build/gs_model2_capture/probe_stq2.py,
+# kept in build/fork_refs/pixels/b16/gscap16), the reference in both EM_REFERENCE modes.
+STQ16_SET = ('gscap16', ['p16_spr_s', 'p16_spr_t', 'p16_tri_q'])
+STQ16_FORK = refs.FORK / 'pixels/b16' / STQ16_SET[0]
+# colour words off per test (the open row start of GS_EXACT.md 8.2); every other p16 test is exact
+STQ16_OPEN = {
+    'tq0_0': 115, 'tq0_1': 11, 'tq0_2': 21, 'tq0_3': 12, 'tq1_0': 50, 'tq1_1': 43, 'tq1_2': 24, 'tq1_3': 31,
+    'tq2_0': 80, 'tq2_1': 11, 'tq2_2': 1, 'tq2_3': 71, 'tq3_0': 57, 'tq3_1': 48, 'tq3_2': 8, 'tq3_3': 47,
+    'tq4_0': 94, 'tq4_1': 78, 'tq4_2': 61, 'tq4_3': 65,
+}
+# Part I: STQ triangles with designed S planes (lane GS-MODEL round 3, 2026-12-07; GS_EXACT.md 4.5, 8.2):
+# the fork's captures of decomp build/gs_model3_capture/probe_stq4.py (p18) and probe_stq5.py (p19), kept in
+# build/fork_refs/pixels/b16/gscap18 / gscap19, the reference in both EM_REFERENCE modes. Every row's S crosses
+# the 1/16-texel grid once, so the row's reading names its S to about a binary32 ulp: dyadic dS/dx (p18) is
+# exact; a full-mantissa dS/dx a little off the grid (p19) is exact in 69 of 76 tests. The open counts are the
+# 8.2 rule left (rows below the middle vertex at Q = 2; a step whose fraction of an ulp the binary32 block sum
+# drops: rl6 4,956).
+STQ18_SETS = [('gscap18', ['p18_row', 'p18_row2']), ('gscap19', ['p19_row', 'p19_row2'])]
+STQ18_OPEN = {'p18_row2/rl1_o0': 60, 'p19_row/ra0_o0': 308, 'p19_row/ra0_o2': 308, 'p19_row/rl6_o0': 4956,
+              'p19_row/rl6_o2': 4956, 'p19_row2/rsc0': 159}
 FREEZE_VRAM, LOCALMEM, PAGE = 425, 4 << 20, 8192
 PSM = {"CT32": 0x00, "CT24": 0x01, "CT16": 0x02, "CT16S": 0x0A, "T8": 0x13, "T4": 0x14,
        "Z32": 0x30, "Z24": 0x31, "Z16": 0x32, "Z16S": 0x3A}
@@ -120,19 +152,19 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap/shade/z_interp_z32': (0, 1888),
     'gscap/shade/z_range16': (1, 1),
     'gscap/texture/level_class': (1, 34),
-    'gscap/texture/persp_0': (3, 0),
-    'gscap/texture/persp_1': (1, 0),
-    'gscap/texture/persp_2': (4, 0),
+    'gscap/texture/persp_0': (4, 0),
+    'gscap/texture/persp_1': (3, 0),
+    'gscap/texture/persp_2': (2, 0),
+    'gscap/texture/persp_3': (1, 0),
     'gscap/texture/tri_uv': (1, 0),
     'gscap3/p3_start/lines_x': (3, 0),
     'gscap3/p3_start/lines_y': (4, 0),
     'gscap3/p3_stq/level_0': (0, 390),
     'gscap3/p3_stq/level_1': (1, 253),
-    'gscap3/p3_stq/level_2': (1, 134),
+    'gscap3/p3_stq/level_2': (0, 134),
     'gscap3/p3_stq/level_3': (0, 254),
+    'gscap3/p3_stq/persp_bil_3': (1, 0),
     'gscap3/p3_stq/persp_bil_5': (1, 0),
-    'gscap3/p3_stq/persp_near_3': (1, 0),
-    'gscap3/p3_stq/persp_near_4': (1, 0),
     'gscap3/p3_stq/uv_tri_bil': (9, 0),
     'gscap3/p3_z/z16_c1': (0, 1),
     'gscap3/p3_z/z24_frac_large_c1': (0, 18),
@@ -152,41 +184,36 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap4/p4_misc/cov_nd_0': (2, 0),
     'gscap4/p4_misc/cov_nd_2': (1, 0),
     'gscap4/p4_z/z24_7ff000_u2': (0, 22),
-    'gscap5/p5_q/q_c1_0.75_1': (2, 0),
-    'gscap5/p5_q/q_c1_1.25_2': (3, 0),
     'gscap5/p5_q/q_c1_3.0_8': (2, 0),
-    'gscap5/p5_q/q_s1_0.75_1': (5, 0),
+    'gscap5/p5_q/q_s1_0.75_1': (3, 0),
     'gscap5/p5_q/q_s1_1.25_2': (2, 0),
-    'gscap5/p5_q/q_s1_1.5_-2': (3, 0),
-    'gscap5/p5_q/q_s2_0.75_1': (2, 0),
-    'gscap5/p5_q/q_s2_1.25_2': (6, 0),
-    'gscap5/p5_q/q_s2_1.5_-2': (1, 0),
-    'gscap5/p5_q/q_s4_0.75_1': (4, 0),
-    'gscap5/p5_q/q_s4_1.5_-2': (1, 0),
-    'gscap5/p5_q/q_u2_0.75_1': (2, 0),
-    'gscap5/p5_q/q_v1000_0.75_1': (3, 0),
-    'gscap5/p5_q/q_v1000_1.25_2': (1, 0),
-    'gscap5/p5_q/sq_gen_0': (177, 0),
-    'gscap5/p5_q/sq_gen_1': (60, 0),
-    'gscap5/p5_q/sq_gen_2': (175, 0),
-    'gscap5/p5_q/sq_gen_3': (184, 0),
-    'gscap5/p5_q/sq_gen_4': (30, 0),
-    'gscap5/p5_q/sq_gen_5': (123, 0),
-    'gscap5/p5_q/sq_gen_6': (291, 0),
-    'gscap5/p5_q/sq_gen_7': (79, 0),
-    'gscap5/p5_q/sq_gen_8': (61, 0),
-    'gscap5/p5_q/sq_gen_9': (326, 0),
+    'gscap5/p5_q/q_s1_1.5_-2': (2, 0),
+    'gscap5/p5_q/q_s2_0.75_1': (3, 0),
+    'gscap5/p5_q/q_s2_1.25_2': (4, 0),
+    'gscap5/p5_q/q_s2_1.5_-2': (2, 0),
+    'gscap5/p5_q/q_s4_0.75_1': (3, 0),
+    'gscap5/p5_q/sq_gen_0': (16, 0),
+    'gscap5/p5_q/sq_gen_1': (7, 0),
+    'gscap5/p5_q/sq_gen_2': (5, 0),
+    'gscap5/p5_q/sq_gen_3': (1, 0),
+    'gscap5/p5_q/sq_gen_4': (1, 0),
+    'gscap5/p5_q/sq_gen_5': (4, 0),
+    'gscap5/p5_q/sq_gen_6': (10, 0),
+    'gscap5/p5_q/sq_gen_7': (18, 0),
+    'gscap5/p5_q/sq_gen_8': (1, 0),
+    'gscap5/p5_q/sq_gen_9': (7, 0),
     'gscap5/p5_s/s_c2_1': (1, 0),
-    'gscap5/p5_s/s_gen_0': (10, 0),
-    'gscap5/p5_s/s_gen_1': (6, 0),
-    'gscap5/p5_s/s_gen_2': (12, 0),
-    'gscap5/p5_s/s_gen_3': (9, 0),
-    'gscap5/p5_s/s_gen_4': (107, 0),
-    'gscap5/p5_s/s_gen_5': (34, 0),
+    'gscap5/p5_s/s_gen_0': (7, 0),
+    'gscap5/p5_s/s_gen_1': (12, 0),
+    'gscap5/p5_s/s_gen_2': (47, 0),
+    'gscap5/p5_s/s_gen_3': (2, 0),
+    'gscap5/p5_s/s_gen_4': (4, 0),
+    'gscap5/p5_s/s_gen_5': (5, 0),
     'gscap5/p5_s/s_s3_1': (3, 0),
     'gscap5/p5_s/s_s5_1': (1, 0),
     'gscap5/p5_s/s_s6_1': (2, 0),
     'gscap5/p5_s/s_v1000_1': (1, 0),
+    'gscap5/p5_s/s_v1000_4': (3, 0),
     'gscap5/p5_s/s_vhalf_1': (3, 0),
     'gscap5/p5_s/s_vhalf_4': (2, 0),
     'gscap6/p6_z/z_apex0_ABC': (0, 22),
@@ -207,98 +234,73 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap6/p6_z/z_apex5_CAB': (0, 11),
     'gscap7/p7_lvl/ct32_0': (0, 390),
     'gscap7/p7_lvl/ct32_1': (1, 253),
-    'gscap7/p7_lvl/ct32_2': (1, 134),
+    'gscap7/p7_lvl/ct32_2': (0, 134),
     'gscap7/p7_lvl/ct32_3': (1, 255),
     'gscap7/p7_lvl/decal_0': (0, 390),
     'gscap7/p7_lvl/decal_1': (1, 253),
-    'gscap7/p7_lvl/decal_2': (1, 134),
+    'gscap7/p7_lvl/decal_2': (0, 134),
     'gscap7/p7_lvl/decal_3': (0, 255),
     'gscap7/p7_lvl/flat_0': (0, 390),
     'gscap7/p7_lvl/flat_1': (1, 253),
-    'gscap7/p7_lvl/flat_2': (1, 134),
+    'gscap7/p7_lvl/flat_2': (0, 134),
     'gscap7/p7_lvl/flat_3': (0, 255),
     'gscap7/p7_lvl/nofog_0': (0, 390),
     'gscap7/p7_lvl/nofog_1': (1, 253),
-    'gscap7/p7_lvl/nofog_2': (1, 134),
+    'gscap7/p7_lvl/nofog_2': (0, 134),
     'gscap7/p7_lvl/nofog_3': (0, 255),
     'gscap7/p7_lvl/plain_0': (0, 390),
     'gscap7/p7_lvl/plain_1': (1, 253),
-    'gscap7/p7_lvl/plain_2': (1, 134),
+    'gscap7/p7_lvl/plain_2': (0, 134),
     'gscap7/p7_lvl/plain_3': (0, 255),
     'gscap7/p7_lvl/ref_0': (0, 390),
     'gscap7/p7_lvl/ref_1': (1, 253),
-    'gscap7/p7_lvl/ref_2': (1, 134),
+    'gscap7/p7_lvl/ref_2': (0, 134),
     'gscap7/p7_lvl/ref_3': (0, 255),
     'gscap7/p7_lvl/small_0': (0, 390),
     'gscap7/p7_lvl/small_1': (0, 253),
-    'gscap7/p7_lvl/small_2': (1, 134),
+    'gscap7/p7_lvl/small_2': (0, 134),
     'gscap7/p7_lvl/small_3': (1, 255),
     'gscap7/p7_lvl/tris_0': (0, 390),
     'gscap7/p7_lvl/tris_1': (1, 253),
-    'gscap7/p7_lvl/tris_2': (1, 134),
+    'gscap7/p7_lvl/tris_2': (0, 134),
     'gscap7/p7_lvl/tris_3': (0, 255),
     'gscap7/p7_lvl/zalways_0': (0, 390),
     'gscap7/p7_lvl/zalways_1': (1, 253),
-    'gscap7/p7_lvl/zalways_2': (1, 134),
+    'gscap7/p7_lvl/zalways_2': (0, 134),
     'gscap7/p7_lvl/zalways_3': (0, 255),
+    'gscap7/p7_wrap/persp_bil_3_clamp': (1, 0),
+    'gscap7/p7_wrap/persp_bil_3_repeat': (1, 0),
     'gscap7/p7_wrap/persp_bil_5_clamp': (1, 0),
     'gscap7/p7_wrap/persp_bil_5_repeat': (1, 0),
-    'gscap7/p7_wrap/persp_near_3_clamp': (1, 0),
-    'gscap7/p7_wrap/persp_near_3_repeat': (1, 0),
-    'gscap7/p7_wrap/persp_near_4_clamp': (1, 0),
-    'gscap7/p7_wrap/persp_near_4_repeat': (1, 0),
     'gscap7/p7_z/persp0_vz': (1, 0),
     'gscap7/p7_z/persp0_zge': (1, 0),
     'gscap7/p7_z/persp0_zw': (1, 0),
-    'gscap7/p7_z/persp1_vz': (2, 0),
-    'gscap7/p7_z/persp1_zge': (2, 1),
-    'gscap7/p7_z/persp1_zw': (2, 1),
-    'gscap7/p7_z/persp2_vz': (1, 0),
-    'gscap7/p7_z/persp2_zge': (1, 0),
-    'gscap7/p7_z/persp2_zw': (1, 0),
-    'gscap7/p7_z/persp3_vz': (1, 0),
-    'gscap7/p7_z/persp3_zge': (1, 0),
-    'gscap7/p7_z/persp3_zw': (1, 0),
-    'gscap7/p7_z/persp4_vz': (1, 0),
-    'gscap7/p7_z/persp4_zge': (1, 0),
-    'gscap7/p7_z/persp4_zw': (1, 0),
+    'gscap7/p7_z/persp1_zge': (0, 1),
+    'gscap7/p7_z/persp1_zw': (0, 1),
+    'gscap7/p7_z/persp3_ate': (1, 0),
+    'gscap7/p7_z/persp3_zw0': (1, 0),
     'gscap7/p7_z/persp5_ate': (1, 0),
-    'gscap7/p7_z/persp5_vz': (2, 0),
-    'gscap7/p7_z/persp5_zge': (2, 1),
-    'gscap7/p7_z/persp5_zw': (2, 1),
+    'gscap7/p7_z/persp5_zge': (0, 1),
+    'gscap7/p7_z/persp5_zw': (0, 1),
     'gscap7/p7_z/persp5_zw0': (1, 0),
     'gscap7/p7_z/strip0_zge': (0, 390),
     'gscap7/p7_z/strip0_zw': (0, 390),
     'gscap7/p7_z/strip1_zge': (0, 253),
     'gscap7/p7_z/strip1_zw': (0, 253),
-    'gscap7/p7_z/strip2_vz': (1, 0),
-    'gscap7/p7_z/strip2_zge': (1, 134),
-    'gscap7/p7_z/strip2_zw': (1, 134),
+    'gscap7/p7_z/strip2_zge': (0, 134),
+    'gscap7/p7_z/strip2_zw': (0, 134),
     'gscap7/p7_z/strip3_zge': (0, 255),
     'gscap7/p7_z/strip3_zw': (0, 255),
     'gscap7/p7_zc/persp0_last1': (1, 0),
     'gscap7/p7_zc/persp0_xplane': (1, 0),
     'gscap7/p7_zc/persp0_yplane': (1, 0),
-    'gscap7/p7_zc/persp1_last1': (2, 0),
-    'gscap7/p7_zc/persp1_xplane': (2, 0),
-    'gscap7/p7_zc/persp1_yplane': (2, 0),
-    'gscap7/p7_zc/persp2_last1': (1, 0),
-    'gscap7/p7_zc/persp2_xplane': (1, 0),
-    'gscap7/p7_zc/persp2_yplane': (1, 0),
-    'gscap7/p7_zc/persp3_last1': (1, 0),
-    'gscap7/p7_zc/persp3_xplane': (1, 0),
-    'gscap7/p7_zc/persp3_yplane': (1, 0),
-    'gscap7/p7_zc/persp4_last1': (1, 0),
-    'gscap7/p7_zc/persp4_xplane': (1, 0),
-    'gscap7/p7_zc/persp4_yplane': (1, 0),
+    'gscap7/p7_zc/persp3_c1': (1, 0),
+    'gscap7/p7_zc/persp3_c123456': (1, 0),
     'gscap7/p7_zc/persp5_c1': (1, 0),
     'gscap7/p7_zc/persp5_c123456': (1, 0),
-    'gscap7/p7_zc/persp5_last1': (2, 0),
-    'gscap7/p7_zc/persp5_xplane': (2, 0),
-    'gscap7/p7_zc/persp5_yplane': (2, 0),
-    'gscap7/p7_zc/strip2_last1': (1, 0),
-    'gscap7/p7_zc/strip2_xplane': (1, 0),
-    'gscap7/p7_zc/strip2_yplane': (1, 0),
+    'gscap8/p8_class/c1_rev_sprite_tri': (1, 0),
+    'gscap8/p8_class/c1_tri_point': (1, 0),
+    'gscap8/p8_class/c1_tri_sprite': (1, 0),
     'gscap8/p8_gif/pk_junk_adc_ad_nop': (1, 0),
     'gscap8/p8_gif/pk_uv_xyzf2_fog': (1, 0),
     'gscap8/p8_span/s0_rev_prim_fst': (8, 0),
@@ -762,6 +764,7 @@ def check_bands(lib, sets) -> int:
     # every capture set's packets, and part G's (the fork's probe 9)
     roots = [(set_name, B16 / set_name, batches) for set_name, batches in sets]
     roots.append((SCISSOR_SET[0], SCISSOR_FORK, SCISSOR_SET[1]))
+    roots.append((STQ16_SET[0], STQ16_FORK, STQ16_SET[1]))
     for set_name, cap, batches in roots:
         for name in batches:
             path = cap / name / 'packet.bin'
@@ -794,6 +797,48 @@ def check_bands(lib, sets) -> int:
             packets += 1
     print(f'  bands: {packets} packets, {len(configs)} band configurations and {len(range_configs)} row-range '
           f'configurations, {fails} differ')
+    return fails
+
+
+def check_stq16(lib, maps) -> int:
+    """H: STQ sprites (S or T varying, Q constant: the UV sprite rules from each corner's binary32
+    quotient, GS_EXACT.md 4.4) bit for bit, and STQ triangles with Q equal at the three vertices
+    (8-wide row blocks, 4.5) at their pinned counts, against the fork's probe-16 capture."""
+    set_name, batches = STQ16_SET
+    if not (STQ16_FORK / batches[0] / 'snap/gs.bin').exists():
+        print(f'  stq16: FAIL no fork capture at {STQ16_FORK} (decomp build/gs_model2_capture/probe_stq2.py)')
+        return 1
+    fails = 0
+    for name in batches:
+        r = run_batch(lib, STQ16_FORK, name, maps)
+        got = {k: v['colour'] for k, v in r['tests'].items() if v['colour'] or v['z']}
+        want = {k: v for k, v in STQ16_OPEN.items() if k in r['tests']}
+        bad = got != want or r['uploads_bad'] or r['fence_bad'] or not r['consumed'] or r['refusals'] or r['span_faults']
+        print(f"  stq16 {set_name}/{name:10s} tests {len(r['tests']):3d} exact {len(r['tests']) - len(got):3d} "
+              f"(the fork){'  FAIL ' + str({k: (got.get(k, 0), want.get(k, 0)) for k in set(got) | set(want) if got.get(k, 0) != want.get(k, 0)}) if bad else ''}")
+        if bad:
+            fails += 1
+            if r['refusals'] or r['span_faults']:
+                print(f"      FAIL strict refusals {r['refusals']:#x} ({r['reason']}) span faults {r['span_faults']}")
+    return fails
+
+
+def check_stq18(lib, maps) -> int:
+    """I: STQ triangles with designed S planes (probes 18 and 19) at their pinned counts."""
+    fails = 0
+    for set_name, batches in STQ18_SETS:
+        root = refs.FORK / 'pixels/b16' / set_name
+        if not (root / batches[0] / 'snap/gs.bin').exists():
+            print(f'  stq18: FAIL no fork capture at {root} (decomp build/gs_model3_capture)')
+            return 1
+        for name in batches:
+            r = run_batch(lib, root, name, maps)
+            got = {f'{name}/{k}': v['colour'] for k, v in r['tests'].items() if v['colour'] or v['z']}
+            want = {k: v for k, v in STQ18_OPEN.items() if k.startswith(name + '/')}
+            bad = got != want or r['uploads_bad'] or r['fence_bad'] or not r['consumed'] or r['refusals'] or r['span_faults']
+            print(f"  stq18 {set_name}/{name:9s} tests {len(r['tests']):3d} exact {len(r['tests']) - len(got):3d} "
+                  f"(the fork){'  FAIL ' + str({k: (got.get(k, 0), want.get(k, 0)) for k in set(got) | set(want) if got.get(k, 0) != want.get(k, 0)}) if bad else ''}")
+            fails += bool(bad)
     return fails
 
 
@@ -887,6 +932,8 @@ def main() -> int:
     fails += check_strict(lib)
     fails += check_bands(lib, sets)
     fails += check_scissor_edge(lib, maps)
+    fails += check_stq16(lib, maps)
+    fails += check_stq18(lib, maps)
     (OUT / 'last_run.json').write_text(json.dumps(summary, indent=1) + '\n')
     print(f'{exact}/{total} tests bit-exact; {fails} failures; {time.monotonic() - t0:.1f} s')
     return 1 if fails else 0

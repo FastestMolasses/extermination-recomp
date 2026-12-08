@@ -117,12 +117,20 @@ static int pack_sprite(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, cons
             qq = stq_trunc_q(qq, E);
         }
     }
+    /* STQ: the corners in texels for the UV rules (the model's draw_sprite) */
+    float su0 = 0, su1 = 0, sv0 = 0, sv1 = 0;
+    const int stq_cols = !d->fst && stq_texels(s0, qq, d->tw, &su0) && stq_texels(s1, qq, d->tw, &su1);
+    const int stq_rows = !d->fst && stq_texels(t0, qq, d->th, &sv0) && stq_texels(t1, qq, d->th, &sv1);
     float vrow = 0.0f, vstep = 0.0f;
-    const int vacc = d->fst && Y1 != Y0;
+    const int vacc = (d->fst || stq_rows) && Y1 != Y0;
     if (vacc)
-        vrow = uv_row_start(v0->v, v1->v, Y0, Y1, py0, d->mmag, &vstep);
+        vrow = d->fst ? uv_row_start(uv_texels(v0->v), uv_texels(v1->v), Y0, Y1, py0, d->mmag, &vstep)
+                      : uv_row_start(sv0, sv1, Y0, Y1, py0, d->mmag, &vstep);
     UvCols ucols;
-    uv_cols_init(&ucols, v0->u, v1->u, X0, X1, px0, d->mmag);
+    if (d->fst)
+        uv_cols_init(&ucols, uv_texels(v0->u), uv_texels(v1->u), X0, X1, px0, d->mmag);
+    else
+        uv_cols_init(&ucols, su0, su1, X0, X1, px0, d->mmag);
     const uint32_t nu = (uint32_t)(px1 - px0 + 1), nv = (uint32_t)(py1 - py0 + 1);
     GROW(k, tab, ntab, ctab, k->ntab + nu + nv);
     g->tab_u = k->ntab; g->tab_v = k->ntab + nu;
@@ -132,6 +140,8 @@ static int pack_sprite(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, cons
         int64_t U16;
         if (d->fst) {
             U16 = (X1 == X0) ? (int64_t)v0->u : uv_cols_u16(&ucols, x);
+        } else if (stq_cols && X1 != X0) {
+            U16 = uv_cols_u16(&ucols, x);
         } else {
             double t = (X1 == X0) ? 0.0 : (double)(16 * x - X0) / (double)(X1 - X0);
             U16 = stq_div(s0 + (s1 - s0) * t, qq, (int)d->tw);
@@ -142,6 +152,8 @@ static int pack_sprite(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, cons
         int64_t V16;
         if (d->fst) {
             V16 = vacc ? uv_row_v16(vrow, d->mmag) : (int64_t)v0->v;
+        } else if (vacc) {
+            V16 = uv_row_v16(vrow, d->mmag);
         } else {
             double t = (Y1 == Y0) ? 0.0 : (double)(16 * y - Y0) / (double)(Y1 - Y0);
             V16 = stq_div(t0 + (t1 - t0) * t, qq, (int)d->th);
@@ -248,6 +260,11 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
         g->unx = pu.nx; g->uny = pu.ny; g->vnx = pv.nx; g->vny = pv.ny; g->area = A;
         g->ua0 = (i32)pu.a0; g->va0 = (i32)pv.a0;
     } else if (d->tme) {
+        /* Since 2026-12-07 (GS_EXACT.md 4.5) the CPU model steps S, T, Q
+         * along each row in binary32 blocks, a sequential sum the kernel's
+         * per-pixel chain does not reproduce: STQ triangles are the CPU
+         * model's until the kernel steps rows the same way. */
+        return -2;
         double sv[3], tv[3], qv[3];
         for (int i = 0; i < 3; i++) {
             sv[i] = f32_of(V[i]->s); tv[i] = f32_of(V[i]->t); qv[i] = f32_of(V[i]->q);

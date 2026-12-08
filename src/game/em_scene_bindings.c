@@ -3671,6 +3671,11 @@ static void spawn_commit(const EmSpawnIo *io)
     em_scene_state()->d81085C = io->player.f228;
     g.pd_infected = io->player.b234;
     g.pd_low = io->player.b235;
+    /* 001B07C0 stores +0x235 = D_00810706 & 1 into the one record; the
+     * first stage's 0015C420 reads it for the default clip D_00248A00[+235]
+     * (a game loaded at low health starts in row 1's clip 0x0A: fc_k13k,
+     * FINISH_LINE section 46). */
+    if (rec) em_live_set_u8(rec, 0x235, io->player.b235);
     g.pd_pend_hp = io->player.f224;
     g.pd_pend_inf = io->player.f22C;
     uint8_t status, primary, secondary;

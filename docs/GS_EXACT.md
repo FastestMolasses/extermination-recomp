@@ -74,14 +74,19 @@ channel values on both).
 
 | capture set (decomp `build/b16/`) | tests | bit-exact | colour values off | Z values off |
 |---|---|---|---|---|
-| gscap (GSCAP lane: layout, raster, shade, texture, pixel, frame, probe2) | 252 | 228 | 18 | 3,309 |
-| gscap3 (p3_start, p3_z, p3_stq) | 102 | 77 | 21 | 1,662 |
+| gscap (GSCAP lane: layout, raster, shade, texture, pixel, frame, probe2) | 252 | 227 | 20 | 3,309 |
+| gscap3 (p3_start, p3_z, p3_stq) | 102 | 78 | 19 | 1,662 |
 | gscap4 (p4_rcp, p4_z, p4_misc) | 48 | 45 | 3 | 22 |
-| gscap5 (p5_s, p5_q) | 78 | 41 | 1,734 | 0 |
+| gscap5 (p5_s, p5_q) | 78 | 46 | 184 | 0 |
 | gscap6 (p6_cov, p6_tfx, p6_z) | 61 | 45 | 0 | 220 |
-| gscap7 (p7_lvl, p7_wrap, p7_z, p7_zc, p7_scope, p7_flush) | 218 | 124 | 83 | 11,356 |
-| gscap8 (p8_span, p8_class, p8_misc, p8_gif, p8_more, p8_gif2) | 147 | 143 | 15 | 0 |
-| **all** | **906** | **703** | **1,874** | **16,569** |
+| gscap7 (p7_lvl, p7_wrap, p7_z, p7_zc, p7_scope, p7_flush) | 218 | 152 | 28 | 11,356 |
+| gscap8 (p8_span, p8_class, p8_misc, p8_gif, p8_more, p8_gif2) | 147 | 140 | 18 | 0 |
+| **all** | **906** | **733** | **272** | **16,569** |
+
+Since 2026-12-07 (lane GS-MODEL, section 4.5's row stepping) the table is the
+one above; before it, 703 tests were bit-exact with 1,874 colour values off
+(gscap 228 / 18, gscap3 77 / 21, gscap5 41 / 1,734, gscap7 124 / 83, gscap8
+143 / 15).
 
 Every capture packet also draws in strict mode with no refusal and no span
 fault (section 6).
@@ -129,8 +134,10 @@ fault (section 6).
   off; GSCAP `z_interp_z32` has 1,874 off by 2..120 (Z32 values above
   2^24) and `z_range16` one off by 16,383 (8.1). Most of gscap7's Z count
   is the level-class Z repeated across its variants.
-- Texture coordinates of perspective triangles whose span has one Z (the
-  vertex-grid path): up to 2.0 % of pixels, 1/16 texel (8.2).
+- Texture coordinates of perspective triangles: 229 colour values in the
+  STQ tests (one 1/16 texel at isolated pixels; 8.2). Before the row
+  stepping of 4.5 (2026-12-07) up to 2.0 % of the pixels of the varying-Q
+  triangles were off.
 - UV (FST 1) triangles: 24 values in 5 tests, one 1/16 texel or texel
   (section 8.7).
 - A few isolated pixels of Gouraud lines and of edges through pixel
@@ -381,10 +388,38 @@ Evidence:
     the first level's world frames); otherwise the binary32 setup and the
     truncations leave a column one 1/16 texel off the floor of the exact
     value where that value lies within a few 2^-16 texel of a boundary.
-  - STQ: S and T affine between the corners. Both corners use the second
-    vertex's Q, and the divide is that of section 4.5.
+  - STQ (since 2026-12-07, lane GS-MODEL round 2): the UV rules above,
+    from corners in texels. Each corner's coordinate is its quotient
+    rounded to binary32 times the texture size, u = f32(S / Q) * 2^TW
+    (rows: T and 2^TH), after the vertex grid of 4.5, with the second
+    vertex's Q for both corners; the column rule (16.16 fixed point from
+    the left corner, lanes in groups of four) and the row rule (binary32
+    accumulation from the top corner at the first drawn row) then run
+    from those corners exactly as for UV, with h = 0.5 for bilinear. A
+    sprite whose Q is not positive and finite, or with a corner beyond
+    2^20 texels, keeps the rule before on that axis (the exact affine S /
+    Q per pixel, stq_div; not measured).
 - Evidence:
   - Coverage: 93 sprites, 5,704 pixels.
+  - STQ sprites (2026-12-07): the fork's capture of the lane's probe 16
+    (decomp `build/gs_model2_capture/probe_stq2.py`, kept as
+    `build/fork_refs/pixels/b16/gscap16`; test_gs_raster_reference part H):
+    `p16_spr_s` 120 sprites of height 4 with S varying, `p16_spr_t` 120 of
+    width 8 with T varying over 256 rows, Q 1, 0.75, 1.5, 3 and 0.4, corners
+    in either order, starts left of / above a scissor at 37, read through
+    probe 5's address textures (every pixel names its 1/16-texel
+    coordinate). With the UV rules from the binary32 quotients every one of
+    29,554 decoded columns and 14,835 decoded rows is the reference's. The
+    rule before (the exact affine S / Q) left 137 columns and 160 rows off
+    (548 and 1,280 colour words); stepping S in 4- or 8-wide binary32
+    blocks as in triangles 145 / 116 columns, a binary32 accumulation per
+    pixel 444, a product from the corner 134; the UV row rule on columns
+    437, the column rule on rows 100. The errors of the rule before were up
+    to 0.01 of a 1/16 texel, below on rising and above on falling
+    gradients: the truncated fixed-point step, not binary32 noise. In game:
+    AREA14's additive glow sprites (PRIM 0x056, ALPHA Cs + Cd, T4 texture
+    at TBP 0x1ED8) were 622 of g40_costume_close row 2700's 632 off pixels
+    and 111 of row 3400's 183.
   - The second vertex's Q: p3_stq `sprite_q_bil` / `sprite_q_near` are
     exact. The alternative (each corner's own S/Q, interpolated) leaves
     5,580 and 4,066 values off there, and 2,520 in p4_rcp.
@@ -762,8 +797,19 @@ See 3.4.
   Q to 16 significant bits (2^−(15 − E)). E is the binary exponent of that
   vertex's Q; a sprite uses the second vertex's Q for both corners.
   Otherwise S, T, Q are used as given.
-- **In a triangle**, the values are interpolated to the pixel
-  screen-linearly and rounded to binary32.
+- **In a triangle** (since 2026-12-07, lane GS-MODEL): S, T and Q are
+  stepped along each row in binary32, not evaluated per pixel. At the row's
+  first drawn pixel xd (the first covered pixel, or the scissor's left
+  column) each takes its exact plane value rounded to binary32, V0. The
+  pixels go in blocks of B aligned to window x mod B; lane j of the block
+  holding xd (jd = xd mod B) holds f32(V0 + f32((j - jd) * f32(dV/dx))),
+  and each next block adds f32(B * dV/dx) to every lane, the sum rounded to
+  binary32 (to nearest). **B is 4, and 8 when Q is equal at the three
+  vertices.** The quotient below then divides the stepped values. This is
+  the shape of a 4-lane (8-lane) binary32 SIMD loop, so it is very likely
+  PCSX2's software renderer's arithmetic rather than the GS's (whose
+  internal precision is not documented); the Original profile measures
+  against that reference.
 - **The texel coordinate** is `floor(f32(S / Q) * size * 16)` in 1/16
   texel: the quotient is rounded to binary32 before the scale. Nearest uses
   >> 4; bilinear uses − 8 as in 4.2. Coordinates beyond 2^40 are clamped
@@ -788,6 +834,41 @@ See 3.4.
   tests better, 4 worse: `sq_gen_0`, `_2`, `_3`, `_7`); GSCAP `persp_1`
   and `level_class` drop by one value each and `persp_2` rises by one. A
   binary32 reciprocal times S is worse (p4_rcp 16 values off).
+- **The row stepping** (2026-12-07, lane GS-MODEL; scratch harness in
+  the session scratchpad, numpy over the p5 address readings, then the C
+  model). With Q = 1 (p5_s) the reading is floor(S * 2^14) - 8 directly,
+  so each pixel bounds the reference's S to 1/16 texel. Against the exact
+  plane the reference's S drifts linearly from the row's first pixel (s_gen_4:
+  -2.8e-5 of a 1/16 texel a pixel, 0 at xd, the same slope on every row):
+  a binary32 sum's rounding. The drift each test needs (a slope range over
+  all its rows) contains the 8-pixel block sum's prediction on all six
+  s_gen tests (s_gen_3 [-6.5, 1.4] predicted -4.3; s_gen_4 [-35.5, -28.1]
+  -28.5; s_gen_5 [11.7, 38.1] 15.3, in 1e-6 / pixel) and excludes the
+  4-pixel sum's on s_gen_3, 4 and 5 (56.7, 32.5, -106.8). With Q varying
+  (p5_q `sq_gen_*`) the 4-pixel sum fits: 1,506 values off before, 70
+  after; the 8-pixel sum 1,655. Mixed widths (S 8 and Q 4 and the
+  reverse) give 1,411 and 1,520. All 906 tests: exact plane 703 bit-exact
+  and 1,874 colour values off; B 4 everywhere 733 and 888 (p5_s 709); B 8
+  everywhere 706 and 1,923; the rule (4, 8 when Q is equal) **733 and 272**.
+  Every Z count is unchanged; the STQ points and sprites do not use it
+  (their tests stay exact). Ruled out on the same data: the quotient as S
+  times a binary32 reciprocal (sq_gen 85, p5_q 128) or in double (86 / 161),
+  fixed-point steps of 2^-22 .. 2^-31 truncated (p5_s 166 at best),
+  row starts from a binary32 plane at vertex 0 in three sum orders (p5_s 84
+  .. 96, sq_gen 56 .. 78, no order better on both) and from a binary32 edge
+  walk (116 / 78), lanes from the block's aligned start (98 / 70).
+  In game (the original's GS streams through the model against the fork's
+  finished buffer, FINISH_LINE.md section 49): g42 rows 1500 and 1498, 28
+  and 28 pixels -> 14 and 14; g40_costume_close 119 / 161 -> 105 / 133.
+- **The condition for B = 8** (settled 2026-12-07, lane GS-MODEL round 2):
+  Q equal at the three vertices, whatever its value. Probe 16's `p16_tri_q`
+  (20 triangles, Q 1, 0.75, 1.5, 3 and 0.4 at every vertex, general S
+  planes; test_gs_raster_reference part H): B 8 when Q is equal leaves 928
+  colour words off, B 8 only when Q = 1 1,919, B 4 everywhere 2,264. The
+  928 left are the open row start (8.2; the Q = 1 tests have them too,
+  `tq0_0` 115). Normalising each vertex to f32(S / Q) with Q 1 (an affine
+  path, as the sprites' corners) gives 981: not that. The game's
+  perspective triangles rarely have equal Q.
 - Residual noise: section 8.2.
 
 ### 4.6 CLUT
@@ -1278,22 +1359,84 @@ Next capture: apex-top and general triangles with dZ/dx = k/512 exactly,
 each vertex's Z varied alone, to separate the vertex, gradient and edge
 terms.
 
-### 8.2 Perspective STQ residue (colour: p5 1,734; p3_stq 5; GSCAP texture 9; p7 1-2 per perspective test)
+### 8.2 Perspective STQ residue (229 colour values in the STQ tests, 928 in probe 16, 5,751 in probes 18 / 19, 2026-12-07)
 
-- **Grid path** (span with one Z). After the grid, the reference's
-  per-pixel S/Q differs from the model by a relative noise of about
-  2^-19, at most about 2^-17 (measured on p5, before the binary32
-  quotient of 4.5).
-  - **Structure.** None: not by lane, block or row parity.
-  - **What did not explain it:** binary32 plane evaluation, per-pixel and
-    block accumulation in binary32, reciprocal-estimate divides, and
-    per-pixel requantisation at 1..8 extra bits.
-  - **Effect.** At most one 1/16 texel of bilinear weight, on 0.2-2.0 %
-    of the pixels of the varying-Q triangles of p5 (`sq_gen_*`: 30..326
-    of 16,384).
-- **Varying-Z path** (the level class). 0-2 values per test, and the
-  same 1-2 in p3_stq's perspective triangles when they are drawn with
-  varying Z. This path is nearly exact already.
+Before 2026-12-07: p5 1,734; p3_stq 5; GSCAP texture 9; p7 1-2 per
+perspective test, read as a relative noise of about 2^-19 with no
+structure by lane, block or row parity. **Most of it was the row stepping
+of 4.5** (lane GS-MODEL): the binary32 block sums. Left with that rule: p5_s
+93, p5_q 91 (sq_gen 70), GSCAP texture persp_0..3 4 / 3 / 2 / 1 and
+level_class 1, p3_stq 3, p7 28 (1 or 2 per perspective test, fewer than
+before), p8_class 3 (c1_tri_sprite, c1_rev_sprite_tri, c1_tri_point: 0
+before). 18 tests are worse by 1..35 values (s_gen_2 12 -> 47, the
+largest; GSCAP persp_1 1 -> 3), 77 better.
+
+What is known about the rest (the scratch harness's per-row fits):
+- With the stepping in place the needed per-row offsets are 1..6 binary32
+  ulps of S at the row start, of either sign, and change from row to row
+  without a trend: the row start V0 is not the exact plane rounded once.
+  A binary32 plane from vertex 0 and a binary32 edge walk were tried
+  (above) and do not fit better. The start is the open part.
+- s_gen_2's rows cross S = 0.5; past it the drift differs from the 8-pixel
+  sum's by about -0.4 ulp per 8 pixels, so the block width or the step's
+  rounding may depend on more than Q being equal.
+- Which pixels: isolated, at values within a few ulps of a 1/16-texel
+  boundary, as before.
+
+Round 2 (2026-12-07): the B = 8 condition is settled (Q equal, 4.5); probe
+16's Q-equal triangles add 928 values of the same row-start residue
+(`p16_tri_q`, pinned in test_gs_raster_reference part H). The in-game share
+(the original's GS stream through the model against the fork's finished
+buffer): g42 rows 1500 / 1498 26 and 15 pixels (the 15 include the one
+nearest texel 57 off at 223,75), g61_water 3 / 2 / 23, g40_costume_close
+row 3400's 53 under STQ triangles (PRIM 0x03B); every one last written by a
+perspective STQ primitive.
+
+Next capture: rows designed so the start's ulp position is known (S planes
+whose row start lands within one ulp of a 1/16 boundary at varied x
+offsets from each vertex), read through the p5 address texture; with the
+row start known, s_gen_2's drift past S = 0.5.
+
+Round 3 (2026-12-07, lane GS-MODEL-3; FINISH_LINE.md section 54). Designed
+captures read the row's S to about an ulp (decomp build/gs_model3_capture,
+kept in build/fork_refs/pixels/b16/gscap17..19; test_gs_raster_reference
+part I):
+- **The start is exact where the products are.** Probe 18: S planes
+  S = a + b x + c y with b = m 2^-14 + s 2^-27 and c = n 2^-14 + r ulp
+  (|r| < 1/2), every pixel on the 1/16-texel grid but for a residue that
+  grows 1/8 ulp a pixel, so each row's reading flips once where the
+  reference's S crosses the grid. With vertex Z distinct (no vertex grid),
+  Q = 1, three geometry classes, three vertex orders and scissor-clipped
+  starts: all 49 tests bit-exact with the current rule (row start = the
+  plane rounded once). Q = 2 (S in [1, 2)): 16 of 17; the 17th (rl1_o0,
+  60 words) is off only in rows below the middle vertex, where the left
+  edge changes.
+- **The stepping is open too, not only the start.** Probe 19 (the same
+  with a full-mantissa dS/dx, residue 0.04..0.16 ulp a pixel): 69 of 75
+  exact; rl6 (dS/dx = -2 2^-14 + 0.05 ulp) is off 4,956 words, from
+  x 141 of every row on: the block step 8 dS/dx is -16 2^-14 + 0.4 ulp, the
+  binary32 block sum drops the 0.4 every block, and the reference does not
+  (it reads S at or above the exact plane there). In the conformance tests
+  the needed correction of tq0_0 is equally well a start offset (a
+  sawtooth of 0..27 ulps by row) or a per-row drift: the moire of a fast
+  dS/dx cannot separate them; probe 19 can.
+- **Ruled out on these data** (scratch numpy harness, every count over
+  p16 + p5_s + p18 + p19): start from the top vertex, vertex 0 or the last
+  vertex, in three sum orders, with exact, binary32-divided or binary32
+  reciprocal gradients, origin offsets of 1024; a plane constant at the
+  window origin; a left-edge walk (edge slope from the plane or the
+  vertices); stepping from column 0, the bounding box or 8..64-aligned
+  starts; directed rounding of the block sums (RZ, RU, RD); per-pixel or
+  per-block multiplication instead of accumulation (p19 10,528 -> 1,356,
+  but p16 928 -> 1,047 and p19_row2 159 -> 2,026); a uniform relative
+  change of dS/dx. Closest so far: S accumulated in fixed point with 26
+  fraction bits and the step truncated toward zero (p19 10,528 -> 790,
+  p16 928 -> 783, but p5_s 93 -> 173, p19_row2 159 -> 212): a lead, not
+  the rule.
+- Next: probe 19's design with dS/dx residues of both signs around 0.5 ulp
+  a block and S in several binades (the drift's rounding as a function of
+  the step's fraction and of S's exponent), then the start below the middle
+  vertex (probe 18's rl1_o0 geometry at Q 1, 2 and 4).
 
 ### 8.3 Colour starts at edge-exact rows (5 values), and one more
 
@@ -1323,6 +1466,12 @@ These are p3_start `lines_x` (3) and `lines_y` (4) and GSCAP
 `gouraud_line` (2). They are values within 0.002 of an integer, off in
 both directions. Lines with exact k/512 gradients are exact.
 
+In game (2026-12-07, FINISH_LINE.md section 49): the status hubs' Gouraud
+line strips (PRIM 0x04A) once counted as 8.5 / 8.3 pixels draw exactly: the
+original's own stream through the model equals the fork's finished buffer
+in every kept hub dump. The earlier 4-6 pixels were compared against the
+buffer at loop top R + 2, which was still being drawn.
+
 ### 8.6 Untested features
 
 These are refused in strict mode (section 6). Also not measured:
@@ -1346,6 +1495,20 @@ kind of accumulation along a triangle's edges or across its spans.
 
 ### 8.8 UV sprites: a whole-line field's blend
 
+**The depth-of-field passes are exact in game (2026-12-07, lane GS-MODEL
+round 2).** Section 49 of FINISH_LINE.md put g42's and g61's residue on the
+UV sprite passes over the copy buffer (TBP 0x2580). Measured: it is not
+theirs. Fork captures of the original cut right before 001DDE10's pass
+(the slot-0xFFF CALL patched to END at 001D21E0 of the iteration that kicks
+the dumped field, decomp build/dof_capture's "before" variant; one capture
+per row, the lane's scratch script) give the original's buffer before the
+pass. The model's stream up to the pass against it: g42 rows 1500 / 1498 28
+and 15 pixels, exactly the residue of the finished field; the copy buffer
+equal. The pass's packets through the model from the original's memory
+before it: g42 0 and 0 pixels against the finished buffer (copy and blends
+bit-exact), g40_costume_close row 2700 1 pixel. Every residue pixel's last
+colour-changing writer before the pass is an STQ primitive (4.4, 8.2).
+
 The row rule (3.4) is measured for corners in either order, starts above
 the scissor or not, bilinear and nearest, both axes non-dyadic, and both
 axes' start sum order (the fork's probes p10 .. p15, 2026-10-20: every
@@ -1354,6 +1517,36 @@ blend that passes its Z test in a whole-line field (OFY 1936.0;
 open_wide_t0720 is one, but no blend reaches a pixel there). The rule
 predicts it; a capture of such a frame (a cutscene frame of the other
 field parity) would confirm it.
+
+**AREA17's haze frames (round 3, 2026-12-07).** FINISH_LINE.md section 53
+put 38,028 / 38,788 / 38,377 pixels of `fc_l15b_g47_haze_face` on the UV
+sprite passes. Every stop of that capture was read under the hardware
+renderer (s1..s3.json `renderer` 17), so its "finished buffer" is not the
+pixel reference. The same job under the software renderer
+(`fc_l15c_g47_haze_face_sw`, decomp build/gspics/orig, kept) leaves 8 and
+16 pixels (max 1) at +6480 / +6500 (+6520's stream was not kept: the
+fork's GS read timed out), as few as the other scenes' residue (their
+last writers not traced yet; x 275..283 at rows 0..9 lie at the ring's
+refraction strips, PRIM 0x05C, STQ). The tens of thousands were the
+renderer, not a rule the model lacks. Captures whose stops say `renderer` 17 cannot be
+compared pixel for pixel.
+
+### 8.9 STQ coordinates of 2^15 and more (measured 2026-12-07, not modelled)
+
+Probes 17 and 18 (`p17_mag`, `p18_mag`: constant S per column, Q 1, 2 and
+0.75, TW 10, 8, 6, 4 and 2, REPEAT): the reading is
+floor(f32(S / Q) * 2^(TW + 4)) only while that value is below 2^15. From
+2^15 the reference's coordinate keeps fewer low bits (one bit lost at TW
+10 in [2^15, 2^16), two in [2^16, 2^17), ...; the count depends on TW and
+Q, not on the coordinate alone; at Q 0.75 some readings fit no
+truncation), and from 2^19 (32,768 texels) every column reads texel 0,
+fraction 0, at every TW: an integer overflow's signature. The model keeps
+the exact floor (and clamps at 2^40). In game no STQ vertex reaches it in
+the kept dumps (largest U16 2,815: g42, g40, g61, g73, the haze frames);
+a texture repeated more than 2^11 / size times would. Not a strict-mode
+refusal yet (it would fail-stop the Original profile on a value the game
+may send); a rule needs a sweep of the coordinate's low bits by TW, Q and
+magnitude.
 
 ## 9. Binding: how the Original profile renders through the model
 

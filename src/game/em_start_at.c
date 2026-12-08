@@ -1,5 +1,6 @@
 /* EM_START_AT=<name> (em_start_at.h; docs/STARTUP.md "Developer switches"). */
 #define _POSIX_C_SOURCE 200809L
+#include "game/em_effects_live.h"
 #include "game/em_memcard.h"
 #include "game/em_start_at.h"
 #include "game/em_status_background.h"
@@ -137,6 +138,8 @@ static const struct {
     {"a04d_00", 0x04},
     {"a04d_01", 0x04},
     {"a04d_02", 0x04},
+    {"a04e_00", 0x04},   /* lane FIN-CAPS round 7: the built cards of route_a04e */
+    {"a04e_01", 0x04},
     /* AREA19 (lane J1; area byte 0x13) */
     {"area19", 0x13},
     {"a19_01", 0x13},
@@ -1638,6 +1641,21 @@ void em_start_at_gs_dump(void)
             if (pf) {
                 fwrite(pool, 1, 24u * 0x2F0u, pf);
                 fclose(pf);
+            }
+        }
+        /* The effect manager's particle records D_007709C0 (0x80 x 0x90)
+         * and the words D_00275C40 / D_00275C44 after this frame, in the
+         * original's layout: the per-tick table of tools/find_capture.py's
+         * `fx_records` jobs pairs with it (the held face, FINISH_LINE.md
+         * section 56). */
+        EmEffectsLiveNodeRegion fx[3];
+        const size_t nfx = em_effects_live_particle_regions(fx, 3);
+        if (nfx == 3) {
+            snprintf(path, sizeof path, "%s/%s.particles", gsd.dir, name);
+            FILE *xf = fopen(path, "wb");
+            if (xf) {
+                for (size_t k = 0; k < nfx; ++k) fwrite(fx[k].bytes, 1, fx[k].size, xf);
+                fclose(xf);
             }
         }
         const char *mem = getenv("EM_GS_DUMP_MEM");

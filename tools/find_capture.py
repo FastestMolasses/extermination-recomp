@@ -85,6 +85,20 @@ JOBS = {
     # (decomp build/gspics/orig/<job>/r<R>/, tools/compare_gs_frame.py), under the software renderer.
     'h_a04c_idle': dict(card='a04c_00', pad='idle', play=2420, records=(21, 22), kinds='1becc0',
                         span=(0x1F0, 0x40), gs=(2180, 2250, 2330)),
+    # lane FIN-SWEEP round 7 (FINISH_LINE.md L10, the held face): h_a04c_idle again with the fork's GS dump at
+    # two of its rows, for the replay split (the original's GS stream through the port's CPU GS model)
+    'h_a04c_gs': dict(card='a04c_00', pad='idle', play=2260, records=(21, 22), kinds='1becc0',
+                      span=(0x1F0, 0x40), gs=(2180, 2250), gs_dump=True),
+    # lane FIN-SWEEP round 8 (the held face): h_a04c_gs again with every rand() call (0x00122BB8) from its
+    # first tick: the state before the call, the caller's return address and the loop counter (`rand_calls`:
+    # table 'rn', a PC-triggered table, an inline probe with no observer effect: the fork's EXACTNESS OBS-02);
+    # the port's EM_RAND_TRACE compares call for call
+    'h_a04c_rand': dict(card='a04c_00', pad='idle', play=2260, records=(21, 22), kinds='1becc0',
+                        span=(0x1F0, 0x40), rand_calls=True),
+    # and with the effect manager's 0x80 particle records D_007709C0 (0x90 each, 001F40C0's sweep) and
+    # D_00275C40 / D_00275C44 per tick (`fx_records`: table 'fx'), for the port's EM_GS_DUMP_AT .particles
+    'h_a04c_fx': dict(card='a04c_00', pad='idle', play=2260, records=(21, 22), kinds='1becc0',
+                      span=(0x1F0, 0x40), fx_records=True),
     # FIN-H: AREA13 sub 9 (card a13c_03, the route beat "blast"), stand still: the player drifts into the
     # blast effect 0x828F40 [31] whose +0x34 contact word is the empty 0x828F30 (001A8660 calls it)
     'h_a13c_idle': dict(card='a13c_03', pad='idle', play=900, records=(31,), kinds='828f40'),
@@ -144,6 +158,16 @@ def run(job):
             c.call('table_add', name='fa', path='fa.tbl', trigger='tick', spans=fa2.FA)
             c.call('table_add', name='cr', path='cr.tbl', trigger='tick',
                    spans=cr_spans(spec['records'], spec.get('span')))
+            if spec.get('rand_calls'):   # every rand() call: the state word before it, the caller, the counter
+                c.call('table_add', name='rn', path='rn.tbl', trigger=dict(pc=0x00122BB8, cpu='ee'),
+                       spans=[dict(name='state', src='ee', addr='0x002426C8', len=4),
+                              dict(name='ra', src='regs_ee', addr=hex(31 * 16), len=4),
+                              dict(name='counter', src='ee', addr='0x70003B64', len=4)],
+                       max_rows=1 << 20)
+            if spec.get('fx_records'):   # the particle records and the two globals, per tick
+                c.call('table_add', name='fx', path='fx.tbl', trigger='tick',
+                       spans=[dict(name='rec', src='ee', addr='0x007709C0', len=0x80 * 0x90),
+                              dict(name='g', src='ee', addr='0x00275C40', len=8)])
             r = fa2.Run(s, out)
             try:
                 r.boot_load()
@@ -168,6 +192,12 @@ def run(job):
                             field = c.call('gs_field', path=f'gsp_{R}_{k}.png', timeout=120)
                             os.replace(s.root / rel, d / f's{k}.vram')
                             os.replace(s.root / f'gsp_{R}_{k}.png', d / f's{k}.png')
+                            # lane FIN-SWEEP round 7: `gs_dump` also keeps the fork's GS dump of three fields from
+                            # loop top R + 1 (s1.gs.zst, capture_gs_original.py --gs-dump's rule: the replay split)
+                            if spec.get('gs_dump') and k == 1:
+                                c.call('gs_dump', path=f'gsp_{R}', frames=3, timeout=120)
+                            if spec.get('gs_dump') and k == 3 and (s.root / f'gsp_{R}.gs.zst').exists():
+                                os.replace(s.root / f'gsp_{R}.gs.zst', d / 's1.gs.zst')
                             (d / f's{k}.json').write_text(json.dumps(dict(
                                 row=R + k, stop=k, tick=r.n - n0, on_take=True, regs=field.get('regs'),
                                 renderer=field.get('renderer'), psm=field.get('psm')), indent=1) + '\n')
@@ -176,10 +206,12 @@ def run(job):
                 meta['error'] = f'{type(e).__name__}: {e}'
                 print('  ERROR', meta['error'], flush=True)
             meta['steps'], meta['log'] = r.n, r.log
-            for t in ('fa', 'cr'):
+            tables = ('fa', 'cr') + (('rn',) if spec.get('rand_calls') else ()) + \
+                (('fx',) if spec.get('fx_records') else ())
+            for t in tables:
                 c.call('table_remove', name=t)
             rop.disarm(c, s.root, out)
-            for t in ('fa', 'cr'):
+            for t in tables:
                 for ext in ('.tbl', '.tbl.json'):
                     shutil.copyfile(s.root / f'{t}{ext}', out / f'{t}{ext}')
     finally:

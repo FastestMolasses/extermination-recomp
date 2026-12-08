@@ -103,15 +103,15 @@ history.
 | L08 | The AREA21 cannon and other AREA21 owners in other states | see C11 | AREA21 outside the guided line | **Closed** (audit 2026-12-07). The Gatling's overheat 0x829F10 / 0x829F40 played and equal (h_g77_overheat, 7650 rows; HEAVY, section 30); the cannon [61] 0x828410 / 0x828E80 and its shell 0x828F30 oracle-proven (`tools/test_area21_overlay_reference.py`; section 8.1); the seat is not reached from a card. Optional: K23 (FIN-CAPS) | - | done (K23 optional) | FIN-D (done) |
 | L09 | New sound items | SOUND_SECOND_HALF.md 5.x: ~~AREA18 0x7E6 reset late~~ (fixed by lane SOUND-3 2026-12-07: the non-loop end is the source index reaching the length minus 16, from the fork's per-voice end events; section 39), ~~the SFX envelope one sample late~~ (fixed by lane SOUND-5 2026-12-07: it steps before the sample it scales; section 33 step 4) ~~two key-on voices refused at 420286~~ (fixed by lane SOUND-6 2026-12-07: AREA18's 0x15C was missing from the registry, which now holds every global group-1 id; 5.8), AREA17 0x411 on track 0 (explained by lane SOUND-6: the original's same-exchange key-off released four voices because the pair straddled a sample, sub-sample IOP timing the port does not reproduce; 5.8, a user decision), the music refill read phase (5.2), the stale D_00281F30 slot 1 (5.3), bank handle 0 vs 0xFFFF (5.4); the AREA16 / AREA21 / credits windows are unmeasured | everywhere sound plays | measured differences, open | M | `capture_sound_original.py` windows (decomp build/sndpics) | SOUND (after the runs) |
 | PB4 | `EM_SOUND_DUMP` runs fault with a GIF packet fault at 006673BC near g60 row ~1584 | the dump path only (without it g16 is on the row) | a comparison tool, not play; it blocked the AREA16 / AREA21 / credits sound windows | **closed (lane PORT-BUGS bf3c14a8, 2026-11-20):** not the dump: any DUMP variable refuses EM_NO_RENDER, so the run drew the picture, and AREA16's first world frame met 001DB480's water chain (001CAAC0 at a depth slot) whose A+D FRAME_1 the page walk refused; the chain is a slot-0xFFF-shaped pass and is now kept with the frame's passes (`em_rcl_page_pass`). A real fault for any player with the picture on | - | chain g16 with drawing on: g59..g68 on the row, no fault; g16 --until g61 --snd-dump g60:1334-1761: no fault (bf3c14a8; SOUND_SECOND_HALF.md 5.7). Not proven against a capture of the water itself (AREA16 picture: section 7) | macOS lane |
-| L10 | GS picture residuals | 1 px at g73:3500 (a glyph cell's unwritten row, section 44), GS-model residue (g42:1500, g73:2700, g61, the hubs: GS_EXACT.md section 8), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); pixels never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, the held face (a04c_00) | everywhere | **Open** (FIN-SWEEP round 5, 2026-12-07, section 44). **g73:2700 closed**: the 24 pixels were the port's: the drop shadow's silhouette ignored 001C7420's collapsed bone (the player's +0x94, 7 there), fixed; the field now equals the original's own GS stream through the CPU GS model (0 pixels), and the 25 left (max 4) are GS-model residue. **g73:3500's pixel traced**: (199,204) is texel row 20 of a tall glyph cell (001CC8A0 mode 1 writes rows 0..19 of its 32 x 32 upload; the rest of the packet is whatever the slot-1 buffer held), sampled at the text line's last row; the original's leftover byte there is 0x9D, the port's 0; with the port's 43 glyph uploads the original's stream gives the port's field exactly. An original quirk the port reproduces only with byte-identical slot-1 buffer history: kept as this explicit item. **GS-model residue** (the Original profile's display, so a picture difference the player sees; rules not known, GS_EXACT.md section 8): g42:1500 35 pixels, all perspective STQ strips (PRIM 0x03C, 8.2; the one 55 off at 223,75 is a nearest texel across a boundary); g73:2700 25 (22 STQ, 3 UV sprites 8.7 / 8.8); the hubs 4 to 6 each (Gouraud line strips PRIM 0x04A, 8.5, and one Gouraud strip pixel, 8.3). AREA18 pages 0x1CC..0x1E3: AREA14's leftovers, unsampled (round 3). **AREA16's water (001DB480) compared**: three g61 frames with the grid in view, 0 pixels off the replay (5 / 22 / 27 residue; decomp `build/gspics/orig/g61_water`). Never compared: AREA15 sub 1's class-6 draw and snow, the tendrils 001546C0 (AREA03 / 04), AREA08's boxes, the held face (a04c_00) | M | `capture_gs_original.py` + `compare_gs_frame.py` (decomp build/gspics) | FIN-SWEEP |
+| L10 | GS picture residuals | 1 px at g73:3500 (a glyph cell's unwritten row, section 44), GS-model residue (g42:1500, g73:2700, g61, the hubs: GS_EXACT.md section 8), AREA18 GS pages 0x1CC..0x1E3 zero in the port (unsampled); the held face (a04c_00): the depth-of-field pass equals the original's, the port's field differs before it in effect sprites (sections 50, 56); 1 px at g15:3240 under the same pass | everywhere | **Open** (FIN-SWEEP round 5, 2026-12-07, section 44). **g73:2700 closed**: the 24 pixels were the port's: the drop shadow's silhouette ignored 001C7420's collapsed bone (the player's +0x94, 7 there), fixed; the field now equals the original's own GS stream through the CPU GS model (0 pixels), and the 25 left (max 4) are GS-model residue. **g73:3500's pixel traced**: (199,204) is texel row 20 of a tall glyph cell (001CC8A0 mode 1 writes rows 0..19 of its 32 x 32 upload; the rest of the packet is whatever the slot-1 buffer held), sampled at the text line's last row; the original's leftover byte there is 0x9D, the port's 0; with the port's 43 glyph uploads the original's stream gives the port's field exactly. An original quirk the port reproduces only with byte-identical slot-1 buffer history: kept as this explicit item. **GS-model residue** (the Original profile's display, so a picture difference the player sees; rules not known, GS_EXACT.md section 8): g42:1500 35 pixels, all perspective STQ strips (PRIM 0x03C, 8.2; the one 55 off at 223,75 is a nearest texel across a boundary); g73:2700 25 (22 STQ, 3 UV sprites 8.7 / 8.8); the hubs 4 to 6 each (Gouraud line strips PRIM 0x04A, 8.5, and one Gouraud strip pixel, 8.3). AREA18 pages 0x1CC..0x1E3: AREA14's leftovers, unsampled (round 3). **AREA16's water (001DB480) compared**: three g61 frames with the grid in view, 0 pixels off the replay (5 / 22 / 27 residue; decomp `build/gspics/orig/g61_water`). **Round 6 (section 48):** AREA15 sub 1's snow was compared after all (g13 rows 2600 / 3600 are sub 1: 13 and 11 pixels, max 4 / 2, DRAW_LIST_AUDIT.md section 4); g60's rand word at row 490 was the chain's (the status background started from .data), not the port's. **Round 7 (section 50):** compared with the replay split (the fork's stream from loop top R + 1 is the port's frame R + 2): AREA15 sub 1's class-6 icicles (g13 6000 / 7500 / 7820), the tendrils (AREA04 sub 1 g52 60 / 90, AREA02 sub 2 g51 5040, AREA03 g15 3240) and AREA08's boxes (g16 6145): the port's field equals the replay of the original's stream (0 pixels; g15 3240 1 pixel under the depth-of-field pass), the rest residue. The held face (h_a04c_gs, a new capture with GS dumps): 18,000 to 22,000 pixels off, the port's list, all under the frame's depth-of-field pass (PRIM 0x156 over the copy at TBP 0x2580): **open**, next step in section 50. **Round 8 (section 56):** split at the pass: the pass's eight sprites are the original's and the field is already 18,190 pixels apart before it (port frame 2251 pairs with the replay, FBP 0x38); the differences are effect sprites: 27 of the aura's 66 haze sprites placed elsewhere (the rand reset point of `--capture-rands`; the port's rand() calls are the original's call for call within each frame, new capture h_a04c_rand) and grey sprites and strips only the port draws (open: their drawer, next step in section 56); the particle records D_007709C0 equal (h_a04c_fx). The status background's constructed writes (g60, g66) were the round-6 card-source defect; plain captures now agree (STATUS_FIELD.md 3i / 3j / 3l). The status background's constructed writes (g60, g66) were the round-6 card-source defect; plain captures now agree (STATUS_FIELD.md 3i / 3j / 3l). **Lane GS-MODEL (section 49):** the perspective STQ rule settled for most pixels (GS_EXACT.md 4.5: S, T, Q stepped along the row in binary32 blocks); measured by replaying the original's GS stream against the fork's finished buffer, g42 rows 1500 / 1498 28 -> 14 pixels each (the rest the UV sprite passes over the copy buffer at TBP 0x2580, 8.8), g40_costume_close 119 / 161 -> 105 / 133, the hub frames 0 (their 4-6 were measured against loop top R + 2, a buffer still being drawn). **Round 2 (section 52):** STQ sprites take the UV sprite rules from binary32 corner quotients (GS_EXACT.md 3.4; g40_costume_close 632 / 183 -> 14 / 69 pixels), the 8-wide condition is "Q equal", and 8.8 is closed for the game (the depth-of-field passes draw exactly from the original's memory: g42's residue is all before the pass); left: GS_EXACT.md 8.1, 8.2's row start (every in-game pixel left: g42 26 / 15, g61 3 / 2 / 23, g40 14 / 69), 8.3-8.5, 8.7. **Round 3 (section 54):** AREA17's haze frames are 8 / 16 pixels (max 1) against a software-renderer recapture (`fc_l15c_g47_haze_face_sw`); section 53's 38k came from stops read under the hardware renderer. 8.2 narrowed with designed captures (probes 17-19, test part I): the start is exact where the plane's products are, the binary32 block stepping is itself open (p19 rl6 4,956 words); 8.9 new (STQ coordinates of 2^15 texel/16 and more: not reached in game) | M | `capture_gs_original.py` + `compare_gs_frame.py` (decomp build/gspics) | FIN-SWEEP |
 | L11 | Area-load frame counts against the original | the load chain 001FF080 / 001FFCD0 / the bank transfers | every area load | the recorded drive replay is a comparison aid; the per-load frame count against the original is open (watch_takes writes no trace; use guided_chain's) | S | guided_chain traces over the kept takes | FIN-E **FIN-E 2026-11-20 (section 18): closed for the area loads.** `tools/fine_load_frames.py` over the chains g16 / g18 / g20 (with the recorded drive timing): 32 of 32 area loads take the original's frame count exactly; at host speed (the default without the drive replay) loads are shorter, as the 2026-09-27 decision allows. The ending's handoff is not equal: row L13 **FIN-CAPS 2026-12-07 (section 36): whole run.** `tools/fine_load_frames.py --takes` over watch_takes' stitched.rec / played.rec (g01..g80, one chain): with the recorded drive timing 271 of 271 load segments take the original's frame count (107 of 107 that change the place), so every code-driven load frame matches; at host speed (no drive or bank replay, drive timing off) the 53 loads reached are all shorter (4849 original frames against 1635; e.g. AREA0B -> AREA01 302 -> 94), the difference being disc time, the drive switch's business |
 | L12 | Stale "not ported" claims to re-check | AREA04_PORT.md "Not translated: 0x824320, 0x8245F0, 0x825510"; AREA13_LATER.md "none of the beasts' callees are bound"; STATUS_HUB.md "DATABASE, SPR4, MAP fault"; STATUS_PAGES.md "passcode pages not translated"; SECOND_HALF_AREAS.md 5 first bullet ("only AREA14 runs there yet") | n/a | **Closed** (FIN-E 2026-11-20, section 18): AREA04_PORT.md, STATUS_HUB.md, STATUS_PAGES.md and SECOND_HALF_AREAS.md corrected against the census; AREA13_LATER.md by FIN-D | - | done | FIN-E (done) |
 | L13 | The ending's handoff to the credits, 66 frames short | g80: after the last boss the game task's +A goes 2 -> 3 and the area bytes become 0B 00 00 (chain g20 row 74233 -> 74312) | finishing the game | the original takes 79 frames from the last row before to the first after, the port 13 even with the recorded drive timing (every area load is equal, L11); the chain resyncs there (EM_START_AT_PHASES) and stays on the row to the end | S | which reads or waits the original makes there (the credits' module / movie open; guided take g80's drive table) against the port's; timing unchanged until then | FIN-E (found) **ENDING 2026-11-20 (section 25): closed.** Not code: the comparison aid read the ending's 50 drawn-nothing frames as a load (labels 49 behind), so the drive replay missed module 0x37's two reads (host speed: 10 frames against 28). The aid now counts those frames and anchors the load at its end; every +A / +B step of 001AD740 lands on the take's counter (slot-0 tick log), the handoff takes 31 / 31; module 0x37's reads (busy 6 / 12) are disc time: host speed by default, measured under the drive switch **FIN-CAPS 2026-12-07: re-verified** in the whole-run check (section 36): the handoff segment (segment 1460, L, AREA0B) takes 27 / 27 with the drive replay; nothing left |
 | L14 | Worker slots that no code fills (a lead) | 50 `w_<address>` worker fields the port's translations call or `NEED` but that no source assigns by name (`->w_X =` / `.w_X =`; a name scan, lane FIN-E): 001002E0 0010BAA0 0010BBC0 0010BBE0 0010BC00 0010F8F8 0010F968 00110B80 00110E58 00110F60 001110B0 00119450 001194B8 001195A8 00119870 001199F0 0011A608 0015C1F0 00182B30 00182D70 00183240 00183250 001833F0 00183440 001834E0 001AC3B0 001AC480 001ACA20 001AF8E0 001B0EA0 001B5940 001C1EA0 001CE300 001D0660 001D4750 001D52E0 001D7B30 001D8FD0 001DFE40 001E0DF0 001E2270 001E2280 001F0310 001F9660 001F9CF0 001FCB90 00200360 00200A40 0021B1B0 0021B500 | wherever their caller's arm runs | **Closed** (SLOTS 2026-11-20, section 19). None reachable: 37 are filled positionally (the name scan's false leads), 8 sit in unbuilt files, 5 are dead; `tools/unfilled_slots.py` (`make test-unfilled-slots`, in the sweep) finds 22 slots no host fills, 21 dead (ledger `tools/unfilled_slots.json`) and 001AEDE0 bound as a guard | - | done | SLOTS (done) |
-| L15 | AREA17 card g47 drawn: the chain page refuses a GIF packet | the frame's chain page walk (em_chain_page, "GIF packet fault at 0057A5FC (0000004C)", "the page cannot be walked as the original's (at 001CB800)") | EM_START_AT=g47 drawn (not with EM_NO_RENDER), the Roger scene (the player's +4 = 4), about 1000 frames from control | **Closed for the fault; pixels not compared** (audit 2026-12-07). The list was AREA17's creature haze 001E04E0, now filed as a pass of its own (PAGEWALK, section 22); the haze is oracle-proven (section 8.1, test-area17-creature-reference); a headless fail-stop exits with status 1; the drawn sweep plays 201 / 201 cards and the arsenal cards without a fault. Its pixels against the original: capture K16 (FIN-CAPS). FIN-CAPS round 4 (section 42): the haze frames captured, but the ring is out of view there; the pixel proof stays open | - | K16 (FIN-CAPS) | PAGEWALK (done) |
+| L15 | AREA17 card g47 drawn: the chain page refuses a GIF packet | the frame's chain page walk (em_chain_page, "GIF packet fault at 0057A5FC (0000004C)", "the page cannot be walked as the original's (at 001CB800)") | EM_START_AT=g47 drawn (not with EM_NO_RENDER), the Roger scene (the player's +4 = 4), about 1000 frames from control | **Closed for the fault; pixels not compared** (audit 2026-12-07). The list was AREA17's creature haze 001E04E0, now filed as a pass of its own (PAGEWALK, section 22); the haze is oracle-proven (section 8.1, test-area17-creature-reference); a headless fail-stop exits with status 1; the drawn sweep plays 201 / 201 cards and the arsenal cards without a fault. Its pixels against the original: capture K16 (FIN-CAPS). FIN-CAPS round 4 (section 42): the haze frames captured, but the ring is out of view there; the pixel proof stays open **FIN-CAPS round 8 (section 53):** the ring is in view (its fans read the copy buffer at the disc's far rim, rows 3..24); fc_l15b_g47_haze_face 6521 ticks equal; the model residue there is class 8.8 (38k pixels, for GS-MODEL); the port differs inside the ring's box by up to 49 levels: open, next the port's stream of those frames | - | K16 (FIN-CAPS) | PAGEWALK (done) |
 | L16 | R1 from a constructed card in AREA21: the camera cut to the aim view one weapon-raise late (lane GSSTRIP, section 21) | the aim camera switch on R1 (0017A970 / 0017AAD0 draw, the camera's aim mode) | R1 from card x_flame_g76 | **Closed, not a port difference** (AIMVIEW 2026-11-20, section 23): the capture pressed every pad row 5 frames early; re-captured, the camera block, +4..+7 and +0x230 equal on all 120 ticks and the aim cut falls on the same frame; a played R1 (g79 row 643, chain g20) equals the original to 114,656..114,679 of 114,688 pixels | - | done | AIMVIEW (done) |
 | L17 | The AREA21 radar is not drawn in the aim view (lane GSSTRIP, section 21) | the radar drawers 0022E7F0 / 0022E630 (L05) in AREA21 | radar fitted (CA5 = 6), R1 in AREA21 | **Closed, not a port difference** (AIMVIEW 2026-11-20, section 23): the same 5-frame offset; aligned, the port draws the radar from f116, the original's first radar frame, its rings, blip and arrow equal | - | done | AIMVIEW (done) |
-| L18 | The status hub and its pages drawn as the GS field (STATUS_FIELD.md section 5, items 3 and 4) | the hub's 2D layer (em_status_hub_ui) and its models (001AF7C0, 001CB5B0, 001C62C0, 001C6380, 001CB480; 001B0000 on MAP), HEALING 002160B0 with the gauge 00208AD0 / 002082B0, MAP 00208040, DRAW_OTHER, the page transitions | every player opens START | **Closed** (FIN-SWEEP round 5, 2026-12-07, section 44; STATUS_FIELD.md 3i to 3l). Every page and the hub are drawn as the GS field, each compared with an original capture: HEALING 0 pixels (3i), the count-up hub 4 (3j), MAP 0 at three rows (3k), the MAIN hub away from the count-up 5 (decomp `build/gspics/orig/g60_hub`, `g60_hub_bg3860`), a costume's hub 4 (D_00810C60 = 2 in AREA14, chain g40, `g40_hub_costume2b`), the infected glow's frames 6 (001CD520's sprite the list's last primitive, `g60_hub_latched`, the original's rand word seeded): each of those pixels one level, and the port's field equal to the original's own GS stream replayed through the CPU GS model on every one (0 pixels), so they are GS-model residue (row L10). The transitions are frame for frame on the original's: MAP's open and close (3k, `g02_map_open` / `g02_map_close`) and the hub's open, ITEM, its page and the close (3l, `g60_hub_trans`). The GPU fallback for hub frames that drew a glow (walk_glows) is removed. DRAW_OTHER has no live path. Found on the way: writing D_00810C60 or the infected byte inside an area makes the port fail-stop on the player's texture (the original samples leftovers of its own history there); 00214570 (item 0x19) can do that to D_00810C60 in play, a rare path no recording reached (section 44) | L | per page: a capture of its list (VU1 code or DIRECT only), the leaves bound to builders, the models through the object kernel's GS output (em_object_unit) as the world frames draw them; then a constructed capture as 3i | FIN-SWEEP |
+| L18 | The status hub and its pages drawn as the GS field (STATUS_FIELD.md section 5, items 3 and 4) | the hub's 2D layer (em_status_hub_ui) and its models (001AF7C0, 001CB5B0, 001C62C0, 001C6380, 001CB480; 001B0000 on MAP), HEALING 002160B0 with the gauge 00208AD0 / 002082B0, MAP 00208040, DRAW_OTHER, the page transitions | every player opens START | **Closed** (FIN-SWEEP round 5, 2026-12-07, section 44; STATUS_FIELD.md 3i to 3l). Every page and the hub are drawn as the GS field, each compared with an original capture: HEALING 0 pixels (3i), the count-up hub 4 (3j), MAP 0 at three rows (3k), the MAIN hub away from the count-up 5 (decomp `build/gspics/orig/g60_hub`, `g60_hub_bg3860`), a costume's hub 4 (D_00810C60 = 2 in AREA14, chain g40, `g40_hub_costume2b`), the infected glow's frames 6 (001CD520's sprite the list's last primitive, `g60_hub_latched`, the original's rand word seeded): each of those pixels one level, and the port's field equal to the original's own GS stream replayed through the CPU GS model on every one (0 pixels), so they are GS-model residue (row L10). The transitions are frame for frame on the original's: MAP's open and close (3k, `g02_map_open` / `g02_map_close`) and the hub's open, ITEM, its page and the close (3l, `g60_hub_trans`). The GPU fallback for hub frames that drew a glow (walk_glows) is removed. DRAW_OTHER has no live path. Found on the way: writing D_00810C60 or the infected byte inside an area makes the port fail-stop on the player's texture (the original samples leftovers of its own history there). **Round 6 (section 48): no player reaches that fail-stop** (00214570 only turns 1 into 2, and a costume-1 area's packet already covers the blocks costume 2 reads; the infected latch blocks START until its rebind), and the restore 00200970(1) now sends the live packet: a page closed in a costume or while infected left costume 0's texels in the player's first 128 GS blocks (1,123 pixels of the player), a port bug fixed | L | per page: a capture of its list (VU1 code or DIRECT only), the leaves bound to builders, the models through the object kernel's GS output (em_object_unit) as the world frames draw them; then a constructed capture as 3i | FIN-SWEEP |
 
 ## 5. Rare
 
@@ -163,7 +163,7 @@ the port equal; "user" rows still need the user's own play, and the cell says wh
 |---|---|---|
 | K1 | Die to an enemy in two later areas (e.g. AREA13, AREA19); the game over; the title; LOAD GAME; a slot; 30 s of play | C01, C02; **Closed** (FIN-CAPS): besides FIN-A2's constructed deaths, two deaths to enemies played on the original: fc_k1_g50_death (AREA01 sub 1, the Gunners' swipes and a grab to health 0, the game over; 2969 ticks all equal in the port) and h_g78_deck (AREA21, Origin's second form, section 30); the title, LOAD GAME and the slot are k1b_* (section 11) |
 | K2 | Save at the terminals of three later areas (e.g. AREA15, AREA16, AREA21); title; LOAD GAME each | C02, C03; **Closed** (FIN-A3, section 13: AREA15, AREA16, AREA02 saved, card files byte-identical, each load 1802 ticks equal) |
-| K3 | Let bugs bite to infection 100; play 60 s infected (drain, music, the status screen); cure at a bed with an MTS vaccine, then once with booster B | C04; **Mostly closed** (FIN-CAPS): fc_k3_a08_bites (card a08_00, no constructed byte): AREA08's bugs bite the infection 30 -> 45 -> 85 -> 100 (at +851, +1370, +1740), the latch caps the health at 60 and the bites drain it to the death and the game over; 3999 ticks all equal (health, player state, position, rand, pad; the infection steps on the same ticks); the cure from the latched state is FIN-B2's c04_cure_latched. **Left (user):** booster B as the cure, an area change while latched (cue 24), 60 s of infected play with the status screen: the bites kill a standing player 16 s after the latch, so these want a player who fights the bugs off |
+| K3 | Let bugs bite to infection 100; play 60 s infected (drain, music, the status screen); cure at a bed with an MTS vaccine, then once with booster B | C04; **Mostly closed** (FIN-CAPS): fc_k3_a08_bites (card a08_00, no constructed byte): AREA08's bugs bite the infection 30 -> 45 -> 85 -> 100 (at +851, +1370, +1740), the latch caps the health at 60 and the bites drain it to the death and the game over; 3999 ticks all equal (health, player state, position, rand, pad; the infection steps on the same ticks); the cure from the latched state is FIN-B2's c04_cure_latched. **Left (user):** booster B as the cure, an area change while latched (cue 24), 60 s of infected play with the status screen: the bites kill a standing player 16 s after the latch, so these want a player who fights the bugs off **FIN-CAPS round 8 (section 53):** fc_k3c_a07_boosterb (a07_00, booster B's count written): 80 s latched, the hub open 49 s of it; **the port differs from +795** (the pad word two ticks after the hub opened while latched, rand() from the close at +886): open, a port difference to trace; booster B not yet used (the menu route needs to wait on the hub bytes) |
 | K4 | From a late save with the full arsenal: equip and fire every weapon and sub-weapon in each stance; R1 lock; R2 with every scope; night vision in a dark room; the radar | C05, C06, L05; **Units closed, sights open** (FIN-CAPS): every sub-weapon fired on the original at g50's Gunners from constructed cards and played equal in the port (899 ticks each, all fields): grenade launcher 1 (fc_k19_g50_gl1) and 2 (fc_k4_g50_gl2: 8 rounds), the flamethrower under LOWER 4 (fc_k4_g50_flame) and under the DELTA auto sight (fc_k4_g50_delta: a tank loaded, fuel 100 burning down, up to 8 bursts), the interceptor unit (fc_k4_g50_icpt: 5 rounds), the gun light (fc_k4_g50_light); before them the missile (m_g50 / m_g74) and the shotgun (ls_g50_stagger). **Left:** R2 with each scope, night vision in a dark room and the radar on the original (FIN-C's port finder runs them without fault); the same jobs with an R2 policy would make them **FIN-CAPS round 4 (section 42): the sights played and equal.** R2 / L1 / L2 and shots with each of the five sights (sight_zoom / _night / _delta / _interceptor / _missile) and the units on x_gl1 / x_gl2 / x_delta / x_icpt_g50: the camera block D_008101E0..4F (the zoom word D_00810248 0 -> 1.0 -> 0), the eye / target, the player, position and rand() equal on all 899 ticks of each; the radar was already section 23's. **Left:** night vision in a dark room (it ran in AREA16's bed room) and the four other sights' pixels |
 | K5 | K4's tour in AREA11 on the return visit (entry 3) | C07; **FIN-CAPS 2026-12-07: the units played and equal** (section 36: fc_k5b_g49_gl1 / _flame / _icpt / _missile / _shot, constructed cards over g49, AREA11 entry 3): each fires its sub-weapon (a grenade and its blast, the flamethrower's tank and 8 bursts, an interceptor round and its blast, a missile and its blast, a shotgun shell) and the handgun, 899 ticks from control all equal. **Left:** shots at the return visit's creatures (the captures fire at nothing) and the sights (as K4) **FIN-CAPS round 4 (section 42): the sights on g49 played and equal** (fc_k4s_x_gl1_g49 / _x_icpt_g49 / _x_missile_g49: R2 / L1 / L2, shots; the camera block and zoom, 899 ticks each). **Left:** shots at the return visit's creatures |
 | K6 | START-skip each story scene of a few areas, including an arrival scene and a scene replayed after a reload | C08; **Closed for the skips** (FIN-F, section 14: decomp build/fork_refs/finf/); the one-row residuals listed under C08 stay with that row; a line waiting for CROSS is not captured |
@@ -173,7 +173,7 @@ the port equal; "user" rows still need the user's own play, and the cell says wh
 | K10 | The fan's second exit on the AREA11 return; AREA01's third conversation; doors the guided run skipped | L07, R12 (FIN-E 2026-11-20: the fan's exit and the third conversation are recorded already; see K13); **Closed** (FIN-CAPS adds the last part): the third conversation 0x82A660 played unskipped in the port from card a01_s7 with the original's pad (`mid_route_beats.py a01_s7`, new beat over decomp `build/fork_refs/s87/route_a01/a01_s7_npc_third_talk`, 981 frames): PASS, the end position within 4.0 and the game block D_00810700..D_00810D3F equal to the original's end snapshot (the beat's path steering waits 3 x 31 frames at the NPC, the run's only aid) |
 | K11 | (only if NG+ is in scope) LOAD GAME the clear save, 5 minutes | R01; **Closed** (FIN-A2, section 11: k11_ngplus) |
 | K12 | AREA04 sub 1 (card a04c_00 or the guided g72 end): shoot each fountain 001BECC0 until it bursts (its +0x34 60 HP); stay near while it erupts | C10's emitter 001C1500 / 001C1570 played, its particles' draw (section 15); **Closed** (FIN-CAPS): fc_k12_a04c_fountain (card a04c_00, the handgun from the floor): fountain [21] struck to 0 at +655 (state 2, the emitter), closed at +865; the port with the capture's rand() words (`find_compare.py --capture-rands 1`) equals [21] on all 2399 ticks; the player parts at +846 by a bug [11] the card's load already runs one step ahead from +13 (a card-start difference, section 36); the particles' GS frame was not captured **FIN-CAPS round 2 (section 40): closed fully.** The player's part at +846 was a port defect, not the card: the port's 0015C420 left out the infected player's node 0x80000048 at an area build; fixed, fc_k12_a04c_fountain plays 2399 ticks all equal with the port's own rand() (no capture words) |
-| K13 | The rooms behind doors no take entered (section 18's list, 78 destinations), first AREA07 sub 0 entry 1 and AREA18 entry 1 (the room-list release 001F6E80 / 001F6E40: walk through AREA07's door [15] and AREA18's door [18] and back), AREA22 door [10], AREA19 sub 1 entries 0 / 2 / 3, AREA04 sub 1 entry 5 from AREA20; a few seconds in each room | L07; **Open (user or a later lane)**: no room captured; the route policy (creatures_capture `walk` / `face` / `press` 0x4000) can walk to a door, but AREA07's door [15] from card a07_00 (at (332.6, 239.7, 589.1)) was not reached: the room's creatures knock the player (32 health) back on the way **FIN-CAPS round 2 (section 40):** placed by a position write at door [15] (332.6, 239.7, 589.1) with Use pressed, the original's player takes action +5 0x24 and walks 25 units through, with no area-byte change in 900 ticks; the room move to entry 1 is not reached that way (the door's own trigger needs reading); the 78 rooms stay open **FIN-CAPS round 4 (section 42): AREA07 entries 1, 3 and 4, AREA18 entry 1, AREA19 sub 1 entry 0, each both ways; two port defects fixed.** The door is pool [36] at (420.5, 220, 655.5) (round 2's point was no door); played from a07_00 (walk, Use, back): entries 0 -> 1 -> 2 equal, then the port lacked the room's lights at entry 2 (001F6EB0 read handles nothing filled); fixed, fc_k13c_a07_door6 1499 ticks all equal. AREA18's slider (g44, placed): both room moves on the same ticks. AREA19 sub 1's door id 8 (a19d_00, placed in front of it: the door stands on a floor 10 units above the card's walk): entry 1 -> 0 -> 1, player, position and rand() equal on all 1499 ticks. AREA07 sub 0 entries 3 and 4 (door id 5, played from a07_00): the port kept the player's +0 at 3 after a room move that dropped pending damage (001B07C0's +0 = 1 was never stored); fixed, fc_k13i_a07_door5 1499 ticks equal (the camera block one ulp apart on 6). **FIN-CAPS round 5 (section 45): six more, played with no write, all equal:** AREA02 sub 1 entry 3, AREA03 sub 1 entry 3, AREA08 sub 0 entries 1, 2 and 4, AREA15 entry 2 (AREA15's camera word D_00810234 one ulp apart from the load to the first room move). No class closure (entry-keyed code in ten overlays). **Left:** 65 destinations (section 45's list; each a door step and, where a walk is blocked or a lock gates, a placement or a lock write) |
+| K13 | The rooms behind doors no take entered (section 18's list, 78 destinations), first AREA07 sub 0 entry 1 and AREA18 entry 1 (the room-list release 001F6E80 / 001F6E40: walk through AREA07's door [15] and AREA18's door [18] and back), AREA22 door [10], AREA19 sub 1 entries 0 / 2 / 3, AREA04 sub 1 entry 5 from AREA20; a few seconds in each room | L07; **Open (user or a later lane)**: no room captured; the route policy (creatures_capture `walk` / `face` / `press` 0x4000) can walk to a door, but AREA07's door [15] from card a07_00 (at (332.6, 239.7, 589.1)) was not reached: the room's creatures knock the player (32 health) back on the way **FIN-CAPS round 2 (section 40):** placed by a position write at door [15] (332.6, 239.7, 589.1) with Use pressed, the original's player takes action +5 0x24 and walks 25 units through, with no area-byte change in 900 ticks; the room move to entry 1 is not reached that way (the door's own trigger needs reading); the 78 rooms stay open **FIN-CAPS round 4 (section 42): AREA07 entries 1, 3 and 4, AREA18 entry 1, AREA19 sub 1 entry 0, each both ways; two port defects fixed.** The door is pool [36] at (420.5, 220, 655.5) (round 2's point was no door); played from a07_00 (walk, Use, back): entries 0 -> 1 -> 2 equal, then the port lacked the room's lights at entry 2 (001F6EB0 read handles nothing filled); fixed, fc_k13c_a07_door6 1499 ticks all equal. AREA18's slider (g44, placed): both room moves on the same ticks. AREA19 sub 1's door id 8 (a19d_00, placed in front of it: the door stands on a floor 10 units above the card's walk): entry 1 -> 0 -> 1, player, position and rand() equal on all 1499 ticks. AREA07 sub 0 entries 3 and 4 (door id 5, played from a07_00): the port kept the player's +0 at 3 after a room move that dropped pending damage (001B07C0's +0 = 1 was never stored); fixed, fc_k13i_a07_door5 1499 ticks equal (the camera block one ulp apart on 6). **FIN-CAPS round 5 (section 45): six more, played with no write, all equal:** AREA02 sub 1 entry 3, AREA03 sub 1 entry 3, AREA08 sub 0 entries 1, 2 and 4, AREA15 entry 2 (AREA15's camera word D_00810234 one ulp apart from the load to the first room move). No class closure (entry-keyed code in ten overlays). **Left:** 65 destinations (section 45's list; each a door step and, where a walk is blocked or a lock gates, a placement or a lock write) **FIN-CAPS round 6 (section 46): both one-ulp camera words were a port defect, fixed** (a game placed at low health started the idle 13 frames late, from a 12-frame blend out of clip 0: 001B07C0's +0x235 never reached the record 0015C420 reads); all 25 kept FIN-CAPS captures the stock build replays now equal or as recorded, fc_k13i and fc_k13k all equal including the whole camera block. The entry-byte reader review for AREA01, 02, 07, 11, 16, 18, 22 is written down (section 46): AREA16 sub 1 entries 2 and 4 are entry-keyed (00191D40) and need their own captures; AREA01 sub 0's slider id 4 sits behind a wall at z about -575 from card a01_05 (two more waypoint scouts stopped there); by section 45's rule the review covers 25 of the 65 (AREA01, 02, 07, 11, AREA16 sub 0 and sub 1 entry 1, AREA22: code, not captures). **Left:** 40 (section 45's list less those 25), AREA16 sub 1 entries 2 and 4 among them **FIN-CAPS round 7 (section 51): nine more played, all equal:** AREA16 sub 1 entries 2 and 4 (00191D40's entry-keyed clamp; rand() equal only under the disc-drive timing switch: the scene's talking face), AREA13 entry 10, and four lock-gated rooms from cards whose lock bit was already set: AREA04 sub 1 entries 3, 4, AREA19 sub 1 entries 2, 3, AREA00 sub 0 entries 3, 4. AREA19 sub 0 entry 12 and sub 1 entry 6 are lift rides (00193EB0, 00196970), not doors. **Left:** 31 (section 51's list) |
 | K14 | AREA19 sub 0 (card a19c_02, the three flyers): kill a flyer (8 hits of the handgun; it dodges a laser at 50..100 units, so shoot it close); let one fall to the floor and vanish | C10's flyer death 0013B790 (the fall) and 0013B9A0 (the free), section 17 **Made by lane CREATURES (section 26: c_a19c02_focus); no longer needed from the user** |
 | K15 | With the missile launcher fitted (MULTIPLE ATTACHMENT 0x0C..0x0E; Square selects it): fire missiles at enemies in two or three areas, detonate one in flight with Square, let one fly until it ends; once from the AREA11 return visit | C13 / C05 / C07 played with the user's own aim (the constructed captures m_g50 / m_g74 prove the code already; section 20); **Covered by constructed captures** (m_g50 / m_g74, ls_g55_missile); the user's own aim is welcome in the thorough run, not required |
 | K16 | AREA17 (card g47, the Roger scene), stand still until the creature 00133E30 [58] cries (sound 0x84B) and its haze ring grows (001E04E0, about 70 frames): its move 0's phase 1, which the port's own course reached once in 3000 frames and the original's not in 3000 (the move comes every ~430 frames); the player more than 94 units from (340, 270) | L15 (the haze pass, pixel proof); **Left (user):** fc_k16_g47_idle (card g47, 36000 ticks asked) ended at the player's death to the creature at about +5460 with no haze on either side (the port with a haze probe: 001E04E0 never ran); a player who keeps away from its attacks in the far mode for several thousand frames is needed **FIN-CAPS round 2 (section 40): played.** Constructed fc_k16_g47_heal (health and +0x220 rewritten to 100 every 30 ticks, each write in capture.json): the creature's move 0 phase 1 and the haze 001E04E0 ran six times on the original (414 calls, 69 frames each, from +6463); the port with the same writes: 29,999 ticks equal (player state, position, rand(), [58]'s state and HP every tick) but two 30-tick health windows where a hit shares its tick with a write (the aid's order) and [58]'s +0x414 / +0x418 on +1..+13. **Left:** L15's pixel proof (a GS capture of those frames: capture_gs_original.py with the same writes) **FIN-CAPS round 4 (section 42):** the haze frames' GS memory captured (fc_l15_g47_haze, the same run to the row); the port's fields 85..92 % (the snow, the fire's glow, the player's figure); the creature and its ring are out of the camera's view there. **Left:** the pixel proof with the camera on [58] |
@@ -184,7 +184,7 @@ the port equal; "user" rows still need the user's own play, and the cell says wh
 | K21 | AREA00 sub 2 (Section A): after the arena's script, keep more than 25 units from the boss for a minute or two (it rolls state 1 or 2 every 180 ticks) | C11's 0014DC30 (section 28); **done by lane BOSSES** (section 29: b_k0102_state2, played and equal) |
 | K22 | AREA21, Origin's second form (00151590): stand on the deck (below y 75) and be 100 or more from it when it turns at the end of its pool (it walks into its z bound 80 / 200, turns, then takes state 2) | C11's 00152040 (section 29); a LOAD GAME of card g78 has no second form on the deck; **done by lane HEAVY** (section 30: h_g78_deck, played and equal) |
 | K23 | AREA21 during phase 1: hit the first form with an x5 round (or a cannon shell) in the last frame of its sink after a knock-under (its sink ends in 001504D0 instead of rising again: section 30 for the one-frame window); use the cannon [61] (pool [59] at (100, 63, 69), east of the deck; mounted with action 0x39; it removes itself 255 frames after phase 2 spawns) | C11's 001504D0, L08's 0x828410 / 0x828E80 / 0x828F30 (sections 29, 30); the overheat is **done by lane HEAVY** (section 30: h_g77_overheat); **Left (user)**: unchanged (section 30) |
-| K24 | AREA19 sub 1: walk into the fire [39] (0x823D10, at about (848, 377, 920)) while it burns, without the status that 0021BB00 tests; once with it | the contact 0x823CA0 (section 8.1): the player's +0xF = 0xC and the burning record 0x80000027 from 001EFE00; **made by lane macos-complete-5 (2026-12-07), without the status:** a 478-tick pad-only branch take from the guided g11's end (decomp `build/guided_branches/k24_fire/`, its replay exact; per-tick log `k24_log.json`): two contacts with the burning fire at counters 165890 and 166002, the player's +0x1F0 1 (walking: 0021BB00 answers 0) before each, then +0xF = 0xC, the fire's +0x204 60 counting down, the knock-back +0x1F0 = 0x3E and the health 75 to 73 to 71; the port plays g01..g11 plus k24_fire (`watch_takes.py --check --root` over that folder, whose g01..g11 link to the kept takes): 164,521 ticks compared, all on the recording, k24_fire's segments included, its end position (866.86, 370.00, 915.33) the original's (the play log compares position and heading, not the health). **Left:** the contact with a status 0021BB00 answers 1 (one of the kinds it lists at +0x1F0 while touching the fire) |
+| K24 | AREA19 sub 1: walk into the fire [39] (0x823D10, at about (848, 377, 920)) while it burns, without the status that 0021BB00 tests; once with it | the contact 0x823CA0 (section 8.1): the player's +0xF = 0xC and the burning record 0x80000027 from 001EFE00; **made by lane macos-complete-5 (2026-12-07), without the status:** a 478-tick pad-only branch take from the guided g11's end (decomp `build/guided_branches/k24_fire/`, its replay exact; per-tick log `k24_log.json`): two contacts with the burning fire at counters 165890 and 166002, the player's +0x1F0 1 (walking: 0021BB00 answers 0) before each, then +0xF = 0xC, the fire's +0x204 60 counting down, the knock-back +0x1F0 = 0x3E and the health 75 to 73 to 71; the port plays g01..g11 plus k24_fire (`watch_takes.py --check --root` over that folder, whose g01..g11 link to the kept takes): 164,521 ticks compared, all on the recording, k24_fire's segments included, its end position (866.86, 370.00, 915.33) the original's (the play log compares position and heading, not the health). **Left:** the contact with a status 0021BB00 answers 1 (one of the kinds it lists at +0x1F0 while touching the fire) **FIN-CAPS round 8 (section 53):** CROSS on the fire's floor is action 6, not a jump (0015EC50 is a ledge drop and there is no ledge there); fc_k24s2_a19d00_leap's four walking contacts all equal (2399 ticks). Next: a ledge in the collision, or a position write above the fire so the player falls into it |
 
 ## 8. Appendix A: ported, never executed by any of the 81 recordings
 
@@ -2701,6 +2701,74 @@ sub 1 entries 2, 3, 6; AREA21 entries 1, 2, 4; AREA22 entries 3, 4. Next, by kin
 next steps stand). No port code changed this round, so the whole guided chain was not run again; section 42's
 1463 of 1463 stands for this branch's port code.
 
+## 46. Lane FIN-CAPS round 6 (2026-12-07): the one-ulp camera words were a port defect (the load's idle row), the entry-byte review
+
+**The two camera words (fixed).** Section 45's D_00810234 (block +0x54, AREA15) and section 42's D_00810240 (+0x60,
+AREA07) are both made from 0019A910 probes that start at the player's +0xB0 / +0xB4: 0018B9C0's one-shot seat calls
+0018CE60(cam, player +0xB0, 5) on the control tick (+0x54 = the ceiling hit - 1), and 0018D330 probes from +0xB4 + 4
+(+0x60). +0xB0 is the hip (0015BCF0's tail stores bone 1's world position). A scouting run of fc_k13k on the original
+with the scratchpad block 0x700039C0 read every row (CREATURES_XSPANS, below) showed 0018CE60's input was the hip
+(943.76, 250.79, 913.49); the port's was (943.48, 250.90, 913.10), and the port's hip reached the original's control
+value only 13 frames later and then ran 13 frames behind it. The ceiling hit itself was computed alike from each
+input (the EE float model in em_coll_probe / the camera solver is not at fault). Cause: the original's +0x20C at control
+is 0x0A and 00161020's idle request of clip 0x0A returns at once (001749A0 with flags 0 and an equal +0x20C); the
+port's was 0, so the request started a 12-frame blend from clip 0's default pose. 0015C420 sets +0x20C =
+D_00248A00[+0x235] (the table reads 0, 0x0A, 0x4B, 0x55, 0x14 in the original's memory), and +0x235 is the row
+001B07C0 stores from D_00810706 & 1 (bit 0: low health; the card's health is 27). The port's 001B07C0 translation
+handed +0x235 to the port's mirror (g.pd_low) but never to the record, and the port's 0015C420 default hard-coded
+clip 0. **Fixed:** `spawn_commit` stores +0x235 into the record (em_scene_bindings.c), and
+`player_pose_rebuild_default` takes D_00248A00[+0x235] (em_player_pose_host.c). After the fix the port's hip equals the
+original's bit for bit on the first 99 ticks of fc_k13k, and fc_k13k and fc_k13i are equal on all 1499 ticks,
+including the whole camera block. Player-facing: a game loaded (or an area entered) at low health now starts the hurt
+idle at its first frame, as the original does, instead of blending into it and running 13 frames late.
+
+**The whole guided chain** with the fix (`watch_takes.py --check --root`, g01..g80, the recorded drive timing): 676,358 ticks compared, all on the recording, **1463 of 1463 segments exact**, no fault; test-newgame-control PASS (9.599849).
+
+**Every kept capture again.** The stock build replays 25 of the 48 kept FIN-CAPS captures (the rest need constructed
+cards or writes). All equal except as already recorded: fc_k16_g47_idle (rand() after the death, section 36),
+fc_l15_g47_haze / fc_k16_g47_heal (their writes need the poke build), and the placed jobs fc_k13b / d / e / h. The
+poke build (tools/finb_poke.patch in a second worktree, removed after) gave fc_k13b, fc_k13e and fc_k13h the same
+counts with and without the fix (the write-order residuals of sections 40 and 42), and fc_k16_g47_heal its heal
+windows' health only.
+
+**The entry-byte reader review (section 45's rule) for AREA01, 02, 07, 11, 16, 18 and 22.**
+- Overlays: none of the seven areas' overlays reads D_00810702 (by name, by 0x00810702, or as D_00810700[2]; their
+  uses of D_00810700 index the lamp bits D_00810841, the area tables D_0024D7C0 / D_0024D820 or test the area and
+  sub only). Every overlay function is C (no INCLUDE_ASM), so the search covers them all.
+- Boot readers outside the room-move path, by what gates them:
+  - another area: 0016D130 and 001921D0 / 001A9000 / 001E3D90 (AREA00), 0016DE40 (AREA00, 03, 08 sub 3, 19 sub 0:
+    position zones that write the entry), 00193EB0, 00195130 (AREA13), 001D5370 and 0022DCD0 (AREA13 sub 0, AREA19
+    sub 0), 001E7CB0 and 001F6BB0 (AREA19);
+  - AREA18 entry 0 only: 0018B9C0 (the camera's +6 = 0 instead of 8; entry 0 is played);
+  - AREA16 entry 0 only: 001912B0 / 00191210 (camera clamps; entry 0 is played);
+  - **AREA16 sub 1 entries 2, 4 and 6: 00191D40** (a camera height clamp above 100 units): entry-keyed;
+  - per-entry data through one code path: 001FC280 (the room's sound from the entry's spawn record +0x20) and
+    00197390 (camera mode 15's row D_0024A6C8[entry]; the port binds it for AREA13 only, a fault elsewhere);
+  - the doors' first state (001BDFC0 hinged, 001BC960 slider): outside AREA04, an arrival at entry 1 with the door's
+    +3 == 1 opens it in state 4; AREA07 / AREA08 entry 0 (hinged) and AREA13 entry 0 / AREA04 entry 7 (slider) are
+    the other keyed cases. The entry-1 branch is the same code in every area and was played (round 4: AREA07 sub 0
+    entry 1, AREA18 entry 1).
+- **Result:** by section 45's rule these destinations are covered by the review (code, not a capture): AREA01 sub 0
+  entries 3, 5, 8, 9 and sub 1 entries 0, 5, 8, 9; AREA02 sub 0 entries 0, 4, sub 1 entry 2, sub 2 entry 0; AREA07
+  sub 0 entries 7-10, 12 and sub 3 entry 1; AREA11 entries 1, 2; AREA16 sub 0 entries 2, 3 and sub 1 entry 1; AREA22
+  entries 3, 4 (25). What the rule cannot see: a defect in one entry's data (its spawn record, its lights for
+  001F6EB0, its sound word), which round 4's light fix showed can exist; a capture of each would still be stronger.
+  **Not covered: AREA16 sub 1 entries 2 and 4** (00191D40), which need their own capture (a walk from g63).
+
+**K13 walks.** AREA01 sub 0's slider id 4 (world graph AREA01 door 4, (128.6, 0, -610), room move e9 / e8): two
+scouting plays from a01_05 with a waypoint first ((89, -610) and (128, -574)) both stopped at z about -569 / -574,
+x 81.6 and 127.4, as fc_k13p did at (89.3, -574.0): a wall runs along z about -575 between the card's floor and the
+door. Next: the spawn records of AREA01 sub 0 entries 8 / 9 (which side of the door each is) and a way round from the
+collision file, or a card on the far side.
+
+**Tool.** `creatures_capture.py`: `CREATURES_XSPANS=name:hexaddr:hexlen,...` adds memory spans to every row of the
+fa table from the title on (scouting: what a load-time call left in the scratchpad, the player record's words).
+
+**Not reached this round:** the other K13 walks (AREA07 sliders 2 / 3 / 4, AREA19 sub 0 id 5's creature, AREA06 id 1,
+AREA11 id 0, AREA13 id 4, AREA16 sub 1 ids 4 / 5), the lock-gated doors, the area changes into the list, the overlay
+doors' triggers, AREA19 sub 0 entry 12 / sub 1 entry 6's writer, L15's pixel proof, K3, K7, K20, K17, K23 and K24's
+status variant (section 45's next steps stand for each).
+
 ## 47. Lane SOUND-7 (2026-12-07): the rest of L09
 
 Order: L09 5.2-5.4, the AREA16 / AREA21 / credits windows, the envelope gaps (a voice past its loop end,
@@ -2725,3 +2793,492 @@ outcome of a same-exchange key-off, `LAUNCHER_OPTIONS.md`).
   releases occur nowhere (no registry entry sets the mode bit; the stream releases linearly). `make
   test-spu2-sfx-voices` now asks each mutation to fail on some window (SPU2_OUTPUT.md "Slow releases and
   loop passes").
+
+## 48. Lane FIN-SWEEP round 6 (2026-12-07): the player's packet after a page, g60's rand word, AREA15 sub 1's snow
+
+**The latent fail-stop of section 44: not reachable by a player; a real bug next to it, fixed.**
+00200890 picks the player's texture packet from module 3's slots by D_00810707 / D_00810C60:
+slot 8 (mode 0, costume 0) writes GS blocks 0x1B80..0x1BFF, slots 9..0xC write 0x1B80..0x1C7F, and
+no page module and not the library slot 0x35 (0x1D00..0x247F) touches them (the disc replay of
+tools/export_disc_textures_gs.py over each). The costume and infected models read 0x1C20 and up.
+- *Reachability.* 00214570 changes D_00810C60 only from 1 to 2, and an area with costume 1 loaded
+  slot 0xB, which covers every block costume 2 reads (AREA14's item 0x19, k01_03, is the only
+  natural path). The infected byte (record +0x234 = D_008104E4) and D_00810707 change together
+  (0021C270, 0015C750, 0021E830); between the latch and its rebind (0021C190) D_008106F1 holds
+  D_008106B3 at 1 (0015BA50), so 001AE7E0 refuses START, and a page a pickup opens reaches the hub
+  only through 00200970(1), which sends the live packet. Only a poke of one of those bytes reaches
+  the fail-stop; it stays (the original reads leftovers of its own GS history there).
+- *The bug.* 0020CDC0 leaves every page through 00200970(1) = 00200830(D_0028A564) + 00200890().
+  The port's restore was the status pages' exported step, made for mode 0 / costume 0: slot 0x35
+  and slot 8. A page closed in a costume (AREA14, AREA17) or while infected wrote costume 0's
+  texels over the player's first 128 blocks, and nothing sent the right packet again until the
+  next area load or rebind. The host's PLAYER_TEXTURE event now sends 00200890 over the live
+  views after the step (em_area11_interaction_host.c), so the GS model holds the original's
+  blocks. Proof: a constructed run from card g40 (AREA14, D_00810C60 = 2; START, ITEM, back to
+  the hub, close: `guided_chain.py g40 --until g40 --set EM_START_AT_PAD=<file>` with pad lines START 0x8 at
+  frame 100, the stick left at 150, cross 0x4000 at 160, triangle 0x1000 at 280): before, blocks 0x1B80..0x1BFF held slot 8 and the world
+  field 470 frames later differed in 1,123 player pixels (max 64); after, all 256 blocks are
+  slot 0xA, as the original's memory at g40 row 2700 after its own page closes (new capture
+  decomp `build/gspics/orig/g40_costume_close`, rows 2700 / 3400 with GS dumps, kept). The
+  item-0x19 close itself was already right (0020E0C0's 0015C7B0 sends the packet again).
+  The hub after the 1 -> 2 change (backing out of the page) now samples slot 0xA as the
+  original's does; not pixel-compared (no take backs out there).
+
+**g60's rand word at row 490: the comparison aid's, fixed.** Chain g16's card source is g58's
+end.p2s, whose guided_play folder has no RAM image, so guided_chain never set
+EM_START_AT_STATUS_BG and the status background D_002655A0 started from the ELF's .data (layer 0 at
+140.5 where the original's g60_hub row 314 holds 84.0, the g58 end RAM's value). Its pulse timers
+draw rand(): the EQUIPMENT page's frame 489 drew once more. guided_chain now takes the source
+take's end RAM from the route tree (snapshot.json derived_from names the same end.p2s); g16
+through g60: 1474 of 1474 rows on the row, no rand() difference. A lead, not checked: round 3's
+"only the background counter differs (module loads at host speed)" at g66 (chain g16) may be
+the same defect; the constructed captures g60_hub_bg3860 / g66_hub_bg35228 stay valid.
+
+**L10, AREA15 sub 1's snow: compared already.** g13 rows 2600 and 3600 (DRAW_LIST_AUDIT.md section
+4, the continuous chain from the title) are in sub 1 (the capture's area bytes 15 / 1 / 0; the
+table said sub 0) with the snow drawn: 13 and 11 pixels, max 4 and 2, the GS model's residue
+(not split by a replay: those captures have no GS dump). Its
+class-6 draw [3] was not identified in those frames.
+
+**Not done this round (next steps):** the class-6 draw [3] of AREA15 sub 1 (find a g13 / g23 row
+with [3] on screen, capture with --gs-dump, compare and split), the tendrils 001546C0 (a g52 /
+g53 row in AREA03 sub 1, chain g11), AREA08's boxes (g16_area08 has no chain card: a card or a
+continuous chain is needed), the held face (a04c_00: decomp build/gspics/orig/h_a04c_idle has rows
+2180 / 2250 without a run.json); the GS-model rules of GS_EXACT.md 8.2 / 8.3 / 8.5 / 8.7 / 8.8
+(unchanged since round 5) and the g73:3500 glyph cell (needs the slot-1 history).
+
+**Gates** (each commit): `make -j8 INC=1` zero warnings; check_no_disassembly clean;
+test-newgame-control, test-status-gs-page, test-ui-packet-reference, test-status-hub-ui-reference,
+test-status-runtime, test-status-pages-reference, test-status-field-reference, test-start-at PASS.
+No Python exporter changed.
+
+## 49. Lane GS-MODEL (2026-12-07): the perspective STQ row stepping, the in-game residue re-measured
+
+**Rule settled: STQ in triangles is stepped along each row in binary32 (GS_EXACT.md 4.5, 8.2).** The
+"noise" of 8.2 was arithmetic: at the row's first drawn pixel S, T and Q take the plane value rounded
+to binary32; the pixels go in blocks of 4 aligned to window x, the start block's lanes the start plus
+(lane - start lane) x f32(dV/dx), and each next block adds f32(4 dV/dx) in binary32. With Q equal at
+the three vertices (measured with Q = 1, p5_s) the blocks are 8 wide. Found by reading the p5 address
+texture as S itself (Q = 1): the reference's S drifts linearly from the row start, and each test's
+drift slope contains the 8-wide sum's prediction (all six s_gen tests) and excludes the 4-wide one; with
+Q varying the 4-wide sum fits (sq_gen 1,506 -> 70). Conformance (906 tests): 703 -> 733 bit-exact,
+colour values off 1,874 -> 272 (p5 1,734 -> 184, p7 83 -> 28, GSCAP texture 10 -> 12, p8_class 0 -> 3;
+18 tests worse by 1..35, 77 better), Z unchanged; strict mode refuses nothing new. The 4-lane / 8-lane
+shape is a binary32 SIMD loop's: very likely PCSX2's software renderer's arithmetic, not the GS's (the
+GS manuals do not document its internal precision); the Original profile follows the fork as for 3.7.
+**Covered by an existing decision:** this is a reference artefact of the same kind as the span rule
+(3.7). The user's decision of 2026-10-09 makes the fork the pixel reference (GS_EXACT "The fork is the
+pixel reference"), so the model follows the fork here too; no new question (coordinator, 2026-12-07).
+
+**In-game residue, re-measured** (the original's GS stream of field 0 of each kept dump, through the
+model from the dump's starting memory, against the fork's buffer at the third stop, where that frame is
+finished and displayed; every kept dump in decomp build/gspics):
+
+| Capture | Before | After | What is left |
+|---|---|---|---|
+| g42_l10 row 1500 / g42_l10b row 1498 | 28 / 28 (max 2 / 1) | 14 / 14 (max 1) | x 351 and 397 at rows 27 + 32k: the UV sprite passes (PRIM 0x156) over the copy buffer (TBP 0x2580), 8.8 |
+| g61_water rows 40 / 200 / 400 | 7 / 0 / 70 (max 1 / 0 / 5) | unchanged | the same passes: x 264..267, rows 5..8 + 32k at row 400 |
+| g40_costume_close rows 2700 / 3400 | 119 / 161 (max 1) | 105 / 133 | under STQ fans (PRIM 0x5D) and blended sprites; not split further |
+| g02_map row 4000 | 434 (max 1) | unchanged | not in the field (another buffer); not traced |
+| gsdump g73 rows 2700 / 3500, the hubs (g60_hub, g40_hub_costume2b, g60_hub_latched, g66), g61 row 200 and the other dumps | 0 | 0 | |
+
+Two corrections to sections 41-48: the hubs' 4-6 pixels (8.5 Gouraud line strips, 8.3) and g42's
+55-off texel were measured against the buffer at loop top R + 2 (compare_gs_frame's stop 2), which in
+these dumps is still being drawn or holds the previous frame (stop 2 against stop 3 of the same buffer:
+60,004 to 105,469 pixels apart); against the finished buffer the original's own stream through the model
+gives the hubs exactly (0 pixels) and g42 28 with max 2, so 8.3 and 8.5 have no in-game pixel in the kept
+dumps. g73 2700 was measured on the gsdump capture (0 pixels); the 25 of section 44 were orig/g73's,
+which has no dump.
+
+**Not settled, with the next step:**
+- 8.2's rest (229 values in the STQ tests): the row start is 1-6 ulps off the plane rounded once, in no
+  pattern a binary32 plane from vertex 0 or an edge walk fits; s_gen_2's rows past S = 0.5 drift
+  differently. Next capture: STQ triangles with Q constant other than 1 (the 8-wide condition) and S
+  planes whose row starts land within an ulp of a 1/16 boundary at varied offsets, read through p5's
+  address texture.
+- 8.8, the UV sprite passes (g42 14, g61 77): the off pixels repeat every 32 rows at fixed columns, so
+  the copy (field to the 256 x 256 buffer at 0x258000) or the blend's column / row coordinate at those
+  positions. Next: replay the dump up to the copy sprite and compare the copy buffer with a fork stop
+  taken right after the copy (a capture stop inside the frame), then the blend alone.
+- 8.1 (Z), 8.3, 8.4, 8.5, 8.7: no in-game pixel in the kept dumps; unchanged.
+- The GPU GS model (EM_GS_GPU) now sends STQ triangles to the CPU model (em_gs_gpu_pack.c) until its
+  kernel steps rows the same way: exact, slower on that optional path.
+
+**Method, reusable:** a numpy harness over the conformance captures' batch.json (the A+D writes) and the
+decoded address readings, scoring a hypothesis family per test in seconds, then the same rule in the C
+model behind a temporary switch for the 906 tests and the in-game dumps. Scratch only; removed.
+
+**Gates:** `make` zero warnings; check_no_disassembly clean; test-newgame-control,
+test-gs-raster-reference (quick and EM_TEST_FULL=1), test-gs-world, test-gs-swizzle, test-gs-display,
+test-gs-fog-conformance, test-gs-texture-reference, test-gs-memory-reference, test-gs-blocks-reference,
+test-dof-pass-reference, test-status-field-reference, test-status-gs-page, test-ui-packet-reference,
+test-status-hub-ui-reference, test-shadow-original-reference PASS; test-gs-gpu builds (no streams here:
+skipped). No emulator run, no capture made, no Python exporter changed.
+
+## 50. Lane FIN-SWEEP round 7 (2026-12-07): L10's never-compared items, the status background's constructed writes retired
+
+**The method** (the replay split): the fork's GS dump from loop top R + 1 (`capture_gs_original.py --gs-dump`,
+`r<R>/s1.gs.zst`) replayed through the port's CPU GS model over `s1.vram` (tools/test_status_field_reference's
+`replay`) draws the field that is whole at loop top R + 3, in the buffer the stream's FRAME names: the port's
+dump of script frame **R + 2** (not R + 1: in these captures the next frame's buffer is the other one). When the
+port's field equals that replay, every pixel left against the fork's picture is GS-model residue (GS_EXACT.md
+section 8, lane GS-MODEL's). Measured before main's STQ row stepping (section 49) on both sides.
+
+**The tendrils 001546C0: compared, the port's list is the original's.** A method scout (a scratch print of every
+001CB140 method unit with its position; never committed) over chain g11 and the title chain found the kind-10
+units (001CB1F0) on screen in AREA04 sub 1 (g52 rows 30..104, 24 units), AREA02 sub 2 (g51 rows 5021..5055,
+8 units), AREA19 sub 1 (g14 rows 1336..6613) and AREA03 sub 0 (g15 rows 3215..3271); none in g53's AREA03 rooms.
+New original captures (decomp `build/gspics/orig/g52_area04_area03` rows 60 / 90 and `g51_area02_area04` row
+5040, with GS dumps and RAM, kept): chain g11 (`guided_chain.py g11 --until g52 --gs-dump ...`) gives 20 / 12 / 14
+pixels off the fork's pictures (max 2 / 1 / 1), and the port's fields f12593 / f12623 / f11460 are **0 pixels**
+off the replays of the original's own streams (21,055 / 18,467 / 8,437 primitives): residue only.
+AREA03 sub 0 (decomp `build/gspics/orig/g15_tendrils` row 3240, GS dump; the port from the title chain,
+`watch_takes.py --check --gs-dump`): 27 pixels off the fork's picture (max 1); the port's field is 1 pixel (one
+level, at (255, 212)) off the replay, under the depth-of-field pass's sprites (see the held face below), not
+traced.
+
+**AREA15 sub 1's class-6 draw [3] (001CB2B0, 0x826850 with +0xD = 0xD at (937.9, 356.0, 971.5)).** The scout
+found it drawn in g13 rows 5123..7734 and 7804..7865 (the B Wing scenes; the scout stopped before g23).
+New capture decomp `build/gspics/orig/g13_class6` (rows 5200 / 6000 / 6800 / 7500 / 7820, GS dumps): the object
+is the sphere-mapped icicles over the doorway; rows 6000 and 7500 draw 437 and 391 of its 711 PRIM 0x05C
+triangles (TEX0 the 256 x 256 copy at TBP 0x2580) on screen, row 7820 136.
+The port from the title chain (the same run): rows 5200 / 6000 / 6800 / 7500 / 7820 are 0 / 20 / 28 / 13 / 0
+pixels off the fork's pictures (max 0 / 2 / 10 / 1 / 0), and at 6000, 6800, 7500 and 7820 the port's field is
+**0 pixels** off the replay of the original's stream (21,769 / 17,312 / 27,169 / 8,780 primitives): the class-6
+unit (the frame's copy, the highlight strip and the model) draws what the original draws; the rest is residue.
+
+**AREA08's boxes.** g16_area08 has no chain card; the continuous chain from the title (`watch_takes.py --check
+--gs-dump`) is the card. The scout's only AREA08 frames with kind-10 units are g16 rows 6141..6157 (sub 3, 5
+units). Capture decomp `build/gspics/orig/g16_boxes` (rows 6145 / 6150, GS dumps).
+The port from the title chain: row 6145 is 16 pixels off (max 2) and its field **0 pixels** off the replay
+(5,875 primitives); row 6150 is 33 pixels off (max 24, not traced: that row's GS dump did not survive the
+capture, so it has no replay).
+
+**The held face (a04c_00): compared; the port's list differs (open).** `h_a04c_idle` had no GS dump, so a new
+job `h_a04c_gs` (tools/find_capture.py: the same LOAD GAME and idle pad, `gs_dump` keeps the fork's dump at rows
+2180 / 2250; decomp `build/fork_refs/find/h_a04c_gs` and `build/gspics/orig/h_a04c_gs`, kept). Port side:
+`find_compare.py h_a04c_gs --gs --capture-rands 1 --field 0` (new `--field`: the capture's parity; with the
+other parity 15 to 20 % of the pixels are equal, with 0 81 to 85 %; new `--env EM_X=V` for comparison-only
+variables). The course is the capture's (the fountains and the player's state equal; health one tick earlier
+in 9 samples, section 15). Fields: 2180 / 2250 are 21,717 / 18,152 pixels off (max 51 / 131), all in one
+patch: the yellow haze around the player and a band at the top left. Split at 2250: the replay of the
+original's stream is 19 pixels off the fork's field (max 1), the port's field 18,194 off the replay, so **the
+difference is the port's list**, not the GS model. Every differing pixel lies under the frame's full-screen
+pass, PRIM 0x156 sprites sampling the 256 x 256 copy (TBP 0x2580, ALPHA 0x44, TEST 0x51001): the slot-0xFFF
+depth-of-field pass (001DDE10, CHAIN_PAGE.md section 6.2), and the port's EM_GS_STREAM files of these frames do
+not contain that pass (their memory after differs from the dumped field by 15,000 to 19,000 pixels: the passes
+are drawn after the stream's end). Next step: dump the frame with the passes (or replay the original's stream
+up to the 0x156 sprites) and compare the destination alpha and the copy before the pass: either the pass's
+input (alpha written by the haze's draws) or the pass's own sprites differ. The face itself (row 0x1B) is a few
+pixels at this camera inside the same patch.
+
+**The g66 lead (round 6): confirmed, two constructed writes retired.** Round 3's "only the background counter
+differs (module loads at host speed)" at g66 and round 5's g60 hub write were the card-source defect section 48
+fixed (the background D_002655A0 from the ELF's .data). Now, with no write: the port's D_002655A0 after c35228
+equals the original's at loop top 2901 byte for byte, and after c3859 the original's at loop top 325; the port's
+fields against the plain captures are 7 and 6 pixels off (`g66_heal_hub` r2900: c35228 / c35230) and 5 and 6
+(`g60_hub` r324: c3859 / c3860), each one level. `g66_hub_bg35228` and `g60_hub_bg3860` are no longer needed as
+evidence (kept: captures are never deleted). STATUS_FIELD.md 3j and 3l carry the corrections, and 3i the
+HEALING one: its background write was the same defect; its "3 clock steps" (UI+0x20) were not re-measured: the
+unlatched chain's UI+0x20 runs 32 / 34 / 35 / 36 after c35127 / c35129..c35131 against the latched capture's 33
+at loop top 2801, so the pairing of port frames with that capture comes first (it needs the latched port run,
+the private FINB_POKES build of section 35). No port code wrote either value (only the captures were
+constructed), so nothing in src/ is removed.
+
+**The g73:3500 glyph cell** stays explicit: no sound way to reproduce the slot-1 buffer history was found.
+
+**Tools.** find_capture.py: job `h_a04c_gs`, a job's `gs_dump`. find_compare.py: `--field`, `--env`. No port
+code changed; no Python exporter changed (no native asset step to mirror).
+
+**Gates:** `make -j8 INC=1` zero warnings (main merged); check_no_disassembly clean; test-newgame-control PASS. No port code changed (tools and docs only), so no status or shadow test is touched.
+
+## 51. Lane FIN-CAPS round 7 (2026-12-07): K13, nine more rooms played, the two lift entries' writers
+
+**How.** As sections 42 and 45: a start card, the route steps (`walk`, `doorat`, `gountil`, `shoot`), Use at the door,
+a few hundred ticks behind it, back; no memory written. Captures: decomp `build/fork_refs/fincaps/<job>/` (kept).
+Compared with `tools/find_compare.py <job>` (health, the player's +0 / +4 / +5, position, rand(), pad, area bytes, the
+camera block and the eye). New in `creatures_capture.py`: a job's `poolscan=(radius, every)` prints the live pool records
+near the player with their behaviour words (scouting: what stands in a walk's way).
+
+| Job (card) | Ticks | Result |
+|---|---:|---|
+| fc_k13q_g63_a16s1 (g63) | 3999 | AREA16 sub 1: entry 0 -> **2** (+431, the slider id 4 southward), the middle room's scene (counter 0x31 0 -> 1, the guided g66_middle's way), the west room, the slider id 5 eastward: 3 (+1624), back west: **4** (+1954). All fields equal on both room moves, the camera block included (00191D40's clamp for entries 2 and 4), but rand() from +1052: the scene's talking face (001D0720's mouth step, seven draws) steps first at +1052 in the port and at +1058 in the original, then on every mouth step apart. With the disc-drive timing switch (`find_compare.py --drive`, EM_PS2_DISC_DRIVE_TIMING=1) **all 3999 ticks are equal**: the talk's start follows the disc's answer time, the hardware timing the Original profile does not reproduce by default (CLAUDE.md "Two profiles") |
+| fc_k13s2_a13d07_door4 (a13d_07) | 1499 | AREA13 sub 0 hinged id 4: entry 5 -> **10** (+235); **all equal**. (The 'door' step's front point (1069, 877.8) is out of reach, the walk stops at (1066.1, 874.1): fc_k13s_a13d07_door4, kept, no room move; this job walks north from the spawn, faces the door and pulses Cross. The way back was not pressed.) |
+| fc_k13u_a04e01_door3 (a04e_01) | 1799 | AREA04 sub 1 hinged id 3 (D_00810845 bit 3, set on the card): entry 8 -> **4** (+330) -> **3** (+755); **all equal** |
+| fc_k13v_a19d19_door3 (a19d_19) | 1499 | AREA19 sub 1 hinged id 3 (D_00810854 bit 3, set on the card): entry 8 -> **3** (+264) -> **2** (+727); **all equal** |
+| fc_k13w_a0004_door2 (a00_04) | 1499 | AREA00 sub 0 hinged id 2 (D_00810841 bit 2, set on the card): entry 0 -> **3** (+276) -> **4** (+703); **all equal** |
+| fc_k13t_a1902_door5 (a19_02) | 1499 | AREA19 sub 0 hinged id 5: the walk to its front is hurt back (+4 2) every 150..370 ticks at about (738, 1075); no room move; all equal |
+| fc_k13t2_a1902_door5 (a19_02) | 2499 | The same with the room's two creatures (behaviour 0012A5D0, pool [28] and [29], found by `poolscan`) shot first: both go down (+0 3 at +325 and +437), but the hurts at the door's front go on; no room move; the player's fields all equal (the port's run does not list [28] / [29], so their rows were not compared) |
+| fc_k13r_a01r01_door4 (a01r_01) | 2499 | AREA01 sub 0 slider id 4 from the south: the walk east stops at once at (35.1, -644.1); no room move; all equal |
+
+**Port change.** `EM_START_AT` refused the built cards a04e_00 and a04e_01 (route_a04e: in `build_start_saves.py`, missing
+from the start-point table): added to `src/game/em_start_at.c`. A tool gap, not a play defect.
+
+**The slider id 4 of AREA01 faces x.** Spawn e8 is at (143, -609.7) east of it and e9 at (115.5, -609.7) west, so the
+door's front points are (121.6, -610) and (135.6, -610); fc_k13p's card a01_05 (77, -563) is north of the wall along z
+-575 and a01r_01 (32.2, -645.5) is walled in to the east. AREA01's entries are covered by section 46's review; a capture
+needs a way round from the collision file (the e9 side's room) or a card in that room.
+
+**AREA19 sub 0 entry 12 and sub 1 entry 6 are lift rides, not doors.** 00196970 (a lift record's step) tests the player
+inside 8-unit circles: at (855.1, 851.3) in sub 0, the player's y reaching 314 calls 001B0C60(0x13, 1, 6): **sub 1
+entry 6**; the circle at (925.1, 859.7) gives sub 1 entry 7 (played: card a19c_07). 00193EB0 in sub 1 (the event codes
+6..9 / 0x2C / 0x2D at its second record's +0x230) calls 001B0C60(0x13, 0, K) by that record's +0xA0 / +0xA4 / +0xA8: x < 872 and y <= 356 K =
+0xD (played: cards a19d_08..16), z > 900 and y <= 356 K = 0xB, else y <= 365 **K = 0xC: sub 0 entry 12** (spawn
+(925, 310, 860), under sub 1's (925, 363, 859): the ride down at 925). Next: ride the 855 lift up from a sub 0 entry-13
+card and the one at 925 down from a19c_07, after reading 00193EB0's callers (what its second record is and what
+sends those event codes).
+
+**Lock bits on the kept cards** (the saved block's bytes D_00810841.. at EX_DATA.00 + 0x141..): AREA00 bit 4 only on
+k00/k01 (sub 2, entry 0, 200 units from the slider id 4); AREA03 bit 3, AREA04 bit 6 and AREA22 bit 3 on no card (their
+lock writers need reading, or a constructed write with the poke build learning a byte field); AREA19 bit 0 (sub 0's
+slider id 0, entries 5 / 6) only on g56 / g57 (a long walk from g56 at (1022, 265, 1103)).
+
+**Left (31).** AREA00 sub 0 entries 1, 2, 6, 7, 11, 12, sub 1 entry 0, sub 2 entry 11; AREA03 sub 1 entries 4, 5; AREA04
+sub 0 entries 7, 11, 12, sub 1 entries 5, 11, 12; AREA06 sub 1 entries 1, 2 (the door at y 60 west of the pit, which
+sub 1 has no beam over: not attempted); AREA08 sub 0 entries 6, 7, sub 3 entry 1; AREA19 sub 0 entries 1, 3, 4, 5, 7,
+12, sub 1 entry 6; AREA21 entries 1, 2, 4. Next steps: section 45's by kind, the lift rides above, and for AREA19 sub 0
+entry 7 what hurts the player at the hinged id 5's front once the two creatures are down (records 001EA240 [132] at
+(740.3, 199.7, 1074.8) and 001E2E80 [131] stand there in the scouting scan).
+
+**Not reached this round:** L15's pixel proof, K3, K7, K20, K17, K23 and K24's status variant (section 42's next steps
+stand). The port's only change is the start-point table (no game logic), so the whole guided chain was not run again;
+section 46's 1463 of 1463 stands for the game code.
+
+## 52. Lane GS-MODEL round 2 (2026-12-07): STQ sprites take the UV sprite rules, the B = 8 condition, the depth-of-field passes are exact
+
+**Rule settled: STQ sprites (GS_EXACT.md 3.4).** Each corner's coordinate in texels is its quotient
+rounded to binary32 times the texture size, f32(S / Q) * 2^TW (rows: T, 2^TH), after the vertex grid
+and with the second vertex's Q; the UV sprite rules (the 16.16 column rule from the left corner, the
+binary32 row accumulation from the top corner) then run from those corners. Measured on a new fork
+capture of designed sprites (decomp `build/gs_model2_capture/probe_stq2.py`, kept as
+`build/fork_refs/pixels/b16/gscap16`, test_gs_raster_reference part H): 240 sprites, S or T varying, Q
+1 / 0.75 / 1.5 / 3 / 0.4, corners in either order, starts left of or above a scissor: every one of
+29,554 decoded columns and 14,835 decoded rows; the exact affine S / Q before left 137 columns and 160
+rows off (548 and 1,280 colour words), the triangles' binary32 block stepping 116 at best. Found in
+g40_costume_close: AREA14's additive glow sprites (PRIM 0x056, ALPHA Cs + Cd) were 622 of row 2700's
+632 off pixels.
+
+**Rule settled: the B = 8 condition of 4.5** is "Q equal at the three vertices", whatever its value
+(20 triangles with Q 1 / 0.75 / 1.5 / 3 / 0.4 at every vertex: 928 colour words off with it, 1,919 with
+"Q = 1 only", 2,264 with B 4 everywhere; the 928 are 8.2's open row start, pinned per test).
+
+**8.8 is not the UV passes.** Fork captures of the original cut right before 001DDE10's
+depth-of-field pass (the slot-0xFFF CALL patched to END at 001D21E0 of the iteration that kicks the
+dumped field, the dof_capture "before" variant; lane scratch script, one capture per row) split each
+frame at the pass. g42 rows 1500 / 1498: the model's stream up to the pass leaves 28 / 15 pixels
+against the original's buffer before it (the copy buffer equal), and the pass's packets from the
+original's memory leave 0 / 0 against the finished buffer; g40_costume_close row 2700 1. The "x 351
+and 397 at rows 27 + 32k" pattern of section 49 is not in these dumps; every residue pixel's last
+colour-changing writer before the pass is an STQ primitive.
+
+**Conformance:** the 906 tests unchanged (733 bit-exact, 272 colour values off: no conformance test
+had an STQ sprite with a gradient); new part H: 30 STQ sprite tests bit-exact (both batches; with the
+rule before 548 / 1,280 words off: the mutation it catches), 20 Q-equal triangles at their counts.
+
+**In-game residue** (the original's GS stream of field 0 through the model from each dump's starting
+memory, against the fork's buffer at the third stop, FBP 0, the drawn field; this lane's harness
+counts pixels whose R, G or B differ):
+
+| Capture | Before | After | Last writer of what is left |
+|---|---|---|---|
+| g40_costume_close row 2700 | 632 (max 4) | 14 | STQ triangles (0x03C, 0x03B), one pass pixel |
+| g40_costume_close row 3400 | 183 (max 3) | 69 | STQ triangles 0x03B (53), strips 0x03C |
+| g42_l10 row 1500 | 28 (max 1) | 26 | STQ strips 0x03C (8.2) |
+| g42_l10b row 1498 | 15 (max 57) | 15 | STQ strips 0x03C; the 57 is one nearest texel at 223,75 |
+| g61_water rows 40 / 200 / 400 | 3 / 2 / 23 | 3 / 2 / 23 | STQ strips 0x03C, a fogged STQ strip 0x07C |
+
+Section 49's table counted these dumps differently (14 / 14, 7 / 0 / 70, 105 / 133); its scratch
+harness is gone, so those numbers cannot be reproduced; the table above is this lane's, measured the
+same way before and after the change.
+
+**Not settled, with the next step:**
+- 8.2's row start (229 values in the conformance tests, 928 in probe 16, and every pixel left in the
+  table above): next, S planes designed so each row's start lies within one ulp of a 1/16-texel
+  boundary at known offsets from each vertex, read through the address texture.
+- 8.1 (Z), 8.3, 8.4, 8.5, 8.7: no in-game pixel in the kept dumps; unchanged.
+
+**Gates:** `make` zero warnings; check_no_disassembly clean; test-newgame-control,
+test-gs-raster-reference (quick and EM_TEST_FULL=1), test-gs-world, -swizzle, -display,
+-fog-conformance, -texture-reference, -memory-reference, -blocks-reference, test-dof-pass-reference,
+test-status-field-reference, test-status-gs-page, test-ui-packet-reference,
+test-status-hub-ui-reference, test-shadow-original-reference, test-gs-gpu PASS. The GPU pack
+(em_gs_gpu_pack.c) takes the same sprite rule. Emulator: three fork captures under the run lock (the
+pre-pass cuts, the probe, the probe's first batch again for a fence the first run missed), sessions
+stopped.
+
+## 53. Lane FIN-CAPS round 8 (2026-12-07): L15's haze found in view, K24's Cross is no jump, K3's hub while latched differs
+
+**How.** As sections 42..51 (`creatures_capture.py` jobs, `find_compare.py`; captures kept in decomp
+`build/fork_refs/fincaps/<job>/`, GS stops in `build/gspics/orig/<job>/`). New in `creatures_capture.py`: `gsdump=True`
+(the fork's GIF stream from loop top F + 1, `r<F>/s1.gs.zst`, as `capture_gs_original.py --gs-dump`), `watchb` (bytes
+logged on change, read as aligned words), the route steps `pad` (a pad row held n ticks) and `leap` (a full stick toward
+a bearing, CROSS once the player's x passes a value), and the poke field `boosterb` (D_00810C86; the private poke build
+learned `item_<type>`, a byte of D_00810C64, in its scratch copy only: `tools/finb_poke.patch` is unchanged). Two
+captures stopped at once on an unaligned byte read (fc_k24s_a19d00_leap, fc_k3b_a07_boosterb: about 20 s, kept as
+captures are; the jobs were renamed and run again).
+
+| Job (card) | Ticks | Result |
+|---|---:|---|
+| fc_l15b_g47_haze_face (g47, fc_k16_g47_heal's writes) | 6599 | the player turned toward (340, 270) at +6410 (`face` 102.2), GS memory and GIF streams at +6480 / 6500 / 6520 ([58]'s move 0 phase 1 from +6405, as fc_l15). **6521 ticks equal** in the port (`--poke-shift 3`, the poke build), [58] included. The turn does not move the camera (the stand's camera is fixed: the field is the same as fc_l15's) |
+| fc_k24s2_a19d00_leap (a19d_00) | 2399 | four runs west at the fire [39] with CROSS at x 880 / 876 / 872 / 884: CROSS on this floor is the player's action 6 (+0x1F0 6, 25 ticks), not a jump; four contacts with the burning fire at x 865 (+0xF 0xC, the knock-back 0x3E), with +0x1F0 1 or 0 (0021BB00 answers 0). **All 2399 ticks equal** |
+| fc_k3c_a07_boosterb (a07_00, booster B's count written 1 at +40) | 4799 | latched (D_00810707 1, D_008104E4 1 from the load); the hub opened at +793 and, a second TRIANGLE reopening it, stayed open +948..+3897 (49 s latched with the status hub); the open-loop ITEM / HEALING presses fell in play (the hub was closed): booster B not used. **The port differs from +795** (below) |
+
+**L15: the haze is in view; the model residue split; the port's pixels not yet proven.** Correction to section 42: the
+creature's ring is drawn in these frames. In the original's GIF stream of field 0 (`gs_dump_prims.py --pixel 330,8`),
+after the copy of the field into the 256 x 256 buffer (PRIM 0x116 into FBP 0x12C), textured fans (PRIM 0x5C) read that
+copy (TEX0 TBP 0x2580, ALPHA 0x44, RGBA alpha 0x43) at the disc's far rim: x 327..414, rows 3..12 at +6480, growing to x
+301..469, rows 6..24 at +6520 (the ring's refraction over the rim, top of the field). **Model residue (for lane
+GS-MODEL):** the original's own stream of field 0 through the CPU GS model (scratch harness: `em_gs_gif` over the dump's
+GIF transfers from `s1.vram`, the registers starting at the model's reset values, not the dump's state; checked on
+gsdump g73 r2700: 3 pixels, max 4) against the fork's finished buffer (stop 3): **38,028 / 38,788 / 38,377 pixels**
+(+6480 / 6500 / 6520; 33,349 of +6500's one level), spread over the whole field: this card's field ends with the
+full-field UV sprite passes over the copy buffer (PRIM 0x156, TBP 0x2580, alpha 0x3E, four passes), class 8.8, much
+larger here than g42's 14 (measured on main 9aad514a, before section 52's sprite change). **Port against that replay:**
+13,722 / 15,886 / 14,855 pixels (the port's field at the paired counter; pairing with the next field is far worse,
+94k): the snow (flake places), the fire's glow, the player's figure (section 22's class) and, inside the ring's box
+(rows 0..25, x 290..479), 1,942 / 3,239 / 3,489 pixels up to 49 levels (100..439 over 8), where the fork differs from
+the replay by at most 5. So the port's ring (or the snow over it) differs there. **Next:** the port's own stream of
+these frames (`EM_GS_STREAM_DIR`, `EM_GS_STREAM_FIRST`) with its fans of TBP 0x2580 against the original's #27982..
+(vertices, ST, RGBAQ), or the snow drawn off for both (the haze and the snow are separate owners).
+
+**K24's status variant: not reached; why.** 0015EC50 is the drop off a ledge (the player's +5 6), not a jump, and the
+fire's floor (y 370 around x 850..905, z 915..920) has no ledge in front of it: CROSS there gives action 6. The kinds
+0021BB00 answers 1 for need a ledge drop, a fall or a climb through the fire's volume. Next: find a ledge edge above or
+beside the fire in AREA19 sub 1's collision (the drop's exclusion boxes in 0015EC50 and its height table say where a
+drop is allowed), then a `walk` to it and CROSS; or the constructed way: a position write that puts the player above
+the fire (y about 385) so that he falls (+0x1F0 0x0F, not the jump's (1, 8, 2 / 4 / 5)) into its volume.
+
+**K3: a port difference with the status hub open while latched.** First difference at +795, two ticks after the hub
+opened: the port's pad word reads 0x0800 where the original's reads 0; at +886 (the hub's close by TRIANGLE) the
+original's reads 0x0010 and the port's 0, and rand() differs from there (the player's +0 3 at +904 in the original
+only). The hub's open and close were compared only as GS frames before (section 44, g60_hub_trans), so the latch (or a07_00)
+is a candidate condition, not a finding. Not traced this round (time). Next: `find_compare.py fc_k3c_a07_boosterb --rand-trace` from +880,
+and the pad word's writer while the hub is open (which word find_compare's `pad` is, and who writes it in the hub);
+then a menu route that waits on the hub bytes (D_00810131 / 132 = 1) before the ITEM picks, so booster B is used.
+
+**Not reached this round:** K7, K17, K20, K23 (section 42's next steps stand; K17's constructed form: a position write
+every tick that keeps a running player within 15 units in front of a stalking beast, with find_compare reading the writes
+from capture.json), K13 (section 51's 31). No port code changed (tools only), so the whole guided chain was not run.
+
+## 54. Lane GS-MODEL round 3 (2026-12-07): the haze frames are the renderer, 8.2's row start narrowed, STQ coordinate overflow measured
+
+**AREA17's haze residue (section 53) was the capture's renderer, not the model.** Every stop of
+`fc_l15b_g47_haze_face` was read under the hardware renderer (its s1..s3.json say `renderer` 17;
+creatures_capture.py takes the renderer from GUIDED_REPLAY_RENDERER, which that run did not set). The same job
+under the software renderer (`fc_l15c_g47_haze_face_sw`: section 53's spec, GUIDED_REPLAY_RENDERER=13, lane
+scratch wrapper; decomp build/gspics/orig, kept) against the original's own stream through the CPU model:
+
+| Capture | Section 53 (hardware stops, main 9aad514a) | This lane, current model |
+|---|---|---|
+| haze_face +6480 | 38,028 | hardware stops 38,032; **software stops 8 (max 1)** |
+| haze_face +6500 | 38,788 | 38,793; **16 (max 1)** |
+| haze_face +6520 | 38,377 | 38,376; software stream not kept (the fork's `gs_field` read timed out after 180 s at stop 3) |
+
+The 8 / 16 left sit at rows 0..9 near the ring's refraction strips (PRIM 0x05C, STQ) and at five scattered
+points; writers not traced. Rule for every GS comparison: a stop whose json says `renderer` 17 is not the pixel
+reference.
+
+**The in-game harness, restated** (round 2's was gone; rebuilt in the lane's scratch): the dump's field-0 GIF
+transfers concatenated into one `em_gs_gif` call and one flush, from s1.vram, against stop 3's FBP 0 field
+(R, G, B). Two findings: (1) calling `em_gs_gif` + `em_gs_flush` per dump transfer instead changes the result
+(g40_costume_close 2700: 532 pixels against 14) because each flush ends a span (3.7); the Original profile's
+binding decides its own flushes, so a harness must say which it uses; (2) starting registers from the dump's
+GS state (its 425-byte header read by value matching: PRMODECONT .. PABE at 12..76, context 1 and 2 at 124 / 220,
+12 slots each) or from reset values, and memory from the state or s1.vram, changes no count in the kept dumps.
+Counts on main 57378b2b (unchanged by this lane, which changed no model rule): g42 1500 / 1498 26 / 15, g61
+40 / 200 / 400 3 / 2 / 23, g40_costume_close 2700 / 3400 14 / 69, gsdump g73 2700 / 3500 3 / 4 (section 49
+recorded 0 for g73 with a harness that is gone).
+
+**8.2, the row start: narrowed, not settled** (GS_EXACT.md 8.2). Three fork captures of designed packets
+(decomp build/gs_model3_capture/probe_stq3..5.py; kept as build/fork_refs/pixels/b16/gscap17..19; the fence
+page equal in each):
+- Probe 18: S planes whose residue to the 1/16-texel grid grows 1/8 ulp a pixel, so each row's reading flips
+  where the reference's S crosses the grid and names it to about an ulp. Dyadic dS/dx: 49 of 49 tests exact at
+  Q = 1 (three geometry classes, three vertex orders, clipped starts); 16 of 17 at Q = 2, the 17th off only
+  below the middle vertex (rl1_o0, 60 words).
+- Probe 19: the same with a full-mantissa dS/dx: 69 of 75 exact; rl6 4,956 words, ra0 308, rsc0 159. In rl6 the
+  8-pixel step is -16 2^-14 + 0.4 ulp; the model's binary32 block sum drops the 0.4 every block and the
+  reference keeps it (from x 141 on it reads at or above the exact plane). So the stepping is open as well as
+  the start, and the conformance tests' "start offsets" (tq0_0: a 0..27-ulp sawtooth by row) are equally a
+  per-row drift.
+- Ruled out with the scratch numpy harness (bit-exact with the C model on every count it shares): start planes
+  from the top vertex, vertex 0 or the last one in three sum orders with exact, binary32-divided or reciprocal
+  gradients and 1024 offsets; a plane constant at the window origin; a left-edge walk; stepping from column 0,
+  the bounding box or 8..64-aligned starts; RZ / RU / RD block sums; multiplied instead of accumulated steps;
+  a uniform change of dS/dx. Closest: fixed point with 26 fraction bits and a truncated step (p19 10,528 -> 790,
+  p16 928 -> 783, but p5_s 93 -> 173): a lead.
+- Pinned: test_gs_raster_reference part I (probes 18 and 19 at their counts; mutation "B = 4 always" fails it
+  in three batches).
+
+**Measured, not modelled: STQ coordinates of 2^15 and more** (GS_EXACT.md 8.9). From U16 = 2^15 the reference
+keeps fewer low bits (depending on TW and Q), and from 2^19 (32,768 texels) it reads texel 0 at every TW. The
+model keeps the exact floor. No STQ vertex in the kept dumps comes near (largest U16 2,815).
+
+**Not settled, with the next step:** 8.2: probe 19's design with step fractions of both signs around half an ulp
+a block and S in several binades, which separates the block sum's rounding from the start; then the start below
+the middle vertex (rl1_o0's geometry at Q 1, 2, 4). 8.9: a sweep of the low bits by TW, Q and magnitude. In-game
+residue unchanged: g42 26 / 15, g61 3 / 2 / 23, g40 14 / 69, haze 8 / 16.
+
+**Gates:** `make` zero warnings; check_no_disassembly clean; test-newgame-control, test-gs-raster-reference
+(quick and EM_TEST_FULL=1), test-gs-world, -swizzle, -display, -fog-conformance, -texture-reference,
+-memory-reference, -blocks-reference, -gpu, test-dof-pass-reference, test-status-field-reference,
+test-status-gs-page, test-ui-packet-reference, test-status-hub-ui-reference, test-shadow-original-reference PASS.
+No model or GPU-pack change (no rule settled). Emulator: four runs under the run lock (probes 17, 18, 19; the
+haze job, about 16 minutes), each stopped by its own tool; no session of this lane left.
+
+## 56. Lane FIN-SWEEP round 8 (2026-12-07): the held face split at its depth-of-field pass
+
+**The pairing, corrected.** At h_a04c_gs row 2250 the original's GS dump (from loop top R + 1) draws field 0 into
+FBP 0x38: its replay over `s1.vram` equals the fork's FBP 0x38 at stop 3 within 4 pixels (max 1). The port's frame
+of that buffer is script frame **2251** (FBP 0x38; f2250 draws FBP 0), 18,190 pixels off the replay; every port
+frame from 2247 to 2253 is 18,000 to 20,500 off its buffer's original, so the difference is not a pairing offset.
+Round 7's "the port's EM_GS_STREAM files leave the pass out" was wrong: the stream's kick seq is not the script
+frame (here seq = f + 96); `EM_GS_STREAM_FIRST=2340 EVERY=1 ALL=1` gives k002346 (f2250) and k002347 (f2251),
+whose memory after equals the dumped fields byte for byte, and whose ops replayed through the CPU model (the
+head, then the ops, the head's environment again at each env op) give the memory after exactly (0 words).
+
+**The depth-of-field pass is not the cause.** Both streams cut right before 001DDE10's first copy sprite (PRIM
+0x116; original GIF offset 2,669,024, port op 210,946): the field (FBP 0x38) is already **18,190 pixels** apart
+(the whole difference), destination alpha equal everywhere, and the Z buffer differs in 2,604 pixels inside
+(0..127, 0..63). The pass itself is the original's: the eight sprites' Z (0x3529, 0x1AD2, 0xA5C, 0x711), alpha
+0x3E, TEST 0x51001, ALPHA 0x44 and the copy's TEX0 are equal (the copy's TBP is the field's, 0x700, on both
+sides once the parity matches).
+
+**What differs before the pass** (the two lists matched primitive by primitive on (PRIM, box); about 2,000
+model triangles also failed to pair, in boxes the scratch walker places off the field on one side, not checked:
+the diff has no pixels there). The effect sprites, inside the differing patch: (a) The aura's haze (001F1180's sprites,
+PRIM 0x076, TEX0 TBP 0x2090, ALPHA 0x44, yellow): 66 on both sides, 39 identical, 27 at other places (batches
+of eight with the same alphas shifted by about 30 pixels): the yellow haze the diff shows. (b) The port draws,
+and the original does not (no such primitive in any of the dump's six fields, nor at row 2180): 72 grey sprites
+of the same texture in four columns (alphas 3..0x23, RGB 0x1E2828..0x212D2D), 68 black strips (PRIM 0x07C, TBP
+0x2078, ALPHA 0x44), 128 strips PRIM 0x05C (TBP 0x22CD, ALPHA 0x68) and 20 triangles PRIM 0x07C (TBP 0x20A0).
+
+**Ruled out.** The effect manager's 0x80 particle records D_007709C0 equal the original's at every sampled frame
+(f10, 100, 1000, 2180, 2250 against new capture `h_a04c_fx`, its per-tick `fx` table; D_00275C44 runs 6 apart, a
+load-time count). The rand() calls: new capture `h_a04c_rand` (table `rn`, every call of 00122BB8 with its state
+word and caller) against the port's EM_RAND_TRACE: in all 2,264 port frames the port's calls are an exact prefix
+or extension of the original's sequence from the same state (never a mid-frame divergence; per frame the same
+callers: 001F4BF0, 001F4A10, 001F54E0, 001F6210, 001E7D20, 001F1180, ...); the counts differ at the frame
+boundary only (port shorter by 1..3 trailing 001F6210 draws in 612 frames, longer in 965). With
+`--capture-rands` the port's state is set at each script frame's start, so a call that falls on the other side
+of that point draws another value: the haze's 27 moved sprites follow from that, not from a port list difference.
+
+**Open, with the next step.** (b) is a real port difference. Next: find the drawer of the grey columns (the
+sprites come right before the aura's, at port primitives 20,776..20,912, and the 0x05C strips at 20,812..20,976):
+dump the port's frame with a scratch per-owner marker around 001F0720's lane draws and 001F6210's area model
+sprites, and capture the original's lane-3 ring (0x76D9C0 + 0x60 * slot, 32 slots) beside `fx` at the same rows.
+Then the haze comparison needs the rand reset at the original's loop top (EM_START_AT_RANDS `pre_draws`), or a
+free run from a state on both sides.
+
+**Not reached:** g15:3240 (one pixel under the same pass: the pass is now known exact in this card, so the pixel
+is before it; split the stream the same way), g16:6150 (needs a new GS dump of that row), the HEALING clock
+(STATUS_FIELD.md 3i: the latched FINB_POKES private build, unchanged), g73:3500's glyph cell (explicit, unchanged).
+
+**Tools.** find_capture.py: jobs `h_a04c_rand` (`rand_calls`: a PC-triggered table on 00122BB8, an inline probe
+with no observer effect; its `fa` rows equal h_a04c_gs's in all 3,036 rows) and `h_a04c_fx` (`fx_records`: the
+particle records per tick), both kept in decomp `build/fork_refs/find/`. EM_GS_DUMP_AT writes `<name>.particles`
+(the same records from the port; docs/STARTUP.md). No new environment variable; no exporter changed.
+
+**Gates:** `make -j8 INC=1` zero warnings; check_no_disassembly clean; test-newgame-control and test-start-at PASS
+(em_start_at.c's dump is the only port code changed; no GS, status, shadow or UI code touched). Emulator: two
+fork captures under the run lock (78 s and 80 s), sessions closed by the tool.

@@ -70,8 +70,8 @@ row-exact from New Game.
 - **Method 001CB1F0 (kind 10) draws since 2026-11-01**: the boxes (001546C0 ->
   00154F00) are object units the chain page walks (CHAIN_PAGE.md section 6.6;
   `make test-object-method-reference`: the 102 captured units, most of them
-  AREA07's, equal the original microcode). Their pixels are not compared with an
-  original frame.
+  AREA07's, equal the original microcode). Pixels compared (FINISH_LINE.md section 50): g16
+  row 6145 (sub 3, five units) equals the replay of the original's GS stream, 0 pixels.
 - **The infected menu player's glow** (`w_001CD520` in `em_status_models`) goes onto
   the page since 2026-11-01: 001F4BF0's 001CD520 is em_effects_live's translation
   (test_player_equipment_reference) and the status frame's page draws it. An original
