@@ -59,6 +59,10 @@ static struct {
     /* The comparison-only drive replay (EM_PS2_DRIVE_REPLAY): its table. */
     EmIopDriveReplayRead *replay;
     uint32_t replay_n;
+    /* set when the file was taken: with stream reads, or with only the
+     * module loader's 'L' lines (a capture whose loader reads alone were
+     * recorded; its stream reads then take the measured drive) */
+    int replay_set;
     /* its 'B' lines: the sound-bank transfers' recorded answers (handed to
      * em_sound_bank_set_replay when the bank is bound; the answers' strings
      * are owned here) */
@@ -208,12 +212,15 @@ static int tick_phase_from_env(EmIopStream *iop)
  * file or with the timing switch off. Lines "@ <phase> <counter>" anchor
  * the recording's counters: when the level smoke aligns <phase> at its
  * recorded row 0 (em_stream_live_drive_replay_anchor), the run's counter
- * there is mapped onto <counter>, the recording's. */
+ * there is mapped onto <counter>, the recording's. A file of the module
+ * loader's 'L' lines alone (a capture that recorded only its screen-module
+ * reads: tools/find_compare.py --loader-replay) is taken too: the streams
+ * then keep the measured drive, the counters map as above. */
 static int drive_replay_from_env(EmIopStream *iop)
 {
     const char *path = getenv("EM_PS2_DRIVE_REPLAY");
     char line[4096];
-    uint32_t cap = 0, n = 0, lineno = 0;
+    uint32_t cap = 0, n = 0, lineno = 0, loader_lines = 0;
     EmIopDriveReplayRead *reads = NULL;
     FILE *f;
     if (!path)
@@ -234,6 +241,8 @@ static int drive_replay_from_env(EmIopStream *iop)
         lineno++;
         /* 'L' lines are the module loader's reads (em_scene_bindings reads
          * them: em_module_loader_set_drive_replay). */
+        if (line[0] == 'L')
+            loader_lines++;
         if (line[0] == '#' || line[0] == '\n' || line[0] == 'L')
             continue;
         /* 'B' lines: the sound-bank transfers' recorded answers
@@ -307,7 +316,7 @@ static int drive_replay_from_env(EmIopStream *iop)
         reads[n++] = (EmIopDriveReplayRead){(uint32_t)v[0], (uint32_t)v[1], (uint32_t)v[2], (uint32_t)v[3], 0};
     }
     fclose(f);
-    if (!n || em_iop_stream_set_drive_replay(iop, reads, n) != 0) {
+    if ((!n && !loader_lines) || (n && em_iop_stream_set_drive_replay(iop, reads, n) != 0)) {
         fprintf(stderr, "stream lanes: EM_PS2_DRIVE_REPLAY=%s is empty, out of counter order or has a "
                         "seek over %d fields\n", path, (int)EM_IOP_REPLAY_FIELDS_MAX);
         free(reads);
@@ -315,6 +324,7 @@ static int drive_replay_from_env(EmIopStream *iop)
     }
     S.replay = reads;
     S.replay_n = n;
+    S.replay_set = 1;
     fprintf(stderr, "stream lanes: drive replay of %u recorded reads, %u anchors, %u sound-bank loads from %s "
                     "(EM_PS2_DRIVE_REPLAY, comparison only)\n", (unsigned)n, (unsigned)S.anchor_n,
             (unsigned)S.bank_replay_n, path);
@@ -323,7 +333,7 @@ static int drive_replay_from_env(EmIopStream *iop)
 
 void em_stream_live_drive_replay_anchor(const char *phase, uint32_t counter)
 {
-    if (!S.replay_n || !phase)
+    if (!S.replay_set || !phase)
         return;
     for (uint32_t i = 0; i < S.anchor_n; ++i) {
         if (strcmp(S.anchor[i].phase, phase))
@@ -338,7 +348,7 @@ void em_stream_live_drive_replay_anchor(const char *phase, uint32_t counter)
 
 void em_stream_live_drive_replay_map(uint32_t recording_counter, uint32_t run_counter)
 {
-    if (!S.replay_n)
+    if (!S.replay_set)
         return;
     S.offset = recording_counter - run_counter;
     S.anchored = 1;
@@ -351,7 +361,7 @@ void em_stream_live_drive_replay_align(uint32_t recording_counter)
 
 int em_stream_live_drive_replay_counter(uint32_t *counter)
 {
-    if (!S.replay_n || !S.anchored || !counter)
+    if (!S.replay_set || !S.anchored || !counter)
         return 0;
     *counter = em_frame_counter() + S.offset;
     return 1;
