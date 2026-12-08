@@ -19,6 +19,7 @@
  "EmStatusRuntimeHooks|other_page_render": "boundary: NULL-guarded optional hook: em_status_runtime tests other_page_tick / other_page_render before the call and fail-stops when either is NULL (lane SLOTS)",
  "EmStatusRuntimeHooks|other_page_tick": "boundary: NULL-guarded optional hook: em_status_runtime tests other_page_tick / other_page_render before the call and fail-stops when either is NULL (lane SLOTS)",
  "EmSwc|trace": "boundary: NULL-guarded optional hook: `if (e->c->trace) e->c->trace(...)` in em_static_world_compose: an oracle trace hook (lane ENDING)",
+ "struct EmGs|draw_hook": "boundary: NULL-guarded optional diagnostic hook: its only call is `if (gs->draw_hook) gs->draw_hook(...)` (em_gs_raster.c, after each primitive is drawn); only tools/gs_replay_residue.py sets it; it changes nothing drawn",
  "struct EmPlayerMajor5GlideWorkers|crawl": "dead: read only by em_player_001834E0 (em_player_floor.c), which no built source calls (lane SLOTS)",
  "struct EmPlayerMajor5GlideWorkers|drop": "dead: read only by em_player_001834E0 (em_player_floor.c), which no built source calls (lane SLOTS)",
  "struct EmPlayerMajor5GlideWorkers|floor": "dead: read only by em_player_001834E0 (em_player_floor.c), which no built source calls (lane SLOTS)",

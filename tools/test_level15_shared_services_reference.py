@@ -323,10 +323,12 @@ def boundaries():
 #include <stdint.h>
 #include <stdio.h>
 static float big, small; static int duration, calls;
+static struct { int pad_out; } s_frame;   /* em_frame.c's pulled-out flag (pad_presence) */
 static int report(const char *s) { (void)s; return -1; }
 static void em_gamepad_rumble(float b,float s,int d) { big=b;small=s;duration=d;calls++; }
 """ + bodies["pad"] + "\n" + bodies["act"] + """
 int test_pad(int port,int slot,int32_t *ret) { return pad_00110B80(0,port,slot,ret); }
+void test_pad_out(int out) { s_frame.pad_out = out; }
 int test_act(int port,int slot,const uint8_t *act,float *result) {
     calls=0; int rc=actuator_00111018(0,port,slot,act);
     result[0]=big;result[1]=small;result[2]=(float)duration;result[3]=(float)calls;return rc;
@@ -347,6 +349,9 @@ int test_act(int port,int slot,const uint8_t *act,float *result) {
             state_map[(status, mode)] = e.r[2]
     ret = C.c_int32(-99)
     assert padlib.test_pad(0, 0, C.byref(ret)) == 0 and ret.value == state_map[(6, 0)]
+    padlib.test_pad_out(1)          # pulled out: the status the original returns for a buffer status of 0
+    assert padlib.test_pad(0, 0, C.byref(ret)) == 0 and ret.value == state_map[(0, 0)]
+    padlib.test_pad_out(0)
     for port, slot in ((1, 0), (0, 1), (-1, 0), (0, -1)):
         ret.value = -99
         assert padlib.test_pad(port, slot, C.byref(ret)) == -1 and ret.value == -99
@@ -498,8 +503,8 @@ int test_scene(int w,int a,int fail,uint32_t pre_fault,uint32_t *result) {
                     scene_cases += 1
     return {
         "native": provenance,
-        "00110B80": {"original_status_cases": len(state_map), "native_cases": 5,
-                    "limitation": "native reports only connected stable port 0/slot 0; other original libpad states remain a hardware boundary"},
+        "00110B80": {"original_status_cases": len(state_map), "native_cases": 6,
+                    "limitation": "native reports port 0/slot 0 connected and stable, or disconnected while the controller is pulled out; other original libpad states remain a hardware boundary"},
         "00111018": {"original_payload_and_native_rumble_cases": actuator_cases, "native_refusals": 4,
                     "limitation": "native motor mapping only; original RPC success/error lifecycle is not translated"},
         "001D3990_001D3D90": {"delegations": draw_cases, "native_refusals": 6,

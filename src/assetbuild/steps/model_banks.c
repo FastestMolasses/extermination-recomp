@@ -269,7 +269,9 @@ void step_shadow_proxy(ab_ctx *c)
     else
         ab_fail(c, "step %s names no shadow kind", name);
     ab_mesh m;
-    ab_mesh_skinned(c, &m, ab_extract(c, ab_fmt(c, "chunk03/f%02u_id%02x.bin", kind - 8, kind)));
+    /* the strip's own triangle order (export_shadow_proxy.py --strip-order): the port's GS list
+       then equals the original's kicked strip vertex for vertex (FINISH_LINE.md L15) */
+    ab_mesh_skinned_order(c, &m, ab_extract(c, ab_fmt(c, "chunk03/f%02u_id%02x.bin", kind - 8, kind)), 1);
     if (m.ntex)
         ab_fail(c, "the proxy mesh is drawn untextured; got textures");
     ab_view player = ab_read_out(c, "player.emdl");

@@ -15,7 +15,7 @@
   "tools/export_message_data.py": "256dbc8d95130473"
  },
  "player_native": {
-  "decomp:tools/export_native.py": "4c8bcbec8239bc7f"
+  "decomp:tools/export_native.py": "8e54218ce01f7b13"
  },
  "player_clips": {
   "tools/export_player_clips.py": "9ad29c527f1dc935"
@@ -123,10 +123,10 @@
   "decomp:tools/export_shadow_receivers.py": "9d737b671c0f8ca1"
  },
  "player_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "roger_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "actor_collision_export": {
   "tools/test_actor_collision_reference.py": "8d8ce0b8346a2755"
@@ -705,30 +705,30 @@
   "tools/export_movie.py": "fef35f944026754a"
  },
  "npc2a_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "npc2b_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "npc2c_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "npc2d_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "npc2f_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "npc30_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "npc31_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "npc33_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  },
  "npc34_shadow": {
-  "decomp:tools/export_shadow_proxy.py": "6cf30a12c7a5d777"
+  "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
  }
 }

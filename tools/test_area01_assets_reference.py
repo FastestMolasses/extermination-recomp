@@ -92,6 +92,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import export_area01_common as C  # noqa: E402
 from reference_mode import FULL, MODE  # noqa: E402
+import capture_facts as CF  # noqa: E402
 
 # EM_AREA01_ASSETS: check another export tree (mutation sweeps); default assets/area01
 A = Path(os.environ.get('EM_AREA01_ASSETS') or C.OUT).resolve()
@@ -878,6 +879,37 @@ def messages_problems(mm, caps, elf):
     return out, acount, rows
 
 
+_CAPTURE_FIELDS = {}
+
+
+def derive_capture_fields(K, caps):
+    """The capture fields a capture-built export writes into level.json's
+    cells record (export_area01_level: moved_uids and the per-capture rows
+    of verify_cell_directory), derived here over `caps` from the disc
+    directory bytes, and each capture's moved set checked against
+    tests/capture_facts.json (tools/capture_facts.py)."""
+    table = C.u32(K.arrival.spad, K.L.SPAD_CELLS)
+    hit = K.image.locate(table)
+    disc = K.image.read(table, hit[0] + hit[3] - table)
+    disc = disc[:K.L.cell_directory(disc, 0)[2]]
+    rows, problems = K.L.verify_cell_directory(K.elf, disc, caps)
+    _CAPTURE_FIELDS.clear()
+    _CAPTURE_FIELDS.update(cells=CF.cells_fields(rows))
+    facts = {cap.name: dict(moved=next((r['moved_hulls'] for r in rows if r['capture'] == cap.name), None))
+             for cap in caps}
+    return problems + CF.check('area01', facts)
+
+
+def level_report(text):
+    """level/level.json as the test reads it: a disc-built report (its cells
+    record lists no capture) must carry empty capture fields and gets the
+    derived ones (derive_capture_fields); a capture-built one is used as written."""
+    rec = json.loads(text)
+    for p in CF.fill_cells(rec, _CAPTURE_FIELDS['cells'], 'level/level.json'):
+        check(False, p)
+    return rec
+
+
 def moved_problem(moved, level):
     """The moved-hull set this run derived against level.json's record."""
     want = level.get('cells', {}).get('moved_uids')
@@ -1467,7 +1499,7 @@ def run_checks(K, caps):
     for problem in problems:
         check(False, problem)
     V['moved'] = moved
-    level = V['level_json'] = json.loads((A / 'level/level.json').read_text())
+    level = V['level_json'] = level_report((A / 'level/level.json').read_text())
     problem = moved_problem(moved, level)
     check(problem is None, str(problem))
 
@@ -1546,7 +1578,7 @@ def canary(K, lib):
     id_renamed = f'{head}_id{int(ident, 16) + 1:02x}.emdl'
     (tree / f'level/{zones[2]}').rename(tree / f'level/{id_renamed}')
     plant('level/99_extra.emdl', (real / f'level/{zones[0]}').read_bytes())   # one file too many
-    level = json.loads((real / 'level/level.json').read_text())
+    level = level_report((real / 'level/level.json').read_text())
     level['cells']['moved_uids'] = level['cells']['moved_uids'][:-1]
     plant('level/level.json', json.dumps(level).encode())
     plant('sfx/area01_banks.bin', mutate((real / 'sfx/area01_banks.bin').read_bytes(), -1))
@@ -2196,6 +2228,10 @@ def sweep2_controls(K, V, cap):
     moved = sorted(V['moved'])
     for what, want in (('order', [moved[1], moved[0]] + moved[2:]), ('duplicate', moved + moved[-1:])):
         check(moved_problem(V['moved'], {'cells': {'moved_uids': want}}) is not None, miss(f'moved set {what}'))
+    # -- the capture-fact pins and a disc-built report's empty capture fields (tools/capture_facts.py)
+    check(bool(CF.check('area01', {cap.name: dict(moved=[])}, update=False)), miss('a changed capture fact'))
+    check(bool(CF.empty_problems('level/level.json', {'moved_uids': [1]})),
+          miss('a disc-built level.json carrying a moved uid'))
     # -- 00119EA0: only a +0x20 word of 0xFFFFFFFF refuses the header
     h = bank_handle(cap.ram, 2, 0)
     hdr_at = C.u32(cap.ram, D_0027C6C0 + 12 * h + 4)
@@ -2480,6 +2516,8 @@ def main():
     lmap, info = C.build_load_map(arrival)
     K = SimpleNamespace(el=el, L=L, T=T, S=S, elf=C.read_elf(), arrival=arrival, lmap=lmap, info=info,
                         image=C.LoadedImage(lmap))
+    for p in derive_capture_fields(K, caps):
+        check(False, p)
     V = run_checks(K, caps)
     elf, image, roster, moved, level, table, cells, emcl, banks, emsr = (
         V[k] for k in ('elf', 'image', 'roster', 'moved', 'level_json', 'table', 'cells', 'emcl', 'banks', 'emsr'))

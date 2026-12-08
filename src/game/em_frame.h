@@ -109,6 +109,11 @@ uint16_t em_frame_d810E6A(void);
  * other module writes them. */
 void em_frame_scene_input(EmSceneState *scene);
 
+/* Test-only input injection (the attract run's EM_ATTRACT_EXIT_AT): ORs `bits`
+ * into the scene's held word for the current tick. It lives here with the other
+ * writers of the pad words; it is not an original write. */
+void em_frame_scene_input_hold(EmSceneState *scene, uint32_t bits);
+
 /* Loop environment accessors for game code (the engine reaches its
  * equivalents through globals). */
 EmWindow *em_frame_window(void);
