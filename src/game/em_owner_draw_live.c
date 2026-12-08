@@ -1569,21 +1569,47 @@ const EmObjectUnitPieces *em_owner_draw_live_page_unit(uint32_t address)
 
 /* ------------------------------------------------ 001CB4F0 (the hub's models) */
 
+/* The status draws' frame. Their bank is a parse of the memory each draw
+ * reads now: the original's 001CB4F0 / 001CB480 read the model at its
+ * address on every call, with nothing kept between frames. The bytes
+ * behind an address are host storage that can move: a screen-module load
+ * that rewrites module 0x1E's interval (a MAP opened, left and opened
+ * again) gets fresh storage from em_module_loader's region_for and frees
+ * the old, so a bank kept across frames would hold the freed bytes and
+ * refuse the reloaded model as "another model at its address" (the side
+ * smoke's status_pages beat, FINISH_LINE section 80). The bank therefore
+ * starts empty with each frame's first status draw; within a frame a
+ * second model at the same address still faults. */
+static void status_bank_clear(void)
+{
+    L.status_bank.table_address = 0;
+    L.status_bank.count = 0;
+    L.status_bank.span = NULL;
+    L.status_bank.span_size = 0;
+    L.status_bank.model_count = 0;
+    L.status_bank.record_count = 0;
+}
+
+static void status_frame_begin(void)
+{
+    const uint32_t frame = em_frame_counter();
+    if (L.status_frame == frame) return;
+    L.status_frame = frame;
+    L.status_count = 0;
+    status_bank_clear();
+}
+
 int em_owner_draw_live_001CB4F0(EmOwnerServicesOwner *owner, const uint32_t rgb[4], uint32_t record,
                                 uint32_t model, const uint8_t *model_bytes, uint32_t model_size)
 {
     if (!owner || !rgb || !model_bytes) return report(0x001CB4F0u, "NULL argument");
     if (em_rcl_fault()) return report(em_rcl_fault(), "the render context has faulted");
+    status_frame_begin();
     const EmWorldModel *entry = NULL;
     if (em_world_models_add(&L.status_bank, model, model_bytes, model_size, &entry) < 0)
         return report(model, "001CB4F0's model does not parse (or another model lies at its address)");
     if (bind_views(&L.status_bank) < 0) return -1;
     if (channel_open() < 0) return report(0x00811CD0u, "the channel-0 cursor is outside the packet arena");
-    const uint32_t frame = em_frame_counter();
-    if (L.status_frame != frame) {
-        L.status_frame = frame;
-        L.status_count = 0;
-    }
     if (L.status_count >= EM_OWNER_DRAW_LIVE_STATUS_UNITS)
         return report(0x001CB4F0u, "more 001CB4F0 units in one frame than EM_OWNER_DRAW_LIVE_STATUS_UNITS");
     /* saved = 001D2910(0); 001D2830(0, 0); 001D8C20(1) */
@@ -1664,16 +1690,12 @@ int em_owner_draw_live_001CB480(EmOwnerServicesOwner *owner, const uint32_t rgb[
 {
     if (!owner || !rgb || !model_bytes) return report(0x001CB480u, "NULL argument");
     if (em_rcl_fault()) return report(em_rcl_fault(), "the render context has faulted");
+    status_frame_begin();
     const EmWorldModel *entry = NULL;
     if (em_world_models_add(&L.status_bank, model, model_bytes, model_size, &entry) < 0)
         return report(model, "001CB480's model does not parse (or another model lies at its address)");
     if (bind_views(&L.status_bank) < 0) return -1;
     if (ch1_open() < 0) return report(0x00811CD4u, "the channel-1 cursor is outside the packet arena");
-    const uint32_t frame = em_frame_counter();
-    if (L.status_frame != frame) {
-        L.status_frame = frame;
-        L.status_count = 0;
-    }
     if (L.status_count >= EM_OWNER_DRAW_LIVE_STATUS_UNITS)
         return report(0x001CB480u, "more status units in one frame than EM_OWNER_DRAW_LIVE_STATUS_UNITS");
     /* saved = 001D2910(0); 001D8C20(2); 001D2830(0, 0) */
@@ -1880,4 +1902,5 @@ void em_owner_draw_live_reset(void)
     L.post_frame = L.post_first = 0;
     L.bank = NULL;
     L.status_count = L.status_frame = 0;
+    status_bank_clear();
 }

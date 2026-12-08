@@ -1146,7 +1146,10 @@ so the units land between the page's own packets in call order. The model
 is the one at the record's +0x44: D_0028A570 + its directory offset, in
 module 0x1E's resident bank, whose bytes the live screen-module loader
 delivered (`em_module_loader_memory`; size: the skeleton offset +0x0C plus
-0x50 per node). The field's list walk replaces each unit with the
+0x50 per node). The models these draws (and the hub's 001CB4F0) place are
+re-read each frame: the bank starts empty with a frame's first status draw,
+because a later module 0x1E load gives the same addresses fresh host
+storage (FINISH_LINE.md section 80). The field's list walk replaces each unit with the
 triangles the object kernel and then the clip program kick
 (em_object_unit, the clip unit form), without a state block for these
 units (`em_owner_draw_live_status_unit`'s own-state flag). 00210F30's
