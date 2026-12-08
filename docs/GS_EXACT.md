@@ -1385,6 +1385,12 @@ These are p3_start `lines_x` (3) and `lines_y` (4) and GSCAP
 `gouraud_line` (2). They are values within 0.002 of an integer, off in
 both directions. Lines with exact k/512 gradients are exact.
 
+In game (2026-12-07, FINISH_LINE.md section 49): the status hubs' Gouraud
+line strips (PRIM 0x04A) once counted as 8.5 / 8.3 pixels draw exactly: the
+original's own stream through the model equals the fork's finished buffer
+in every kept hub dump. The earlier 4-6 pixels were compared against the
+buffer at loop top R + 2, which was still being drawn.
+
 ### 8.6 Untested features
 
 These are refused in strict mode (section 6). Also not measured:
