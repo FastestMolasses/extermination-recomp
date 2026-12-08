@@ -93,8 +93,9 @@ GS model's one-LSB residue.
 - **The class-6 draw of AREA15 sub 1's [3]** (0x826850's +0xD 0xD method,
   001CB2B0 -> 001CB200 -> 001D4640 -> 001D4440) draws since 2026-11-01: its unit
   is walked on the page, the copy of the frame included (CHAIN_PAGE.md section
-  6.6, `make test-object-method-reference`). It ran live over a15b_01; its pixels
-  are not compared with an original frame.
+  6.6, `make test-object-method-reference`). It ran live over a15b_01. Pixels compared
+  (FINISH_LINE.md section 50): g13 rows 6000 / 7500 / 7820 (the icicles over the doorway) equal the
+  replay of the original's own GS stream, 0 pixels; the rest against the fork's picture is GS-model residue.
 - **The snow of AREA15 sub 1** is drawn since 2026-11-01: 001E67C0 is AREA11's emission
   with D_002551F0 = 0xA (its case 0xF01), flags 0x30390010 taking the same branch, on
   the camera D_008105D0 (em_snow_runtime). The tiles ran live through a15b_00; its

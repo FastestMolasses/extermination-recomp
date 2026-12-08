@@ -1605,7 +1605,7 @@ Advertise the items above only.
   hub's and the MAP page's models are drawn by the renderer's skinned path
   with the original's matrices. 001DDE10's depth-of-field pass is drawn by
   the GS model only (not by the GPU renderer); its pixels are bit-exact
-  against 7 captured frames of it (`make test-dof-pass-reference`). The 2D overlay pass (message glyphs, letterbox, fades) is drawn by
+  against 7 captured frames of it (`make test-dof-pass-reference`), and in the held face's frame (a04c_00, FINISH_LINE.md section 56) the port's eight pass sprites carry the original's depths and alphas exactly; that frame's open difference lies before the pass (the effect sprites). The 2D overlay pass (message glyphs, letterbox, fades) is drawn by
   the GPU over the GS field, and the status screen's frames (the hub and
   its pages) still draw with the GPU renderer, not the GS model (GS_EXACT.md
   section 9; their uploads go to the status runtime's GS data). (The
@@ -3381,7 +3381,8 @@ the main list (AREA15 sub 0, AREA18, AREA21's entries 1, 3 and 5)**
   driver over 0x44F past its loop.
 - Status: **PARTIAL**. From cards, nothing row-exact. The tendril field and the
   worms draw (kinds 10 and 9, CHAIN_PAGE.md section 6.6: packets equal to the
-  original microcode's, pixels not compared with an original frame).
+  original microcode's; the tendrils' pixels (AREA04 sub 1) and AREA02 sub 2's kind-10 units equal the replay
+  of the original's GS stream, FINISH_LINE.md section 50).
 - **The port's one choice here (made under the user's "fix everything", 2026-11-01; the user may veto it):** a streak or kind-2 line whose EFU
   operand is exactly zero (a head on the camera plane) is dropped, that one primitive
   only, and the rest of its batch draws. The hardware's result is not established: the
@@ -3405,7 +3406,8 @@ the main list (AREA15 sub 0, AREA18, AREA21's entries 1, 3 and 5)**
   docs/AREA08_PORT.md.
 - Status: **PARTIAL**. From cards, nothing row-exact from New Game; a card reloads
   the bugs, so bites, health and infection differ. The boxes draw (001CB1F0: packets
-  equal to the original microcode's, pixels not compared with an original frame). The
+  equal to the original microcode's; g16 row 6145's field equals the replay of the original's
+  GS stream, FINISH_LINE.md section 50). The
   infected menu player's glow is on the page as the original's (one capture) and
   hidden by the chest as there.
 
@@ -3439,7 +3441,8 @@ the main list (AREA15 sub 0, AREA18, AREA21's entries 1, 3 and 5)**
   original driver over 0x44E past its loop.
 - Status: **PARTIAL**. From cards; the doors into AREA19 wait for its lane; the
   class-6 draw of sub 1's [3] (001CB200) draws (packets equal to the original
-  microcode's, pixels not compared with an original frame); E46S4's feed_end is derived,
+  microcode's; g13 rows 6000 / 7500 / 7820 equal the replay of the original's GS stream, FINISH_LINE.md
+  section 50); E46S4's feed_end is derived,
   not probed.
 
 ### The title's attract demo (VERIFIED for the fed pad, position, heading, action, fade and rand())
