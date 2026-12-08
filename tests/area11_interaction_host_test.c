@@ -32,6 +32,7 @@
 #include "game/em_pickup_original.h"
 #include "game/em_pickup_motion.h"
 #include "game/em_random.h"
+#include "game/em_options_live.h"
 #include "game/em_scene_bindings.h"
 #include "game/em_security_gun_rest.h"
 
@@ -152,6 +153,22 @@ int em_gfx_gs_world_enabled(EmGfx *g) { (void)g; return 0; }
 int em_gfx_gs_upload(EmGfx *g, const uint8_t *chain, size_t bytes) { (void)g; (void)chain; (void)bytes; return 0; }
 int em_sgp_field_claim(void) { return 0; }
 int em_sgp_field_claim_page(void) { return 0; }
+int em_sgp_field_claim_hub(void) { return 0; }
+/* The scene coordinator's owners (em_scene_bindings.c, not linked here): the
+ * fixture has no GS model to reload (00200890), no scene to take an area
+ * request (001B0C60; the camera host's request_area is NULL) and no options
+ * binding (world.options stays NULL, so options_frame is never reached). */
+int em_scene_bindings_00200890(void) { return 0; }
+int em_scene_request_area_change_001B0C60(int a, int b, int c) { (void)a; (void)b; (void)c; return -1; }
+int em_scene_bindings_options_frame(EmOptionsFrame *frame) { (void)frame; return -1; }
+/* The player module's vitals latch (em_player.c, not linked: the fixture owns
+ * the player record). */
+void player_states_vitals_latch_sync(void) {}
+/* The sight's owner view of actor bytes (em_scene_bindings.c): no actor is
+ * snapshotted in this fixture. */
+int em_scene_bindings_actor_snapshot(uint32_t address, uint32_t size, void *out)
+{ (void)address; (void)size; (void)out; return -1; }
+void em_sfx_set_attachment(int index) { (void)index; }
 /* The hub's 00209DF0 draw (em_status_hub_ui): its arcs and CB4 reserve. */
 int16_t em_weapon_reserve(void) { return 60; }
 /* em_weapon's C61 / C62 / CB4 storage the status pages view. */
@@ -250,6 +267,9 @@ void em_sfx_stop_all(void) {}
 /* The EVENT page's 00182B30 on the live player (em_player_stage_live is not
  * linked here; no scenario reaches EVENT's Cross on a found device). */
 int em_player_stage_live_00182B30(int *result) { (void)result; return -1; }
+/* AREA14's item reader 0015C7B0 (equipment status 1 -> 2) on the live player;
+ * no scenario reaches it here. */
+int em_player_closure_live_0015C7B0(void) { return -1; }
 /* HEALING kind 2's 0015C750 on the live player (em_player_closure_live is
  * not linked here; no scenario reaches it). */
 int em_player_closure_live_0015C750(uint32_t d8106C8, int (*table16)(void *, uint32_t, int16_t *),
@@ -339,16 +359,6 @@ void em_gfx_draw_skinned(EmGfx *gfx, EmGfxMesh *mesh, const float *viewproj,
     ++model_draws;
 }
 void em_gfx_char_rig(EmGfx *gfx, const EmGfxCharRig *rig) { assert(gfx); (void)rig; }
-/* No script owner claims the player here (Roger's takeover is proved by the
- * level smoke's roger phase against route 14): his resource regions are
- * never mapped. */
-int em_area11_roger_regions(int (*map)(void *ctx, uint32_t address, uint32_t size, const uint8_t *bytes),
-                            void *ctx)
-{
-    (void)map; (void)ctx;
-    assert(!"a script owner's takeover in the host test");
-    return -1;
-}
 void em_gfx_fog_off(EmGfx *gfx) { assert(gfx); }
 
 /* The ordinary host's existing placement boundary; raw channel state never
@@ -735,6 +745,9 @@ static void setup(int reset_inventory)
     assert(em_rcl_init(EM_RCL_EXPORT_PATH, em_frame_d810E80()) == 0);
     assert(em_rcl_poke(EM_RCL_CONTEXT + 0x2468, ram + EM_RCL_CONTEXT + 0x2468, 4) == 0);
     rcl_bind_fixture();
+    /* 001D19E0's skin arena set-up (001D2E20): the status models' object units
+     * read their skin record from it. */
+    assert(em_rcl_skin_arena_init() == 0);
     /* The area's point lights on the context's +0x210.. pool: the capture's
      * own pool (in the game the area entry's 001D19E0 -> 001D7BB0 registers
      * the room lists, em_effects_live_room_lights): the status models' draws
@@ -1442,6 +1455,13 @@ static void cinematic_face(int no_slot)
  * returns to the hub. */
 static int hub_frame(const EmStatusInput *input)
 {
+    /* Main-loop step B (001D1AE0): the frame head hands the draw its channel
+     * cursors; the status models' draws (owner draw live) open the channel-0
+     * cursor the head sets. */
+    assert(em_rcl_001D1AE0(em_frame_d810E80()[0]) == 0);
+    /* The main-loop counter 0x70003B64 moves one per frame: the status
+     * units are counted per frame by it. */
+    em_frame_store_counter_70003B64(em_frame_counter() + 1u);
     int result = page_frame(input);
     hub_rendering = 1;
     assert(em_area11_interaction_host_status_render((EmGfx *)1) == 1);

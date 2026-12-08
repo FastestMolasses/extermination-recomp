@@ -17,6 +17,17 @@ static const struct { uint32_t base, size; } k_windows[] = {
 };
 enum { WINDOWS = sizeof k_windows / sizeof k_windows[0] };
 
+/* No exported window serves [address, address + size): the read is refused,
+ * or answered only by the boot-constants fallback behind the windows (the
+ * ELF's unchanged boot data, em_boot_constants.h: every recording holds it
+ * as the ELF has it, so an address inside its run list reads in every area;
+ * the same pointer proves no window served it). */
+static int not_in_windows(uint32_t address, uint32_t size)
+{
+    const uint8_t *p = em_effects_live_window(address, size);
+    return !p || p == em_boot_constants(address, size);
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 3);
@@ -45,26 +56,30 @@ int main(int argc, char **argv)
         const uint8_t *all = em_effects_live_window(base, size);
         assert(all && !memcmp(all, expected + start, size));
         /* One byte past the end, and a read across it. */
-        assert(!em_effects_live_window(base + size - 1, 2)); ++refusals;
+        assert(not_in_windows(base + size - 1, 2)); ++refusals;
         start += size;
     }
     /* Before each window: D_002693FF and D_0026A8FF are not exported, and
-     * config row 2 (D_00248148..D_0024815B) is not either. */
-    assert(!em_effects_live_window(0x002693FFu, 1)); ++refusals;
-    assert(!em_effects_live_window(0x0026A8FFu, 1)); ++refusals;
-    assert(!em_effects_live_window(0x00248148u, 20)); ++refusals;
-    assert(!em_effects_live_window(0x0024815Bu, 2)); ++refusals;
+     * config row 2 (D_00248148..D_0024815B) is, since AREA04: see below. */
+    assert(not_in_windows(0x002693FFu, 1)); ++refusals;
+    assert(not_in_windows(0x0026A8FFu, 1)); ++refusals;
+    /* Config row 2 (D_00248148..D_0024815B) is exported since AREA04's added
+     * windows (export_area00_runtime_tables.py AREA04X_WINDOWS, 0x14 bytes):
+     * it reads, and its end meets row 3's window, so a span across does not. */
+    assert(em_effects_live_window(0x00248148u, 20) &&
+           em_effects_live_window(0x00248148u, 20) != em_boot_constants(0x00248148u, 20));
+    assert(not_in_windows(0x0024815Bu, 2)); ++refusals;
     /* D_00242DCF is not exported; 0012CAA0's grab table ends where the
      * class-2 window starts, and the class-2 window's end meets the
      * D_00242F20 clip-id window: each side reads, a span across does not. */
-    assert(!em_effects_live_window(0x00242DCFu, 1)); ++refusals;
+    assert(not_in_windows(0x00242DCFu, 1)); ++refusals;
     assert(em_effects_live_window(0x00242EAFu, 1) && em_effects_live_window(0x00242EB0u, 1));
-    assert(!em_effects_live_window(0x00242EAFu, 2)); ++refusals;
+    assert(not_in_windows(0x00242EAFu, 2)); ++refusals;
     assert(em_effects_live_window(0x00242F1Fu, 1) && em_effects_live_window(0x00242F20u, 1));
     /* Row 4's end meets the AREA01 row-5 window: each side reads, a span
      * across the two windows does not. */
     assert(em_effects_live_window(0x00248183u, 1) && em_effects_live_window(0x00248184u, 1));
-    assert(!em_effects_live_window(0x00248183u, 2)); ++refusals;
+    assert(not_in_windows(0x00248183u, 2)); ++refusals;
     printf("PASS production arrival read views: %u slices, %u bounds refusals\n", slices, refusals);
     return 0;
 }

@@ -50,7 +50,13 @@ MODULES = (
     # 001DDAA0's 001DE920 (RENDER_CONTEXT.md 8.6).
     'em_level9_port_fx '
     # 001C69A0 for the status models' pose (em_status_models).
-    'em_area01_math_core em_area01_math_actor'
+    'em_area01_math_core em_area01_math_actor '
+    # Modules the live camera, status pages, loader and host moved onto since the
+    # list was last kept (each defines symbols the fixture links against).
+    'em_area00_arena_camera em_area06_port em_area06_port_node em_area11_roger em_area14_overlay '
+    'em_effects_live em_level13_port_boot em_level9_port_exit em_level9_port_area13 '
+    'em_player_draw_live em_aim_fire_tables em_player_equipment_sprite '
+    'em_player_misc_workers em_sight_live em_sight em_sight_lock em_aim_fire_target em_aim_fire_reticle em_stream_live'
 ).split()
 
 

@@ -95,6 +95,15 @@ int em_player_closure_live_footstep(EmPlayerLiveActor *p) { (void)p; assert(!"fo
 static unsigned water_contacts;
 int em_player_closure_live_water_contact(EmPlayerLiveActor *p)
 { (void)p; ++water_contacts; return -1; }
+/* Surface 0x39 (0017F9E0 / 0017FB90, em_player_closure_live; AREA19's east
+ * ledge): no grid node here carries it, so a reach is a fail-stop. */
+int em_player_closure_live_surface39(EmPlayerLiveActor *p, int handler, const EmPlayerProbeHit *hit)
+{ (void)p; (void)handler; (void)hit; assert(!"surface 0x39"); return -1; }
+/* The pose host's record bytes and hip (em_player_pose_host, not linked): no
+ * pose record node, so the stage keeps the feet (stage_position_publish), and
+ * player_pose_hip above reports no hip to move. */
+const uint8_t *player_pose_record_bytes(uint32_t address, uint32_t size) { (void)address; (void)size; return NULL; }
+void player_pose_set_hip(const float hip[3]) { (void)hip; assert(!"a moved hip without a pose host"); }
 /* No scripted takeover in this fixture (em_player.c reads it at every stage). */
 int player_pose_owned(void) { return 0; }
 int player_pose_legacy_release(void) { return 1; }
@@ -229,7 +238,8 @@ static int probe_column_none(void *context, const float at[3], float height, EmP
 }
 static int probe_shove(void *context, EmPlayerProbeActor *actor, const float delta[3], const float target[3])
 { (void)context; (void)actor; (void)delta; (void)target; return -1; }
-static int probe_target(void *context) { (void)context; return -1; }
+static int probe_target(void *context, const EmPlayerProbeActor *actor, const EmPlayerProbeHit *hit)
+{ (void)context; (void)actor; (void)hit; return -1; }
 static int probe_pose(void *context, float blend) { (void)context; (void)blend; return 0; }
 static float probe_sqrt(void *context, float x) { (void)context; return sqrtf(x); }
 static float probe_atan(void *context, float x) { (void)context; return atanf(x); }

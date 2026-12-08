@@ -4679,9 +4679,8 @@ rewrote it. The original has one word there. The commit now keeps a hip the view
 equal from the arrival (the camera block bytewise); test-area01-player-view-reference,
 test-area01-runtime-reference, test-area11-return and test-newgame-control pass; the guided chain
 `g17 --steer g45` (AREA14's ride, whose callback 0x825C40 pushes the hip every frame, through g58) as section 22
-recorded it: g45 667 / 1819 (the card stretch), g46..g58 all on the row. test-area01-frame-counter-view (a dylib
-missing em_area11_boxes_carry31F0) and test-player-states-host (a probe worker's signature in the test file) do not
-build; neither the files nor the symbol is touched here.
+recorded it: g45 667 / 1819 (the card stretch), g46..g58 all on the row. After the merge of main (lane
+MAKE-TARGETS' fixes) test-area01-frame-counter-view and test-player-states-host build and pass too.
 
 **L07: closed.** All 78 destinations of section 18 are compared row for row: 53 by K13, 13 by the guided chain
 or the user's takes, 12 by sections 72 and 74.
