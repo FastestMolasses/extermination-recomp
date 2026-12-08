@@ -77,6 +77,16 @@ def run_port(pokes=None):
         env['EM_RAND_TRACE'] = str(work / 'rand.trace')
     if spec['card'].startswith('x_'):   # lane LASTSTATES: a constructed card (tools/finc_arsenal.py cards)
         env['EM_START_AT_DIR'] = str(PORT / 'build/finc/cards')
+    if '--gs-stream' in sys.argv and pokes is not None:   # lane FIN-CAPS round 9: the port's GS frames (EM_GS_STREAM_DIR,
+        first, count = sys.argv[sys.argv.index('--gs-stream') + 1].split(':')   # k<seq>.gsstream from the kick seq first)
+        sd = PORT / 'build/gspics' / f'finh_{job}' / 'stream'
+        sd.mkdir(parents=True, exist_ok=True)
+        env.update(EM_GS_STREAM_DIR=str(sd), EM_GS_STREAM_FIRST=first, EM_GS_STREAM_EVERY='1', EM_GS_STREAM_MAX=count,
+                   EM_GS_STREAM_ALL='1')
+    if '--status-bg' in sys.argv:   # lane FIN-CAPS round 9: D_002655A0 at control from a RAM image (EM_START_AT_STATUS_BG)
+        env['EM_START_AT_STATUS_BG'] = sys.argv[sys.argv.index('--status-bg') + 1]
+    if spec.get('frames') or '--frames' in sys.argv:   # lane FIN-CAPS round 9: the script's clock counts the frames
+        env['EM_START_AT_FRAMES'] = '1'                    # no hook steps (a status page's open and close), as guided_chain
     if spec.get('drive') or '--drive' in sys.argv:
         # lane BOSSES: the optional disc-drive timing switch (EM_PS2_DISC_DRIVE_TIMING, off by default) for a
         # card whose LOAD GAME replays a cinematic: at host disc speed the port's scene runs ~21 frames ahead and
@@ -102,8 +112,9 @@ def run_port(pokes=None):
         # pairs with the original's control + F); compare_gs_frame.py finh_<job> --all
         gsd = PORT / 'build/gspics' / f'finh_{job}' / 'port'
         gsd.mkdir(parents=True, exist_ok=True)
-        env.update(EM_GS_DUMP_AT=','.join(f'c{BASE[0] + SHIFT + F}' for F in spec['gs']), EM_GS_DUMP_DIR=str(gsd))
-        (gsd / 'points.json').write_text(json.dumps({f'{job}:{F}': f'c{BASE[0] + SHIFT + F}' for F in spec['gs']}) + '\n')
+        add = int(sys.argv[sys.argv.index('--gs-add') + 1]) if '--gs-add' in sys.argv else 0   # FIN-CAPS 9: + n frames
+        env.update(EM_GS_DUMP_AT=','.join(f'c{BASE[0] + SHIFT + F + add}' for F in spec['gs']), EM_GS_DUMP_DIR=str(gsd))
+        (gsd / 'points.json').write_text(json.dumps({f'{job}:{F}': f'c{BASE[0] + SHIFT + F + add}' for F in spec['gs']}) + '\n')
     elif spec.get('gs') and '--gs' in sys.argv and not (spec.get('heal') or spec.get('place') or spec.get('pokes')):  # the job's rows (compare_gs_frame.py, run finh_<job>)
         gsd = PORT / 'build/gspics' / f'finh_{job}' / 'port'
         gsd.mkdir(parents=True, exist_ok=True)
