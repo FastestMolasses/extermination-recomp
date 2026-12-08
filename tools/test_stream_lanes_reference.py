@@ -167,10 +167,11 @@ class EE:
         return int.from_bytes(self.elf[offset:offset + 4], 'little')
 
     # -- execution
-    def run(self, entry, args=(), f12=None):
+    def run(self, entry, args=(), f12=None, wide=False):
         self.r = [0] * 32
         self.r[28], self.r[29], self.r[31] = 0x27D370, STACK, RETURN
-        for i, value in enumerate(args): self.r[4 + i] = s32(value)
+        # wide: the arguments are whole 64-bit registers (a caller's long), not ints
+        for i, value in enumerate(args): self.r[4 + i] = u64(value) if wide else s32(value)
         if f12 is not None: self.f[12] = f12 & 0xFFFFFFFF
         pc, steps = entry, 0
         while pc != RETURN:
@@ -359,7 +360,7 @@ void setup(const EmStreamClip *m, uint32_t mc, const EmStreamClip *v, uint32_t v
     memcpy(music, m, sizeof music[0] * mc); memcpy(voice, v, sizeof voice[0] * vc);
     D.music = music; D.music_count = mc; D.voice = voice; D.voice_count = vc;
     EmStreamLanesWorkers w = {0, w_iop, w_rng, w_fc280, w_fbc50, w_13280, w_12610, w_12D18, w_13478,
-                              w_valloc, 0, 0};
+                              w_valloc, 0, 0, 0};
     em_stream_lanes_bind(&L, &D, &G, &w);
 }
 void set_results(int32_t rng, int32_t a, int32_t b, int32_t c) {

@@ -687,6 +687,13 @@ int em_stream_live_field(void)
     return 0;
 }
 
+int em_stream_live_top_sample(void)
+{
+    if (S.fault) return -1;
+    if (S.booted) sound_sample();
+    return 0;
+}
+
 const EmSoundSample *em_stream_live_sound_sample(void)
 {
     return &s_sound_sample;
@@ -806,6 +813,33 @@ static int stream_voices_reserved(void)
 
 int em_stream_live_001F9B20(void)
 { ENTRY("001F9B20", em_stream_lanes_001F9B20(&S.lanes)); }
+
+/* The movie player's sound object D_002DF800 (00206210's words). */
+static EmMovieSoundObject s_movie_object;
+
+int em_stream_live_00206210(void)
+{
+    if (enter() < 0) return -1;
+    int32_t result = 0;
+    /* 002034C0: 00206210(D_002DF800, D_006FE540, 0x20000, 0x6000), the IOP
+     * buffer D_00275B4C (the IRX bring-up's, em_iop_stream_boot_buffers). */
+    if (leave(em_stream_lanes_00206210(&S.lanes, &s_movie_object, 0x006FE540, 0x20000, 0x6000,
+                                       (int32_t)S.irx_buffers[2], &result), "00206210") < 0)
+        return -1;
+    return result == 1 ? 0 : fail("00206210: no IOP buffer D_00275B4C");
+}
+
+int em_stream_live_00206520(void)
+{
+    /* D_0081011C, the output-mode byte (the settings' sound byte, as step H reads it). */
+    ENTRY("00206520", em_stream_lanes_00206520(&S.lanes, &s_movie_object, em_scene_state()->d810118[4]));
+}
+
+int em_stream_live_00206320(void)
+{ ENTRY("00206320", em_stream_lanes_00206320(&S.lanes, &s_movie_object)); }
+
+int em_stream_live_002036E0_tail_mute(void)
+{ ENTRY("002036E0", em_stream_lanes_002036E0_tail_mute(&S.lanes)); }
 
 int em_stream_live_001F9BF0(void)
 {

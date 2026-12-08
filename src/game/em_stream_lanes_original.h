@@ -65,6 +65,16 @@ extern "C" {
 #define EM_STREAM_CMD_0011A4D0 0x3D   /* 0011A4D0(): (0x3D, 0, 0, 0)            */
 #define EM_STREAM_CMD_00119978 0x28   /* 00119978(core, l, r): (0x28, core, l, r) */
 #define EM_STREAM_CMD_00119810 0x15   /* 00119810(core, mode): (0x15, core, mode, 0) */
+/* The movie player's own sound commands (the SDK's PCM input packers). */
+#define EM_STREAM_CMD_0011A758 0x46   /* 0011A758(): (0x46, 0, 0, 0)            */
+#define EM_STREAM_CMD_0011A770 0x47   /* 0011A770(): (0x47, 0, 0, 0)            */
+#define EM_STREAM_CMD_0011A788 0x48   /* 0011A788(p[4]): (0x48, p0 << 24 | p1, p2, p3) */
+#define EM_STREAM_CMD_0011A7F0 0x49   /* 0011A7F0(a0): (0x49, a0, 0, 0) for a0 < 0x10 */
+#define EM_STREAM_CMD_0011A918 0x4A   /* 0011A918(a0, a1, a2): (0x4A, a0, a1, a2) */
+#define EM_STREAM_CMD_0011A848 0x4B   /* 0011A848(a0): (0x4B, a0, 0, 0) for a0 <= 0xFFFF */
+#define EM_STREAM_CMD_0011A888 0x4C   /* 0011A888(a0): (0x4C, a0, 0, 0) for a0 <= 0xFFFF */
+#define EM_STREAM_CMD_0011A8C8 0x4D   /* 0011A8C8(a0, a1): (0x4D, a0, a1, 0) */
+#define EM_STREAM_CMD_0011A830 0x4E   /* 0011A830(a0): (0x4E, a0, 0, 0)         */
 /* What the IOP driver does with a command is outside this module and was not
  * read; the doc records only where the EE side sends each one. */
 
@@ -193,6 +203,11 @@ typedef struct {
      * failure. Reached only by 001F9B20 / 001F9BF0. */
     int (*w_voice_get)(void *ctx, int32_t voice, uint16_t *state, uint16_t *kind);
     int (*w_voice_set)(void *ctx, int32_t voice, uint16_t state, uint16_t kind);
+    /* 00204080(message): 00206210's report when the IOP buffer D_00275B4C is
+     * negative (the SNDN2DRV.IRX bring-up gave none); `message` is the
+     * address it passes (D_002734A0). The port binds none: a movie without
+     * the IOP buffer fail-stops. */
+    int (*w_00204080)(void *ctx, uint32_t message);
 } EmStreamLanesWorkers;
 
 typedef struct {
@@ -213,6 +228,44 @@ void em_stream_lanes_bind(EmStreamLanes *L, const EmStreamLanesData *data,
 int em_stream_lanes_001F9820(EmStreamLanes *L);                 /* 001AAE40 start-up; 001F9BF0 */
 int em_stream_lanes_001F9B20(EmStreamLanes *L);                 /* 00203350 before the movie */
 int em_stream_lanes_001F9BF0(EmStreamLanes *L);                 /* 00203350 after the movie */
+
+/* The movie player's own sound (00203350 -> 00203460 -> 002034C0 / 002036E0;
+ * docs/SOUND_SECOND_HALF.md 5 item 11, "The movie wrapper's commands"): the
+ * words of its sound object D_002DF800 that these functions write (+0x00 the
+ * state, +0x2C..+0x54), and the commands they send. Byte-matched C. */
+typedef struct {
+    int32_t w[0x58 / 4];   /* D_002DF800 + 4 * i */
+} EmMovieSoundObject;
+/* 00206210(obj, a1, a2, a3) (002034C0's setup, after the wrapper's two
+ * opening vblank waits): the object's words from the arguments and the IOP
+ * buffer D_00275B4C; for a buffer >= 0: 0011A758 (0x46), 0011A788 for the
+ * two channels (0x48: channel << 24 | 0x10400, the buffer and + 0x200, a3),
+ * 0011A830(8) (0x4E) and *result = 1; a negative buffer reports through
+ * 00204080(0x2734A0) and *result = 0. */
+int em_stream_lanes_00206210(EmStreamLanes *L, EmMovieSoundObject *o, int32_t a1, int32_t a2, int32_t a3,
+                             int32_t d275B4C, int32_t *result);
+/* 00206520(obj) (002036E0 at the gate, after 002061B0(1)): 0011A8C8(0 / 1, 0)
+ * (0x4D), 0011A918 for channels 1 and 2 (0x4A: 0x7FFF to its own side, or
+ * 0x3000 to both when the output-mode byte D_0081011C is set), 0011A848(3)
+ * (0x4B); obj +0x00 = 2. */
+int em_stream_lanes_00206520(EmStreamLanes *L, EmMovieSoundObject *o, uint8_t d81011C);
+/* 00206320(obj) (002036E0's end, after 00206200): 0011A918(1 / 2, 0, 0)
+ * (0x4A), 0011A888(3) (0x4C), 0011A7F0(0 / 1) (0x49), 0011A770 (0x47); the
+ * object's state and counters zeroed. */
+int em_stream_lanes_00206320(EmStreamLanes *L, EmMovieSoundObject *o);
+/* 002036E0 after its feed loop: 00119978(0, 0, 0) and 00119978(1, 0, 0)
+ * (0x28: both cores' master volume words zero, the movie tail's mute). */
+int em_stream_lanes_002036E0_tail_mute(EmStreamLanes *L);
+/* The packers, exposed for the reference test (result: the C's return). */
+int em_stream_lanes_0011A758(EmStreamLanes *L);
+int em_stream_lanes_0011A770(EmStreamLanes *L);
+int em_stream_lanes_0011A788(EmStreamLanes *L, const int32_t p[4], int32_t *result);
+int em_stream_lanes_0011A7F0(EmStreamLanes *L, int32_t a0, int32_t *result);
+int em_stream_lanes_0011A830(EmStreamLanes *L, int32_t a0);
+int em_stream_lanes_0011A848(EmStreamLanes *L, uint64_t a0);
+int em_stream_lanes_0011A888(EmStreamLanes *L, uint64_t a0);
+int em_stream_lanes_0011A8C8(EmStreamLanes *L, int32_t a0, uint32_t a1, int32_t *result);
+int em_stream_lanes_0011A918(EmStreamLanes *L, int64_t a0, int32_t a1, int32_t a2);
 int em_stream_lanes_001F9CF0(EmStreamLanes *L);                 /* per frame (001FB100) */
 int em_stream_lanes_001FA0D0(EmStreamLanes *L);
 int em_stream_lanes_001FA330(EmStreamLanes *L);

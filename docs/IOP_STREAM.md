@@ -887,7 +887,10 @@ Last runs, 2026-09-23 (the co-simulation, 2026-09-27 with the drive model):
 
 - Not translated: the driver's SFX commands (1, 3, 5, 6, 0xA..0xD, ...), which go to the forward sink; commands 0x21
   (the SPU-to-IOP read of a bank) and 0x22 (a transfer status query), which no first-level caller sends; its PCM
-  input path (0x46..0x4F, the `+0x8680` records); and the non-0x64 RPC function.
+  input path (0x46..0x4F, the `+0x8680` records); and the non-0x64 RPC function. Since lane SOUND-9 (2026-12-07)
+  the movie player's 0x46..0x4E arrive (SOUND_SECOND_HALF.md 5 item 12): `em_iop_stream_drv_command` counts them
+  (`pcm_input_commands`) and changes nothing; the movie's PCM keeps its own path to core 1's sound data input
+  (SPU2_OUTPUT.md), so the volumes 0x4A sets (the mono setting's 0x3000) are not applied.
 - Not modelled: SPU2 reverb, which makes 0x16 inaudible; Gaussian interpolation; core master volumes; the drive's
   sub-field timing (the one-field spreads of section "Drive model"); the SIF DMA's timing (at host speed it is done
   at its first query; the switch's one pending query is the measured case, section "The sound-bank transfer"); and the

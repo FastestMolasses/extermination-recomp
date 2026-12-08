@@ -69,6 +69,12 @@ int em_gs_frame_live_kick(EmGfx *gfx)
         }
     }
     if (!gs) return 0;
+    /* No world frame recorded (the status screen's close frame with its
+     * transition fade, the head-alone frames between the pages): the list
+     * still reaches the GS, so its head and slot 1 go onto the model's
+     * memory; what the frame presents stays em_gfx_gs_head's choice. */
+    if (!em_gfx_gs_world_recording(gfx))
+        return head ? em_sgp_memory_frame(gfx, env, env_bytes, clear, clear_bytes) : 0;
     /* The list's slot-1 segment, which 001D2300 sends after slot 0 and the
      * chain page (em_status_gs_page): its register packets into the body
      * before the kick, a stream with transfers right after it. */

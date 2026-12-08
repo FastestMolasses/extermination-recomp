@@ -293,6 +293,11 @@ static int stream_field(void *context)
     em_scene_bindings_module_loader_field();
     return em_stream_live_field();
 }
+static int stream_top(void *context)
+{
+    (void)context;
+    return em_stream_live_top_sample();
+}
 static int loader_check(void *context)
 {
     (void)context;
@@ -536,7 +541,7 @@ static int run_game(void)
     }
     em_frame_set_task_check(loader_check, NULL);
     em_frame_set_quit_gate(quit_gate, NULL);
-    static const EmFrameSoundService sound = {stream_field, stream_step_h, NULL};
+    static const EmFrameSoundService sound = {stream_field, stream_step_h, NULL, stream_top};
     em_frame_set_sound_service(&sound);
     /* Main-loop step F: the message service 001FCA10 (WP-8), with the
      * stream workers 001FD470 / 001FA790 / 001FA5A0 / 001FAAC0 and the

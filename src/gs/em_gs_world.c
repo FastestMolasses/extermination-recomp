@@ -2805,6 +2805,40 @@ int em_gs_world_gif_frame(EmGsWorld *w, const void *gif, size_t bytes, uint64_t 
     return 0;
 }
 
+int em_gs_world_gif_memory(EmGsWorld *w, const void *gif, size_t bytes, uint32_t keep_fbp, uint32_t keep_fbw,
+                           uint32_t keep_rows)
+{
+    if (!w) return -1;
+    if (w->fault[0]) return -1;
+    /* (a world body begun and never kicked, em_gfx_gs_world_drop's movie
+     * case, is dropped here as the next em_gs_world_begin drops it) */
+    if (!gif || !bytes || bytes % 16u) return fail(w, "a frame's list without a picture that is not whole quadwords",
+                                                   bytes);
+    if (!w->memory_loaded) return fail(w, "a frame's list without a picture before the GS memory image", bytes);
+    /* the frame before is drawn first (the workers and the memory are one) */
+    if (em_gs_world_wait(w) < 0) return -1;
+    /* the kept buffer's PSMCT32 pages (whole page rows from FBP) */
+    const size_t keep_at = (size_t)keep_fbp * 8192u;
+    const size_t keep_bytes = (size_t)((keep_rows + 31u) / 32u) * keep_fbw * 8192u;
+    uint8_t *kept = NULL;
+    if (keep_fbw && keep_rows) {
+        if (keep_at + keep_bytes > EM_GS_MEM_BYTES) return fail(w, "a kept buffer outside local memory", keep_fbp);
+        if (!(kept = malloc(keep_bytes))) return fail(w, "out of memory for a kept buffer", keep_bytes);
+        memcpy(kept, w->mem + keep_at, keep_bytes);
+    }
+    uint64_t prims = 0, pixels = 0;
+    const int rc = gif_direct(w, gif, bytes, "frame without a picture", &prims, &pixels);
+    if (kept) {
+        if (rc == 0) {
+            memcpy(w->mem + keep_at, kept, keep_bytes);
+            workers_memory_written(w, (uint32_t)(keep_at / 256u), (uint32_t)(keep_bytes / 256u));
+            if (w->parse_once) em_gs_memory_written(&w->parser, (uint32_t)(keep_at / 256u), (uint32_t)(keep_bytes / 256u));
+        }
+        free(kept);
+    }
+    return rc;
+}
+
 int em_gs_world_tail(EmGsWorld *w, const void *gif, size_t bytes)
 {
     if (!w) return -1;

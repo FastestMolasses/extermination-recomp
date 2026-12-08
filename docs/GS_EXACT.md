@@ -3212,7 +3212,9 @@ sizes) instead of the measurement. The fork's E001 iteration takes 4,752
 vblanks against the port's 4,740: its 12 more are before the gate, the
 emulated disc and IOP set-up of the opening (from the gate to the end both
 take 4,735); likewise 21 vblanks between 002036E0's entry and the gate's
-call in the New Game movie. They are not reproduced (host speed).
+call in the New Game movie. They are not reproduced (host speed). In E007 and E010 the teardown's
+stream stop (00203C90's loop on 00113CD0) takes one field more as well. The split between
+code and disc time: SOUND_SECOND_HALF.md 5 item 13 (lane SOUND-9, 2026-12-07).
 
 **The START skip.** 002036E0 honours START once the decoder's picture count
 (D_002DF740 +8) is 11 (`EM_MOVIE_FIELD_SKIP_COUNT`); pictures 0..11 show.
@@ -3791,6 +3793,30 @@ whose fork list is empty but for 16 bytes and whose display is black — and
 a window resized within the two frames before (a host event; headless runs
 never resize). A capture of a frame shown again writes the kept field's
 `.gsfield` / `.present` (native.py, tools/test_fb2_pixels.py).
+
+**The memory of a frame without a picture (lane FIN-SWEEP round 13,
+2026-12-08; FINISH_LINE.md section 71).** Presenting such a frame from the
+kept picture says nothing about the GS local memory, and the original's GS
+runs the list anyway: its clear writes Z (and, the black clear, colour) and
+its slot 1 draws (the transition fade 001AEE70 appends at full screen with
+Z 0x0FFFFFF0, Z24 0xFFFFFF; the letterbox bars). Step K's Z read-back
+(001D7410) of the next tick reads that memory: on the first world tick
+after the status screen closes (0x1AE040 state 5, whose 001AEE40(0x20)
+starts the transition) the original reads 0xFFFFFF where the port, which
+had written nothing for that frame, read the last status field's 0 (g76
+ticks 3973 / 6450, tools/test_far_light_readback_reference.py). Now step
+V in an iteration with the render context bound, no world frame recorded
+and no list frame (no status field, load veil or background frame, no GPU
+draw) runs the kicked head and then the slot-1 segment whole through the
+model onto its memory alone (`em_sgp_memory_frame` ->
+`em_gfx_gs_memory_gif` -> `em_gs_world_gif_memory`): the field, the frame
+handed and what is presented stay as above. When the frame shows its
+buffer's kept field again, that buffer's PSMCT32 pages keep their bytes
+(the colour the list drew there is the presentation's overlay pass, and
+the later check against the kept field reads the memory); the Z buffer
+and every other block take what the list wrote. Not modelled: slot 0 of
+such a frame (the port records no draws there; the fork's lists of these
+frames hold none, above).
 
 **A list that CALLs the background and nothing else (fix round,
 2026-10-16).** The options screen's close (side beat opt_00) is an

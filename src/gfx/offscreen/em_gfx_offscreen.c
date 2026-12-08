@@ -612,6 +612,18 @@ int em_gfx_gs_gif_frame(EmGfx *g, const void *gif, size_t bytes, uint64_t displa
     return 0;
 }
 
+/* em_gfx_gs_memory_gif: a frame without a picture of its own (no world
+ * frame recorded, no list frame), its list's GIF data on the model's
+ * memory alone (em_gs_world_gif_memory). */
+int em_gfx_gs_memory_gif(EmGfx *g, const void *gif, size_t bytes)
+{
+    if (!g || !g->gswOn || !g->gsw) return 1;
+    if (g->gswShow || g->gswFrame) return 1;
+    gsw_complete(g);
+    if (g->gswWhy[0]) return -1;
+    if (em_gs_world_gif_memory(g->gsw, gif, bytes, 0, 0, 0) < 0) return gsw_check(g);
+    return 0;
+}
 
 EmGfx *em_gfx_create(EmWindow *win) {
     if (!win || !em_headless()) return NULL;
