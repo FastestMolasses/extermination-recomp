@@ -994,6 +994,71 @@ JOBS = {
                                     pokes=[(40, 'lock810841', 0x10)],
                                     route=[('control',), ('idle', 60), ('doorat', -185.7, -1492.2, 4.0, 240),
                                            ('idle', 1200)]),
+    # lane FIN-CAPS round 14, L07 (FINISH_LINE section 72): the rooms of section 46's code-review list that no K13
+    # capture, guided take or user take entered. AREA07 sub 0's slider [10] (id 3, (270, 220, 592.5), no gate): placed
+    # at entry 9's point (270, 220, 604.5), through to entry 10 and back to entry 9
+    'fc_l07a_a0700_slider3': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=1500, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, 270.0, 220.0, 604.5),
+                                  route=[('control',), ('idle', 50), ('doorat', 270.0, 592.5, 7.0, 240), ('idle', 300),
+                                         ('control',), ('doorat', 270.0, 592.5, 7.0, 240), ('idle', 1500)]),
+    # AREA00 sub 2's hinged door [15] (id 0x80, (-35.5, -35, -1282.5), no gate) beside k01_01's arrival: AREA01 entry 0
+    # in sub D_00810730[1] = 1 (compare with --resync)
+    'fc_l07b_k0101_door15': dict(dir='fincaps', card='k01_01', pad='policy', policy='route', play=1200, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60,
+                                 route=[('control',), ('idle', 30),
+                                        ('doorat', -35.5, -1282.5, 7.0, 240, (0x001BC350,), True), ('idle', 1200)]),
+    # AREA11's hinged door [0] (id 0, (423, 184.8, 290.3), no gate) on the return visit: placed at entry 2's point
+    # (424.2, 184.8, 274.5), through to entry 1
+    'fc_l07c_g49_door0': dict(dir='fincaps', card='g49', pad='policy', policy='route', play=1200, records=(),
+                              kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, 424.2, 184.8, 274.5),
+                              route=[('control',), ('idle', 50),
+                                     ('doorat', 423.0, 290.3, 7.0, 240, (0x001BC350,), True), ('idle', 1200)]),
+    # AREA02 sub 1's hinged door [5] (id 0x81, (57, 0, -220.5), no gate) beside the cards' arrival (78.1, -225): AREA01
+    # entry 5 in sub D_00810730[1], 1 on g51 and 0 on area02 (compare with --resync)
+    'fc_l07d_g51_door5': dict(dir='fincaps', card='g51', pad='policy', policy='route', play=1200, records=(), kinds='0',
+                              wait=0, delay=3, shift=0, stall=60,
+                              route=[('control',), ('idle', 30), ('doorat', 57.0, -220.5, 7.0, 240, (0x001BC350,), True),
+                                     ('idle', 1200)]),
+    'fc_l07e_area02_door5': dict(dir='fincaps', card='area02', pad='policy', policy='route', play=1200, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60,
+                                 route=[('control',), ('idle', 30), ('doorat', 57.0, -220.5, 7.0, 240, (0x001BC350,), True),
+                                        ('idle', 1200)]),
+    # AREA04 sub 0's slider [35] (id 0x88, (440, 14.9, 380.8), no gate) from a04_00's arrival (440.1, 356.4): AREA02
+    # entry 4 in sub D_00810730[2] = 0
+    'fc_l07f_a0400_slider35': dict(dir='fincaps', card='a04_00', pad='policy', policy='route', play=1200, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, stall=60,
+                                   route=[('control',), ('idle', 30), ('doorat', 440.0, 380.8, 7.0, 240),
+                                          ('idle', 1200)]),
+    # AREA01 sub 1's slider [13] (id 4, (128.6, 0, -610), no gate) on g50: placed at entry 9's point (115.5, 0, -609.7),
+    # through to entry 8 and back to entry 9
+    'fc_l07g_g50_slider4': dict(dir='fincaps', card='g50', pad='policy', policy='route', play=1500, records=(),
+                                kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, 115.5, 0.0, -609.7),
+                                route=[('control',), ('idle', 50), ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 300),
+                                       ('control',), ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 1500)]),
+    # AREA01 sub 1's hinged door [11] (id 0x81, (-20.5, 0, -192.5), D_00810842 bit 1, set on g50) placed at entry 3's
+    # point (-25, 0, -197): AREA02 entry 0 in sub D_00810730[2] = 2 (compare with --resync)
+    'fc_l07h_g50_door11': dict(dir='fincaps', card='g50', pad='policy', policy='route', play=1200, records=(), kinds='0',
+                               wait=0, delay=3, shift=0, stall=60, place=(40, -25.0, 0.0, -197.0),
+                               route=[('control',), ('idle', 50), ('doorat', -20.5, -192.5, 7.0, 240, (0x001BC350,), True),
+                                      ('idle', 1200)]),
+    # AREA02 sub 0's hinged door [22] (id 0x80, (-30.5, 0, -187.3), D_00810843 bit 0: the seal's) from a02_01, placed at
+    # entry 0's point (-35, 0, -178), the lock bits of both sides written (D_00810843 bit 0, D_00810842 bit 1): AREA01
+    # entry 3 in sub D_00810730[1] = 0, then back through AREA01 sub 0's door [14] to AREA02 entry 0 in sub 0
+    'fc_l07i_a0201_door22': dict(dir='fincaps', card='a02_01', pad='policy', policy='route', play=2400, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, -35.0, 0.0, -178.0),
+                                 pokes=[(40, 'lock810843', 0x01), (40, 'lock810842', 0x02)],
+                                 route=[('control',), ('idle', 50), ('doorat', -30.5, -187.3, 7.0, 240, (0x001BC350,), True),
+                                        ('idle', 300), ('control',), ('idle', 30),
+                                        ('doorat', -20.5, -192.0, 7.0, 240, (0x001BC350,), True), ('idle', 2400)]),
+    # AREA01 sub 0's door [14] alone (fc_l07i's second leg, whose replayed pad runs ahead of the port's host-speed load):
+    # a01_05 placed at AREA01 entry 3's point (-25, 0, -210.1), the door's lock bit written (D_00810842 bit 1): AREA02
+    # entry 0 in sub D_00810730[2] = 0. Kept, but the door stayed shut (sub-state 0 after 241 ticks; also with AREA02's
+    # seal bit D_00810843 bit 0 written, a scout): the player stands at (-25.5, -198.5) and Use takes no +5 0x25
+    'fc_l07j_a0105_door14': dict(dir='fincaps', card='a01_05', pad='policy', policy='route', play=1200, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, -25.0, 0.0, -210.1),
+                                 pokes=[(40, 'lock810842', 0x02)],
+                                 route=[('control',), ('idle', 50), ('doorat', -20.5, -192.0, 7.0, 240, (0x001BC350,), True),
+                                        ('idle', 1200)]),
     # lane FIN-CAPS round 12, K20 (constructed): the large creature's fall 0012FA50 (001328D0's +5 4: no floor under the four
     # 15-unit probes, the floor 10 or more below, the vertical speed below -0.5). AREA08 sub 0 (a08_00): the idle creature
     # [13] at (384.1, 220, 630.5) written 40 units up (+0xB4 and its copy +0xA4 = 260, one write); it hangs there while

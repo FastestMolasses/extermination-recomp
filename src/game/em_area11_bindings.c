@@ -2202,17 +2202,20 @@ static int free_self_001AFC10(EmActor *actor)
  * the actor (the 001C1DC0 of 0x1AE040 state 4 has spawned its successor). */
 static int tick_weather(EmActor *actor, Node *node, const EmArea11World *world)
 {
-    /* Outside AREA11: D_008106C8's flags (001B0070), em_snow_runtime's
-     * 001E5AC0 branch (AREA13's outdoor entries). */
-    int released = s_scene->d810700 != 0x0B
+    /* D_008106C8's flags (001B0070), read every call. Outside AREA11, and in
+     * AREA11 when they hold 0x0C000060 bits (the return visit's 0x20089944:
+     * 001E55F0 then calls 001E5AC0, not 001E67C0), em_snow_runtime's outdoor
+     * call; AREA11's 001E67C0 branch otherwise (the first visit's 0x20081910). */
+    const uint32_t flags = em_scene_req_u32(s_scene, EM_SCENE_REQ_C8);
+    int released = s_scene->d810700 != 0x0B || (flags & 0x0C000060u)
         ? em_snow_runtime_tick_outdoor(&node->weather, em_scene_bindings_pool_address(actor),
-                                       em_scene_req_u32(s_scene, EM_SCENE_REQ_C8), s_scene->d810700, s_scene->d810701,
+                                       flags, s_scene->d810700, s_scene->d810701,
                                        world->cutscene ? 1u : 0u, s_scene->req[EM_SCENE_REQ_B8],
                                        (unsigned)(int)em_frame_transition()->substate, &s_scene->req[0x0F],
                                        g.cam.top_mode, g.cam.cine_scene)
         : em_snow_runtime_tick_actor(
-        &node->weather, world->cutscene ? s_walk_eye : g.cam.eye, world->cutscene ? 1u : 0u,
-        s_scene->req[EM_SCENE_REQ_B8], (unsigned)(int)em_frame_transition()->substate);
+        &node->weather, flags, world->cutscene ? s_walk_eye : g.cam.eye, world->cutscene ? 1u : 0u,
+        s_scene->req[EM_SCENE_REQ_B8], (unsigned)(int)em_frame_transition()->substate, &s_scene->req[0x0F]);
     if (released < 0)
         return fault(0x001E55F0u, EM_SCENE_FAULT_WORKER_FAILED,
                      "weather: a render-context call or packet write of 001E55F0 / 001E67C0 faulted");
