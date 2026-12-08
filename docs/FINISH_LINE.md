@@ -3829,3 +3829,21 @@ the port replays the same list. (2) Scout a write's effect in the port first (an
 then spend one emulator run. (3) A door's own spawn point is a clean placement for reaching a room, and a lock byte the
 door reads on every Use can be written after the load. (4) Before designing a status test, read which state byte the
 event really sets: the "fall" was not the status, the landing was.
+
+## 66. Lane FIN-CAPS round 12 (2026-12-07): K13's last rooms, K20's fall, K23, K7
+
+**How.** As section 64 (`creatures_capture.py` jobs, `find_compare.py`; captures kept in decomp
+`build/fork_refs/fincaps/<job>/`; the port side of a constructed job runs the private poke build, `tools/finb_poke.patch`
+over a scratch copy of the branch). New in `creatures_capture.py`: the `doorat` step takes an optional list of behaviours
+(the overlay doors 0x823580 / 0x825170 / 0x823870 / 0x826BB0 / 0x826E60 and the lifts), the `door` step faces the door
+from where its walk stops when something stands on the front point (20 ticks without moving, within 4 units), the
+`ladder` step (face, Use until the ladder entry +5 0xB / the climb 0xC, then the stick held until the area bytes change),
+the poke fields `b<address>` (a story flag or counter byte D_00810758..D_00810840) and `r<index>_<offset>` (a pool
+record's float); the poke build learned `prf_<index>_<offset>`, written through the AREA01-live actor view (the bytes the
+translated behaviours run on, as `em_scene_restore_bugs` writes them).
+
+**K13.** Each destination's door was read first (decomp C) for its gate:
+
+| Job (card) | Ticks | Result |
+|---|---:|---|
+| fc_k13an_a19c06_door2 (a19c_06), played | 1499 | AREA19 sub 0 door id 2 0x823580 (room move e1 / e2; open while D_00810854 bit 2 is set, as on the card): entry 2 -> **1** (+267) -> 2 (+687); **all equal** |
