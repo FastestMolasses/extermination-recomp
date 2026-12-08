@@ -28,5 +28,10 @@
     "owner": "lane SOUND-9 (15c2a8cd)",
     "reason": "tools/unfilled_slots.py: NEW unfilled EmStreamLanesWorkers|w_00204080 read in src/game/em_stream_lanes_original.c (the D_00275B4C < 0 branch of the movie-sound exchange added by 15c2a8cd, SOUND-9). The slot is read, never assigned (a fail-stop NULL worker if reached). Needs either the binding or a reasoned entry in tools/unfilled_slots.json; a ledger entry without a reachability proof would be a guess",
     "status": "FAIL"
+  },
+  "unfilled_slots": {
+    "owner": "lane SOUND-9 (15c2a8cd)",
+    "reason": "tools/unfilled_slots.py: NEW unfilled EmStreamLanesWorkers|w_00204080 read in src/game/em_stream_lanes_original.c (the D_00275B4C < 0 branch of the movie-sound exchange added by 15c2a8cd, SOUND-9). The slot is read, never assigned (a fail-stop NULL worker if reached). Needs either the binding or a reasoned entry in tools/unfilled_slots.json; a ledger entry without a reachability proof would be a guess",
+    "status": "FAIL"
   }
 }
