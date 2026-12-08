@@ -4717,7 +4717,22 @@ memory.
 chain stops at segment 25 of 1464. The status GS page faults: "a slot-1 DMA tag other than CNT / NEXT / REF /
 REFS: tag 00368CD0". Port main alone (38bce6c6, built in a scratch worktree) stops at the same tick with the
 same message. That is fin-sweep-13's new `em_sgp_memory_frame` path for frames without a picture (section 71),
-whose gates did not include the chain. The chain on this lane's own commit before the merge (16d8c737): see the gates below.
+whose gates did not include the chain. It still stops there after merging port main c88dd17f. This lane's own
+commit before the merge (16d8c737, built in a scratch worktree) passes the whole chain: 1463 of 1463 segments,
+676,358 ticks exact, as SOUND-9 left it. So the movie feed's SIF DMAs and the frontend's movie changes moved no
+frame and no exchange. The status GS page fault is for its owner lane (fin-sweep-13).
+
+**Two baseline entries owned by this lane** (coordinator, 2026-12-08). Both came from SOUND-9 (15c2a8cd) and were
+on `tests/sweep_baseline.json`; both are now removed.
+- **`make:new-game-switch`.** The word at +0x401fd0 is the driver's host count `pcm_input_commands` (15c2a8cd
+  added it). The title route runs the intro movie's PCM commands too, 30 against the switch's 15. It is now one of
+  the named `movie_leftovers` ranges above, and the test passes.
+- **`make:unfilled-slots`.** `EmStreamLanesWorkers|w_00204080` is 00206210's "D_00275B4C < 0" branch. It gets a
+  ledger entry in `tools/unfilled_slots.json` with the proof:
+  - the only live caller passes `S.irx_buffers[2]`, written once at the boot by `em_iop_stream_boot_buffers`;
+  - `iop_heap_alloc` returns a block below 0x200000 or faults, and a fault fails the boot before any entry can
+    run;
+  - so the argument is never negative in the port.
 
 **Library lessons** (decomp `docs/LIBRARY_INBOX.md`, sound10):
 - a stale RPC status at a stream's start;
@@ -4725,9 +4740,11 @@ whose gates did not include the chain. The chain on this lane's own commit befor
 - unsigned range checks;
 - route-dependent leftovers in state tests.
 
-**Gates** (after merging port main 38bce6c6):
+**Gates** (after merging port main 38bce6c6, and again after c88dd17f):
 - `check_no_disassembly.py --staged` clean; `make -j8 INC=1` zero warnings.
 - PASS: test-newgame-control (9.599849), test-movie-sound-reference, test-movie-exchange-order, test-iop-stream,
   test-stream-lanes, test-spu2-voice, test-startup-audio, test-replay-audio, test-spu2-movie-route,
   test-attract-demo, test-fade, test-iop-pcm-input (new), test-movie-field (the replay audio check),
-  test-new-game-switch.
+  test-new-game-switch, test-unfilled-slots.
+- The guided chain, as above: 1463 / 1463 on the lane's own commit; on the merged tree it stops at main's status
+  GS page fault.
