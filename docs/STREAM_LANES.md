@@ -16,6 +16,7 @@ Make target: `test-stream-lanes` runs both.
 | Original | What it does (read from the code) | Source read |
 |---|---|---|
 | 001F9820 | Initial state: four voices from 0011A2B0, their IOP stream configuration, the lane voice / mask / buffer / size / volume fields, then 001FA570. Called once from 001AAE40's start-up and at the end of 001F9BF0 | NEARMISS C + the .s (the C's logic matches) |
+| 001F9B20 / 001F9BF0 | The movie player 00203350's sound prologue and epilogue (lane SOUND-8): 001F9B20 stops everything (001FABB0), frees the stream voices 00119890 reports in state 4 (0011A470), sends 0x3F per bit of each lane's voice mask and 0x3D. 001F9BF0 does the same frees, sends 0x28 (masters 0x3FFF) and 0x15 (effect mode 4) for both cores, then 001F9820. `em_stream_lanes_001F9B20` / `_001F9BF0`; `make test-movie-sound-reference` | byte-matched C (both, and the leaves) |
 | 001F9CF0 | Per-frame lane service. Runs from 001FB100 (frame step H). | NEARMISS C + the .s (the C has a bug, below) |
 | 001FA0D0 | Disc read sequencer over D_00282157 / D_00282158 | NEARMISS C + .s |
 | 001FA5F0 | Voice ring consumer: ring slot -> first idle voice lane (1, then 2) | byte-matched C |

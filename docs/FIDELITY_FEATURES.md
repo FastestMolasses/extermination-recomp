@@ -1656,9 +1656,14 @@ Claude's guided run, from the title to the credits.
   own sounds (the steps) are full and centred as in the original; the
   sequencer's 00116DB8 re-sends a freshly loaded bank's volumes; and every
   positional gain runs the original's 001FBF50 arithmetic (the EE float
-  model and the SDK's own sine, square root and VU0 leaves).
-- Evidence: `SOUND_SECOND_HALF.md` (results per area);
-  `tools/test_sound_second_half_reference.py`.
+  model and the SDK's own sine, square root and VU0 leaves). Since lane
+  SOUND-8 the movie player's sound prologue and epilogue (001F9B20 and
+  001F9BF0: the stream voices freed, both cores' masters and effect mode,
+  the lanes' initial state again) run at every movie, and each movie end's
+  exchange equals the original's command for command.
+- Evidence: `SOUND_SECOND_HALF.md` (results per area; 5 item 10);
+  `tools/test_sound_second_half_reference.py`; `make
+  test-movie-sound-reference`.
 - Status: **PARTIAL**. The EE command boundary only: the mixed output (IOP
   driver, SPU2 voices, reverb, the cores) is not compared
   (`SPU2_OUTPUT.md`); the open items are listed in `SOUND_SECOND_HALF.md`.
