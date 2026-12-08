@@ -1,7 +1,1 @@
-{
- "far_light_readback": {
-  "owner": "lane FIN-SWEEP (STATUS_FIELD.md 3i: HEALING drawn as the GS field, merge 525241e2)",
-  "reason": "g76_area21_prep: 2 transfers with another depth decision (pinned 0): ticks 3973 and 6450, blocks (511,0) / (508,0), the original reads Z 0xFFFFFF, the port nothing drawn. Bisected over main's first-parent merges 2098e8a0..09fec67c (quick run, the decision count only): good through 76592aed, bad from 525241e2 (Merge lane fin-sweep-2: HEALING drawn as the GS field; em_status_pages_live.c binds page 002160B0 and routes 00208AD0's leaves to the sink). Not the GS model: the GS-MODEL rounds 1-7 came later, and with round 7 every in-phase Z of g75..g77 is exact (the Z pins went to 0, FINISH_LINE.md section 67). A regression to fix; do not pin it",
-  "status": "FAIL"
- }
-}
+{}

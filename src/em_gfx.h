@@ -1116,6 +1116,17 @@ int em_gfx_gs_page_pass(EmGfx *gfx, const EmGfxGsPrim *prims, const EmGfxGsEnv *
  * GPU renderer and the d3d12 / Vulkan backends draw the pages themselves). */
 int em_gfx_gs_gif_frame(EmGfx *gfx, const void *gif, size_t bytes, uint64_t display_frame,
                         uint64_t display_scissor);
+/* Step V in a frame that presents no picture of its own (no GPU draw, no
+ * world frame recorded, no list frame: the head-alone frames of
+ * em_gfx_gs_head, the status screen's close frame with its transition
+ * fade): the GIF data of the kicked list the port holds (the head, then slot
+ * 1) through the Original profile's GS model onto its local memory alone
+ * (em_gs_world_gif_memory); the field and what is presented stay as
+ * em_gfx_gs_head decided. The original's GS runs every list, and a later
+ * transfer out of local memory reads what it wrote (001D7410's Z read-back).
+ * 0, 1 (nothing done: no GS frame, or the frame drew a picture), or -1 (a
+ * fault, reported). */
+int em_gfx_gs_memory_gif(EmGfx *gfx, const void *gif, size_t bytes);
 /* The recorded world frame is never kicked: the blocking movie 00203350
  * took the main iteration (001AAE40 with D_00821058 == 1), and after it
  * returns 001D1C10 runs 001D1AE0, which restarts the frame's list before

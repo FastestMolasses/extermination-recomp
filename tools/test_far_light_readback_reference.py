@@ -71,9 +71,16 @@ TAKES = ['g75_area20_area21', 'g76_area21_prep'] + (['g77_area21_phase1'] if ref
 # back is exact (g75 lsb1 1 -> 0; g76 lsb1 297 -> 0, more 8 -> 0; g77 lsb1 213 -> 0,
 # more 324 -> 0; EM_TEST_FULL=1 run, 6,322 transfers). g76's 2 decisions at
 # ticks 3973 and 6450 (block (511,0) / (508,0): the original reads Z 0xFFFFFF, the
-# port nothing drawn) are not the GS model: a bisect puts them at merge 525241e2
-# (HEALING drawn as the GS field, STATUS_FIELD.md 3i); their pin stays 0 and the
-# test fails on them until they are fixed (tests/sweep_baseline.json).
+# port read 0) were not the GS model (bisected to merge 525241e2, HEALING drawn as
+# the GS field): both are the first world tick after the status screen closes,
+# whose transfer reads what the close frame (0x1AE040 state 5: 001AEE40(0x20)
+# starts the transition, 001AEE70 appends its full-screen fade, Z 0x0FFFFFF0,
+# clamped to 0xFFFFFF) left in local memory. The port drew that frame's list
+# nowhere (no world frame, no list frame), so the Z was the status page's last
+# field (0; before 525241e2 a stale world frame's, right by accident). Lane
+# FIN-SWEEP round 13 (FINISH_LINE.md section 71): such frames now put their
+# head and slot 1 onto the model's memory (em_sgp_memory_frame): 1548 of 1548
+# exact.
 PINNED = {
     'g75_area20_area21': dict(lsb1=0, more=0, decision=0, coverage=0, other_phase=0, other_phase_decision=0),
     'g76_area21_prep': dict(lsb1=0, more=0, decision=0, coverage=0, other_phase=0, other_phase_decision=0),
