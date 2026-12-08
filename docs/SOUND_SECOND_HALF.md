@@ -523,10 +523,10 @@ comparison and each first visible in every area (the first level included):
      `_002036E0_tail_mute` and the packers (`em_stream_lanes_original.c`), run by
      `em_stream_live_*` from `em_frontend.c` movie_pump where the original runs them: the set-up
      once the field model leaves its second opening wait, the key-on at the gate, the tail mute
-     when the feed loop ends, the stop when the play loop ends (before 001F9BF0). The IOP side's
-     PCM input path is not translated (IOP_STREAM.md "Boundaries"): the driver counts the commands
-     and the movie's PCM keeps its own path into core 1's sound data input, while the tail mute's
-     0x28 does set both masters to 0 in the SPU2 stage (SPU2_OUTPUT.md).
+     when the feed loop ends, the stop when the play loop ends (before 001F9BF0). ~~The IOP side's
+     PCM input path is not translated~~ (translated by lane SOUND-10, item 14: the commands now
+     drive core 1's sound data input; the tail mute's 0x28 sets both masters to 0 in the SPU2
+     stage, SPU2_OUTPUT.md).
    - *Evidence.* `make test-movie-sound-reference`: the original instructions of the four
      functions and the nine packers (every instruction run but one word of compiler padding in
      00206520) against the native module in 816 cases over three RAM images (captured and random
@@ -536,8 +536,8 @@ comparison and each first visible in every area (the first level included):
      third movie exchange, the key-on its first exchange with 0x4B, the tail mute the 0x28 pair
      before the stop and the stop the exchange with 0x47, command for command (136 commands).
    - *Left.* The key-on's exchange: in the original it comes after the opening's disc and IOP time
-     (item 13), in the port at the gate's host-speed field. The mono setting's 0x3000 volumes act
-     only in the untranslated IOP path (the port's movie PCM ignores the output mode).
+     (item 13), in the port at the gate's host-speed field. ~~The mono setting's 0x3000 volumes act
+     only in the untranslated IOP path~~ (they act since lane SOUND-10, item 14).
 13. **The movies' length (lane SOUND-9, 2026-12-07; the code's part reproduced, the rest is disc
    and IOP time).** The guided run's movies take 11 to 23 fields more in the original than in the
    port. What 00203350 counts itself (two opening waits, the gate on a field-0 vblank, the
@@ -553,3 +553,30 @@ comparison and each first visible in every area (the first level included):
    (`EM_PS2_DISC_DRIVE_TIMING`) does not time the movie's stream reads yet. Next step, if the
    switch should cover movies: record each movie's stream-read and stop timing with the drive
    replay recorder and serve them to the field model's opening and teardown.
+14. **The PCM input path (lane SOUND-10, 2026-12-08; translated).** The IOP driver's handlers for
+   0x46..0x4F, its channel-1 callback 0x580 and the record mixer 0x3030 are translated in
+   `em_iop_stream.c`. Core 1's Auto DMA is modelled on the input area's 256-sample halves (Sony,
+   SPU2 Overview 2.2.1). The movie player's EE feed is translated too: 00206470, 00206500, 002065D0
+   and its SIF DMA, the ring D_006FE540, and the IOP buffer D_00275B4C. The host stand-in
+   `em_movie_sound` is removed. The details are in IOP_STREAM.md "The PCM input path".
+   - *What it fixes.*
+     - The movies' volume is the driver's record volume: stereo 0x7FFF per side, and with
+       D_0081011C set, mono 0x3000 of both blocks to both sides.
+     - The PCM's first 6,144 frames are silent. 002065D0's first pass after the key-on reads a
+       stale offset of 0 and overwrites them.
+     - Core 1's BVOL and ADMA follow 0x46 / 0x47: BVOL 0 and ADMA off at a movie's end.
+   - *Evidence.*
+     - `make test-iop-pcm-input`: the fork's boot capture, scripted tick for tick. Core 1's input
+       equals the original's on 8,848,864 of 8,848,866 samples, the other 2 inside the stop's tick.
+       All 8 kept movie ends stop with ADMA off and BVOL 0.
+     - `make test-iop-stream`: the handlers against the driver's instructions, mono volumes
+       included.
+     - `make test-movie-sound-reference`: 318 feed cases against the EE's instructions.
+     - `tools/test_replay_movie_audio.py`: the replayed New Game movie's WAV holds the PCM from
+       frame 6,144 on, bit for bit as the stage plays it.
+   - *Left.*
+     - Mono has no capture of its own.
+     - The status reply's age at the movie ends is not modelled: the original's loop top reads a
+       reply one exchange old (IOP_STREAM.md).
+     - The movies' stream read and stop timing under the drive switch (item 13's next step) was
+       not taken up.

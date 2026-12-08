@@ -82,13 +82,16 @@ BSS_END = 0x8880
 RPC_BUFFER = 0x34B0
 STUBS = {0x314C: 'set_param', 0x3154: 'get_param', 0x315C: 'set_switch', 0x3164: 'set_addr',
          0x316C: 'get_addr', 0x3174: 'set_core_attr', 0x317C: 'voice_trans', 0x318C: 'trans_status',
-         0x31A4: 'set_effect_attr', 0x326C: 'memcpy', 0x3274: 'memset'}
+         0x31A4: 'set_effect_attr', 0x326C: 'memcpy', 0x3274: 'memset', 0x3184: 'block_trans',
+         0x3194: 'block_trans_status', 0x319C: 'set_trans_callback'}
 DRIVER_FUNCS = {'rpc': 0x12C, 'command': 0x634, 'tick': 0x328, 'scan': 0x20C8, 'consume': 0x23B8,
-                'push': 0x2CF4, 'callback': 0x544}
+                'push': 0x2CF4, 'callback': 0x544, 'pcm_callback': 0x580}
 # Translated driver code ranges (for coverage): RPC handler (fno 0x64 part),
 # tick, dispatcher head/tail and the stream handlers, scan, consumer, push.
 DRIVER_RANGES = ((0x12C, 0x2C8), (0x328, 0x544), (0x544, 0x580), (0x634, 0x698), (0xABC, 0xB1C), (0xC38, 0xCF4),
-                 (0xE98, 0xF6C), (0x16D4, 0x20C8), (0x20C8, 0x23B8), (0x23B8, 0x2CF4), (0x2CF4, 0x2E1C))
+                 (0xE98, 0xF6C), (0x16D4, 0x20C8), (0x20C8, 0x23B8), (0x23B8, 0x2CF4), (0x2CF4, 0x2E1C),
+                 # the PCM input path: channel 1's callback, the handlers of 0x46..0x4F, the record mixer
+                 (0x580, 0x634), (0x1060, 0x16D4), (0x3030, 0x3130))
 # Driver words no oracle case reaches, each for a stated reason:
 # 0x1E8: the ring copy's rounding of a negative remainder (the remainder is
 #   always 1..0x1000); 0x288..0x2B0: the RPC function other than 0x64 (a
@@ -96,11 +99,15 @@ DRIVER_RANGES = ((0x12C, 0x2C8), (0x328, 0x544), (0x544, 0x580), (0x634, 0x698),
 # 0x209C/0x20A0: the dispatcher's default target (commands outside the table;
 #   the port forwards them); 0x24C8, 0x24D8..0x24E0, 0x2600, 0x2610..0x2618,
 #   0x2650, 0x2660..0x2668: the divide-by-zero / overflow traps (the port
-#   faults instead); 0x2818/0x281C: dead code after an unconditional jump.
+#   faults instead); 0x2818/0x281C: dead code after an unconditional jump;
+# 0x3088/0x308C: the record mixer's path for an offset at the record's end
+#   offset, whose jump has a branch in its delay slot (not modelled: the port
+#   faults; the game's records end at 0x200000, which no offset reaches).
 UNREACHED = {0x1E8, *range(0x288, 0x2B4, 4), 0x209C, 0x20A0, 0x24C8, 0x24D8, 0x24DC, 0x24E0, 0x2600, 0x2610,
-             0x2614, 0x2618, 0x2650, 0x2660, 0x2664, 0x2668, 0x2818, 0x281C}
+             0x2614, 0x2618, 0x2650, 0x2660, 0x2664, 0x2668, 0x2818, 0x281C, 0x3088, 0x308C}
 LIBSD_KIND = {'set_param': 5, 'get_param': 6, 'set_switch': 7, 'set_addr': 9, 'get_addr': 10,
-              'set_core_attr': 11, 'voice_trans': 17, 'trans_status': 19, 'set_effect_attr': 23}
+              'set_core_attr': 11, 'voice_trans': 17, 'block_trans': 18, 'trans_status': 19,
+              'block_trans_status': 20, 'set_trans_callback': 21, 'set_effect_attr': 23}
 
 
 def u32(b, o): return struct.unpack_from('<I', b, o)[0]
@@ -474,10 +481,18 @@ static void r_fw(void *c, const uint32_t cmd[4]) { (void)c; rec(99, cmd[0], cmd[
 static void r_ca(void *c, uint16_t e, uint16_t v) { (void)c; rec(11, e, v, 0, 0, 0); }
 static void r_ea(void *c, int32_t core, int32_t mode, int16_t dl, int16_t dr)
 { (void)c; rec(23, (uint32_t)core, (uint32_t)mode, (uint16_t)dl, (uint16_t)dr, 0); }
+static uint32_t bts;
+static void r_bt(void *c, int16_t ch, uint16_t mode, const uint8_t *d, uint32_t size)
+{ (void)c; rec(18, (uint16_t)ch, mode, size, d == em_iop_stream_driver(S)->staging ? 1u : d ? 0xDEADBEEFu : 0u, 0); }
+static uint32_t r_bs(void *c, int16_t ch, int16_t fl) { (void)c; rec(20, (uint16_t)ch, (uint16_t)fl, 0, 0, 0); return bts; }
+static void r_tc(void *c, int16_t ch, uint32_t cb) { (void)c; rec(21, (uint16_t)ch, cb, 0, 0, 0); }
+void drv_bts(uint32_t v) { bts = v; }
+void drv_iop_write(uint32_t addr, const uint8_t *data, uint32_t n) { memcpy(em_iop_stream_iop_ram(S) + addr, data, n); }
+void drv_close(void) { em_iop_stream_destroy(S); S = NULL; }
 
 int drv_open(const uint8_t *iop)
 {
-    EmIopLibsd sd = {0, r_sp, r_gp, r_ss, r_sa, r_ga, r_vt, r_ts, r_ca, r_ea};
+    EmIopLibsd sd = {0, r_sp, r_gp, r_ss, r_sa, r_ga, r_vt, r_ts, r_ca, r_ea, r_bt, r_bs, r_tc};
     if (!S && !(S = em_iop_stream_create())) return -1;
     memcpy(em_iop_stream_iop_ram(S), iop, EM_IOP_RAM_SIZE);
     em_iop_stream_set_libsd(S, &sd);
@@ -517,6 +532,7 @@ int drv_call(int fn, const uint32_t *a, uint32_t n)
     case 0x23B8: return em_iop_stream_drv_consume(S);
     case 0x2CF4: return em_iop_stream_drv_push(S, a[0], a[1], a[2], a[3]);
     case 0x544: return em_iop_stream_drv_trans_callback(S) == 1 ? 0 : -1;
+    case 0x580: return em_iop_stream_drv_pcm_callback(S) == 1 ? 0 : -1;
     }
     return -99;
 }
@@ -712,6 +728,7 @@ class DriverOracle:
         self.iop = iop
         self.text_len = len(text)
         self.covered = set()
+        self.bts = 0          # libsd 20's scripted answer (the callback 0x580's half)
 
     def cpu(self, scripts):
         base, iop = self.base, self.iop
@@ -753,6 +770,16 @@ class DriverOracle:
                 elif name == 'trans_status':
                     c.log.append((19, a0 & 0xFFFF, a1 & 0xFFFF, 0, 0, 0))
                     c.r[2] = x64(status)
+                elif name == 'block_trans':
+                    # (channel, mode, IOP buffer, size): the buffer as the staging buffer, none, or other
+                    size = a3
+                    data = 1 if a2 == base + 0x46B0 else 0 if a2 == 0 else 0xDEADBEEF
+                    c.log.append((18, a0 & 0xFFFF, a1 & 0xFFFF, size, data, 0))
+                elif name == 'block_trans_status':
+                    c.log.append((20, a0 & 0xFFFF, a1 & 0xFFFF, 0, 0, 0))
+                    c.r[2] = x64(self.bts)
+                elif name == 'set_trans_callback':
+                    c.log.append((21, a0 & 0xFFFF, (a1 - base) & M32 if a1 else 0, 0, 0, 0))
                 elif name == 'memcpy':
                     c.write(a0, c.read(a1, sx(a2)), track=True)
                     c.r[2] = x64(a0)
@@ -814,8 +841,8 @@ class DriverCase:
         else:
             cpu.call(entry)
             result = n.lib.drv_call(DRIVER_FUNCS[name], (C.c_uint32 * 4)(), 0)
-        if name == 'callback':
-            assert x64(cpu.r[2]) == 1 or cpu.r[2] == 1, (label, '0x544 returns 1', cpu.r[2])
+        if name in ('callback', 'pcm_callback'):
+            assert x64(cpu.r[2]) == 1 or cpu.r[2] == 1, (label, f'{entry - o.base:#x} returns 1', cpu.r[2])
         o.covered |= {pc - o.base for pc in cpu.covered}
         cpu.covered = set()
         assert result == 0 and n.lib.drv_fault() == 0, (label, name, result, n.lib.drv_fault())
@@ -1000,7 +1027,111 @@ def driver_cases(oracle, native, iop_img, rng, name):
         case = DriverCase(oracle, native, img, ([0] * 48, envx, 1))
         case.call('push', [rng.getrandbits(32) for _ in range(4)], label=f'{name} push {start}/{n}')
         count += 1
+    count += pcm_cases(oracle, native, iop_img, rng, name, img0, captured, envx)
     return count
+
+
+def pcm_records(rng, img, kinds=None, avoid=None):
+    """Sixteen PCM input records (.bss 0x8680) the mixer can run without its unmodelled end path
+    or an add that traps: enabled ones at even IOP buffers inside IOP RAM, the offset away from the
+    end offset, sometimes at the size (the wrap), shifts 1, 2, 3, 16, 33, 0xFFFF (the shift is
+    taken mod 32), steps and volumes on both sides of the signs. Returns the enabled records'
+    source ranges, kept clear of `avoid` (the driver's own image: the oracle and the native model
+    hold it in different places, so a source there would read different bytes)."""
+    spans = []
+    for i in range(16):
+        on = rng.random() < 0.65 if kinds is None else kinds[i]
+        while True:
+            buf = rng.randrange(0x10000, 0x1C0000) & ~1
+            if avoid is None or not (avoid[0] - 0x8000 < buf < avoid[1]):
+                break
+        size = rng.choice((0x6000, 0x400, 0x2000, rng.randrange(0x400, 0x8000) & ~1))
+        pos = rng.choice((0, 0x400, size, rng.randrange(0, size + 1) & ~1))
+        end = rng.choice((0x200000, 0x200000, (pos + 0x400) & M32, rng.getrandbits(32) | 1))
+        if end == pos:
+            end = 0x200000
+        shift = rng.choice((1, 1, 1, 2, 3, 16, 33, 0xFFFF)) if on else 0
+        step = rng.choice((0x400, 0x400, 0x200, 0, 0xFFFF, rng.getrandbits(16)))
+        vols = [rng.choice((0x7FFF, 0, 0x3000, 0xFFFF8000, 0x8000, 0xFFFFFFFF, rng.getrandbits(32)))
+                for _ in range(2)]
+        sw = rng.choice((0x10000, 0x20000, 0, rng.getrandbits(32) & 0xFF0000))
+        struct.pack_into('<8I', img, 0x8680 + 0x20 * i, end, buf, size, pos, (shift << 16) | step,
+                         vols[0], vols[1], sw)
+        if on:
+            spans.append((buf + (0 if pos == size else pos), 0x400))
+    return spans
+
+
+def pcm_cases(oracle, native, iop_img, rng, name, img0, captured, envx):
+    """The PCM input path: the handlers of 0x46..0x4F over random records, then channel 1's
+    callback 0x580 (both halves) mixing random IOP buffers."""
+    count = 0
+    cmds = [[0x46, 0, 0, 0], [0x46, rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(32)],
+            [0x47, 0, 0, 0], [0x47, rng.getrandbits(32), 0, 0]]
+    for i in (0, 1, 2, 7, 15):
+        cmds.append([0x48, (i << 24) | 0x10400, 0xADC00 + 0x200 * i, 0x6000])
+        cmds.append([0x48, (i << 24) | rng.getrandbits(24), rng.getrandbits(32), rng.getrandbits(32)])
+        cmds.append([0x49, i, rng.getrandbits(32), 0])
+        cmds.append([0x4D, i, rng.choice((0, 0x400, 0x1FFFFF, rng.getrandbits(32))), 0])
+    for kind in (0x4A, 0x4B, 0x4C, 0x4F):
+        for mask in (0, 1, 2, 3, 0xFFFF, 0xFFFFFFFF, 0xFFFF0000, rng.getrandbits(32)):
+            cmds.append([kind, mask, rng.choice((0x7FFF, 0x3000, 0, rng.getrandbits(32))),
+                         rng.choice((0, 1, 0x7FFF, 0x3000, rng.getrandbits(32)))])
+    for w in (4, 8, 0, 5, 0xFFFFFFFF, 0x104):
+        cmds.append([0x4E, w, 0, 0])
+    chosen = select(cmds, 30, 0x1060 ^ zlib.crc32(name.encode()) & 0xFFFF, axes=(lambda c: c[0],))
+    TOTALS['commands'][0] += len(chosen)
+    TOTALS['commands'][1] += len(cmds)
+    for cmd in chosen:
+        img = random_state(bytearray(img0), rng, captured)
+        pcm_records(rng, img)
+        case = DriverCase(oracle, native, img, ([0] * 48, envx, 1))
+        case.call('command', cmd, label=f'{name} pcm cmd {cmd[0]:#x} {cmd[1]:#x}')
+        count += 1
+    # channel 1's callback: the half libsd 20 names, cleared and mixed
+    for trial in range(pick(40, 10)):
+        img = random_state(bytearray(img0), rng, captured)
+        img[0x46B0:0x66B0] = bytes(rng.getrandbits(8) for _ in range(0x2000)) if trial % 4 == 0 else img[0x46B0:0x66B0]
+        kinds = None if trial % 3 else [True] * 16
+        spans = pcm_records(rng, img, kinds, (oracle.base, oracle.base + BSS_END))
+        oracle.bts = rng.choice((0x1000000, 0, 0xFFFFFFFF, 0xFEFFFFFF, rng.getrandbits(32)))
+        native.lib.drv_bts(oracle.bts)
+        case = DriverCase(oracle, native, img, ([0] * 48, envx, 1))
+        for at, n in spans:
+            data = bytes(rng.getrandbits(8) for _ in range(n))
+            case.cpu.write(at, data)
+            native.lib.drv_iop_write(at, data, n)
+        case.call('pcm_callback', label=f'{name} pcm callback {trial} status {oracle.bts:#x}')
+        for at, n in spans:     # the native IOP RAM outlives the case: put the image back
+            native.lib.drv_iop_write(at, bytes(iop_img[at:at + n]), n)
+        count += 1
+    oracle.bts = 0
+    native.lib.drv_bts(0)
+    return count
+
+
+def pcm_faults(native, iop_img):
+    """Native-only: the PCM records' indices outside the sixteen, an IOP read outside IOP RAM or
+    odd, and the end-offset path fault (the original writes outside its records, reads elsewhere or
+    runs a branch in a jump's delay slot). Each on a fresh instance."""
+    n = 0
+    for cmd in ([0x48, 0x10 << 24, 0, 0], [0x48, 0xFF << 24, 0, 0], [0x49, 16, 0, 0], [0x4D, 0x80000000, 0, 0]):
+        native.lib.drv_close(); native.lib.drv_open(iop_img)
+        rc = native.lib.drv_call(0x634, (C.c_uint32 * 4)(*cmd), 16)
+        assert rc == -1 and native.lib.drv_fault() == 4, ('pcm index fault', [hex(x) for x in cmd], rc)
+        n += 1
+    for rec, label in (((0x200000, 0x1FFF00, 0x6000, 0, 0x10400, 1, 1, 0), 'outside IOP RAM'),
+                       ((0x200000, 0xADC01, 0x6000, 0, 0x10400, 1, 1, 0), 'odd'),
+                       ((0x400, 0xADC00, 0x6000, 0x400, 0x10400, 1, 1, 0), 'end offset')):
+        native.lib.drv_close(); native.lib.drv_open(iop_img)
+        img = bytearray(BSS_END)
+        struct.pack_into('<8I', img, 0x8680, *rec)
+        native.lib.drv_load(bytes(img))
+        rc = native.lib.drv_call(0x580, (C.c_uint32 * 4)(), 0)
+        assert rc == -1 and native.lib.drv_fault() in (4, 16), ('pcm mixer fault', label, rc, native.lib.drv_fault())
+        n += 1
+    native.lib.drv_close()
+    return n
 
 
 def driver_lockstep(oracle, native, iop_img, rng, name, ticks):
@@ -1774,6 +1905,7 @@ def main():
             driver_count += driver_cases(oracle, native, iop, rng, n)
             lock_steps += driver_lockstep(oracle, native, iop, rng, n, pick(160, 40))
             oracles.append(oracle)
+        pcm_fault_checks = pcm_faults(native, states[ROUTES[0]][0])
         covered = set().union(*(o.covered for o in oracles))
         missed = []
         for lo, hi in DRIVER_RANGES:
@@ -1794,6 +1926,8 @@ def main():
         shutil.rmtree(work, ignore_errors=True)
     print('driver module: %d non-relocated words equal to the disc module; driver cases %d, lockstep calls %d'
           % (checked, driver_count, lock_steps))
+    print(f'PCM input path: {pcm_fault_checks} native fault checks (indices outside the records, IOP reads '
+          f'outside IOP RAM or odd, the end-offset path)')
     print('driver coverage: %d of %d translated words executed; not reached: %s'
           % (sum(1 for lo, hi in DRIVER_RANGES for pc in range(lo, hi, 4)) - len(missed),
              sum(1 for lo, hi in DRIVER_RANGES for pc in range(lo, hi, 4)),

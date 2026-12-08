@@ -10,7 +10,6 @@
 #include <time.h>
 
 #include "em_audio.h"
-#include "game/em_movie_sound.h"
 #include "game/em_sfx.h"
 #include "game/em_spu2_live.h"
 #include "game/em_startup_audio.h"
@@ -33,7 +32,6 @@ static void bgm_render(void *user, float *out, int frames)
     if (atomic_load_explicit(&s_flush, memory_order_acquire) == 1) {
         em_sfx_flush_output();
         em_startup_audio_flush();
-        em_movie_sound_flush();
         atomic_store_explicit(&s_flush, 2, memory_order_release);
     }
     /* The Original profile: every producer's per-core sums through the SPU2 core stage
@@ -46,7 +44,6 @@ static void bgm_render(void *user, float *out, int frames)
     em_sfx_mix(out, frames, s.device_rate);
     em_startup_audio_mix(out, frames, s.device_rate);
     em_stream_live_mix(out, frames, s.device_rate);
-    em_movie_sound_mix(out, frames, s.device_rate);
 }
 
 /* Minimal RIFF/WAVE reader: PCM16 only, mono/stereo, zero dependencies.

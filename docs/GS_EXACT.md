@@ -3066,8 +3066,8 @@ field-paced movies").** What the port does now, from the decomp's C:
   relation after it follows the D_00810E80 it was entered on: 1 keeps
   D_00810E88 = 1 − D_00810E80, 0 makes them equal.
 - The movie's pictures come out of the decoder one by one when their
-  field-0 half is sent, and its PCM through the shared mixer
-  (`em_movie_sound.h`) field by field; no host player and no host clock
+  field-0 half is sent, and its PCM through the sound driver's
+  PCM input path (IOP_STREAM.md "The PCM input path"); no host player and no host clock
   (FIRST_LEVEL_EXIT.md section 7).
 
 Which relation a game has is set by the player's own title timing: the

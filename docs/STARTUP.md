@@ -1018,7 +1018,7 @@ audio device stays open and the game's mixer runs at the device's pull
 cadence exactly as when audible, so nothing the game computes and none of
 its timing changes. The backend zeroes the mixed samples before they reach
 the speakers (macOS and iOS), and a movie's sound is silenced with them: it
-is one more producer on the shared output (em_movie_sound.h). Corrected
+is core 1's sound data input on the shared output (IOP_STREAM.md "The PCM input path"). Corrected
 2026-12-05: this said the movie player "keeps its audio clock, which paces
 the video". It has no clock of its own: the game asks the decoder for the
 next picture when its field clock shows it and for the PCM when its field

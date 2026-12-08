@@ -435,6 +435,11 @@ int em_stream_live_drive_replay_counter(uint32_t *counter)
     return 1;
 }
 
+/* 00206970's SDK calls over the movie ring (below, with the movie's sound). */
+static int w_0010BAA0(void *ctx, int32_t a0);
+static int w_0010BBE0(void *ctx, const uint32_t desc[4], int32_t count, int32_t *id);
+static int w_0010BBC0(void *ctx, int32_t id, int32_t *stat);
+
 int em_stream_live_boot(const char *path)
 {
     em_stream_live_shutdown();
@@ -484,6 +489,9 @@ int em_stream_live_boot(const char *path)
     w.w_0011A2B0 = w_0011A2B0;
     w.w_voice_get = w_voice_get;
     w.w_voice_set = w_voice_set;
+    w.w_0010BAA0 = w_0010BAA0;
+    w.w_0010BBE0 = w_0010BBE0;
+    w.w_0010BBC0 = w_0010BBC0;
     em_stream_lanes_bind(&S.lanes, &S.data, &S.globals, &w); /* keeps the two sectors above */
     if (em_stream_lanes_001F9820(&S.lanes) != 0) return fail("001F9820");
     /* One storage for D_0027CCC0: the voices 001F9820 took (0011A2B0 on the
@@ -814,8 +822,51 @@ static int stream_voices_reserved(void)
 int em_stream_live_001F9B20(void)
 { ENTRY("001F9B20", em_stream_lanes_001F9B20(&S.lanes)); }
 
-/* The movie player's sound object D_002DF800 (00206210's words). */
+/* The movie player's sound object D_002DF800 (00206210's words) and its EE
+ * ring D_006FE540 (00206210's a1 / a2: 0x20000 bytes), which the
+ * demultiplexer's audio callback fills and 002065D0 sends to the IOP
+ * buffer D_00275B4C (docs/IOP_STREAM.md "The PCM input path"). */
+enum { MOVIE_OBJECT = 0x002DF800, MOVIE_RING = 0x006FE540, MOVIE_RING_SIZE = 0x20000 };
 static EmMovieSoundObject s_movie_object;
+static uint8_t s_movie_ring[MOVIE_RING_SIZE];
+
+/* 00206970's SDK calls: FlushCache has nothing to do in the port (no data
+ * cache between the ring and the transfer); sceSifSetDma takes one
+ * descriptor whose source lies in the ring; sceSifDmaStat is the backend's
+ * (em_iop_stream_sif_dma_stat). */
+static int w_0010BAA0(void *ctx, int32_t a0)
+{
+    (void)ctx;
+    (void)a0;
+    return 0;
+}
+
+static int w_0010BBE0(void *ctx, const uint32_t desc[4], int32_t count, int32_t *id)
+{
+    (void)ctx;
+    if (count != 1 || desc[3] != 0 || desc[0] < MOVIE_RING || desc[2] > MOVIE_RING_SIZE ||
+        desc[0] - MOVIE_RING > MOVIE_RING_SIZE - desc[2])
+        return -1;
+    return em_iop_stream_sif_set_dma(S.ctx.iop, s_movie_ring + (desc[0] - MOVIE_RING), desc[1], desc[2], id);
+}
+
+static int w_0010BBC0(void *ctx, int32_t id, int32_t *stat)
+{
+    (void)ctx;
+    return em_iop_stream_sif_dma_stat(S.ctx.iop, id, stat);
+}
+
+int em_stream_live_movie_leftovers(uint64_t ee[2][2], size_t iop[6][2], size_t *iop_n)
+{
+    if (!S.booted || !S.ctx.iop)
+        return -1;
+    ee[0][0] = (uint64_t)(uintptr_t)s_movie_ring;
+    ee[0][1] = sizeof s_movie_ring;
+    ee[1][0] = (uint64_t)(uintptr_t)&S.bank.load.d2821A0;
+    ee[1][1] = sizeof S.bank.load.d2821A0;
+    *iop_n = em_iop_stream_pcm_leftovers(S.irx_buffers[2], 0x6000, iop, 6);
+    return *iop_n == 6 ? 0 : -1;
+}
 
 int em_stream_live_00206210(void)
 {
@@ -840,6 +891,65 @@ int em_stream_live_00206320(void)
 
 int em_stream_live_002036E0_tail_mute(void)
 { ENTRY("002036E0", em_stream_lanes_002036E0_tail_mute(&S.lanes)); }
+
+int em_stream_live_00207290(int32_t *sent)
+{
+    int32_t done = 0;
+    if (enter() < 0) return -1;
+    const int rc = leave(em_stream_lanes_002065D0(&S.lanes, &s_movie_object, &done), "00207290 (002065D0)");
+    if (sent) *sent = done;
+    return rc;
+}
+
+int em_stream_live_00203990(int *ready)
+{
+    if (!S.booted) return fail("a stream entry before the boot (001F9820)");
+    *ready = em_stream_lanes_00206500(&s_movie_object);
+    return 0;
+}
+
+int em_stream_live_movie_room(uint32_t *bytes)
+{
+    int32_t sp[4];
+    if (!S.booted || S.fault) return -1;
+    em_stream_lanes_002063B0(&s_movie_object, MOVIE_OBJECT, sp);
+    *bytes = (uint32_t)sp[1] + (uint32_t)sp[3];
+    return 0;
+}
+
+/* One destination span of 002063B0: the header's rest inside the object
+ * (its bytes are not kept: no translated function reads them) or the ring. */
+static int movie_span(uint32_t at, const uint8_t *data, uint32_t n)
+{
+    if (n == 0) return 0;
+    if (n <= 0x28u && at >= MOVIE_OBJECT + 4u && at - (MOVIE_OBJECT + 4u) <= 0x28u - n) return 0;
+    if (at < MOVIE_RING || n > MOVIE_RING_SIZE || at - MOVIE_RING > MOVIE_RING_SIZE - n || !data)
+        return fail("00203E60's copy outside the sound object's header and the movie ring");
+    memcpy(s_movie_ring + (at - MOVIE_RING), data, n);
+    return 0;
+}
+
+int em_stream_live_movie_packet(const uint8_t *data, uint32_t n, uint32_t *taken)
+{
+    int32_t sp[4];
+    uint32_t r = 0;
+    *taken = 0;
+    if (enter() < 0) return -1;
+    em_stream_lanes_002063B0(&s_movie_object, MOVIE_OBJECT, sp);
+    /* 00203F40: the whole packet or nothing (its room test is unsigned). */
+    if ((uint32_t)sp[1] + (uint32_t)sp[3] >= n) {
+        const uint32_t first = n < (uint32_t)sp[1] ? n : (uint32_t)sp[1];
+        if (movie_span((uint32_t)sp[0], data, first) < 0 ||
+            movie_span((uint32_t)sp[2], data ? data + first : NULL, n - first) < 0) {
+            leave(-1, "00203E60");
+            return -1;
+        }
+        r = n;
+    }
+    if (leave(em_stream_lanes_00206470(&S.lanes, &s_movie_object, r), "00203E60 (00206470)") < 0) return -1;
+    *taken = r;
+    return 0;
+}
 
 int em_stream_live_001F9BF0(void)
 {
@@ -1059,9 +1169,9 @@ void em_stream_live_mix(float *out, int frames, int device_rate)
     if (iop) em_iop_stream_mix(iop, out, frames, device_rate);
 }
 
-int em_stream_live_mix_bus(int32_t (*bus)[2][2][2], int frames, int device_rate,
+int em_stream_live_mix_bus(int32_t (*bus)[2][2][2], int16_t (*input)[2], int frames, int device_rate,
                            EmIopEvolChange *changes, int max_changes)
 {
     EmIopStream *iop = atomic_load_explicit(&s_mixer, memory_order_acquire);
-    return iop ? em_iop_stream_mix_bus(iop, bus, frames, device_rate, changes, max_changes) : 0;
+    return iop ? em_iop_stream_mix_bus_input(iop, bus, input, frames, device_rate, changes, max_changes) : 0;
 }

@@ -108,7 +108,7 @@ decoded with it:
 | Core 0's output is core 1's external input; the final mix leaves core 1 | 1.1.1 (p. 10), 2.4 table (p. 32), figure 2-14 (p. 33) | `spu2_stage_mix`: core 0, then core 1 with core 0's result as its input | agrees |
 | Each voice is switched into Dry L/R and Wet L/R by VMIXL/R/EL/ER; register 0 holds voices 0-15, register 1 voices 16-23 | 2.1.7 (p. 27), 3.2 (p. 41), VMIX (p. 50) | 24-bit masks, low half first (also the original setter's order: `mask_order` probe) | agrees |
 | MMIX bits: MSNDL 11, MSNDR 10, MSNDEL 9, MSNDER 8, MINL 7, MINR 6, MINEL 5, MINER 4, SINL 3, SINR 2, SINEL 1, SINER 0; SIN* must be 0 on core 0 | MMIX (p. 51) | the bridge's direct, wet and external bits; a core-0 MMIX with any of bits 0-3 is refused | agrees. The original writes 0x0FF0 on core 0 and 0x0FFC on core 1: core 0's output enters core 1's dry path only (SINL/SINR), not its effect |
-| Voice outputs carry their own VOLL/R; the sound data input is scaled by BVOL, the external input by AVOL (core 1 only, "disabled in CORE0") | 2.4 (p. 32), AVOL (p. 65), BVOL (p. 66) | AVOL applied to core 0's output in core 1 only; the sound data input not modelled | agrees. The original writes AVOL 0x7FFF / 0x7FFF on core 1 and BVOL 0 on both cores (the game streams through voices, IOP_STREAM.md, so the MIN* bits carry nothing) |
+| Voice outputs carry their own VOLL/R; the sound data input is scaled by BVOL, the external input by AVOL (core 1 only, "disabled in CORE0") | 2.4 (p. 32), AVOL (p. 65), BVOL (p. 66) | AVOL applied to core 0's output in core 1 only; core 1's sound data input times BVOL (`em_spu2_core_step_input`) | agrees. The original writes AVOL 0x7FFF / 0x7FFF on core 1 and BVOL 0 on both cores at the initialization; the game streams music and voice through voices (IOP_STREAM.md), and only the movies use the sound data input, with core 1's BVOL 0x7FFF from the driver's command 0x46 to its 0x47 (IOP_STREAM.md "The PCM input path") |
 | The effect's input is Wet voice + sound data input + external input (core 1) | 2.5.1 (p. 33) | wet = MSNDE + SINE x AVOL | agrees |
 | The effect return EVOL (1:0:15, signed, constant) is mixed into Dry L/R | 2.5.3 (p. 34), EVOL (p. 64) | `clamp(dry + return)` | agrees |
 | The master volume is applied to direct + effect return; MVOL direct mode bit 15 = 0 with VALUE 14:0 in 1:0:14; sweeps by bits 15:13 = 100 / 101 / 110 / 111, X (bit 12) the phase, VALUE 6:0 | 2.6 (p. 35), MVOL (pp. 62-63) | `em_spu2_volume_step` (shared with VOLL/R, pp. 42-43) | agrees. The original's initialization leaves MVOL at 0 (the movie's mute); `probe_spu2_master_restore.py` restores it |
@@ -460,8 +460,9 @@ played out, the title). What it shows:
   movie plays dry, without reverb. The input as the tap shows it before BVOL is the port's
   decoded PCM (`build/movie_test --pcm` over `assets/startup/intro.mov`) times 0x7FFF, floored;
   then BVOL and the master, each product floored. PCM frame k plays at tap sample 1,102,312 + k
-  (vsync 1565 + 411 samples), except the first 6,144 frames (12 x 512, all -1..0 in the PCM),
-  which play as zeros. The ADMA runs from sample 1,090,042 to 8,813,716; the PCM's last 34,388
+  (vsync 1565 + 411 samples), except the first 6,144 frames (12 x 512), which play as zeros.
+  They hold sound (-10,741..8,592; an earlier note here said "all -1..0", which was wrong): the
+  feed's first pass after the key-on overwrites them (IOP_STREAM.md "The PCM input path"). The ADMA runs from sample 1,090,042 to 8,813,716; the PCM's last 34,388
   frames (at most 2 in magnitude) are not played.
 - **Masters:** both 0 from the initialization; 0x3FFF at sample 1,085,155 (as the movie starts),
   0 at 8,809,623 / 8,809,624 (core 0, then core 1: the wrapper's tail mute, 4,093 samples before
@@ -471,18 +472,24 @@ played out, the title). What it shows:
   from sample 8,848,866, wet as well as dry (core 0's VMIXEL / VMIXER 0x3F0; their wet sum equals
   their dry sum on all 146,313 sounding samples).
 
-The stage now has the sound data input (`em_spu2_core_step_input`: MIN / MINE, BVOL, the 0x7FFF
-factor; `em_spu2_core_master`). Driven by the event log's MMIX, ATTR, MVOL, EVOL, AVOL, BVOL and
+The stage now has the sound data input (`em_spu2_core_step_input`: MIN / MINE and BVOL;
+`em_spu2_core_master`). Driven by the event log's MMIX, ATTR, MVOL, EVOL, AVOL, BVOL and
 ADMA writes and the movie's PCM on core 1's input, it equals the fork's output on all 8,848,866
 samples up to the title's first key-on (7,698,879 sounding; `make test-spu2-movie-route`,
-`tools/test_spu2_movie_route_reference.py`, `tests/spu2_movie_route.c`, about 15 s). The input
-without the 0x7FFF factor (`EM_SPU2_MUTATE_INPUT_UNITY`) gives 4,697,491 differences, and the
+`tools/test_spu2_movie_route_reference.py`, `tests/spu2_movie_route.c`, about 15 s; since lane
+SOUND-10 the input is the driver records' mix). The decoded PCM as the input, without the records'
+0x7FFF (the test's `unscaled` case), gives 4,697,491 differences, and the
 masters held through the tail's mute 4,092 (the movie's last 85 ms; since lane SOUND-9,
 2026-12-07, the port sends the mute, 002036E0's two 0x28 with zero masters when its feed loop
 ends (SOUND_SECOND_HALF.md 5 item 12), and since lane SOUND-8 001F9BF0's 0x28 that sets the
-masters back to 0x3FFF at the movie's end; the port's samples around them are not compared). Whether the 0x7FFF comes from the game's IOP side or the SPU2 is
-not separable on this capture; the port applies it in the stage. Measured on E900 only: the other
-movies' silent start and tail are assumed the same.
+masters back to 0x3FFF at the movie's end; the port's samples around them are not compared).
+**The 0x7FFF is the sound driver's record volume** (lane SOUND-10, 2026-12-08): 00206520's
+command 0x4A sets records 0 and 1 to (0x7FFF, 0) and (0, 0x7FFF), and the driver's mixer 0x3030
+multiplies each sample by it before the SPU2 takes it (IOP_STREAM.md "The PCM input path"); the
+stage applies no factor of its own. The silent start, the latency, the ADMA's start and end and
+BVOL come from the translated driver and EE feed too: `make test-iop-pcm-input` gives the
+original's core 1 input on 8,848,864 of 8,848,866 samples of this capture (the 2 inside the
+stop's tick), and stops with ADMA off and BVOL 0 on all 8 kept movie ends.
 
 **The stage in the Original output (lane SOUND-6, 2026-12-07).** The live mixer (`em_bgm.c`
 `bgm_render`, the audio thread and the offline replay pull alike) now runs every producer
@@ -491,11 +498,12 @@ per-core integer sums from the same pass that made its float output before (`em_
 the SFX driver's buses, voices 0..23 core 0 and 24..47 core 1, dry and EON-wet;
 `em_stream_live_mix_bus`: the stream voices, core 0 dry only, with the 0x16 command's EVOL writes
 at the ring frame the backend rendered them; `em_startup_audio_mix_bus`: the title's notes, core
-0 dry and wet; `em_movie_sound_mix_input`: the movie's PCM on core 1's sound data input), and the
+0 dry and wet; the IOP backend's core 1 input, the driver records' mix of the movie's PCM, through
+`em_stream_live_mix_bus`), and the
 stage's output (core 1's) is the device's, x / 32768. The registers are those the captures show
 in play: MMIX 0xFFCC on both cores, ATTR's effect write on, both effects in mode 4
-(`assets/spu2/effects.emrv`; missing, the effects stay off with a message), AVOL and core 1's
-BVOL 0x7FFF, the masters 0x3FFF, EVOL from the 0x16 commands. `EM_SOUND_DRY_MIX=1`
+(`assets/spu2/effects.emrv`; missing, the effects stay off with a message), AVOL 0x7FFF, core 1's
+BVOL and both cores' MMIX from the driver's commands 0x46 / 0x47 / 0x4E (BVOL 0 outside the movies), the masters 0x3FFF, EVOL from the 0x16 commands. `EM_SOUND_DRY_MIX=1`
 (`EmSettings.sound_dry_mix`) keeps the dry mix as a comparison switch. Every part is proven on
 the fork: the stage itself (`make test-spu2-effect-output`, `test-spu2-core-gameplay`,
 `test-spu2-movie-route`), the SFX voices (`test-spu2-sfx-voices`) and the stream voices
@@ -659,9 +667,10 @@ first samples (the measured voice's first block is silent) and the core stage.
 
 **State of the output today (since 2026-12-07, lane SOUND-6).** The live render runs the core
 stage ("The stage in the Original output"): the Original profile plays the SPU2 reverb, the
-effect return, the master volumes and the core routing. Not reproduced yet: core 1's BVOL 0 and
-ADMA off at a movie's end (the untranslated PCM input path) and the movies' silent first 6,144
-PCM frames. The movie wrapper's master mute at a movie's tail (MVOL 0 on both cores six fields
+effect return, the master volumes and the core routing. Since lane SOUND-10 (2026-12-08) the
+movies' sound comes from the translated PCM input path (IOP_STREAM.md "The PCM input path"):
+the record volumes (stereo 0x7FFF per side, mono 0x3000 to both), the silent first 6,144 PCM
+frames, and core 1's BVOL 0 and ADMA off at a movie's end. The movie wrapper's master mute at a movie's tail (MVOL 0 on both cores six fields
 before the movie's end) is sent since lane SOUND-9 (2026-12-07).
 The movie's end itself is sent since lane SOUND-8 (2026-12-07): 001F9BF0's 0x28 (both masters
 0x3FFF) and 0x15 (effect mode 4, EVOL 0 until the next 0x16; IOP_STREAM.md). The fork's event log

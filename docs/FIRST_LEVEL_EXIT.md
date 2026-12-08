@@ -338,9 +338,9 @@ E900, fork measurements); the play loop's end in the vblank of the last
 field-1 send; the two closing waits. E001 takes 4,740 or 4,741 steps
 (the first wait's field), E900 9,628 or 9,629. The decoder
 (AVFoundation's, em_movie_mac.m) hands out each picture when its field-0
-half is sent, and the PCM goes to the shared mixer field by field from the
-field after the gate's to the field after the play loop's end
-(`em_movie_sound.h`, `em_bgm.c`), so a movie takes the same steps paced,
+half is sent, and the PCM goes through the translated feed into the sound driver's
+PCM input path, core 1's sound data input (IOP_STREAM.md "The PCM input
+path"; lane SOUND-10, 2026-12-08), so a movie takes the same steps paced,
 uncapped or headless, and the comparison tool's offline audio carries it
 (`tools/test_replay_movie_audio.py`). The movie's iteration's P reads field
 1, so after it the field relation follows the D_00810E80 it was entered on
