@@ -52,6 +52,21 @@ work = PORT / 'build/find_compare' / job
 BIN = sys.argv[sys.argv.index('--bin') + 1] if '--bin' in sys.argv else str(PORT / 'build/extermination')
 
 
+def as_sent(pad):
+    """Lane FIN-CAPS round 13: the capture tools send a stick byte 128 to the emulator as 0x7F (`s.step(...,
+    lx=0x7F if lx == 128 else lx, ...)`), so a row (128, 80) reached the original as (127, 80): 001B5CC0's distance
+    sqrt(2305) is past its 48 ring (level 1), where (128, 80) is on it (level 0). Rows with one axis at 128 and the
+    other deflected are played as sent; the centred stick (128, 128) stays 0x80 (its level is 0 either way)."""
+    lines = pad.read_text().splitlines()
+    out = lines[:1]
+    for line in lines[1:]:
+        f = line.split()
+        if len(f) == 4 and (f[2] == '128') != (f[3] == '128'):
+            f = [f[0], f[1], '127' if f[2] == '128' else f[2], '127' if f[3] == '128' else f[3]]
+        out.append(' '.join(f))
+    pad.write_text('\n'.join(out) + '\n')
+
+
 def run_port(pokes=None):
     work.mkdir(parents=True, exist_ok=True)
     pad = work / 'pad.ema'
@@ -59,6 +74,7 @@ def run_port(pokes=None):
         pad.write_bytes((cap / 'pad.ema').read_bytes())
     else:
         fc.write_ema1(spec['pad'], spec['play'], pad)
+    as_sent(pad)
     env = {k: v for k, v in os.environ.items() if not k.startswith('EM_')}
     env.update(EM_HEADLESS='1', EM_UNCAPPED='1', EM_MUTE='1', EM_NO_RENDER='1', EM_START_AT=spec['card'],
                EM_START_AT_PAD=str(pad), EM_RELOAD_TRACE=str(work / 'reload.jsonl'),

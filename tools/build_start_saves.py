@@ -429,6 +429,16 @@ CONSTRUCTED['sight_upper'] = {
     'state': 'guided-20261117/s87/route_g16/g59_area01_area06', 'area': 0x06, 'check_area00_sub': False,
     'patches': [(0x810CA5, bytes((0x06,)), 'CA5 = 6: UPPER U.R.S. (00217090) commits item 0x06 (owned since g40)')]}
 
+# Lane FIN-CAPS round 13, K4: night vision in a dark room. No recording owns item 0x09 (the guided run left AREA08's
+# g[2] in its box), and the AREA16 bed room of sight_night is lit (fog 65 .. 528); every AREA08 sub's fog record
+# (D_00251C50, rows 0x800..0x806) starts at 0 and is black at 300, the dark lab. The lift's arrival into AREA08 sub 0
+# (a08_00's source state) with sight_night's two bytes.
+CONSTRUCTED['x_night_a08_00'] = {
+    'state': 'levels-recordings-20261030-1/s87/route_a03b/a03b_06_lift', 'area': 0x08, 'check_area00_sub': False,
+    'patches': [
+        (0x810C6D, bytes((0x01,)), 'item 0x09 (the night vision scope, AREA08 s0 g[2]) owned'),
+        (0x810CA7, bytes((0x09,)), 'CA7 = 9: SCOPE MOUNT commits the night vision scope (CA4 stays 0xFF)')]}
+
 
 def constructed(name):
     """The arrival dict of a constructed start: the beat folder's own state, patched."""
