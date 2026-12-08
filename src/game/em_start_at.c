@@ -217,6 +217,9 @@ static const struct {
      * end: AREA18 entry 0) */
     {"g40", 0x0E},
     {"g41", 0x0E},
+    /* g39 (g38's end, AREA14 sub 0 in play, the 0x33 face ahead; route_g39): tools/guided_chain.py
+     * g39's start (lane FIN-CAPS round 17: the face climb's branch, K7) */
+    {"g39", 0x0E},
     {"g42", 0x12},
     {"g43", 0x0E},
     {"g44", 0x12},

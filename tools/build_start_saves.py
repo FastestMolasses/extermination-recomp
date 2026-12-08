@@ -310,6 +310,10 @@ START_POINTS = {
     # AREA14 entry 1)
     **{f'g4{k}': {'route': 'guided-20261117/s87/route_g18', 'first': f'g4{k}_', 'area': a}
        for k, a in ((0, 0x0E), (1, 0x0E), (2, 0x12), (3, 0x0E), (4, 0x12))},
+    # lane FIN-CAPS round 17 (K7, 00222580): g39's source state (g38's end, AREA14 sub 0 in play, the face ahead;
+    # route_g39 = capture_from_take g38 g39, so the source lies inside the set): tools/guided_chain.py g39's start, for
+    # tools/heavy_capture.py branches of the face climb
+    'g39': {'route': 'guided-20261117/s87/route_g39', 'first': 'g39_', 'area': 0x0E},
     **{f'g4{k}': {'route': 'guided-20261117/s87/route_g17', 'first': f'g4{k}_', 'area': 0x11} for k in (6, 7, 8)},
     # AREA16 (lane PORT-LIVE-A16): the same for route_g16; the source state of g61 (g60's end: AREA16
     # sub 0 entry 0 at control after the load from AREA06 sub 1), g62 (g61's end, sub 0) and g63 ..

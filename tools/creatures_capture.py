@@ -1067,6 +1067,51 @@ JOBS = {
     'fc_k20_a0800_fall': dict(dir='fincaps', card='a08_00', pad='policy', policy='route', play=900, records=(13, 14),
                               kinds='12e3a0', span=(0x1F0, 0x80), wait=0, delay=3, shift=0,
                               pokes=[(60, 'rd_b4', 260.0), (60, 'rd_a4', 260.0)], route=[('idle', 900)]),
+    # lane FIN-CAPS round 17, K3 (played, no memory written): an area change while latched. Card a03c_03 (AREA03 sub 1,
+    # latched: the levels recording's a03c_03_door24 starts with the infection latched) and that take's own pad (684
+    # rows: door 24 into AREA04 at its row 267); 001AE040's state 0 runs 001FAE70(1), whose override plays cue 0x18 on
+    # music channel 0 while D_008104E4 is 1 (D_00282178: channel 0's cue). `sound`: the EE sound tables for
+    # tools/compare_sound_ticks.py against the port's EM_SOUND_DUMP (find_compare.py --snd-dump)
+    'fc_k3f_a03c03_door24': dict(dir='fincaps', card='a03c_03', pad='policy', policy='route', play=1000, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60, sound=True,
+                                 watchb=(P + 4, P + 5, 0x00810700, 0x00810701, 0x008104E4, 0x00810707, 0x00282178,
+                                         0x00282179, 0x0028217A),
+                                 route=[('control',), ('takepad', 'levels-recordings-20261030-1/s87/route_a03c',
+                                                       'a03c_03_door24', 684), ('idle', 1000)]),
+    # lane FIN-CAPS round 17, K20's hold (constructed): c2_a0800_grab's play (card a08_00, the approach into the large
+    # creatures' reach quad; [13]'s grab 00130AB0 +5 7: +6 3 the hold from +874, +6 4 from +985, the throw at +1285)
+    # with [13] written 40 units up on the first tick of its +6 4 (`lift`): 0012E840 runs 001328D0 after every state,
+    # so with no floor under its probes the fall 0012FA50 (+5 4) can take it while it holds the player
+    'fc_k20h_a0800_grabfall': dict(dir='fincaps', card='a08_00', pad='policy', policy='approach', play=1800,
+                                   records=(13, 14), kinds='12e3a0', span=(0x1F0, 0x80), stop=2.0, front=9.0,
+                                   side=1.5, wait=20, delay=3, shift=0, dynpokes=True, lift=(13, 7, 4, 40.0),
+                                   watchb=(P + 4, P + 5, P + 6, P + 0x1F0)),
+    # lane FIN-CAPS round 17, K7 00222AD0 (constructed): b_g47_disc's route (card g47, AREA17) to its second ledge climb
+    # (+5 2 at +467, the hang +5 9 from +519). Its first try (a pending hit written at +560, the stick held up) met the
+    # pull-up (+6 3), whose ticks test no hit; here the stick is released in the hang (+6 1, 001647D0's case 1 calls
+    # 0017F240(self, 0)) and after 40 hanging ticks a pending hit (+0x224 = 5) is written: +4 2 +5 6 (00222AD0)
+    'fc_k7h_g47_hanghit': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=1000, kind=0x00133E30,
+                               watch=(0x00156620,), drive=True, dynpokes=True,
+                               records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30',
+                               watchb=(P + 4, P + 5, P + 6, P + 0x1F0),
+                               route=[('skip', 60), ('control',)]
+                               + [('walk', x, z, 2.0) for x, z in A17_RING]
+                               + [('walk', 205.8, 393.1, 0.6, 1), ('face', 140.0), ('climb', 140.0),
+                                  ('walk', 219.8, 396.8, 0.6, 1), ('face', 48.0), ('hanghit', 48.0, 40, 5.0, 400),
+                                  ('idle', 1000)]),
+    # lane FIN-CAPS round 17, K7 00222580 (constructed): card g39 (AREA14 sub 0, g38's end, item 0x19 held): the walk to the
+    # 0x33 face: the player put at the take g39's Use point (385.04, 432.05, 1274.16, its row 221) at tick 40, turned to
+    # -154.6 degrees (the take's yaw there; within 10: pressed against the face he stops turning at -162.4), Use (0015D4C0 case 0x33: +5 0xD then 0xE, 00168050), the stick up 150 ticks,
+    # released; after 20 ticks in 0xE a pending hit (+0x224 = 5): 00168050's 00181180(self, 0) enters +4 2 +5 5
+    # (00222580). Kept tries: fc_k7f0 walked to the base and pressed into the face at (387.9, 1273.1); a replay of the
+    # take's own pad from the card went elsewhere (the card's camera is not the take's, so the stick means another way)
+    'fc_k7f_g39_facehit': dict(dir='fincaps', card='g39', pad='policy', policy='route', play=1500, records=(),
+                               kinds='0', wait=0, delay=3, shift=0, stall=60, dynpokes=True,
+                               watchb=(P + 4, P + 5, P + 6, P + 0x1F0),
+                               place=(40, 385.04, 432.05, 1274.16),
+                               route=[('control',), ('idle', 60), ('face', -154.6, 10.0), ('press', 0x4000, 4), ('idle', 40),
+                                      ('pad', 0, 128, 0x00, 150),
+                                      ('pendat', 0x0E, 20, 5.0, 600), ('idle', 1500)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
@@ -1157,6 +1202,9 @@ POKE_FIELDS = _PokeFields({'health': (0x00810858, '<f', 'health'), 'vit': (P + 0
                'pos2x': (P + 0xB0, '<f', None), 'pos2y': (P + 0xB4, '<f', None), 'pos2z': (P + 0xB8, '<f', None),
                # lane FIN-CAPS round 8 (K3): booster B's count D_00810C86 (= D_00810C64[0x22]; the poke build's item_22)
                'boosterb': (0x00810C86, '<B', 'item_22'),
+               # lane FIN-CAPS round 17 (K7): the player's pending health / infection damage +0x224 / +0x22C (a hit
+               # the next damage stage takes; the poke build's pend_hp / pend_inf = g.pd_pend_hp / g.pd_pend_inf)
+               'pendhp': (P + 0x224, '<f', 'pend_hp'), 'pendinf': (P + 0x22C, '<f', 'pend_inf'),
                # lane FIN-CAPS round 11 (K13): the area lock bytes D_00810841 + area (the poke build's prog_<address>)
                **{f'lock{a:x}': (a, '<B', f'prog_{a:x}') for a in range(0x00810841, 0x00810858)},
                # lane FIN-CAPS round 12 (K13): a story flag / counter byte D_00810758..D_00810840 (flags at D_00810758 + n,
@@ -1749,6 +1797,56 @@ class Route:
                 if self.n > 200:
                     raise RuntimeError(f'no ledge climb at ({px:.1f}, {py:.1f}, {pz:.1f})')
                 return (0x4000 if self.n % 40 in (4, 5) else 0, 128, 128)
+            if st[0] == 'hanghit':       # lane FIN-CAPS round 17 (K7): ('hanghit', yaw, wait, damage, after): Cross until
+                a = s.read(M1F0, 4)[0]   # the ledge hang (+1F0 0x10), then the stick released (001647D0 holds the hang,
+                if not getattr(self, 'hanging', False):   # +6 1); after `wait` hanging ticks a pending hit +0x224 =
+                    self.n += 1                             # damage is written (dynpokes), then `after` ticks neutral
+                    if a == 0x10:
+                        self.hanging, self.hn = True, 0
+                        self.events.append((k, 'hang', round(py, 1)))
+                        print(f'  frame {k}: hanging at y {py:.1f}', flush=True)
+                    elif self.n > 200:
+                        raise RuntimeError(f'no ledge hang at ({px:.1f}, {py:.1f}, {pz:.1f})')
+                    else:
+                        return (0x4000 if self.n % 40 in (4, 5) else 0, 128, 128)
+                self.hn += 1
+                if self.hn == st[2]:
+                    self.pokes = [(k, 'pendhp', st[3])]
+                    self.events.append((k, 'pendhit', st[3]))
+                    print(f'  frame {k}: pending hit {st[3]} written while hanging (+1F0 {a:#x})', flush=True)
+                if self.hn >= st[2] + st[4]:
+                    self.i, self.n, self.hanging = self.i + 1, 0, False
+                    continue
+                return (0, 128, 128)
+            if st[0] == 'takepad':       # lane FIN-CAPS round 17 (K7): ('takepad', route set, take, n): the kept take's own
+                if not hasattr(self, 'tp_rows'):   # pad (its route-set trace's inputs, the row each change reached the
+                    t = json.loads((DECOMP / 'build/fork_refs' / st[1] / st[2] / 'trace.json').read_text())   # game at)
+                    self.tp_rows = sorted((i['f'], i.get('k', 0), i['buttons'], i['lx'], i['ly']) for i in t['inputs'])
+                if self.n >= st[3]:
+                    self.i, self.n = self.i + 1, 0
+                    continue
+                cur = (0, 128, 128)
+                for f_, _, b_, lx_, ly_ in self.tp_rows:
+                    if f_ > self.n:
+                        break
+                    cur = (b_, lx_, ly_)
+                self.n += 1
+                return cur
+            if st[0] == 'pendat':        # lane FIN-CAPS round 17 (K7): ('pendat', p5, wait, damage, after): neutral; once
+                self.n += 1              # the player has been in +4 1 +5 p5 for `wait` ticks a pending hit +0x224 =
+                if not getattr(self, 'pend_done', False):   # damage is written (dynpokes); then `after` ticks
+                    self.pend_n = getattr(self, 'pend_n', 0) + 1 if ph[4] == 1 and ph[5] == st[1] else 0
+                    if self.pend_n >= st[2]:
+                        self.pokes, self.pend_done, self.n = [(k, 'pendhp', st[3])], True, 0
+                        self.events.append((k, 'pendhit', st[3]))
+                        print(f'  frame {k}: pending hit {st[3]} written in +5 {st[1]:#x}', flush=True)
+                    elif self.n > 600:
+                        raise RuntimeError(f'the player never held +5 {st[1]:#x} (+4 {ph[4]} +5 {ph[5]})')
+                    return (0, 128, 128)
+                if self.n >= st[4]:
+                    self.i, self.n = self.i + 1, 0
+                    continue
+                return (0, 128, 128)
             if st[0] == 'chase':         # lane BOSSES: ('chase', record, dist): walk toward the record while it
                 a = POOL + st[1] * REC   # is farther than dist, else stand; the last step (never ends)
                 x, _, z = f3(s, a + 0xB0)
@@ -1995,7 +2093,7 @@ class Route:
                 return (0, 128, st[2])
             if st[0] == 'face':
                 yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
-                if abs((st[1] - yaw + 180.0) % 360.0 - 180.0) <= 6.0:
+                if abs((st[1] - yaw + 180.0) % 360.0 - 180.0) <= (st[2] if len(st) > 2 else 6.0):   # (an optional tolerance)
                     self.i += 1
                     continue
                 lx, ly = stick_toward(s, st[1])
@@ -2076,6 +2174,13 @@ def run(job):
                       (x.split(':') for x in filter(None, os.environ.get('CREATURES_XSPANS', '').split(',')))])
             c.call('table_add', name='cr', path='cr.tbl', trigger='tick',
                    spans=fc.cr_spans(spec['records'], spec.get('span')))
+            tables = ['fa', 'cr']
+            if spec.get('sound'):   # lane FIN-CAPS round 17 (K3): tools/capture_sound_original.py's two tables (the EE
+                import capture_sound_original as cso   # sound state at every loop top, every RPC 0x64 exchange), from
+                c.call('table_add', name='snd', path='snd.tbl', trigger='tick', spans=cso.spans(cso.SND_SPANS))   # the
+                c.call('table_add', name='xchg', path='xchg.tbl', trigger={'pc': cso.EXCHANGE_PC, 'cpu': 'ee'},   # title
+                       spans=cso.spans(cso.XCHG_SPANS))   # on; out/sound/ is a folder tools/compare_sound_ticks.py reads
+                tables += ['snd', 'xchg']
             r = fa2.Run(s, out)
             r.card_idle = int(os.environ.get('CREATURES_CARD_IDLE') or spec.get('card_idle', 60))   # lane FIN-SWEEP
             # round 12: the card screen's idle ticks (CREATURES_CARD_IDLE: a scouting override)
@@ -2098,6 +2203,7 @@ def run(job):
                 if scout:   # lane FIN-SWEEP round 12: a scouting run never writes over the kept capture's GS stops
                     gs_dir = Path(scout) / 'gspics' / job
                 shift = fa2.LATENCY - 1 - spec.get('delay', 0)
+                lifted = False
                 for k in range(spec['play'] + shift):
                     f = k + shift
                     for pf, field, value in job_pokes(spec):   # lane FIN-CAPS round 2: constructed (each write in run.json)
@@ -2106,6 +2212,24 @@ def run(job):
                             data = struct.pack(fmt, value).hex()
                             c.call('write_memory', cpu='ee', address=hex(addr), data=data)
                             meta['writes'].append(dict(at_frame=f, at_step=r.n, field=field, addr=hex(addr), bytes=data))
+                    lift = spec.get('lift')
+                    if lift and not lifted and f >= 0:
+                        # lane FIN-CAPS round 17 (K20): (record, +5, +6, dy): the first tick the record shows that state,
+                        # its origin height +0xB4 and its copy +0xA4 are written dy higher (one write each, before the
+                        # step, listed in capture.json: find_compare's `dynpokes` replays them)
+                        li, l5, l6, dy = lift
+                        la = POOL + li * REC
+                        lh = s.read(la, 8)
+                        if lh[0] and lh[5] == l5 and lh[6] == l6:
+                            y = struct.unpack('<f', s.read(la + 0xB4, 4))[0] + dy
+                            for off in (0xB4, 0xA4):
+                                field = f'r{li:x}_{off:x}'
+                                data = struct.pack('<f', y).hex()
+                                c.call('write_memory', cpu='ee', address=hex(la + off), data=data)
+                                meta['writes'].append(dict(at_frame=f, at_step=r.n, field=field, addr=hex(la + off),
+                                                           bytes=data))
+                            r.note(f'frame {f}: [{li}] +5 {l5} +6 {l6}: +0xB4 / +0xA4 written {y:.3f}')
+                            lifted = True
                     if 0 <= f < spec['play']:
                         rows.append(policy.row(s, f))
                         b, lx, ly = rows[-1]
@@ -2150,12 +2274,14 @@ def run(job):
                 c.call('probe_remove', all=True)
             if os.environ.get('CREATURES_MEMWATCH'):
                 (out / 'memwatch.json').write_text(json.dumps(c.call('memwatch_log', max=20000, symbols=False)))
-            for t in ('fa', 'cr'):
+            for t in tables:
                 c.call('table_remove', name=t)
             rop.disarm(c, s.root, out)
-            for t in ('fa', 'cr'):
+            for t in tables:
                 for ext in ('.tbl', '.tbl.json'):
-                    shutil.copyfile(s.root / f'{t}{ext}', out / f'{t}{ext}')
+                    if t in ('snd', 'xchg'):
+                        (out / 'sound').mkdir(exist_ok=True)
+                    shutil.copyfile(s.root / f'{t}{ext}', out / ('sound' if t in ('snd', 'xchg') else '.') / f'{t}{ext}')
             if (s.root / 'randlog.bin').exists():
                 shutil.copyfile(s.root / 'randlog.bin', out / 'randlog.bin')
             for f in s.root.glob('probe_*.bin'):

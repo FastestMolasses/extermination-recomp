@@ -124,6 +124,9 @@ CHAINS = {
     # AREA14, where the placement 001B07C0 dresses the player in the suit D_00810C60 = 2, so the
     # hub's menu player is the variant D_0028A58C) -> the cargo ramp: AREA18 entry 0 -> ... as g18
     'g40': ('g40', G18_ROUTE, G18_TAKES + G17_TAKES + G49_TAKES),
+    # lane FIN-CAPS round 17 (K7): AREA14 from card g39 (g38's end, in play) -> the 0x33 face climbed (g39) -> as g40;
+    # the face climb's branch (tools/heavy_capture.py h_k7_g39_facehit: a pending hit during state 0xE)
+    'g39': ('g39', G18_ROUTE, ('g39_area14_face',) + G18_TAKES + G17_TAKES + G49_TAKES),
     # AREA11 entry 3 in play after the cable ride's scene (g48's end; the scene itself, script
     # 0x828C70, is not ported yet: the g17 chain stops there) -> AREA01 sub 1 -> AREA02 sub 1 -> ...
     'g11': ('g49', G49_ROUTE, G49_TAKES),
