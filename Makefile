@@ -1102,6 +1102,13 @@ test-replay-audio:
 test-movie-sound-reference:
 	python3 tools/test_movie_sound_reference.py
 
+# The RPC 0x64 exchanges around a movie (docs/SOUND_SECOND_HALF.md 5 item 11): the live
+# em_frame.c with the frame stubs against the rule the original's movie-end captures show
+# (the epilogue after the next loop top; about 1 s).
+.PHONY: test-movie-exchange-order
+test-movie-exchange-order:
+	python3 tools/test_movie_exchange_order.py
+
 .PHONY: test-stream-lanes
 test-stream-lanes:
 	mkdir -p build && $(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -ffp-contract=off -Isrc tests/stream_lanes_test.c src/game/em_stream_lanes_original.c -o build/stream_lanes_test && ./build/stream_lanes_test
