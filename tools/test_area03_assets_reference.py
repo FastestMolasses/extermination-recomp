@@ -42,7 +42,7 @@ def setup():
 
 def table_problems(k, caps):
     sub = A.OUT/'sub0'
-    report = json.loads((A.OUT/'tables.json').read_text())
+    report = R.report(k.t, 'tables.json', (A.OUT/'tables.json').read_text())
     read = T.disc_reader()
     roster = (sub/'roster.emro').read_bytes()
     problems = []
@@ -101,8 +101,10 @@ def main():
     k, caps = setup()
     sub = A.OUT/'sub0'
     cells = (sub/'area03_cells.bin').read_bytes()
-    cell_report = json.loads((sub/'cells.json').read_text())
-    problems = R.load_problems(k, caps, len(cells))
+    # a disc-built tree's capture fields, derived from the captures and pinned (tools/capture_facts.py)
+    problems = R.derive_capture_fields(k, caps)
+    cell_report = R.report(k.t, 'cells.json', (sub/'cells.json').read_text())
+    problems += R.load_problems(k, caps, len(cells))
     p, level = R.level_problems(k, caps, sub)
     problems += p
     problems += R.emcl_problems(k, (sub/'area03.emcl').read_bytes(), caps, len(cells))
@@ -144,6 +146,7 @@ def main():
     finally:
         bad.unlink()
     problems += ['mutant accepted: '+name for name, ok in mutants.items() if not ok]
+    problems += list(T.FAILS)                  # R.report's empty capture-field checks
     report = dict(captures=len(caps), level=level, native_loaders=loaders,
                   mutants_rejected=mutants, room_captures=len(room), problems=problems,
                   scope='recorded AREA03 sub-0 asset delivery; no live binding')

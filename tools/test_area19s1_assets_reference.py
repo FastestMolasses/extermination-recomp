@@ -77,6 +77,7 @@ OUT = Path(os.environ.get('EM_AREA19S1_ASSETS') or S1.OUT).resolve()
 AREA = S1.A19_TREE.resolve()
 BUILD = C.ROOT / 'build/area19s1/assets/test'
 VIEW = BUILD / f'view-{os.getpid()}'
+WORK = BUILD / f'capture-{os.getpid()}'            # a disc-built export's capture-built copy
 CENSUS = refs.v263('s87/census/a19c_delta.json', 'the census is not re-run on the fork (only segment 00)')
 X19_RELOAD = AREA / 'reload'                         # the AREA19X lane's export (its review controls)
 GRID = 0x1879580                                     # D_0028A598 of sub 1 (sub 0: 0x1900500)
@@ -140,6 +141,27 @@ def build_view(out, area, view):
     for name in record['side_identical']:
         (view / name).symlink_to(area / name)
     return record
+
+
+# the report files a capture-built export fills from the captures
+CAPTURE_REPORTS = ('loaded_sub_proof.json', 'sub1/cells.json', 'sub1/level/level.json', 'sub1/sfx/banks.json',
+                   'tables.json')
+
+
+def capture_out(K, out_tree, work):
+    """The assets/area19s1 tree a capture-built export over the two a19c
+    captures writes, made from a disc-built one: the full tree (build_view)
+    with its report files rewritten as that export writes them
+    (T13.capture_view; the derived facts pinned in tests/capture_facts.json),
+    placed against assets/area19 by export_area19s1_split.split itself.
+    Returns (tree, view, problems)."""
+    full, out, view = work / 'tree', work / 'out', work / 'view'
+    build_view(out_tree, AREA, full)
+    proof, problems = T13.sub_proof_rows(K.every)
+    vp, _n = T13.capture_view(K.t, full, full, CAPTURE_REPORTS, S1.CAPTURE_NAMES, proof)
+    SPLIT.split(full, AREA, out)
+    build_view(out, AREA, view)
+    return out, view, problems + vp
 
 
 # ---------------------------------------------------------------------------
@@ -510,8 +532,15 @@ def area19x_problems(cap):
         wm = json.loads((X19_RELOAD / 'sub0/world_models.json').read_text())
         crt = json.loads((X19_RELOAD / 'sub0/creature/creature.json').read_text())
         record = crt['ids']['0x70']['model']
-        want_swap = wm['explicit_models'][cap.key if hasattr(cap, 'key') else cap.name]
-        want_creature = crt['nodes'][cap.key if hasattr(cap, 'key') else cap.name]
+        if T13.CF.disc_built(crt.get('captures')):
+            # a disc-built export (the assets players get) records no capture's
+            # nodes: a capture-built one records a19b_02's, pinned here
+            out += T13.CF.empty_problems('area19x creature.json / world_models.json',
+                                         {'nodes': crt.get('nodes'), 'explicit_models': wm.get('explicit_models')})
+            want_swap, want_creature = [hex(SWAP_NODE)], [hex(CREATURE_NODE)]
+        else:
+            want_swap = wm['explicit_models'][cap.key if hasattr(cap, 'key') else cap.name]
+            want_creature = crt['nodes'][cap.key if hasattr(cap, 'key') else cap.name]
     except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
         return [f'area19x exports: {error!r}']
     with Sub0():
@@ -567,7 +596,9 @@ class Expect:
         check(bool(problems) != accept, f'control: {what} {"rejected" if accept else "missed"}')
 
 
-def lane_controls(caps, every, before_ram, census, rows, expect):
+def lane_controls(caps, every, before_ram, census, rows, expect, out_tree, view):
+    """A changed input per lane check over the export `out_tree` and its
+    view `view`. Returns the count."""
     by = {c.name: c for c in every}
     six, seven = by['a19c_06_ladder959'], by['a19c_07_door52']
     edited = lambda cap, edits: T13.ram_copy(cap, cap.name, edits)
@@ -579,7 +610,7 @@ def lane_controls(caps, every, before_ram, census, rows, expect):
         for d in (tmp, tview):
             if d.exists():
                 shutil.rmtree(d)
-        shutil.copytree(OUT, tmp)
+        shutil.copytree(out_tree, tmp)
         change(tmp)
         try:
             build_view(tmp, AREA, tview)
@@ -604,23 +635,23 @@ def lane_controls(caps, every, before_ram, census, rows, expect):
                 rec['side_placed'][rel]['sha256'] = sha(p.read_bytes())
             (tree / 'sub1.json').write_text(json.dumps(rec))
         return change
-    record = json.loads((OUT / 'sub1/cells.json').read_text())
+    record = json.loads((out_tree / 'sub1/cells.json').read_text())
     try:
         # captures
-        expect(capture_problems(every[:-1], T13.A), 'the last capture missing')
+        expect(capture_problems(every[:-1], view), 'the last capture missing')
         for at in (0x810700, 0x810701, 0x810702):
-            expect(capture_problems([edited(c, [T13.flip(c.ram, at)]) if c is seven else c for c in every], T13.A),
+            expect(capture_problems([edited(c, [T13.flip(c.ram, at)]) if c is seven else c for c in every], view),
                    f'a19c_07 with byte {at:#x} changed')
         others = {n: ((0x13, 0), b'MWo3', 0x10) for n in S1.SUB0_CAPTURES}
-        expect(capture_problems(every, T13.A, others), 'the sub-0 captures as read', accept=True)
+        expect(capture_problems(every, view, others), 'the sub-0 captures as read', accept=True)
         bad = dict(others, a19c_05_door27=((0x13, 1), b'MWo3', 0x10))
-        expect(capture_problems(every, T13.A, bad), 'a19c_05 read as sub 1')
-        expect(capture_problems(every, T13.A, {k: v for k, v in others.items() if k != 'a19c_00_bar840'}),
+        expect(capture_problems(every, view, bad), 'a19c_05 read as sub 1')
+        expect(capture_problems(every, view, {k: v for k, v in others.items() if k != 'a19c_00_bar840'}),
                'a19c_00 missing')
         saved = LV.PREVIOUS['area19']
         LV.PREVIOUS['area19'] = X19.PREVIOUS
         try:
-            expect(capture_problems(every, T13.A), "PREVIOUS['area19'] not re-pointed")
+            expect(capture_problems(every, view), "PREVIOUS['area19'] not re-pointed")
         finally:
             LV.PREVIOUS['area19'] = saved
         for rel, path in (('sub1/level/level.json', ('captures',)), ('sub1/cells.json', ('cells', 'captures')),
@@ -644,7 +675,7 @@ def lane_controls(caps, every, before_ram, census, rows, expect):
                'the last top-list relocation word moved')
         expect(cursor_problems(caps, six.ram), 'a19c_06 read as the capture before the load')
         # split
-        expect(split_problems(OUT, AREA), 'the placement as exported', accept=True)
+        expect(split_problems(out_tree, AREA), 'the placement as exported', accept=True)
 
         def flip_file(rel, at=0x40):
             def change(tree):
@@ -687,7 +718,7 @@ def lane_controls(caps, every, before_ram, census, rows, expect):
             (tree / 'sub1.json').write_text(json.dumps(rec))
         expect(split_problems(tampered(report_as_identical), AREA), 'tables.json listed as identical (sub 0\'s)')
         # sub proof
-        proof = json.loads((OUT / 'loaded_sub_proof.json').read_text())
+        proof = json.loads((out_tree / 'loaded_sub_proof.json').read_text())
         expect(sub_proof_problems(caps, proof), 'the sub proof as exported', accept=True)
         for cap in caps:
             bad = copy.deepcopy(proof)
@@ -727,11 +758,11 @@ def lane_controls(caps, every, before_ram, census, rows, expect):
         calls_are(edited(six, [(0x810701, b'\x00')]), [], 'a19c_06 read as sub 0: the AREA13 lane\'s rule (not '
                   'its target sub: no call)')
         flames = T13.node_of(six.ram, FLAMES)
-        expect(field_problems((OUT / 'sub1/roster.emro').read_bytes(), six.ram), '[40] fields as captured', accept=True)
+        expect(field_problems((out_tree / 'sub1/roster.emro').read_bytes(), six.ram), '[40] fields as captured', accept=True)
         for off in FLAMES_FIELDS:
-            expect(field_problems((OUT / 'sub1/roster.emro').read_bytes(),
+            expect(field_problems((out_tree / 'sub1/roster.emro').read_bytes(),
                                   edited(six, [T13.flip(six.ram, flames + off)]).ram), f'[40] +{off:#x} changed')
-        expect(field_problems((OUT / 'sub1/roster.emro').read_bytes(), edited(six, [T13.flip(six.ram, flames + 0x54)]).ram),
+        expect(field_problems((out_tree / 'sub1/roster.emro').read_bytes(), edited(six, [T13.flip(six.ram, flames + 0x54)]).ram),
                '[40] +0x54 changed')
         two = T13.node_of(seven.ram, 0x826570)
         free = next(s for s in range(T.POOL_SLOTS) if not seven.ram[T.POOL_BASE + s * T.POOL_STRIDE])
@@ -779,7 +810,7 @@ def lane_controls(caps, every, before_ram, census, rows, expect):
         # the freed-drum rule itself (export_area19s1_common.freed_drum_problems)
         elf = C.read_elf()
         table = C.u32(seven.spad, LV.L.SPAD_CELLS)
-        disc = (OUT / 'sub1/area19_cells.bin').read_bytes()
+        disc = (out_tree / 'sub1/area19_cells.bin').read_bytes()
         words = E1.E02.derive_words(elf, disc, seven)[0]
         _n, hulls, _z = LV.L.cell_directory(disc, 0)
         expect(S1.freed_drum_problems(elf, words, seven, 23, hulls), 'freed hull 23 as captured', accept=True)
@@ -960,7 +991,17 @@ def main():
         rows = _ROWS.get(tuple(c.name for c in caps))
         before = (S1.PREVIOUS / 'eeMemory.bin').read_bytes()
         census = json.loads(CENSUS.read_text())
-        lp = lane_checks(K.every, caps, OUT, AREA, before, census, rows)
+        out_tree, view = OUT, VIEW
+        if T13.disc_report('level.json', json.loads((VIEW / 'sub1/level/level.json').read_text())):
+            # a disc-built export (the assets players get): its own placement is
+            # checked, then the lane reads the capture-built export made from
+            # it (capture_out; derived facts pinned in tests/capture_facts.json)
+            sp = split_problems(OUT, AREA)
+            out_tree, view, cp = capture_out(K, OUT, WORK)
+            for p in sp + cp:
+                check(False, f'disc-built export: {p}')
+            print(f'  disc-built export: placement + capture-built copy: {len(sp) + len(cp)} problems')
+        lp = lane_checks(K.every, caps, out_tree, AREA, before, census, rows, view)
         for p in lp:
             check(False, f'lane: {p}')
         print(f'  lane checks (captures, cursor, split, sub proof, rules, census): {len(lp)} problems')
@@ -973,12 +1014,17 @@ def main():
             T13.use(K)
             print(f'  canary: {T13.canary(K, lib, bg, caps[0])} sections each reported their planted difference')
             if not FAILS:
-                n = lane_controls(caps, K.every, before, census, rows, expect)
+                n = lane_controls(caps, K.every, before, census, rows, expect, out_tree, view)
+                if out_tree != OUT:
+                    expect(T13.CF.check(f'{T13.SUITE}:sub_proof', {caps[0].name: {'sub0': 0, 'sub1': 0}},
+                                        update=False), 'a changed sub-proof row against its pin')
+                    n += 1
                 n += census_site_controls(K, caps, expect)
                 print(f'  controls: {n} changed inputs, each caught (or accepted where marked)')
     finally:
-        if VIEW.exists():
-            shutil.rmtree(VIEW)
+        for d in (VIEW, WORK):
+            if d.exists():
+                shutil.rmtree(d)
     print(f'area19s1 assets reference: {"FAIL" if FAILS else "PASS"} ({len(FAILS)} failures, '
           f'{time.time() - t0:.1f} s)')
     return 1 if FAILS else 0

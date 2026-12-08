@@ -61,6 +61,7 @@ FAILS, check = T13.FAILS, T13.check
 
 OUT = Path(os.environ.get('EM_AREA15_ASSETS') or A15.OUT).resolve()
 BUILD = C.ROOT / 'build/area15/assets/test'
+WORK = BUILD / f'capture-{os.getpid()}'            # a disc-built export's capture-built copy
 CENSUS = refs.v263('s87/census/a15_delta.json', 'the census is not re-run on the fork (only segment 00)')
 SUBS = (0, 1)
 CAPTURE = {s: A15.SUBS[s]['capture'] for s in SUBS}
@@ -146,6 +147,30 @@ def build_view(out, s, view):
     for name in SPLIT.SIDE + ('loaded_sub_proof.json',):
         (view / name).symlink_to(out / name)
     (view / 'tables.json').symlink_to(out / f'sub{s}/tables.json')
+
+
+def capture_out(Ks, caps, views, work):
+    """The assets/area15 tree a capture-built export over the two captures
+    writes, made from a disc-built one: each sub's part (its view) with the
+    report files rewritten as that export writes them (T13.capture_view; the
+    derived facts pinned in tests/capture_facts.json), the loaded-sub proof
+    recomputed over both captures, placed by export_area15_split.split
+    itself. Returns (tree, problems)."""
+    full, out = work / 'tree', work / 'out'
+    problems = []
+    for s in SUBS:
+        part = full / f'part{s}'
+        shutil.copytree(views[s], part, symlinks=True)
+        for rel in ('loaded_sub_proof.json', f'sub{s}/tables.json'):   # the proof sits at the root; tables.json once
+            (part / rel).unlink()
+        configure(s, views[s])
+        vp, _n = T13.capture_view(Ks[s].t, part, part, (f'sub{s}/cells.json', f'sub{s}/level/level.json',
+                                                        f'sub{s}/sfx/banks.json', 'tables.json'), (CAPTURE[s],))
+        problems += vp
+    proof, pp = T13.sub_proof_rows([caps[s][0] for s in SUBS])
+    vp, _n = T13.capture_view(Ks[0].t, views[0], full, ('loaded_sub_proof.json',), (), proof)
+    SPLIT.split(full, out)
+    return out, problems + pp + vp
 
 
 # ---------------------------------------------------------------------------
@@ -729,14 +754,15 @@ def raised(fn, *args):
     return []
 
 
-def lane_controls(caps, every, befores, census, rows, expect):
+def lane_controls(caps, every, befores, census, rows, expect, out_tree):
+    """A changed input per lane check over the placed export `out_tree`."""
     edited = lambda cap, edits: T13.ram_copy(cap, cap.name, edits)
     zero, one = caps[0][0], caps[1][0]
     tmp = BUILD / f'ctl-{os.getpid()}'
     n0 = expect.count
 
     def tampered(change):
-        light_copy(OUT, tmp)
+        light_copy(out_tree, tmp)
         change(tmp)
         return tmp
 
@@ -762,7 +788,7 @@ def lane_controls(caps, every, befores, census, rows, expect):
         # -- capture_problems: one control per guard
         for s in SUBS:
             configure(s, T13.A)
-            cp = lambda ev, tree=OUT, ex=None, bf=befores[s]: capture_problems(s, ev, tree, ex, bf)
+            cp = lambda ev, tree=out_tree, ex=None, bf=befores[s]: capture_problems(s, ev, tree, ex, bf)
             expect(cp(every[s]), f'sub {s}: captures as recorded', accept=True)
             expect(cp([]), f'sub {s}: the capture missing', want=f'sub {s}: captures ()')
             expect(cp([edited(every[s][0], [T13.flip(every[s][0].ram, 0x810702)])]),
@@ -863,7 +889,7 @@ def lane_controls(caps, every, befores, census, rows, expect):
         finally:
             LV.PREVIOUS['area15'] = saved_prev
         # -- split_problems
-        expect(split_problems(OUT), 'the placement as exported', accept=True)
+        expect(split_problems(out_tree), 'the placement as exported', accept=True)
 
         def flip_file(rel, at=0x40):
             def change(tree):
@@ -903,7 +929,7 @@ def lane_controls(caps, every, befores, census, rows, expect):
                                                  manifest=False))), 'sub1_same_as_sub0 short',
                want='sub1_same_as_sub0')
         # export_area15_split.tree_files (the exporter's guards)
-        tree = A15.TREE
+        tree = A15.TREE if A15.TREE.exists() else WORK / 'tree'     # else the capture-built copy's tree
         if tree.exists():
             work = BUILD / f'tree-{os.getpid()}'
 
@@ -926,7 +952,7 @@ def lane_controls(caps, every, befores, census, rows, expect):
         else:
             print('  tree_files controls: SKIPPED (no export tree)')
         # -- sub_proof_problems
-        proof = json.loads((OUT / 'loaded_sub_proof.json').read_text())
+        proof = json.loads((out_tree / 'loaded_sub_proof.json').read_text())
         both = [zero, one]
         expect(sub_proof_problems(both, proof), 'the sub proof as exported', accept=True)
         expect(sub_proof_problems(both, {k: v for k, v in proof.items() if k != one.name}),
@@ -937,7 +963,7 @@ def lane_controls(caps, every, befores, census, rows, expect):
         expect(sub_proof_problems([edited(one, [(0x810701, b'\x00')])], {one.name: proof[one.name]}),
                'a15_01 read as sub 0', want='does not fit RAM far better')
         # -- rule_problems
-        records = {CAPTURE[s]: json.loads((OUT / f'sub{s}/cells.json').read_text()) for s in SUBS}
+        records = {CAPTURE[s]: json.loads((out_tree / f'sub{s}/cells.json').read_text()) for s in SUBS}
         expect(rule_problems(both, records, rows), 'the rules as exported', accept=True)
         eight = T13.node_of(one.ram, A15.FLAG_OWNER)
         expect(rule_problems([edited(one, [(eight + 4, b'\x00')])], records, rows), '[8] in state 0 (no call)',
@@ -1090,17 +1116,17 @@ def lane_controls(caps, every, befores, census, rows, expect):
             f(d)
             expect(census_problems(d), f'census: {what}', want=want)
         # -- lane_checks itself
-        expect(lane_checks(caps, every, OUT, befores, census, rows), 'lane_checks as exported', accept=True)
+        expect(lane_checks(caps, every, out_tree, befores, census, rows), 'lane_checks as exported', accept=True)
         hit = copy.deepcopy(census)
         hit['unattributed_hits'].append('0x00500000')
-        expect(lane_checks(caps, every, OUT, befores, hit, rows), 'lane_checks with an unattributed census hit',
+        expect(lane_checks(caps, every, out_tree, befores, hit, rows), 'lane_checks with an unattributed census hit',
                want='unattributed hits')
         expect(lane_checks(caps, every, tampered(lambda t: (t / 'loaded_sub_proof.json').unlink()), befores, census,
                            rows), 'lane_checks without the proof', want='lane inputs')
         saved = A15.SUBS[0]['spawn']
         A15.SUBS[0]['spawn'] = (saved[0], saved[1] + 1)
         try:
-            expect(lane_checks(caps, every, OUT, befores, census, rows), 'lane_checks with the sub-0 spawn pin + 1',
+            expect(lane_checks(caps, every, out_tree, befores, census, rows), 'lane_checks with the sub-0 spawn pin + 1',
                    want='sub 0: spawn pin')
         finally:
             A15.SUBS[0]['spawn'] = saved
@@ -1290,8 +1316,18 @@ def main():
                   f"tables, sfx, ctx: {len(problems)} problems")
         befores = {s: (A15.previous(s) / 'eeMemory.bin').read_bytes() for s in SUBS}
         census = json.loads(CENSUS.read_text())
+        out_tree = OUT
+        if T13.disc_report('level.json', json.loads((OUT / 'sub0/level/level.json').read_text())):
+            # a disc-built export (the assets players get): its own placement is
+            # checked, then the lane reads the capture-built export made from
+            # it (capture_out; derived facts pinned in tests/capture_facts.json)
+            sp = split_problems(OUT)
+            out_tree, cp = capture_out(Ks, caps, views, WORK)
+            for p in sp + cp:
+                check(False, f'disc-built export: {p}')
+            print(f'  disc-built export: placement + capture-built copy: {len(sp) + len(cp)} problems')
         T13.A = views[0]
-        lp = lane_checks(caps, every, OUT, befores, census, rows)
+        lp = lane_checks(caps, every, out_tree, befores, census, rows)
         for p in lp:
             check(False, f'lane: {p}')
         print(f'  lane checks (captures, cursors, D_0028A5A4, split, sub proof, rules, census): {len(lp)} problems')
@@ -1327,10 +1363,14 @@ def main():
                     if s == 0:
                         n += level_controls(Ks[s], caps[s], expect)
                 T13.A = views[0]
-                n += lane_controls(caps, every, befores, census, rows, expect)
+                n += lane_controls(caps, every, befores, census, rows, expect, out_tree)
+                if out_tree != OUT:
+                    expect(T13.CF.check(f'{T13.SUITE}:sub_proof', {CAPTURE[0]: {'sub0': 0, 'sub1': 0}},
+                                        update=False), 'a changed sub-proof row against its pin')
+                    n += 1
                 print(f'  controls: {n} changed inputs, each reported by its own guard (or accepted where marked)')
     finally:
-        for v in views.values():
+        for v in list(views.values()) + [WORK]:
             if v.exists():
                 shutil.rmtree(v)
     print(f'area15 assets reference: {"FAIL" if FAILS else "PASS"} ({len(FAILS)} failures, '
