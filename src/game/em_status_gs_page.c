@@ -1060,6 +1060,32 @@ int em_sgp_world_slot1(EmGfx *gfx)
     return 0;
 }
 
+int em_sgp_memory_frame(EmGfx *gfx, const void *env, size_t env_bytes, const void *clear, size_t clear_bytes)
+{
+    if (!G.field_on || G.field || !gfx || !env || !env_bytes || em_gfx_gs_world_recording(gfx)) return 0;
+    if (G.fault) return -1;
+    if (env_bytes % 16u || clear_bytes % 16u || (clear_bytes && !clear))
+        return refuse("a head without a picture that is not whole quadwords", NULL);
+    /* the head, then slot 1 whole, 2D layer included (001D2300 sends the
+     * head first; with D_008106C4 set slot 1 goes before slot 0, which here
+     * holds no recorded draws of the port's) */
+    uint32_t context, index;
+    size_t bytes = 0;
+    if (!G.slot1_off) {
+        if (!word(D_00275670, &context) || !word(context + 0x9Cu, &index) || index > 1u)
+            return refuse("no render context for a frame without a picture", NULL);
+        if (slot1_gif(index, 0, &bytes) < 0) return -1;
+    }
+    const size_t head = env_bytes + clear_bytes;
+    if (!grow(&G.vif, &G.vif_cap, head + bytes)) return refuse("a frame without a picture is too long", NULL);
+    memcpy(G.vif, env, env_bytes);
+    if (clear_bytes) memcpy(G.vif + env_bytes, clear, clear_bytes);
+    if (bytes) memcpy(G.vif + head, G.gif, bytes);
+    if (em_gfx_gs_memory_gif(gfx, G.vif, head + bytes) < 0)
+        return refuse("the GS frame refused a frame without a picture", em_gfx_gs_world_fault(gfx));
+    return 0;
+}
+
 int em_sgp_world_tail(EmGfx *gfx)
 {
     const size_t bytes = G.tail_bytes;

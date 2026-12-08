@@ -285,6 +285,47 @@ JOBS = {
                           kinds='0', wait=0, delay=3, shift=0,
                           route=[('control',), ('press', 0x0800, 20), ('press', 0x0800 | 0x8000, 30), ('press', 0x0800, 10)]
                           + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('press', 0, 10), ('face', 90.0), ('press', 0x0800, 20)] + [('press', 0x0800 | 0x2000, 2), ('press', 0x0800, 14)] * 8 + [('idle', 900)]),
+    # lane FIN-CAPS round 14, K5: the return visit's one hostile is the security gun 0x825940 (pool [4] on g49, in
+    # lifecycle 4 since event flag 0x30 is 0xFF; its cable 0x827490 [5]; AREA11 has no creature behaviour). The player is
+    # placed where g49 stood on the roof at the gun's z (469.9, 269.6, 290.0, its rows 500..550: one write, what g49's
+    # climbs reached), walks west until the parapet stops him (x 456.6, the stall rule), aims ('gunat': R1, the kill
+    # aim's steer, R1 let go after each shot) and fires the fitted unit's sub-weapon (SQUARE). The aim point (387, 224,
+    # 295.5) is below and north of the gun's centre (387, 231.8, 290.3): a launcher's round leaves above the sight's line
+    # and the housing stands out north of the pillar's face (z 290.27). A hit is the gun's +0x36 (the projectile's 0x50,
+    # the missile's and the shell's damage) and its alert block (+0x208 480); `track` logs the grenade rounds. The
+    # counters CA8 shells, CAA grenades, CAC / CAE fuel, CB0 missiles are logged on change
+    **{f'fc_k5c_g49_{v}': dict(dir='fincaps', card=f'x_{v}_g49', pad='policy', policy='route', play=900,
+                               records=(4, 5), kinds='825940,827490', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                               stall=40, watchb=(0x810CA8, 0x810CAA, 0x810CAC, 0x810CAE, 0x810CB0),
+                               place=(70, 469.9, 270.0, 290.0), track=((0x18AF50,), 4, 1),
+                               route=[('control',), ('idle', 80), ('walk', 451.0, 290.4, 0.8),
+                                      ('gunat', 387.0, 224.0, 295.5, SQUARE, 700, 30), ('idle', 900)])
+       for v in ('gl1', 'icpt', 'missile', 'shot')},
+    # the flamethrower: its bursts (001E3630) write no damage; the hazard passes do (001A9000: class-4 targets whose +3
+    # is 6, 0xA, 0xC, 0x18, 0x1C, 0x1E, 0x1F, 0x2A or 0x50; 001A97B0: class-7 targets). The gun is class 4 with +3 0x1A,
+    # so no burst can hit it. Placed on the yard's floor north of the pillar (where the first visit's aim_10 stood), the
+    # gun 47 units up: the bursts at the gun, no hit
+    'fc_k5c_g49_flame': dict(dir='fincaps', card='x_flame_g49', pad='policy', policy='route', play=900,
+                             records=(4, 5), kinds='825940,827490', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                             watchb=(0x810CAC, 0x810CAE),
+                             place=(70, 387.0, 184.8, 305.0),
+                             route=[('control',), ('idle', 80),
+                                    ('gunat', 387.0, 231.8, 293.0, SQUARE, 700, 30),
+                                    ('idle', 900)]),
+    # the gun after a first-visit cut (constructed card x_cut_g49: g49 with taken bit 0x50, as aim_11's cut leaves it):
+    # the cable's lifecycle 0 reads the bit and puts the gun in lifecycle 2 (its swing toward -pi/2; +0x21C 0); a stand
+    'fc_k5c_x_cut_g49': dict(dir='fincaps', card='x_cut_g49', pad='policy', policy='route', play=600,
+                             records=(4, 40), kinds='825940,1c5680', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                             route=[('control',), ('idle', 600)]),
+    # the cable cut on the return visit: rounds at the strand end on the pillar's face (the first visit's aim_10: six
+    # rounds at z 290.27, the cable kept +0x36 0), so the cut is the knife at its foot (386.8, 184.8, 294.95) as aim_11.
+    # Placed on the yard's floor north of the pillar; Circle facing -z. With flag 0x30 0xFF the gun goes to lifecycle 2
+    # with +0x21C 90: its swing every tick and the lamp's 90-tick colour ramp
+    'fc_k5c_g49_cut': dict(dir='fincaps', card='g49', pad='policy', policy='route', play=900,
+                           records=(4, 5, 40), kinds='825940,827490,1c5680', span=(0x1F0, 0x40), wait=0, delay=3,
+                           shift=0, stall=40, place=(70, 387.0, 184.8, 305.0),
+                           route=[('control',), ('idle', 80), ('walk', 386.8, 297.5, 0.6), ('face', 180.0),
+                                  ('press', CIRCLE, 2), ('idle', 900)]),
     # lane FIN-CAPS, K16 / L15: the AREA17 creature 00133E30 [58]'s haze (move 0's phase 1: the cry 0x84B and
     # 001E04E0's ring, ~70 frames) comes only when move 0's step 0 rolls clip 6 or one time in 16 clip 0 (rand());
     # the move recurs about every 430 frames, so b_g47_idle's 9000 ticks and pagewalk's 3000 missed it. A long
@@ -953,6 +994,71 @@ JOBS = {
                                     pokes=[(40, 'lock810841', 0x10)],
                                     route=[('control',), ('idle', 60), ('doorat', -185.7, -1492.2, 4.0, 240),
                                            ('idle', 1200)]),
+    # lane FIN-CAPS round 14, L07 (FINISH_LINE section 72): the rooms of section 46's code-review list that no K13
+    # capture, guided take or user take entered. AREA07 sub 0's slider [10] (id 3, (270, 220, 592.5), no gate): placed
+    # at entry 9's point (270, 220, 604.5), through to entry 10 and back to entry 9
+    'fc_l07a_a0700_slider3': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=1500, records=(),
+                                  kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, 270.0, 220.0, 604.5),
+                                  route=[('control',), ('idle', 50), ('doorat', 270.0, 592.5, 7.0, 240), ('idle', 300),
+                                         ('control',), ('doorat', 270.0, 592.5, 7.0, 240), ('idle', 1500)]),
+    # AREA00 sub 2's hinged door [15] (id 0x80, (-35.5, -35, -1282.5), no gate) beside k01_01's arrival: AREA01 entry 0
+    # in sub D_00810730[1] = 1 (compare with --resync)
+    'fc_l07b_k0101_door15': dict(dir='fincaps', card='k01_01', pad='policy', policy='route', play=1200, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60,
+                                 route=[('control',), ('idle', 30),
+                                        ('doorat', -35.5, -1282.5, 7.0, 240, (0x001BC350,), True), ('idle', 1200)]),
+    # AREA11's hinged door [0] (id 0, (423, 184.8, 290.3), no gate) on the return visit: placed at entry 2's point
+    # (424.2, 184.8, 274.5), through to entry 1
+    'fc_l07c_g49_door0': dict(dir='fincaps', card='g49', pad='policy', policy='route', play=1200, records=(),
+                              kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, 424.2, 184.8, 274.5),
+                              route=[('control',), ('idle', 50),
+                                     ('doorat', 423.0, 290.3, 7.0, 240, (0x001BC350,), True), ('idle', 1200)]),
+    # AREA02 sub 1's hinged door [5] (id 0x81, (57, 0, -220.5), no gate) beside the cards' arrival (78.1, -225): AREA01
+    # entry 5 in sub D_00810730[1], 1 on g51 and 0 on area02 (compare with --resync)
+    'fc_l07d_g51_door5': dict(dir='fincaps', card='g51', pad='policy', policy='route', play=1200, records=(), kinds='0',
+                              wait=0, delay=3, shift=0, stall=60,
+                              route=[('control',), ('idle', 30), ('doorat', 57.0, -220.5, 7.0, 240, (0x001BC350,), True),
+                                     ('idle', 1200)]),
+    'fc_l07e_area02_door5': dict(dir='fincaps', card='area02', pad='policy', policy='route', play=1200, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60,
+                                 route=[('control',), ('idle', 30), ('doorat', 57.0, -220.5, 7.0, 240, (0x001BC350,), True),
+                                        ('idle', 1200)]),
+    # AREA04 sub 0's slider [35] (id 0x88, (440, 14.9, 380.8), no gate) from a04_00's arrival (440.1, 356.4): AREA02
+    # entry 4 in sub D_00810730[2] = 0
+    'fc_l07f_a0400_slider35': dict(dir='fincaps', card='a04_00', pad='policy', policy='route', play=1200, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, stall=60,
+                                   route=[('control',), ('idle', 30), ('doorat', 440.0, 380.8, 7.0, 240),
+                                          ('idle', 1200)]),
+    # AREA01 sub 1's slider [13] (id 4, (128.6, 0, -610), no gate) on g50: placed at entry 9's point (115.5, 0, -609.7),
+    # through to entry 8 and back to entry 9
+    'fc_l07g_g50_slider4': dict(dir='fincaps', card='g50', pad='policy', policy='route', play=1500, records=(),
+                                kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, 115.5, 0.0, -609.7),
+                                route=[('control',), ('idle', 50), ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 300),
+                                       ('control',), ('doorat', 128.6, -610.0, 7.0, 240), ('idle', 1500)]),
+    # AREA01 sub 1's hinged door [11] (id 0x81, (-20.5, 0, -192.5), D_00810842 bit 1, set on g50) placed at entry 3's
+    # point (-25, 0, -197): AREA02 entry 0 in sub D_00810730[2] = 2 (compare with --resync)
+    'fc_l07h_g50_door11': dict(dir='fincaps', card='g50', pad='policy', policy='route', play=1200, records=(), kinds='0',
+                               wait=0, delay=3, shift=0, stall=60, place=(40, -25.0, 0.0, -197.0),
+                               route=[('control',), ('idle', 50), ('doorat', -20.5, -192.5, 7.0, 240, (0x001BC350,), True),
+                                      ('idle', 1200)]),
+    # AREA02 sub 0's hinged door [22] (id 0x80, (-30.5, 0, -187.3), D_00810843 bit 0: the seal's) from a02_01, placed at
+    # entry 0's point (-35, 0, -178), the lock bits of both sides written (D_00810843 bit 0, D_00810842 bit 1): AREA01
+    # entry 3 in sub D_00810730[1] = 0, then back through AREA01 sub 0's door [14] to AREA02 entry 0 in sub 0
+    'fc_l07i_a0201_door22': dict(dir='fincaps', card='a02_01', pad='policy', policy='route', play=2400, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, -35.0, 0.0, -178.0),
+                                 pokes=[(40, 'lock810843', 0x01), (40, 'lock810842', 0x02)],
+                                 route=[('control',), ('idle', 50), ('doorat', -30.5, -187.3, 7.0, 240, (0x001BC350,), True),
+                                        ('idle', 300), ('control',), ('idle', 30),
+                                        ('doorat', -20.5, -192.0, 7.0, 240, (0x001BC350,), True), ('idle', 2400)]),
+    # AREA01 sub 0's door [14] alone (fc_l07i's second leg, whose replayed pad runs ahead of the port's host-speed load):
+    # a01_05 placed at AREA01 entry 3's point (-25, 0, -210.1), the door's lock bit written (D_00810842 bit 1): AREA02
+    # entry 0 in sub D_00810730[2] = 0. Kept, but the door stayed shut (sub-state 0 after 241 ticks; also with AREA02's
+    # seal bit D_00810843 bit 0 written, a scout): the player stands at (-25.5, -198.5) and Use takes no +5 0x25
+    'fc_l07j_a0105_door14': dict(dir='fincaps', card='a01_05', pad='policy', policy='route', play=1200, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, stall=60, place=(40, -25.0, 0.0, -210.1),
+                                 pokes=[(40, 'lock810842', 0x02)],
+                                 route=[('control',), ('idle', 50), ('doorat', -20.5, -192.0, 7.0, 240, (0x001BC350,), True),
+                                        ('idle', 1200)]),
     # lane FIN-CAPS round 12, K20 (constructed): the large creature's fall 0012FA50 (001328D0's +5 4: no floor under the four
     # 15-unit probes, the floor 10 or more below, the vertical speed below -0.5). AREA08 sub 0 (a08_00): the idle creature
     # [13] at (384.1, 220, 630.5) written 40 units up (+0xB4 and its copy +0xA4 = 260, one write); it hangs there while
@@ -1021,6 +1127,12 @@ JOBS['fc_k4n_x_night_a08'] = dict(JOBS['fc_k4g_sight_night'], card='x_night_a08_
 # card_idle 62 (section 68's move onto the port's index) and the route 160 ticks later (the stance from control)
 JOBS['fc_k4p_x_night_a08_00'] = dict(JOBS['fc_k4g_sight_night'], card='x_night_a08_00', card_idle=62, play=500,
                                      route=[('control',), ('idle', 220)] + SIGHT_ROUTE[2:], gs=(260, 330, 457))
+
+
+# lane FIN-CAPS round 14, K16 (the haze's pixel proof with the camera on [58]): fc_l15b_g47_haze_face's run (card g47,
+# the heal writes, the face toward the disc centre at +6410) with card_idle 62, so the LOAD GAME ends on the port's frame
+# index (section 68), under the software renderer (the `gs` stops), the GIF stream at the three haze frames
+JOBS['fc_k16b_g47_haze_face'] = dict(JOBS['fc_l15b_g47_haze_face'], card_idle=62)
 
 
 # lane FIN-CAPS round 2: constructed captures. A job's `pokes` [(frame from control, field, value)] and `heal`
@@ -1502,6 +1614,51 @@ class Route:
                     print(f'  frame {k}: behaviour {st[3]:08x} at ({st[1]}, {st[2]}) is pool [{best[1]}] '
                           f'({best[0]:.1f} away)', flush=True)
                 st = ('shoot', self.shootat[key], st[4])
+            if st[0] == 'gunat':         # lane FIN-CAPS round 14 (K5): ('gunat', x, y, z, button, n[, every]): aim at a
+                self.n += 1              # fixed point (the security gun on AREA11's return visit: no +4 1, so not
+                if self.n > st[5]:       # 'shoot'): the body turned toward it (the stick, camera-relative), R1 20 ticks,
+                    self.events.append((k, 'gunat end', self.n))   # then the 'kill' aim's yaw / pitch steer under R1
+                    print(f'  frame {k}: gunat ends after {self.n}', flush=True)   # with `button` 2 ticks of every
+                    self.i, self.n, self.gph = self.i + 1, 0, None                  # `every` (16) on target, or after
+                    return (0, 128, 128)                                            # 150 aiming ticks whatever the
+                if ph[4] != 1 or s.read(0x70003B8C, 4)[1] != 0:                     # error: CIRCLE the main gun,
+                    return (0, 128, 128)                                            # SQUARE the fitted unit's
+                tx, ty, tz = st[1], st[2], st[3]                                    # sub-weapon (fc_k5b: R1 + SQUARE
+                bearing = math.degrees(math.atan2(tx - px, tz - pz))                # fires it)
+                yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
+                if getattr(self, 'gph', None) is None:
+                    if abs(fl.wrap(bearing - yaw)) > 6.0:
+                        return (0,) + stick_toward(s, bearing)
+                    self.gph, self.gt = 'r1', 0
+                self.gt += 1
+                if self.gph == 'rest':           # after each shot: R1 let go 40 ticks, then turn, R1 and aim again
+                    if self.gt <= 40:            # (the kill aim's pitch stops following the stick after a shot)
+                        return (0, 128, 128)
+                    self.gph = None
+                    return (0, 128, 128)
+                if self.gph == 'r1':
+                    if self.gt <= 20:
+                        return (R1, 128, 128)
+                    self.gph, self.gt = 'aim', 0
+                gun = struct.unpack('<I', s.read(P + 0x20, 4))[0]
+                mx, my, mz = f3(s, gun + 0xA0)
+                dx, dy, dz = f3(s, gun + 0xC0)
+                dyaw = fl.wrap(math.degrees(math.atan2(tx - mx, tz - mz) - math.atan2(dx, dz)))
+                dpitch = math.degrees(math.atan2(ty - my, math.hypot(tx - mx, tz - mz))
+                                      - math.atan2(dy, math.hypot(dx, dz)))
+                every = st[6] if len(st) > 6 else 16
+                if k % 20 == 0:
+                    print(f'  frame {k}: gunat yaw {dyaw:.1f} pitch {dpitch:.1f}', flush=True)
+                g_ = lambda e: max(-127, min(127, round(e * 127 / 10.0)))  # noqa: E731
+                on = (abs(dyaw) < 4.0 and abs(dpitch) < 4.0) or self.gt > 150
+                fire = st[4] if on and k % every < 2 else 0
+                if getattr(self, 'gfk', None) is not None and k - self.gfk >= 2:
+                    self.gph, self.gt, self.gfk = 'rest', 0, None
+                    return (0, 128, 128)
+                if fire:
+                    self.gfk = getattr(self, 'gfk', None) or k
+                    print(f'  frame {k}: gunat fires (yaw {dyaw:.1f} pitch {dpitch:.1f})', flush=True)
+                return (R1 | fire, 128 - g_(dyaw), 128 + g_(dpitch))
             if st[0] == 'go':
                 if math.hypot(st[1] - px, st[2] - pz) <= st[3]:
                     self.i += 1

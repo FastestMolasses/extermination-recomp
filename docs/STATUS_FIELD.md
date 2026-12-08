@@ -969,6 +969,24 @@ count-up after Yes, which steps the gauge, and the Circle frame); the
 module-load frames around the page (the head alone in the original, the
 GPU renderer's in the port; section 5).
 
+**The far-light read-back after the close (lane FIN-SWEEP round 13,
+2026-12-08; FINISH_LINE.md section 71).** Binding HEALING (merge
+525241e2) made g76's far-light test read Z 0 where the original reads
+0xFFFFFF at ticks 3973 and 6450, the first world tick after the status
+screen closes. Not a HEALING packet: the transfer reads what the close
+frame (0x1AE040 state 5: 001AEE40(0x20), then 001AEE70's full-screen fade
+in slot 1, Z 0x0FFFFFF0) left in local memory, and the port ran that
+frame's list nowhere, so the memory held the last status field's Z (0;
+the original's HEALING and count-up hub fields hold Z 0 there as well,
+decomp `build/gspics/orig/c04_cure_latched/r2800`, `g66_heal_hub/r2900`).
+Before 525241e2 HEALING was drawn by the GPU renderer and the memory still
+held the world frame from before the screen opened: a nonzero Z, the same
+decision by accident. Such frames now put their head and slot 1 onto the
+GS model's memory (GS_EXACT.md section 11, "The memory of a frame without
+a picture"); what they present is unchanged, and this section's pixel
+results stand (`test-status-field-reference`, `-gs-page`,
+`-hub-ui-reference`, `-pages-reference` pass).
+
 ## 3j. Step 3, eighth part: the hub in the GS field (2026-12-07)
 
 The Original profile now draws the status hub (0020CDC0 phases 1 / 2: the

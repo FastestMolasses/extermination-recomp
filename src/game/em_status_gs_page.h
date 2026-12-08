@@ -58,6 +58,7 @@
 #ifndef EM_STATUS_GS_PAGE_H
 #define EM_STATUS_GS_PAGE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -129,6 +130,18 @@ int em_sgp_kick(struct EmGfx *gfx);
  * status page frame, or when no world frame is recorded. 0, or -1
  * (reported, latched). */
 int em_sgp_world_slot1(struct EmGfx *gfx);
+/* Main-loop step V in a frame without a world frame recorded and without a
+ * claimed status field (the Original profile's GS frame on): the kicked
+ * list's head (`env`, `clear`: em_rcl_kick_head's GIF data) and then its
+ * slot-1 segment whole (the transition fade, the letterbox bars, glyph
+ * runs) onto the GS model's local memory through em_gfx_gs_memory_gif,
+ * which does nothing when the frame drew a picture some other way (the load
+ * veil, the background, the GPU renderer). What the frame presents is
+ * em_gfx_gs_head's choice, unchanged; the memory holds what the original's
+ * GS wrote (docs/GS_EXACT.md section 11 "Frames that draw nothing"). 0
+ * (done, or nothing to do), or -1 (reported, latched). */
+int em_sgp_memory_frame(struct EmGfx *gfx, const void *env, size_t env_bytes, const void *clear,
+                        size_t clear_bytes);
 /* Right after the kick: the stream em_sgp_world_slot1 kept, through
  * em_gfx_gs_world_tail. 0 (done, or none), or -1 (reported). */
 int em_sgp_world_tail(struct EmGfx *gfx);

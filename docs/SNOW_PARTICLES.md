@@ -92,7 +92,14 @@ The scene manifest's `weather <flags> <config>` line loads the tables
 (`python3 tools/export_snow.py --reference-ee <an AREA11 EE dump>` or `--gs
 <a .p2s>`: the descriptor, the lookup and the six row records from the ELF;
 the EE state only confirms the snow branch). A texture token of an older
-manifest is not read.
+manifest is not read. The manifest's flags only gate the load: every
+001E55F0 call reads D_008106C8 live (001B0070), as the original does. AREA11's
+first visit has 0x20081910 (the 0x10 group: 001E67C0's tiles); its return
+visit (entries 1 and 3, the spawn records' +0x1C) has 0x20089944, whose 0x40
+group rolls the targets 65 + 30 r with the burst timer and whose 0x0C000060
+bits draw 001E5AC0 instead (em_snow_runtime_tick_outdoor, the AREA13 path).
+Both branches store D_008106BF (the intensity), which 001DE920 reads for its
+spread (lane FIN-CAPS round 14, FINISH_LINE.md section 72).
 
 ## CPU tile emitter (001E67C0)
 
@@ -153,8 +160,8 @@ binary32 EE divisions: truncating the random fraction division would change
   capture's position (RAND_ORDER.md): the tiles' VU59, colour rows and
   matrices are compared with the captures only in the opening snapshot's
   reconstructed frames, and the camera rows in the camera-exact beats.
-- The other weather branches (001E5AC0, AREA21's cases) are not connected: a
-  weather line whose flags are not the snow branch does not load.
+- A weather line whose flags are not the snow branch does not load; in AREA11
+  the 001E5AC0 branch runs when the live flags select it (the return visit).
 - 001E67C0's writes of the scratchpad 0x700036A0.. and 0x700038A0.. (its
   working matrix and vector) are not modelled; no first-level reader of them
   after the weather's call is known.
