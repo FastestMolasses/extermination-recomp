@@ -77,6 +77,13 @@ int em_stream_live_001FAE70(int32_t a0);
 int em_stream_live_001FAFD0(uint8_t spad3B90, uint8_t spad3B8D);
 int em_stream_live_001FD470(int32_t mask);
 int em_stream_live_00119828(int32_t a0, int32_t a1, int32_t a2);
+/* The movie player 00203350's sound prologue 001F9B20 (before the movie:
+ * the streams stopped, the stream voices freed) and epilogue 001F9BF0 (after
+ * its closing vblank waits: the frees, both cores' master volume and effect
+ * mode, 001F9820 again); their commands leave with the next field's
+ * exchange. */
+int em_stream_live_001F9B20(void);
+int em_stream_live_001F9BF0(void);
 /* 001FA5A0(cue): the voice ring push the message service's 001FD580 /
  * 001FD6A0 make (em_message_voice_ring_push over D_00281CF0 / D_00275B30). */
 int em_stream_live_001FA5A0(int32_t cue);
@@ -172,6 +179,9 @@ void em_stream_live_exchange_log(int on);
  * live backend; -1 without one. */
 int em_stream_live_iop_align(uint32_t half_lines);
 const EmSoundExchange *em_stream_live_exchanges(unsigned *count, unsigned *dropped);
+/* After a drop: the last exchanges past the first 32 that carried commands
+ * (at most 8, oldest first; the dump writes them with dropped = -1). */
+const EmSoundExchange *em_stream_live_exchange_tail(unsigned *count);
 void em_stream_live_exchanges_clear(void);
 /* The comparison-only drive replay (EM_PS2_DRIVE_REPLAY, em_stream_live.c):
  * the level smoke reports a compared phase's row 0 at the run's main-loop

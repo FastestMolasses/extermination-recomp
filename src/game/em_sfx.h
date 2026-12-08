@@ -501,6 +501,15 @@ uint64_t em_sfx_stream_voices(void);
 /* D_0027CCC0[voice]'s +0x00 (state) and +0x22 (the bank handle): what
  * 001195A8's scan reads (em_sound_bank). Game thread. 0, or -1. */
 int em_sfx_voice_record(int voice, uint16_t *state, uint16_t *bank);
+/* D_0027CCC0[voice]'s +0x00 (state), +0x0A (the key-on serial) and +0x1A
+ * (kind): what 00119890(0, voice), 0011A470 and 0011A2B0 read when the
+ * movie player's 001F9B20 / 001F9BF0 free and retake the stream voices
+ * (em_stream_live). Game thread. 0, or -1 before the registry load or for a
+ * voice outside 0..47. */
+int em_sfx_voice_alloc_view(int voice, uint16_t *state, uint16_t *serial, uint16_t *kind);
+/* The same record's +0x00 and +0x1A written (0011A470's free, 0011A2B0's
+ * claim). 0, or -1 as above. */
+int em_sfx_voice_set_alloc(int voice, uint16_t state, uint16_t kind);
 
 /* Free the preloaded samples. Game thread, AFTER em_bgm_shutdown() (the
  * device-teardown guarantee is what makes the sample memory safe to

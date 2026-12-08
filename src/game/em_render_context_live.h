@@ -106,6 +106,13 @@ typedef struct {
     int (*w_0011E398)(void *ctx, uint32_t x, uint32_t *result);
     /* 001C1DC0's 001C1EA0(block): the weather spawn. */
     int (*w_001C1EA0)(void *ctx, uint32_t block);
+    /* The live player record D_008102B0 (0x320 bytes), for 0015D2F0's reads
+     * (+4, +5, +0x1F1, +0x318). 001D1C50 runs after the player stage 0015BCF0
+     * and before the camera stage, so the bound D_008102B0 view (the camera's
+     * copy, taken at the camera stage) is one frame old there: 0015BA50's
+     * clear of +0x318 is not seen yet (FINISH_LINE section 68). NULL: the
+     * bound view is the live record (the test fixtures). */
+    const uint8_t *(*player_record)(void *ctx);
 } EmRclWorkers;
 
 /* Load the .data blocks (once; later calls return 0) and apply the boot

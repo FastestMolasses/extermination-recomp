@@ -26,7 +26,11 @@ Compared at each loop top (the game code's outputs; the IOP's are the ENVX):
                      D_0027F7C0 against the port's SFX commands and its stream
                      queue (the stream commands are taken out of the original's
                      queue in order; what is left must be the SFX driver's
-                     commands 1, 3, 5, 6, 0xA..0xD and equal the SFX side's)
+                     commands 1, 3, 5, 6, 0xA..0xD and equal the SFX side's);
+                     a movie's tick (hundreds of fields: the dump keeps the
+                     first 32 exchanges and the last 8 with commands) compares
+                     its exchanges with commands, head and tail, against the
+                     original's first and last ones with commands
 
 The voice numbers, the global serial and the sample addresses are history,
 not this window's code: 00117428 takes the next free voice from the cursor
@@ -277,6 +281,15 @@ def compare(port_path, orig_dir, report_only=False, quiet=False, max_lines=40):
             px = [x for x in p['x'] if not x[3]]
             dropped = any(x[3] for x in p['x'])
             ok_n = len(px) == len(mine) and not dropped
+            tail = [x for x in p['x'] if x[3] == -1]
+            if dropped and tail:
+                # a movie's tick (hundreds of fields; the dump keeps the first 32 exchanges and the
+                # last 8 that carried commands): the exchanges with commands, head and tail, against
+                # the original's first and last ones with commands
+                head = [x for x in px if x[1] or x[2]]
+                mo = [m for m in mine if m]
+                ok_n = len(mo) >= len(head) + len(tail)
+                px, mine = head + tail, (mo[:len(head)] + mo[len(mo) - len(tail):]) if ok_n else mine
             sfx_ok = str_ok = ok_n
             if ok_n:
                 for (_, psfx, pstr, _, *_more), oq in zip(px, mine):

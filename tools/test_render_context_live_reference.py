@@ -128,7 +128,7 @@ class External(C.Structure):
 
 class Workers(C.Structure):
     _fields_ = [('ctx', VP), ('w_001D7C30', F_VOID), ('w_0011E748', F_LEAF), ('w_0011E398', F_LEAF),
-                ('w_001C1EA0', F_BLOCK)]
+                ('w_001C1EA0', F_BLOCK), ('player_record', VP)]   # NULL: the bound D_008102B0 view (the oracle's live record)
 
 
 def build_native():
