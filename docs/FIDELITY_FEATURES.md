@@ -3558,7 +3558,7 @@ recording one pi/8 turn step ahead: the tool fed a guided take's pad one tick ea
   entries 1 and 2 (fc_k13x), AREA08 sub 3 entry 1 (fc_k13y), AREA03 sub 1 entries 5 and 4 after the seal 001581A0 shot
   open its lock bit (fc_k13ab). Placed at the door's own spawn point by one write (and the lock byte written where the
   door is locked), all ticks equal: AREA00 sub 2 entries 11 and 12 (fc_k13ai), AREA06 sub 1 entries 2 and 1 (fc_k13ae),
-  AREA19 sub 0 entries 5 and 6 (fc_k13af), AREA04 sub 0 entries 12 and 11 (fc_k13aj), AREA04 sub 1 entries 12 and 11
+  AREA19 sub 0 entries 5 and 6 (fc_k13af) and 4 and 3 (fc_k13al), AREA04 sub 0 entries 12 and 11 (fc_k13aj), AREA04 sub 1 entries 12 and 11
   (fc_k13ak); AREA00 sub 0 entry 11 (fc_k13ah) equal until the player's fall there ends in the game over and the
   host-speed load parts rand().
 - Status: **VERIFIED** for those six rooms, round 11's rooms (AREA00 sub 0 entry 11 up to the game over) and AREA07 sub 0's doors id 6 and id 5 both ways; **PARTIAL** for AREA18 and
