@@ -1127,6 +1127,12 @@ int em_gfx_gs_gif_frame(EmGfx *gfx, const void *gif, size_t bytes, uint64_t disp
  * 0, 1 (nothing done: no GS frame, or the frame drew a picture), or -1 (a
  * fault, reported). */
 int em_gfx_gs_memory_gif(EmGfx *gfx, const void *gif, size_t bytes);
+/* 1 when em_gfx_gs_memory_gif would run this frame's list onto the GS
+ * model's memory (a GS model, and a frame that drew no picture), else 0:
+ * asked before the list is walked, so a frame that drew its picture some
+ * other way (the GPU renderer's draws, a list frame, a world frame) is not
+ * walked for a memory it does not reach (docs/GS_EXACT.md section 11). */
+int em_gfx_gs_memory_wanted(EmGfx *gfx);
 /* The recorded world frame is never kicked: the blocking movie 00203350
  * took the main iteration (001AAE40 with D_00821058 == 1), and after it
  * returns 001D1C10 runs 001D1AE0, which restarts the frame's list before

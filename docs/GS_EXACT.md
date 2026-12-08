@@ -3817,6 +3817,14 @@ the later check against the kept field reads the memory); the Z buffer
 and every other block take what the list wrote. Not modelled: slot 0 of
 such a frame (the port records no draws there; the fork's lists of these
 frames hold none, above).
+Lane CHAIN-FIX (2026-12-08, FINISH_LINE.md section 76): whether the frame
+drew a picture is asked first (`em_gfx_gs_memory_wanted`), so a frame the
+GPU renderer drew is not walked for a memory it does not reach (the walk
+had faulted on the CALL of an object unit in g02's map pick-up script and
+stopped the guided chain); and the slot-1 walk takes CALL / RET / END as
+the VIF1 source chain does (vif_append_ref_tag's CALL of a VU1 kernel is a
+normal slot-1 tag). A picture-less frame whose slot 1 CALLs a VU1 kernel
+still stops: the walk runs no VU1 program.
 
 **A list that CALLs the background and nothing else (fix round,
 2026-10-16).** The options screen's close (side beat opt_00) is an
