@@ -20,11 +20,11 @@
  *           the effect (em_spu2_reverb_process_unscaled) takes clamp(wet), and its return
  *           is mixed with the next sample's dry, scaled by EVOL as it is mixed.
  *   core 1's external input = AVOL x core 0's out (the same sample); the output is core 1's.
- * The sound data input (em_spu2_core_step_input): the movies' PCM, on core 1 (the E900 movie's
- * capture, docs/SPU2_OUTPUT.md "The startup and movie routing"): input = BVOL x (0x7FFF x the
- * PCM), each product floored (the fork's tap shows the 0x7FFF before BVOL; whether the game's
- * IOP side or the SPU2 makes it is not separable there), routed by MMIX's MIN / MINE bits like
- * the voices. Gameplay writes BVOL 0 and plays no input. Owned by one thread; no allocation
+ * The sound data input (em_spu2_core_step_input): core 1's, the movies' PCM as the sound
+ * driver's records mixed it (the 0x7FFF the fork's tap shows before BVOL is those records'
+ * volume: docs/IOP_STREAM.md "The PCM input path"; the E900 movie's capture,
+ * docs/SPU2_OUTPUT.md "The startup and movie routing"): input x BVOL, floored, routed by MMIX's
+ * MIN / MINE bits like the voices. Gameplay writes BVOL 0 and plays no input. Owned by one thread; no allocation
  * after init.
  */
 /* The default decode of core 1's DIFF source pair: 0 = as the game writes it, like core 0 (b,
@@ -62,8 +62,8 @@ void em_spu2_core_master(EmSpu2Core *core, unsigned c, uint16_t left, uint16_t r
  * out is the final output (core 1's). No sound data input. */
 void em_spu2_core_step(EmSpu2Core *core, const int32_t dry[2][2], const int32_t wet[2][2],
                        int16_t out[2]);
-/* The same with input[c][side], core c's sound data input sample (the PCM as the producer
- * gives it); NULL for none. */
+/* The same with input[c][side], core c's sound data input sample (as the Auto DMA delivers it,
+ * before BVOL); NULL for none. */
 void em_spu2_core_step_input(EmSpu2Core *core, const int32_t dry[2][2], const int32_t wet[2][2],
                              const int16_t input[2][2], int16_t out[2]);
 

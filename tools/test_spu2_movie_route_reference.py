@@ -24,9 +24,13 @@ event log's MMIX, ATTR, MVOL, EVOL, AVOL, BVOL and ADMA writes, no voices, and t
 core 1's input while its ADMA runs, up to the title's first key-on; its output must equal the
 fork's core 1 out (the tap.wav) on every sample.
 
-Mutations that must fail: the input without the 0x7FFF factor (EM_SPU2_MUTATE_INPUT_UNITY) and
-the masters held at 0x3FFF through the tail's mute (--no-mute, the port's live output today: the
-movie wrapper's 0x28 commands are not sent).
+The 0x7FFF is the sound driver's record volume (its channel-1 callback mixes the PCM into the
+input; docs/IOP_STREAM.md "The PCM input path", proven on this capture by make
+test-iop-pcm-input), so the stage takes the input as the records mix it (x 0x7FFF, floored).
+
+Mutations that must fail: the decoder's PCM on the input as it is (unscaled: the stage applying
+no 0x7FFF of its own, as since lane SOUND-10) and the masters held at 0x3FFF through the tail's
+mute (no-mute).
 
 Needs the capture and assets/startup/intro.mov; native arm64 macOS, about 30 s (the stage file
 is 2.7 GB; its columns are cached in build/spu2_movie_route/).
@@ -135,16 +139,18 @@ def main():
           f'silent, ADMA {on}..{off}: {bad} samples differ')
     if bad:
         sys.exit('FAIL: core 1\'s input is not the movie PCM as stated')
+    scaled.astype('<i2').tofile(BIN / 'intro_input.raw')     # the records' mix (x 0x7FFF, floored)
     (BIN / 'writes.txt').write_text(''.join(f'{s} {r:x} {v:x}\n' for s, r, v in writes))
     (BIN / 'writes_no_mute.txt').write_text(''.join(
         f'{s} {r:x} {v:x}\n' for s, r, v in writes
         if not (0x760 <= r < 0x7B0 and (r - 0x760) % 0x28 < 4 and v == 0 and s > on)))
     cols[:, 2:4].astype('<i4').tofile(BIN / 'out.bin')
     failures = []
-    for name, flags, wfile in (('model', [], 'writes.txt'),
-                               ('input-unity', ['-DEM_SPU2_MUTATE_INPUT_UNITY'], 'writes.txt'),
-                               ('no-mute', [], 'writes_no_mute.txt')):
-        res = subprocess.run([str(build(f'spu2_movie_route_{name}', flags)), str(EFFECTS), str(BIN / 'intro_pcm.raw'),
+    stage = build('spu2_movie_route')
+    for name, ifile, wfile in (('model', 'intro_input.raw', 'writes.txt'),
+                               ('unscaled', 'intro_pcm.raw', 'writes.txt'),
+                               ('no-mute', 'intro_input.raw', 'writes_no_mute.txt')):
+        res = subprocess.run([str(stage), str(EFFECTS), str(BIN / ifile),
                               str(BIN / wfile), str(first), str(silent), str(BIN / 'out.bin')],
                              cwd=ROOT, capture_output=True, text=True)
         m = LINE.search(res.stdout)

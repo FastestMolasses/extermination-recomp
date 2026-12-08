@@ -99,6 +99,28 @@ int em_stream_live_00206210(void);
 int em_stream_live_00206520(void);
 int em_stream_live_002036E0_tail_mute(void);
 int em_stream_live_00206320(void);
+/* The movie sound's feed (docs/IOP_STREAM.md "The PCM input path"), on the game thread while
+ * 002036E0's feed loop runs:
+ *  - em_stream_live_movie_room: the bytes the next packet may have (002063B0's two spans);
+ *  - em_stream_live_movie_packet: the demultiplexer's audio callback 00203E60 for one packet of
+ *    the movie's sound stream (the stream's 0x28-byte header first, data NULL: its bytes are not
+ *    kept): 00203F40 copies it whole when it fits (*taken = n) or not at all (*taken = 0), then
+ *    00206470 counts it;
+ *  - em_stream_live_00207290: 002065D0, the ring's whole 1 KB blocks to the IOP buffer by SIF DMA
+ *    (*sent = the bytes);
+ *  - em_stream_live_00203990: 00206500, the IOP buffer's first fill is done (the gate's test). */
+int em_stream_live_movie_room(uint32_t *bytes);
+int em_stream_live_movie_packet(const uint8_t *data, uint32_t n, uint32_t *taken);
+int em_stream_live_00207290(int32_t *sent);
+int em_stream_live_00203990(int *ready);
+/* The movies' leftovers, for the New Game switch's state test: the EE ring
+ * D_006FE540 and the sound bank's copy of the running SIF DMA id D_002821A0
+ * (runtime addresses, ee[] pairs {address, size}), and the IOP object's PCM
+ * input buffers and counts (iop[] pairs {offset, size},
+ * em_iop_stream_pcm_leftovers over D_00275B4C's 0x6000 bytes). They depend
+ * on how many movies ran since the boot and the frame the player skipped
+ * the last one. Returns 0, or -1 before the boot. */
+int em_stream_live_movie_leftovers(uint64_t ee[2][2], size_t iop[6][2], size_t *iop_n);
 /* 001FA5A0(cue): the voice ring push the message service's 001FD580 /
  * 001FD6A0 make (em_message_voice_ring_push over D_00281CF0 / D_00275B30). */
 int em_stream_live_001FA5A0(int32_t cue);
@@ -227,9 +249,10 @@ void em_stream_live_drive_report(FILE *out);
 
 /* Audio thread: sum the rendered stream frames (em_iop_stream_mix). */
 void em_stream_live_mix(float *out, int frames, int device_rate);
-/* The same frames as per-core integer buses and the EVOL writes among them, for the SPU2 core
- * stage (em_iop_stream_mix_bus, em_spu2_live.h). */
-int em_stream_live_mix_bus(int32_t (*bus)[2][2][2], int frames, int device_rate,
+/* The same frames as per-core integer buses, core 1's sound data input (the movies' PCM as the
+ * driver's records mixed it; NULL: not taken) and the register writes among them (EVOL, MVOL,
+ * BVOL, MMIX), for the SPU2 core stage (em_iop_stream_mix_bus_input, em_spu2_live.h). */
+int em_stream_live_mix_bus(int32_t (*bus)[2][2][2], int16_t (*input)[2], int frames, int device_rate,
                            EmIopEvolChange *changes, int max_changes);
 
 #ifdef __cplusplus

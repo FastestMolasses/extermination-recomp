@@ -23,7 +23,6 @@
 #include "game/em_sfx.h"
 #include "game/em_bgm.h"
 #include "game/em_movie_field.h"
-#include "game/em_movie_sound.h"
 #include "game/em_gs_texture.h"
 #include "game/em_module_loader.h"
 #include "game/em_status_background.h"
@@ -76,9 +75,12 @@ static struct {
     uint8_t movie_half[512 * 224 * 4]; /* the field the display shows (draw_movie) */
     EmMovieField movie_field;   /* 00203350 on the field clock (em_movie_field.h) */
     uint32_t movie_steps;       /* the movie iteration's steps, the arming one included */
-    uint64_t movie_sound;       /* PCM frames the movie's fields sounded */
-    uint64_t movie_sound_base[3]; /* em_movie_sound_counters at the movie's start */
-    uint32_t movie_sound_first; /* the first sounding field's vblank (em_frame_vblanks), or UINT32_MAX */
+    /* The movie's sound feed (em_stream_live.h "The movie sound's feed"): */
+    uint8_t movie_header;       /* the sound stream's 0x28-byte header given to 00203E60 */
+    uint8_t movie_pcm_end;      /* the PCM's last whole 256-frame block given */
+    uint64_t movie_sound;       /* PCM frames given to the EE ring */
+    uint64_t movie_sent;        /* bytes 00207290 sent to the IOP buffer */
+    uint32_t movie_sound_first; /* the key-on's step (em_frame_vblanks), or UINT32_MAX */
     uint8_t movie_setup_sent;   /* 00206210 (002034C0's set-up) queued */
     uint8_t movie_keyon_sent;   /* 00206520 (the gate's key-on) queued */
     unsigned menu_ticks;
@@ -388,11 +390,13 @@ static void begin_movie(uint32_t serial, int new_game, unsigned selector)
     f.movie_pts = 0;
     f.have_movie_frame = 0;
     f.movie_steps = 0;
+    f.movie_header = 0;
+    f.movie_pcm_end = 0;
     f.movie_sound = 0;
+    f.movie_sent = 0;
     f.movie_sound_first = UINT32_MAX;
     f.movie_setup_sent = 0;
     f.movie_keyon_sent = 0;
-    em_movie_sound_counters(&f.movie_sound_base[0], &f.movie_sound_base[1], &f.movie_sound_base[2]);
     f.texture_screen = -1;
     em_frame_set_movie_active(1);
     f.playing_selector = (int)selector;
@@ -401,28 +405,72 @@ static void begin_movie(uint32_t serial, int new_game, unsigned selector)
            (unsigned)*em_frame_d810E88());
 }
 
-/* em_frame's movie vblank hook: 00206030 and the waits on this vblank,
- * then the field's movie sound (em_movie_sound.h). */
+/* em_frame's movie vblank hook: 00206030 and the waits on this vblank. */
 static void movie_vblank(void *unused, int field, uint64_t vblank)
 {
     (void)unused;
+    (void)vblank;
     if (!f.movie || f.failed) return;
     f.movie_field_now = field;
     em_movie_field_vblank(&f.movie_field, field);
-    if (!f.movie_field.sound_field) return;
-    int16_t pcm[2 * 801];
-    const uint32_t frames = em_movie_sound_field_frames(vblank);
-    const long got = em_movie_read_audio(f.movie, pcm, (long)frames);
-    if (got < 0) {
-        fail(em_movie_error(f.movie));
+}
+
+/* One pass of 002036E0's feed loop for the sound: the demultiplexer's audio
+ * callback 00203E60 for each packet that fits the EE ring, then 00207290
+ * (002065D0) to the IOP buffer. Stand-in: the demultiplexer itself. The
+ * port reads the movie's PCM from its decoded track instead of the stream's
+ * packets: the header first (its 0x28 bytes are not kept), then one packet
+ * per 256 frames in the stream's own layout (512 bytes of left samples,
+ * then 512 of right), as many as the ring takes now. The original's packets
+ * arrive as the disc is read; at host speed the ring is kept full, which
+ * the E900 capture's input shows the original never runs short of
+ * (docs/IOP_STREAM.md "The PCM input path"). */
+static void movie_feed(void)
+{
+    uint32_t room = 0, taken = 0;
+    if (!f.movie_header) {
+        if (em_stream_live_movie_packet(NULL, 0x28, &taken) < 0) {
+            fail("00203E60: the movie sound's header");
+            return;
+        }
+        f.movie_header = taken == 0x28;
+    }
+    while (f.movie_header && !f.movie_pcm_end) {
+        if (em_stream_live_movie_room(&room) < 0) {
+            fail("00203E60: the movie ring (002063B0)");
+            return;
+        }
+        if (room < 0x400) break;
+        int16_t pcm[2 * 256];
+        uint8_t packet[0x400];
+        const long got = em_movie_read_audio(f.movie, pcm, 256);
+        if (got < 0) {
+            fail(em_movie_error(f.movie));
+            return;
+        }
+        if (got < 256) {    /* the PCM's end: a part block is not given */
+            f.movie_pcm_end = 1;
+            break;
+        }
+        for (int k = 0; k < 256; ++k) {
+            const uint16_t l = (uint16_t)pcm[2 * k], r = (uint16_t)pcm[2 * k + 1];
+            packet[2 * k] = (uint8_t)l;
+            packet[2 * k + 1] = (uint8_t)(l >> 8);
+            packet[0x200 + 2 * k] = (uint8_t)r;
+            packet[0x200 + 2 * k + 1] = (uint8_t)(r >> 8);
+        }
+        if (em_stream_live_movie_packet(packet, sizeof packet, &taken) < 0 || taken != sizeof packet) {
+            fail("00203E60: a movie sound packet the ring's room did not take");
+            return;
+        }
+        f.movie_sound += 256;
+    }
+    int32_t sent = 0;
+    if (em_stream_live_00207290(&sent) < 0) {
+        fail("002036E0: 00207290 (the movie sound's feed to the IOP)");
         return;
     }
-    /* Past the PCM's end the SPU2 plays silence (none of the first
-     * level's movies sounds that long: their PCM outlasts the pictures). */
-    memset(pcm + 2 * got, 0, sizeof(int16_t) * 2u * (frames - (uint32_t)got));
-    em_movie_sound_push(pcm, frames);
-    if (f.movie_sound_first == UINT32_MAX) f.movie_sound_first = (uint32_t)vblank;
-    f.movie_sound += (uint64_t)got;
+    f.movie_sent += (uint64_t)sent;
 }
 
 static int movie_pump(void *unused)
@@ -442,9 +490,19 @@ static int movie_pump(void *unused)
         if (em_stream_live_00206210() < 0) fail("00203350: 002034C0's 00206210 (the movie's sound set-up)");
     }
     if (!f.failed && !f.movie_keyon_sent && mf->gate) {
+        /* The gate opens only after 00203990 (00206500: the IOP buffer's
+         * first fill done), which the feed met at host speed. */
+        int ready = 0;
         f.movie_keyon_sent = 1;
-        if (em_stream_live_00206520() < 0) fail("00203350: 002036E0's 00206520 (the movie's sound key-on)");
+        f.movie_sound_first = (uint32_t)em_frame_vblanks();
+        if (em_stream_live_00203990(&ready) < 0 || !ready)
+            fail("002036E0: the gate opened before 00203990 (the IOP buffer's first fill)");
+        else if (em_stream_live_00206520() < 0)
+            fail("00203350: 002036E0's 00206520 (the movie's sound key-on)");
     }
+    /* The feed loop's passes in this period (each pass is idempotent until
+     * the next exchange's status: a second pass finds nothing to send). */
+    if (!f.failed && mf->phase == EM_MOVIE_FIELD_PLAY && mf->feeding) movie_feed();
     const int was_feeding = mf->feeding, was_ended = mf->ended;
     /* The decoder thread's part of this vblank's period. */
     em_movie_field_decode(mf);
@@ -512,20 +570,18 @@ static int movie_pump(void *unused)
     if (!f.failed && !was_ended && mf->ended && em_stream_live_00206320() < 0)
         fail("00203350: 002036E0's 00206320 (the movie's sound stop)");
     if (playing) return 1;
-    uint64_t pushed = 0, overruns = 0, bad_rate = 0;
-    em_movie_sound_counters(&pushed, &overruns, &bad_rate);
-    /* The sound's line: the step (em_frame_vblanks) of the first sounding
-     * field and this movie's ring overruns / wrong-rate pulls (the replay's
+    /* The sound's line: the key-on's step (em_frame_vblanks), the PCM given
+     * to the EE ring and the bytes sent to the IOP buffer (the replay's
      * offline audio, tools/test_replay_movie_audio.py). */
     printf("startup: movie %s, %u displayed frames, last PTS %.3f; %u steps (gate at vblank %u, the play "
-           "loop's end at %u, P field %d), %u no-picture vblanks, %u sounding fields (%llu PCM frames)\n",
+           "loop's end at %u, P field %d), %u no-picture vblanks, %u sounding fields (%llu PCM frames fed)\n",
            f.failed ? "failed" : f.movie_skip ? "skipped" : "completed", f.movie_frames, f.movie_pts,
            f.movie_steps, mf->gate_vblank, mf->end_vblank, (int)*em_frame_d810E88(), mf->no_picture,
            mf->sound_fields, (unsigned long long)f.movie_sound);
-    printf("startup: movie sound: first sounding field at step %lld, %llu frames pushed, %llu overruns, "
-           "%llu pulls at another rate\n", f.movie_sound_first == UINT32_MAX ? -1LL : (long long)f.movie_sound_first,
-           (unsigned long long)(pushed - f.movie_sound_base[0]), (unsigned long long)(overruns - f.movie_sound_base[1]),
-           (unsigned long long)(bad_rate - f.movie_sound_base[2]));
+    printf("startup: movie sound: key-on at step %lld, %llu PCM frames to the EE ring, %llu bytes to the IOP "
+           "buffer%s\n", f.movie_sound_first == UINT32_MAX ? -1LL : (long long)f.movie_sound_first,
+           (unsigned long long)f.movie_sound, (unsigned long long)f.movie_sent,
+           f.movie_pcm_end ? " (the PCM's end reached)" : "");
     em_movie_close(f.movie);
     f.movie = NULL;
     f.texture_screen = -1;

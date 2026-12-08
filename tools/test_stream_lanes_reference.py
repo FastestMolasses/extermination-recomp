@@ -360,7 +360,7 @@ void setup(const EmStreamClip *m, uint32_t mc, const EmStreamClip *v, uint32_t v
     memcpy(music, m, sizeof music[0] * mc); memcpy(voice, v, sizeof voice[0] * vc);
     D.music = music; D.music_count = mc; D.voice = voice; D.voice_count = vc;
     EmStreamLanesWorkers w = {0, w_iop, w_rng, w_fc280, w_fbc50, w_13280, w_12610, w_12D18, w_13478,
-                              w_valloc, 0, 0, 0};
+                              w_valloc, 0, 0, 0, 0, 0, 0};
     em_stream_lanes_bind(&L, &D, &G, &w);
 }
 void set_results(int32_t rng, int32_t a, int32_t b, int32_t c) {

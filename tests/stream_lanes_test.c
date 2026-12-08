@@ -53,7 +53,7 @@ static int32_t status[EM_STREAM_VOICE_STATUS];
 static void fresh(EmStreamLanes *L, Log *l)
 {
     EmStreamLanesWorkers w = { l, w_iop, w_rng, w_fc280, w_fbc50, w_13280, w_12610, w_12D18, w_13478,
-                               w_valloc, 0, 0, 0 };
+                               w_valloc, 0, 0, 0, 0, 0, 0 };
     int i;
     memset(L, 0, sizeof *L);
     memset(l, 0, sizeof *l);

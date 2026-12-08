@@ -30,15 +30,26 @@ A word that differs between title+k and switch is accepted only as:
   - host-only state, given by the image's "host:" blocks: the frontend's
     own state (em_frontend.c f, em_startup_audio.c s), which the game reads
     only through the service state and the title sequencer's pending
-    sounds (those are compared and must be equal), the sfx and movie-sound
-    mixer rings (the rendered output and the audio thread's read position,
-    em_sfx.c, em_movie_sound.c) and the frame pacing's wall-clock deadline
+    sounds (those are compared and must be equal), the sfx mixer ring (the
+    rendered output and the audio thread's read position, em_sfx.c) and the
+    frame pacing's wall-clock deadline
     (em_frame.c);
   - the IOP driver's command ring and its byte counters: the ring must be
     drained in every run (nothing still to run); its history and position
     count the commands issued since the boot, two more on the title route
     (001AC3B0 state 0's 001FBC50 before the E900 movie; the original adds
     two on every pass of the title's idle loop);
+  - the movies' PCM and their counts, given by the image's
+    "movie_leftovers" block (em_stream_live_movie_leftovers): the EE ring
+    D_006FE540, the IOP buffer D_00275B4C, the driver's staging, the Auto
+    DMA's halves, phase and counters, the PCM input commands run, and the
+    running SIF DMA id (the IOP's, and the sound bank's copy D_002821A0; the
+    movie feed's transfers advance it). They depend on the movies played
+    since the boot and the frame the player skipped the last one: the title
+    route plays the intro movie too, and the switch holds START from the
+    game-task movie's start, so the routes skip it at different frames. The
+    next movie's command 0x46 clears the staging and its Auto DMA start
+    resets the halves before they are read;
   - a word that also differs between title+k and title+k+2: a clock that
     counts the frames since the boot (DWELL: the main-loop counter, the field
     clocks of the stream lanes and the loader, the IOP clock). DWELL pins
@@ -80,7 +91,8 @@ DWELL = {
     '_em_spu2_output_render_bus.next_frame': (1, 'em_spu2_output.c: the render clock (first frame + frames), '
                                                  's.samples\' copy'),
     'loader': (1, 'the module loader\'s drive clock: fields since the boot'),
-    'iop': (4, 'the IOP clock (half lines, ticks, samples) and its SPU2 DMA stamp (ch0_tick)'),
+    'iop': (5, 'the IOP clock (half lines, ticks, samples), its SPU2 DMA stamp (ch0_tick) and the Auto DMA\'s '
+               'next half boundary (adma.next, a sample of that clock)'),
     '_s_sound_sample': (1, 'em_stream_live.c: the main-loop-top sound sample\'s copy of D_00810E90'),
 }
 WAITS = 4  # title+0 .. title+3: two runs of each parity
@@ -177,6 +189,20 @@ def host_masks(run, name):
     return masks
 
 
+def movie_masks(run, name):
+    """The last movie's leftovers inside block `name` (block offsets)."""
+    base, data = run['blocks'][name]
+    b = run['blocks']['movie_leftovers'][1]
+    masks = []
+    for i in range(0, len(b), 24):
+        where, at, size = struct.unpack_from('<QQQ', b, i)
+        if where == 1 and name == 'iop':
+            masks.append((at, at + size))
+        elif where == 0 and name != 'iop' and base <= at < base + len(data):
+            masks.append((at - base, at - base + size))
+    return masks
+
+
 def ring(run):
     ring_off, ring_size, w_off, r_off = struct.unpack('<QQQQ', run['blocks']['iop_ring'][1])
     iop = run['blocks']['iop'][1]
@@ -245,9 +271,14 @@ def main():
             failures.append(f'{n}: the IOP command ring is not drained (write {w}, read {rd})')
     accepted, dwell_seen, counts = {}, {}, {}
     for name in statics + ['loader', 'loader_snapshot', 'iop']:
-        masks = host_masks(title, name) if name in statics else ring_masks if name == 'iop' else ()
+        masks = host_masks(title, name) if name in statics else ring_masks if name == 'iop' else []
         if name in statics and any(host_masks(r, name) != masks for r in runs):
             failures.append(f'{name}: the host-state ranges differ between the runs')
+        if name in statics or name == 'iop':
+            movie = movie_masks(title, name)
+            if any(movie_masks(r, name) != movie for r in runs):
+                failures.append(f'{name}: the movie leftover ranges differ between the runs')
+            masks = list(masks) + movie
         diff = differing(title, switch, name, masks)
         dwell = differing(title, title2, name, masks)
         counts[name] = (len(diff), len(diff & dwell))

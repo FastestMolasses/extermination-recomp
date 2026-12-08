@@ -144,8 +144,10 @@ typedef struct {
     uint8_t d8104E4;        /* 001FAE70 override gate (lbu == 1)         */
     uint8_t d8106F4;        /* lane-0 hold byte (001FAB50 clears)        */
     uint8_t d8106F5;        /* voice hold byte (001FAB80 clears)         */
-    /* D_00281880 = D_002817C0 + 0xC0: 0x30 words the IOP status reply
-     * fills; 0011A730(voice) returns word[voice] (0 when voice >= 0x30). */
+    /* D_00281880 = D_002817C0 + 0xC0: the IOP status reply's words from
+     * 48 on; 0011A730(voice) returns word[voice] (0 when voice >= 0x30), and
+     * 0011A938(a0) word[48 + a0] (the reply's word 96 + a0), so a binder
+     * that runs the movie's feed points it at 0x40 words. */
     const int32_t *d281880;
     /* Read or written only by 001F9820 and the 0011A4E8 it calls: */
     uint64_t d27F740;       /* SDK sound voice mask (ld/sd; 0011A4E8 flag bits 0/1) */
@@ -208,6 +210,13 @@ typedef struct {
      * address it passes (D_002734A0). The port binds none: a movie without
      * the IOP buffer fail-stops. */
     int (*w_00204080)(void *ctx, uint32_t message);
+    /* The SDK calls of 00206970 (the movie sound's SIF DMA, docs/IOP_STREAM.md "The PCM input
+     * path"): FlushCache(a0); sceSifSetDma(desc, count) with one {EE source, IOP destination,
+     * bytes, 0} descriptor, *id = its return; sceSifDmaStat(id), *stat = its return (negative:
+     * done). */
+    int (*w_0010BAA0)(void *ctx, int32_t a0);
+    int (*w_0010BBE0)(void *ctx, const uint32_t desc[4], int32_t count, int32_t *id);
+    int (*w_0010BBC0)(void *ctx, int32_t id, int32_t *stat);
 } EmStreamLanesWorkers;
 
 typedef struct {
@@ -253,6 +262,41 @@ int em_stream_lanes_00206520(EmStreamLanes *L, EmMovieSoundObject *o, uint8_t d8
  * (0x4A), 0011A888(3) (0x4C), 0011A7F0(0 / 1) (0x49), 0011A770 (0x47); the
  * object's state and counters zeroed. */
 int em_stream_lanes_00206320(EmStreamLanes *L, EmMovieSoundObject *o);
+/* The movie sound's feed (002036E0's feed loop; docs/IOP_STREAM.md "The PCM input path"). The
+ * object's words: +0x00 the mode (0 the stream's 0x28-byte header still to come, 1 the first
+ * fill, 2 playing: 00206520), +0x2C the header bytes taken, +0x30 the EE ring (D_006FE540), +0x34
+ * its write offset, +0x38 the bytes it holds, +0x3C its size, +0x40 the bytes taken in all, +0x44
+ * the IOP buffer, +0x48 its size, +0x4C its write offset, +0x54 the bytes sent. Addresses are the
+ * original's (EE and IOP); `obj` is the object's own EE address (D_002DF800). Byte-matched C. */
+/* 002063B0(obj, &a, &b, &c, &d) (00203E60, the demultiplexer's audio callback): where the next
+ * packet may go, as two spans {out[0], out[1]} and {out[2], out[3]}: in mode 0 the header's
+ * rest (obj + 4 + taken, 0x28 - taken) and then the ring from its start (its whole size); else
+ * the ring's free bytes from the write offset, split at the ring's end. */
+void em_stream_lanes_002063B0(const EmMovieSoundObject *o, uint32_t obj, int32_t out[4]);
+/* 00206470(obj, n) (00203E60 after the copy): n bytes taken; the header's first, the rest
+ * advance the ring's write offset (modulo its size), its count and the total. A ring size of 0
+ * (a division by zero, whose EE result is not modelled) faults. */
+int em_stream_lanes_00206470(EmStreamLanes *L, EmMovieSoundObject *o, uint32_t n);
+/* 00206500(obj) (00203990, the gate's test): +0x54 >= +0x48, the IOP buffer's first fill done. */
+int em_stream_lanes_00206500(const EmMovieSoundObject *o);
+/* 0011A938(a0): the status reply's word 96 + a0 (D_002817C0's third table) for a0 < 16, else 0;
+ * a negative a0 (it would read the tables before) faults. */
+int em_stream_lanes_0011A938(EmStreamLanes *L, int32_t a0, int32_t *result);
+/* 00206770(&p1, &n1, &p2, &n2, obj, write): the IOP buffer's bytes behind the driver's read
+ * offset `write`, less one 1 KB block, rounded down to 1 KB, from +0x4C, split at the end. */
+int em_stream_lanes_00206770(EmStreamLanes *L, const EmMovieSoundObject *o, int32_t write, int32_t out[4]);
+/* 00206810(a0..t3): the destination spans {a0, a1}, {a2, a3} and the source spans {t0, t1},
+ * {t2, t3}: the source clamped to the destination's room, then up to three 00206970 copies;
+ * *result = the bytes. */
+int em_stream_lanes_00206810(EmStreamLanes *L, const int32_t a[8], int32_t *result);
+/* 00206970(dst, src, n): one SIF DMA of n bytes (none for n <= 0) between FlushCache(0) calls,
+ * polled until done; *result = n (0 for none). */
+int em_stream_lanes_00206970(EmStreamLanes *L, int32_t dst, int32_t src, int32_t n, int32_t *result);
+/* 002065D0(obj) (00207290, once per feed-loop pass): mode 1 sends the ring's bytes linearly to
+ * the IOP buffer until +0x54 reaches its size; mode 2 sends them behind the driver's read
+ * offset (0011A938(0)); each copy is whole 1 KB blocks. *result = the bytes sent. A mode
+ * outside 0..3 (the C reads unset spans) and a size of 0 (a division by zero) fault. */
+int em_stream_lanes_002065D0(EmStreamLanes *L, EmMovieSoundObject *o, int32_t *result);
 /* 002036E0 after its feed loop: 00119978(0, 0, 0) and 00119978(1, 0, 0)
  * (0x28: both cores' master volume words zero, the movie tail's mute). */
 int em_stream_lanes_002036E0_tail_mute(EmStreamLanes *L);
