@@ -133,8 +133,8 @@ runs through `em_vu1p_mscal`. The live entries (`em_vu1_*_program_mscal`)
 take its host path: multiplies, adds, subtracts and divides of finite
 operands on the host FPU in the VU rounding environment
 (`em_vu_host_lanes.h`), an operation with an exponent-255 operand on the
-model, and the EFU's double-precision ERLENG and every XGKICK consumer run
-outside that environment. The model path (`host` 0) is em_ee_float.h's
+model, and every XGKICK consumer runs outside that environment (the EFU's
+ERLENG is lane products and sums, VSQRT and VDIV since 2026-12-07, so it runs inside it). The model path (`host` 0) is em_ee_float.h's
 integer arithmetic throughout. `test-vu-page-host-differential` runs both
 paths over the captured pages, the synthetic cases and a fuzz of special
 operands: every result code, register, data-memory word and kick agrees.
@@ -235,15 +235,17 @@ kernel's. ST = ((n' + 1) / 2, 1), n' the normal through the lighting rows, not
 divided by w; RGB = dmem 1013's words; A = FTOI0(min(20 + 1013.w * the vertex's
 own y, 128)). Translation: `emvup_method_batch`.
 
-**The EFU** (streak and kind 2). No capture holds an EFU result, so its
-arithmetic is the model the background renderer already uses for ERLENG
-(em_background_gs.h): ERLENG = 1 / sqrt(x^2 + y^2 + z^2) and ERCPR = 1 / x
-(VDIV's quotient), each evaluated exactly enough (double) and truncated to
-binary32 with denormals flushed; a zero operand is not established, and the
+**The EFU** (streak and kind 2, shared with the background's grid and the floor and ripple
+programs). ERLENG = 1 / sqrt((x^2 + y^2) + z^2) with every step truncated as the VU's own
+operations are (the products and sums by the lane rule in that order, the root as VSQRT's, the
+reciprocal as VDIV's): fitted on 2026-12-07 to the grid's ST in the original's GS stream
+(FINISH_LINE.md section 59: 3 x 1,024 vertices equal from the port's inputs; the earlier
+model, 1 / sqrt in double truncated, matched 224 of 1,024). ERCPR = 1 / x is VDIV's quotient
+(truncated). A zero operand is not established, and the
 port drops that one primitive (not the user's decision: the orchestrator's choice, and an OPEN decision for the user, LAUNCHER_OPTIONS.md "Decisions for the user to review"; AREA19_PORT.md open item 1). P is written 12 (ERCPR) or 24 (ERLENG) cycles after issue; WAITP
 and a following EFU op stall for it, MFP does not (each program leaves
-exactly the latency before its MFP). Bit-for-bit equality with the
-hardware is unproven (AIM_FIRE.md section 10.7 names the capture).
+exactly the latency before its MFP). Equality is with the fork (PCSX2), as for every float rule of
+the port; ERLENG's rule is measured through the grid program only (ERCPR not yet against a capture).
 
 **The execution model** is the reference test's VU1 machine
 (tools/chain_page_model.py VuOracle: the shadow test's machine with

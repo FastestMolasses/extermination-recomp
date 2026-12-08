@@ -1030,10 +1030,10 @@ coefficients and colour.
   `tools/test_area11_fog_reference.py` executes the original fog chain
   against captured AREA11 RAM. Commits 8c9a9ad, ce7271f, fc272a7, e99d8cb.
 - Status: **VERIFIED** for AREA11, relative to PCSX2. Caveats: the ERLENG
-  model is the same on both sides of the test; the shader's per-vertex F is
+  rule is fitted to the fork's GS stream of the grid's ST (AREA17's haze
+  frames, 3 x 1,024 vertices equal, FINISH_LINE.md section 59); the shader's per-vertex F is
   not executed against the original kernel; the fog blend itself is the
-  measured GS rule with the 8.7 weight (next entry); the EFU's ERLENG is a
-  model no capture has checked (the same on both sides of the test); pixels
+  measured GS rule with the 8.7 weight (next entry); pixels
   are Metal sampling and rasterization, not compared with a GS framebuffer.
 
 **The GS fog blend, as PCSX2's software GS computes it**

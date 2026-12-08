@@ -221,8 +221,9 @@ translation.
 - Every product and sum uses the VU arithmetic of the page programs
   (truncated binary32, em_ee_float.h; live on the host FPU in that rounding
   environment, equal to the model: CHAIN_PAGE.md section 3); ERLENG is the
-  EFU model the streak program shares: 1/sqrt in double, truncated, always
-  in the caller's FP environment.
+  EFU rule the streak program shares: 1 / sqrt((x*x + y*y) + z*z), every
+  step truncated as the VU's (lane products and sums, VSQRT, VDIV), fitted
+  to the original's GS stream (FINISH_LINE.md section 59).
 - The walk faults when the list runs no grid MSCAL, or when a triangle is
   drawn with Z writes on (ZBUF_1 ZMSK 0).
 - `src/gfx/metal/em_background_gs.h` keeps the asset's format, the
@@ -364,11 +365,14 @@ translation.
   Anything else fails with a message. GS writes made after the area load
   (other chunks, render targets) are not modelled. The three GS freezes
   show the TBP 0x3200 and CBP 0x34F8 blocks intact in AREA11.
-- ERLENG is modelled as 1/sqrt in double, truncated to binary32. The test
-  applies the same model on both sides. The hardware EFU result is not
-  verified bit for bit, because no capture holds the kernel's output (a
-  capture of the GS packets the program kicks, or of its output buffers,
-  would settle it; PCSX2 work for the lead).
+- ERLENG: settled against the fork on 2026-12-07 (FINISH_LINE.md section
+  59, L15). The original's GS stream of AREA17's haze frames (fc_l15b, three
+  fields) holds the grid's ST: with the port's own upload (dmem 0x200..0x207)
+  every one of the 1,024 vertices equals 1 / sqrt((x*x + y*y) + z*z) with
+  each step truncated as the VU's (the lane products and sums in that
+  order, VSQRT, VDIV); the earlier model (1 / sqrt in double, truncated)
+  matched 224, ST 1..12 ulps off on the rest. Real hardware is not measured
+  (as for every float rule of the port).
 - Rasterization is Metal's at the host resolution, not the GS DDA
   (FIRST_LEVEL_AUDIT.md 1b item 2).
 - **The movie frame.** 001D2300 skips the draw in the frame where 00203350
