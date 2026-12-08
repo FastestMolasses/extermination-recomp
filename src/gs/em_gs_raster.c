@@ -31,10 +31,6 @@ static inline i128 floordiv128(i128 a, i128 b)
 /* The same quotients through 64-bit division when the dividend fits (the
  * values are those of the 128-bit division; only the instruction differs). */
 static inline int fits64(i128 a) { return a >= -(i128)INT64_MAX && a <= (i128)INT64_MAX; }
-static inline i128 floordiv_fast(i128 a, int64_t b)
-{
-    return fits64(a) ? (i128)floordiv64((int64_t)a, b) : floordiv128(a, (i128)b);
-}
 static inline i128 truncdiv_fast(i128 a, int64_t b)       /* C division: toward zero */
 {
     return fits64(a) ? (i128)((int64_t)a / b) : a / (i128)b;
@@ -142,13 +138,19 @@ static void stq_grad(const StqSetup *s, StqAttr *a, const double v[3])
     a->gx = ax + bx;
     a->gy = ay + by;
 }
-/* the attribute at the row's first drawn pixel xd of row y */
-static float stq_start(const StqSetup *s, const StqAttr *a, int xd, int y)
+/* the attribute at the row's first drawn pixel xd of row y, less h (the
+ * affine rule's half texel; 0 for the others) taken from the base vertex's
+ * value first: f32(f32(f32(Vb - h) + f32(d/dy (y - Yb))) + f32(d/dx (xd - Xb))) */
+static float stq_start_h(const StqSetup *s, const StqAttr *a, int xd, int y, double h)
 {
     const int b = 16 * y < s->Y[s->m] ? s->t : s->lb;
     const float ty = (float)(16 * y - s->Y[b]) * 0.0625f, tx = (float)(16 * xd - s->X[b]) * 0.0625f;
-    const float py = a->gy * ty, r1 = (float)a->v[b] + py, px = a->gx * tx;
+    const float py = a->gy * ty, r1 = (float)(a->v[b] - h) + py, px = a->gx * tx;
     return r1 + px;
+}
+static float stq_start(const StqSetup *s, const StqAttr *a, int xd, int y)
+{
+    return stq_start_h(s, a, xd, y, 0.0);
 }
 typedef struct {
     int B, shift, xr, blk;
@@ -178,9 +180,12 @@ static void stq_row_init(StqRow *r, int B, const StqSetup *su, const StqAttr pl[
  * when Q is equal at the three vertices the reference does not divide per
  * pixel. Each vertex's coordinate in texels is f32(S / Q) * 2^TW (T and
  * 2^TH: stq_texels), and U, V are stepped as the UV sprite's columns
- * (uv_cols_init): 16.16 fixed point, W0 = trunc((U0 - h) * 2^16) at the
- * row's first drawn pixel (U0 the binary32 row start of stq_start over the
- * texel values; h = 0.5 bilinear, 0 nearest), groups of four aligned to
+ * (uv_cols_init): 16.16 fixed point, W0 = trunc(U0 * 2^16) at the row's
+ * first drawn pixel, U0 the binary32 row start (stq_start_h) over the texel
+ * values with h = 0.5 (bilinear; 0 nearest) taken from the base vertex's
+ * value before the sums (lane GS-MODEL round 6, probe 22: the sums round at
+ * the magnitude of U - h, which differs from U's just above a power of
+ * two), groups of four aligned to
  * window x mod 4, the group step trunc(dU/dx * 2^18), the lane offsets
  * trunc(f32(k dU/dx) * 2^16), k = -3 .. 3 (dU/dx stq_grad's binary32
  * gradient); the 1/16-texel coordinate is floor(W / 2^12), plus 8 for
@@ -193,8 +198,8 @@ static void stq_row_init_aff(StqRow *r, const StqSetup *su, const StqAttr pa[2],
     r->axb = xd - r->ar;
     const double h = bil ? 0.5 : 0.0;
     for (int a = 0; a < 2; a++) {
-        const float e32 = stq_start(su, &pa[a], xd, y), d = pa[a].gx;
-        r->aw0[a] = (int64_t)(((double)e32 - h) * 65536.0);     /* C: toward zero */
+        const float e32 = stq_start_h(su, &pa[a], xd, y, h), d = pa[a].gx;
+        r->aw0[a] = (int64_t)((double)e32 * 65536.0);           /* C: toward zero */
         r->ag4[a] = (int64_t)((double)d * 262144.0);           /* exact product */
         for (int k = -3; k <= 3; k++) {
             const float kd = (float)k * d;
@@ -260,6 +265,21 @@ static int stq_affine(const StqSetup *su, StqAttr pa[2], const double sv[3], con
     return 1;
 }
 
+/* UV triangles (FST 1; section 4.7, since 2026-12-07, lane GS-MODEL round 6):
+ * the affine rule of the Q-equal STQ triangles (stq_row_init_aff) over the
+ * texel coordinates u = U / 16, v = V / 16 (exact in binary32), set up by
+ * the same binary32 setup. */
+static void uv_affine(StqSetup *su, StqAttr pa[2], const EmGsVertex *V[3], const int X[3], const int Y[3])
+{
+    double u[3], v[3];
+    for (int i = 0; i < 3; i++) {
+        u[i] = (double)V[i]->u * 0.0625;
+        v[i] = (double)V[i]->v * 0.0625;
+    }
+    stq_setup(su, X, Y);
+    stq_grad(su, &pa[0], u);
+    stq_grad(su, &pa[1], v);
+}
 static void span_end(EmGs *gs, int measured);
 /* section 4b, the decoded texture cache: memory written by a transfer or
  * em_gs_write_pixel, the CLUT buffer changed */
@@ -2611,16 +2631,31 @@ static Plane plane(int64_t a0, int64_t a1, int64_t a2, int X0, int Y0, int X1, i
 /* Colour-class attributes (section 3.2). The row is drawn in 4-pixel
  * blocks aligned to x = 0 mod 4, starting with the block that holds the
  * row's first drawn pixel xd (the first covered pixel, or the scissor's
- * left edge when that is further right). With E the exact plane value:
- *   V7   = floor(128 * E(xd, y))                     (the start, 1/128 units)
+ * left edge when that is further right). With V0 the binary32 row start
+ * of STQ's setup (stq_setup, stq_grad, stq_start over the vertex values;
+ * since 2026-12-07, lane GS-MODEL round 6; before it the exact plane):
+ *   V7   = floor(128 * V0(xd, y))                    (the start, 1/128 units)
  *   s    = trunc(512 * dC/dx)                        (the block step, 1/128)
  *   L(d) = trunc(128 * d * dC/dx), d = lane - start lane (-3..3)
- * pixel x (block k after the start block, lane j) holds
- *   V7 + k * s + L(j - jd), and the 8-bit value is that >> 7 (floor). */
-static inline int64_t rowstart128(const Plane *p, int64_t A, int X0, int Y0, int x, int y)
+ * with dC/dx the exact gradient; pixel x (block k after the start block,
+ * lane j) holds V7 + k * s + L(j - jd), and the 8-bit value is that >> 7
+ * (floor). The colour (Gouraud) and the fog weight take it. */
+typedef struct {
+    StqSetup su;
+    StqAttr a[5];               /* R, G, B, A, F                        */
+} ColSetup;
+static void col_setup(ColSetup *c, const EmGsVertex *V[3], const int X[3], const int Y[3])
 {
-    i128 num = (i128)p->nx * (16 * x - X0) + (i128)p->ny * (16 * y - Y0);
-    return (int64_t)(128 * p->a0 + floordiv_fast(num * 128, A));
+    stq_setup(&c->su, X, Y);
+    for (int k = 0; k < 5; k++) {
+        double v[3];
+        for (int i = 0; i < 3; i++) v[i] = k < 4 ? V[i]->rgba[k] : V[i]->f;
+        stq_grad(&c->su, &c->a[k], v);
+    }
+}
+static inline int64_t col_start128(const ColSetup *c, int k, int x, int y)
+{
+    return (int64_t)floor((double)stq_start(&c->su, &c->a[k], x, y) * 128.0);
 }
 static inline int64_t step512(const Plane *p, int64_t A)
 {
@@ -2633,6 +2668,84 @@ static inline int64_t lane128(const Plane *p, int64_t A, int d)
     return (int64_t)v;
 }
 
+/* Triangle coverage (section 3.1; binary32 edges since 2026-12-07, lane
+ * GS-MODEL round 6). The vertices are sorted by Y as for the setup
+ * (stq_setup: stable, t the top, m the middle, b the bottom); each edge's
+ * dx/dy is f32(f32(dx) / f32(dy)) in pixels. Row y (the sample at the
+ * integer point) is drawn when Yt <= y < Yb. Above the middle vertex's row
+ * (16 y < Ym) the long edge t-b and the short edge t-m are evaluated from
+ * the top vertex, x = f32(xt + f32((y - yt) dx/dy)); from Ym on the long
+ * edge from its binary32 value at the middle vertex's Y, xlm = f32(xt +
+ * f32((ym - yt) dl)), as x = f32(xlm + f32((y - ym) dl)), and the short edge
+ * m-b likewise from the top short edge's binary32 value there, x2m =
+ * f32(xt + f32((ym - yt) d1)), as x = f32(x2m + f32((y - ym) dx/dy)) (m's
+ * own x when Yt = Ym; probe 23, lane GS-MODEL round 6). The left
+ * x is inclusive, the right exclusive: the row's pixels are ceil(xl) ..
+ * ceil(xr) - 1 (an exact-edge sample counts on a left edge, as the
+ * top-left rule; a horizontal top edge is drawn, a bottom one is not). Where
+ * the binary32 x of an edge lands beside an exact pixel centre the
+ * reference draws by it: below the middle vertex the long edge's restart
+ * moves samples that lie exactly on it (p4_misc cov_nd_0 / cov_nd_2, GSCAP
+ * gouraud_strip, z_range16; in game g42_l10b row 1498's (223, 75)), and
+ * so does the short edge's (in game g40_costume_close row 2700's (13, 195);
+ * probe 23's 280 designed triangles). */
+typedef struct {
+    int Yt, Ym, Yb, longleft;
+    float xt, yt, xm, ym, dl, d1, d2, xlm, x2m;
+} TriEdges;
+static void tri_edges(TriEdges *c, const int X[3], const int Y[3])
+{
+    int o[3] = {0, 1, 2};
+    for (int i = 1; i < 3; i++)
+        for (int k = i; k > 0 && Y[o[k]] < Y[o[k - 1]]; k--) {
+            const int tmp = o[k]; o[k] = o[k - 1]; o[k - 1] = tmp;
+        }
+    const int t = o[0], m = o[1], b = o[2];
+    c->Yt = Y[t]; c->Ym = Y[m]; c->Yb = Y[b];
+    /* window coordinates in 1/16 pixel below 2^20: exact in binary32 */
+    const float xt = (float)X[t] * 0.0625f, yt = (float)Y[t] * 0.0625f;
+    const float xm = (float)X[m] * 0.0625f, ym = (float)Y[m] * 0.0625f;
+    const float xb = (float)X[b] * 0.0625f, yb = (float)Y[b] * 0.0625f;
+    c->xt = xt; c->yt = yt; c->xm = xm; c->ym = ym;
+    c->dl = Y[b] > Y[t] ? (xb - xt) / (yb - yt) : 0.0f;
+    c->d1 = Y[m] > Y[t] ? (xm - xt) / (ym - yt) : 0.0f;
+    c->d2 = Y[b] > Y[m] ? (xb - xm) / (yb - ym) : 0.0f;
+    const float pm = (ym - yt) * c->dl;
+    c->xlm = xt + pm;
+    /* the short edge m-b restarts as the long edge does: from the top
+     * short edge's binary32 value at ym (m's own x when the top two share
+     * a Y) */
+    if (Y[m] > Y[t]) {
+        const float p1 = (ym - yt) * c->d1;
+        c->x2m = xt + p1;
+    } else {
+        c->x2m = xm;
+    }
+    /* the long edge is the left one when m lies right of it (exact) */
+    c->longleft = (int64_t)(X[b] - X[t]) * (Y[m] - Y[t]) - (int64_t)(Y[b] - Y[t]) * (X[m] - X[t]) < 0;
+}
+/* row y's pixels lo .. hi before the scissor; 0 when the row is outside */
+static inline int tri_span(const TriEdges *c, int y, int64_t *lo, int64_t *hi)
+{
+    if (16 * y < c->Yt || 16 * y >= c->Yb)
+        return 0;
+    const float fy = (float)y;
+    float xl, xs;
+    if (16 * y < c->Ym) {
+        const float dy = fy - c->yt, pl = dy * c->dl, ps = dy * c->d1;
+        xl = c->xt + pl;
+        xs = c->xt + ps;
+    } else {
+        const float dy = fy - c->ym, pl = dy * c->dl, ps = dy * c->d2;
+        xl = c->xlm + pl;
+        xs = c->x2m + ps;
+    }
+    const float L = c->longleft ? xl : xs, R = c->longleft ? xs : xl;
+    *lo = (int64_t)ceilf(L);
+    *hi = (int64_t)ceilf(R) - 1;
+    return 1;
+}
+
 static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const EmGsVertex *v1,
                           const EmGsVertex *v2)
 {
@@ -2641,18 +2754,11 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
     int64_t A = (int64_t)(X[1] - X[0]) * (Y[2] - Y[0]) - (int64_t)(Y[1] - Y[0]) * (X[2] - X[0]);
     if (A == 0)
         return;
-    int s = A > 0 ? 1 : -1;
     const EmGsVertex *V[3] = {v0, v1, v2};
     int iip = (int)((d->prim >> 3) & 1);
-    /* edges: E(px, py) = s * ((bx-ax)*(py-ay) - (by-ay)*(px-ax)) */
-    struct { int64_t kx, ky, c; int tie; } e[3];
-    for (int i = 0; i < 3; i++) {
-        int ax = X[i], ay = Y[i], bx = X[(i + 1) % 3], by = Y[(i + 1) % 3];
-        e[i].kx = -(int64_t)s * (by - ay);          /* dE/dpx */
-        e[i].ky = (int64_t)s * (bx - ax);           /* dE/dpy */
-        e[i].c = -(e[i].kx * ax + e[i].ky * ay);
-        e[i].tie = e[i].kx > 0 || (e[i].kx == 0 && e[i].ky > 0);
-    }
+    /* the binary32 edges (tri_edges) */
+    TriEdges te;
+    tri_edges(&te, X, Y);
     int ymin = Y[0], ymax = Y[0];
     for (int i = 1; i < 3; i++) {
         if (Y[i] < ymin) ymin = Y[i];
@@ -2665,15 +2771,15 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
     if ((gs->band_rows || gs->band_count > 1) && band_misses(gs, py0, py1))
         return;
     /* planes */
-    Plane pc[4], pf, pz, pu, pv;
+    Plane pc[4], pf, pz;
     const EmGsVertex *flat = v2;
     for (int k = 0; k < 4; k++)
         pc[k] = plane(V[0]->rgba[k], V[1]->rgba[k], V[2]->rgba[k], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pz = plane(V[0]->z, V[1]->z, V[2]->z, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pu = plane(V[0]->u, V[1]->u, V[2]->u, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pv = plane(V[0]->v, V[1]->v, V[2]->v, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     int64_t cstep[4], fstep = step512(&pf, A);
+    ColSetup csu;
+    col_setup(&csu, V, X, Y);
     /* Z (section 3.3): the row start is taken from the top vertex with the
      * gradients' numerators scaled by the binary32 reciprocal of the area;
      * the in-row step is the exact dZ/dx; double arithmetic, then floor */
@@ -2702,7 +2808,12 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
     StqAttr stq_pl[3], stq_pa[2];
     const int stq_on = d->tme && !d->fst;
     const int stq_B = stq_on ? stq_planes(&stq_su, stq_pl, sv, tv, qv, X, Y) : 4;
-    const int stq_aff = stq_on && stq_affine(&stq_su, stq_pa, sv, tv, qv, d->tw, d->th);
+    int stq_aff = stq_on && stq_affine(&stq_su, stq_pa, sv, tv, qv, d->tw, d->th);
+    if (d->tme && d->fst) {
+        /* UV triangles: the affine rule over U / 16, V / 16 (uv_affine) */
+        uv_affine(&stq_su, stq_pa, V, X, Y);
+        stq_aff = 1;
+    }
     StqRow stq_row;
     stq_row.aff = 0;
     /* the in-block lane offsets L(d) depend on the triangle only */
@@ -2722,27 +2833,8 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
     for (int y = py0; y <= py1; y++) {
         if (!own_row(gs, y))
             continue;
-        int64_t py = 16 * (int64_t)y;
-        int64_t lo = INT32_MIN, hi = INT32_MAX;
-        int empty = 0;
-        for (int i = 0; i < 3 && !empty; i++) {
-            int64_t K = e[i].ky * py + e[i].c;      /* E = kx*px + K, px = 16x */
-            if (e[i].kx > 0) {
-                /* a left edge (always a tie edge): kx*16x + K >= 0,
-                 * x >= ceil(-K / (16 kx)) */
-                int64_t xm = -floordiv64(K, 16 * e[i].kx);
-                if (xm > lo) lo = xm;
-            } else if (e[i].kx < 0) {
-                int64_t k = -e[i].kx;
-                /* 16x*k < K (strict; kx < 0 is never a tie edge) -> x < K/(16k) */
-                int64_t xm = floordiv64(K - 1, 16 * k);
-                if (xm < hi) hi = xm;
-            } else {
-                if (!(K > 0 || (K == 0 && e[i].tie)))
-                    empty = 1;
-            }
-        }
-        if (empty)
+        int64_t lo, hi;
+        if (!tri_span(&te, y, &lo, &hi))
             continue;
         if (lo < d->sx0) lo = d->sx0;
         if (hi > d->sx1) hi = d->sx1;
@@ -2751,15 +2843,16 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
         /* the row's first drawn pixel (section 3.2) */
         int xd = (int)lo;
         int xr = xd & ~3, jd = xd - xr;
-        if (stq_on)
-            stq_aff ? stq_row_init_aff(&stq_row, &stq_su, stq_pa, xd, y, d->mmag)
-                    : stq_row_init(&stq_row, stq_B, &stq_su, stq_pl, xd, y);
+        if (stq_aff)
+            stq_row_init_aff(&stq_row, &stq_su, stq_pa, xd, y, d->mmag);
+        else if (stq_on)
+            stq_row_init(&stq_row, stq_B, &stq_su, stq_pl, xd, y);
         int64_t cacc[4], cst[4], facc, fst;
         for (int k = 0; k < 4; k++) {
-            cacc[k] = rowstart128(&pc[k], A, X[0], Y[0], xd, y);
+            cacc[k] = iip ? col_start128(&csu, k, xd, y) : 0;
             cst[k] = cstep[k];
         }
-        facc = rowstart128(&pf, A, X[0], Y[0], xd, y);
+        facc = col_start128(&csu, 4, xd, y);
         double zrow = (double)V[ztop]->z + ((double)xd - X[ztop] / 16.0) * zgx + ((double)y - Y[ztop] / 16.0) * zgy;
         fst = fstep;
         for (int x = (int)lo; x <= (int)hi; x++) {
@@ -2786,14 +2879,7 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
             }
             fr.f = clampi((int)(facc + kb * fst + fl[j - jd + 3]), 0, 0x7FFF);
             if (d->tme) {
-                if (d->fst) {
-                    i128 nu = (i128)pu.nx * (16 * x - X[0]) + (i128)pu.ny * (16 * y - Y[0]);
-                    i128 nv = (i128)pv.nx * (16 * x - X[0]) + (i128)pv.ny * (16 * y - Y[0]);
-                    fr.U16 = (int64_t)((i128)pu.a0 + floordiv_fast(nu, A));
-                    fr.V16 = (int64_t)((i128)pv.a0 + floordiv_fast(nv, A));
-                } else {
-                    stq_row_uv(&stq_row, x, (int)d->tw, (int)d->th, &fr.U16, &fr.V16);
-                }
+                stq_row_uv(&stq_row, x, (int)d->tw, (int)d->th, &fr.U16, &fr.V16);
             }
             plot_src(gs, d, x, y, &fr, &o);
         }
@@ -3182,17 +3268,11 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
     int64_t A = (int64_t)(X[1] - X[0]) * (Y[2] - Y[0]) - (int64_t)(Y[1] - Y[0]) * (X[2] - X[0]);
     if (A == 0)
         return;
-    int s = A > 0 ? 1 : -1;
     const EmGsVertex *V[3] = {v0, v1, v2};
     int iip = (int)((d->prim >> 3) & 1);
-    struct { int64_t kx, ky, c; int tie; } e[3];
-    for (int i = 0; i < 3; i++) {
-        int ax = X[i], ay = Y[i], bx = X[(i + 1) % 3], by = Y[(i + 1) % 3];
-        e[i].kx = -(int64_t)s * (by - ay);
-        e[i].ky = (int64_t)s * (bx - ax);
-        e[i].c = -(e[i].kx * ax + e[i].ky * ay);
-        e[i].tie = e[i].kx > 0 || (e[i].kx == 0 && e[i].ky > 0);
-    }
+    /* the binary32 edges (tri_edges) */
+    TriEdges te;
+    tri_edges(&te, X, Y);
     int ymin = Y[0], ymax = Y[0];
     for (int i = 1; i < 3; i++) {
         if (Y[i] < ymin) ymin = Y[i];
@@ -3203,15 +3283,15 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
     if (py1 > d->sy1) py1 = d->sy1;
     if ((gs->band_rows || gs->band_count > 1) && band_misses(gs, py0, py1))
         return;
-    Plane pc[4], pf, pz, pu, pv;
+    Plane pc[4], pf, pz;
     const EmGsVertex *flat = v2;
     for (int q = 0; q < 4; q++)
         pc[q] = plane(V[0]->rgba[q], V[1]->rgba[q], V[2]->rgba[q], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pz = plane(V[0]->z, V[1]->z, V[2]->z, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pu = plane(V[0]->u, V[1]->u, V[2]->u, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pv = plane(V[0]->v, V[1]->v, V[2]->v, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     int64_t cstep[4], fstep = step512(&pf, A);
+    ColSetup csu;
+    col_setup(&csu, V, X, Y);
     float inv_area = 1.0f / (float)A;
     double zgx = (double)pz.nx * 16.0 * (double)inv_area, zgy = (double)pz.ny * 16.0 * (double)inv_area;
     double zstep = (double)pz.nx * 16.0 / (double)A;
@@ -3234,7 +3314,12 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
     StqAttr stq_pl[3], stq_pa[2];
     const int stq_on = d->tme && !d->fst;
     const int stq_B = stq_on ? stq_planes(&stq_su, stq_pl, sv, tv, qv, X, Y) : 4;
-    const int stq_aff = stq_on && stq_affine(&stq_su, stq_pa, sv, tv, qv, d->tw, d->th);
+    int stq_aff = stq_on && stq_affine(&stq_su, stq_pa, sv, tv, qv, d->tw, d->th);
+    if (d->tme && d->fst) {
+        /* UV triangles: the affine rule over U / 16, V / 16 (uv_affine) */
+        uv_affine(&stq_su, stq_pa, V, X, Y);
+        stq_aff = 1;
+    }
     StqRow stq_row;
     stq_row.aff = 0;
     int64_t cl[4][7], fl[7];
@@ -3260,29 +3345,13 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
         sp_tex_of(d, &tx);
     }
     const int ulo = tx.ulo;
-    const int fst_uv = d->fst, tw = (int)d->tw, th = (int)d->th;
+    const int tw = (int)d->tw, th = (int)d->th;
     uint64_t zfail = 0, samples = 0, drawn = 0;
     for (int y = py0; y <= py1; y++) {
         if (!own_row(gs, y))
             continue;
-        int64_t py = 16 * (int64_t)y;
-        int64_t lo = INT32_MIN, hi = INT32_MAX;
-        int empty = 0;
-        for (int i = 0; i < 3 && !empty; i++) {
-            int64_t K = e[i].ky * py + e[i].c;
-            if (e[i].kx > 0) {
-                int64_t xm = -floordiv64(K, 16 * e[i].kx);
-                if (xm > lo) lo = xm;
-            } else if (e[i].kx < 0) {
-                int64_t kk = -e[i].kx;
-                int64_t xm = floordiv64(K - 1, 16 * kk);
-                if (xm < hi) hi = xm;
-            } else {
-                if (!(K > 0 || (K == 0 && e[i].tie)))
-                    empty = 1;
-            }
-        }
-        if (empty)
+        int64_t lo, hi;
+        if (!tri_span(&te, y, &lo, &hi))
             continue;
         if (lo < d->sx0) lo = d->sx0;
         if (hi > d->sx1) hi = d->sx1;
@@ -3290,15 +3359,16 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
             continue;
         int xd = (int)lo;
         int xr = xd & ~3, jd = xd - xr;
-        if (stq_on)
-            stq_aff ? stq_row_init_aff(&stq_row, &stq_su, stq_pa, xd, y, d->mmag)
-                    : stq_row_init(&stq_row, stq_B, &stq_su, stq_pl, xd, y);
+        if (stq_aff)
+            stq_row_init_aff(&stq_row, &stq_su, stq_pa, xd, y, d->mmag);
+        else if (stq_on)
+            stq_row_init(&stq_row, stq_B, &stq_su, stq_pl, xd, y);
         int64_t cacc[4], cst[4], facc, fst;
         for (int q = 0; q < 4; q++) {
-            cacc[q] = rowstart128(&pc[q], A, X[0], Y[0], xd, y);
+            cacc[q] = iip ? col_start128(&csu, q, xd, y) : 0;
             cst[q] = cstep[q];
         }
-        facc = rowstart128(&pf, A, X[0], Y[0], xd, y);
+        facc = col_start128(&csu, 4, xd, y);
         double zrow = (double)V[ztop]->z + ((double)xd - X[ztop] / 16.0) * zgx + ((double)y - Y[ztop] / 16.0) * zgy;
         fst = fstep;
         const uint32_t frb = fbase + ftab[y & 2047];
@@ -3336,14 +3406,7 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
             uint32_t t = 0;
             if (TEX) {
                 int64_t U16, V16;
-                if (fst_uv) {
-                    i128 nu = (i128)pu.nx * (16 * x - X[0]) + (i128)pu.ny * (16 * y - Y[0]);
-                    i128 nv = (i128)pv.nx * (16 * x - X[0]) + (i128)pv.ny * (16 * y - Y[0]);
-                    U16 = (int64_t)((i128)pu.a0 + floordiv_fast(nu, A));
-                    V16 = (int64_t)((i128)pv.a0 + floordiv_fast(nv, A));
-                } else {
-                    stq_row_uv(&stq_row, x, tw, th, &U16, &V16);
-                }
+                stq_row_uv(&stq_row, x, tw, th, &U16, &V16);
                 /* sample(), bilinear, from the decoded copy */
                 const int64_t Ub = U16 - 8, Vb = V16 - 8;
                 const int iu = (int)(Ub >> 4), iv = (int)(Vb >> 4), fu = (int)(Ub & 15), fv = (int)(Vb & 15);

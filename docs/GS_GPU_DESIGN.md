@@ -1414,7 +1414,14 @@ EM_GS_GPU=1 build/extermination     # live frames through the GPU model (an expe
 - **The CPU model still draws what the kernel does not take**, span by span
   in list order, on the same shared memory: points and lines (29 of 46,493
   spans in the frames tried), a span that samples pages it writes itself (1),
-  16-bit frame or Z targets (none met), and the rest of section 8.3.
+  16-bit frame or Z targets (none met), and the rest of section 8.3. Since
+  2026-12-07 (GS_EXACT.md 4.5, 4.7: lanes GS-MODEL rounds 4-6) STQ triangles
+  and UV (FST 1) triangles are the CPU model's too: their texel coordinates
+  are stepped in binary32 blocks or 16.16 groups from a binary32 setup,
+  which the kernel's per-pixel exact chain does not reproduce. The kernel's
+  Gouraud colour and fog row starts and its row spans come from the packer
+  (the CPU model's functions), so the binary32 colour start (GS_EXACT 3.2)
+  and the binary32 edges (3.1) reach it unchanged.
 
 ### 18.3 Exactness
 
