@@ -208,17 +208,11 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
     int64_t A = (int64_t)(X[1] - X[0]) * (Y[2] - Y[0]) - (int64_t)(Y[1] - Y[0]) * (X[2] - X[0]);
     if (A == 0)
         return 0;
-    int s = A > 0 ? 1 : -1;
     const EmGsVertex *V[3] = {v0, v1, v2};
     int iip = (int)((d->prim >> 3) & 1);
-    struct { int64_t kx, ky, c; int tie; } e[3];
-    for (int i = 0; i < 3; i++) {
-        int ax = X[i], ay = Y[i], bx = X[(i + 1) % 3], by = Y[(i + 1) % 3];
-        e[i].kx = -(int64_t)s * (by - ay);
-        e[i].ky = (int64_t)s * (bx - ax);
-        e[i].c = -(e[i].kx * ax + e[i].ky * ay);
-        e[i].tie = e[i].kx > 0 || (e[i].kx == 0 && e[i].ky > 0);
-    }
+    /* the binary32 edges (tri_edges) */
+    TriEdges te;
+    tri_edges(&te, X, Y);
     int ymin = Y[0], ymax = Y[0];
     for (int i = 1; i < 3; i++) {
         if (Y[i] < ymin) ymin = Y[i];
@@ -229,13 +223,11 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
     if (py1 > d->sy1) py1 = d->sy1;
     if (py0 > py1)
         return 0;
-    Plane pc[4], pf, pz, pu, pv;
+    Plane pc[4], pf, pz;
     for (int q = 0; q < 4; q++)
         pc[q] = plane(V[0]->rgba[q], V[1]->rgba[q], V[2]->rgba[q], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pz = plane(V[0]->z, V[1]->z, V[2]->z, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pu = plane(V[0]->u, V[1]->u, V[2]->u, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pv = plane(V[0]->v, V[1]->v, V[2]->v, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     float inv_area = 1.0f / (float)A;
     double zgx = (double)pz.nx * 16.0 * (double)inv_area, zgy = (double)pz.ny * 16.0 * (double)inv_area;
     double zstep = (double)pz.nx * 16.0 / (double)A;
@@ -243,6 +235,9 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
     for (int i = 1; i < 3; i++)
         if (Y[i] < Y[ztop] || (Y[i] == Y[ztop] && X[i] < X[ztop]))
             ztop = i;
+    ColSetup csu;
+    if (iip || d->fog)
+        col_setup(&csu, V, X, Y);
     g->kind = 1;
     memcpy(&g->zstep, &zstep, 8);
     g->rgba = (uint32_t)v2->rgba[0] | (uint32_t)v2->rgba[1] << 8 | (uint32_t)v2->rgba[2] << 16
@@ -257,8 +252,11 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
         g->fl[dd - 1] = d->fog ? (i32)lane128(&pf, A, dd) : 0;
     g->X0 = X[0]; g->Y0 = Y[0];
     if (d->tme && d->fst) {
-        g->unx = pu.nx; g->uny = pu.ny; g->vnx = pv.nx; g->vny = pv.ny; g->area = A;
-        g->ua0 = (i32)pu.a0; g->va0 = (i32)pv.a0;
+        /* Since 2026-12-07 (GS_EXACT.md 4.7, lane GS-MODEL round 6) UV
+         * triangles take the affine rule (16.16 U, V in groups of four from
+         * a binary32 setup); the kernel's per-pixel exact plane does not
+         * reproduce it: UV triangles are the CPU model's, as STQ triangles. */
+        return -2;
     } else if (d->tme) {
         /* Since 2026-12-07 (GS_EXACT.md 4.5) the CPU model steps S, T, Q
          * along each row in binary32 blocks, a sequential sum the kernel's
@@ -300,24 +298,8 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
         GRow *rw = &rows[y - py0];
         memset(rw, 0, sizeof *rw);
         rw->lo = 1; rw->hi = 0;
-        int64_t py = 16 * (int64_t)y;
-        int64_t lo = INT32_MIN, hi = INT32_MAX;
-        int empty = 0;
-        for (int i = 0; i < 3 && !empty; i++) {
-            int64_t K = e[i].ky * py + e[i].c;
-            if (e[i].kx > 0) {
-                int64_t xm = -floordiv64(K, 16 * e[i].kx);
-                if (xm > lo) lo = xm;
-            } else if (e[i].kx < 0) {
-                int64_t kk = -e[i].kx;
-                int64_t xm = floordiv64(K - 1, 16 * kk);
-                if (xm < hi) hi = xm;
-            } else {
-                if (!(K > 0 || (K == 0 && e[i].tie)))
-                    empty = 1;
-            }
-        }
-        if (empty)
+        int64_t lo, hi;
+        if (!tri_span(&te, y, &lo, &hi))
             continue;
         if (lo < d->sx0) lo = d->sx0;
         if (hi > d->sx1) hi = d->sx1;
@@ -327,9 +309,9 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
         rw->lo = xd; rw->hi = (int)hi;
         if (iip)
             for (int q = 0; q < 4; q++)
-                rw->cacc[q] = (i32)rowstart128(&pc[q], A, X[0], Y[0], xd, y);
+                rw->cacc[q] = (i32)col_start128(&csu, q, xd, y);
         if (d->fog)
-            rw->facc = (i32)rowstart128(&pf, A, X[0], Y[0], xd, y);
+            rw->facc = (i32)col_start128(&csu, 4, xd, y);
         double zrow = (double)V[ztop]->z + ((double)xd - X[ztop] / 16.0) * zgx + ((double)y - Y[ztop] / 16.0) * zgy;
         memcpy(&rw->zrow, &zrow, 8);
         if (xd < xmin) xmin = xd;
