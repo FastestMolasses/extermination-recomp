@@ -313,8 +313,8 @@ def compare(orig, port, co, cp):
                 last = s
         return ev
     eo, ep = events(orig, co), events(port, cp)
-    print('  player +4/+5 changes (tick, state): original', eo[:16])
-    print('                                      port    ', ep[:16])
+    print('  player +4/+5 changes (tick, state): original', eo[:16] if '--all-events' not in sys.argv else eo)
+    print('                                      port    ', ep[:16] if '--all-events' not in sys.argv else ep)
     print('  grab kind +0xD (original) at the end:', orig[co + span - 1]['p0d'])
     def areas(rows, start):   # lane FIN-CAPS round 4: the area / sub / entry changes (K13's room moves)
         ev, last = [], None
