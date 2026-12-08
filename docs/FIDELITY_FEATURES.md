@@ -930,9 +930,15 @@ original does.
   equals the native values on all 108 batches (3,456 vertices). Level smoke
   `check_shadow`: 10,631 calls on the full route, 40 sampled calls re-executed
   as original instructions give the port's plan. `SHADOW_DECAL.md` 5. Commits
-  c8e658f, d7ef847.
-- Status: **PARTIAL**. Inputs and draw plan verified; pixels compared only
-  by eye. The decal route is captured only at the ends of beats 02 and 04.
+  c8e658f, d7ef847. Since 2026-12-07 (FINISH_LINE.md section 44) the
+  silhouette keeps 001C7420's collapsed bone (the actor's +0x94: that
+  bone's vertices fall on its node's origin): at g73:2700 (+0x94 = 7) the
+  Original profile's field, shadow included, is 0 pixels off the original's
+  own GS stream through the port's GS model (it was 24 off at the shadow's
+  edge).
+- Status: **PARTIAL**. Inputs and draw plan verified; pixels compared by
+  eye, and in the Original profile's GS field at the captured world frames
+  (FINISH_LINE.md L10). The decal route is captured only at the ends of beats 02 and 04.
   Since chain C8b's OPENING step it is computed during the opening too.
   Needs framebuffer fetch
   (Apple GPUs). Decal texture from the disc (a sub-rectangle of module
@@ -1185,14 +1191,15 @@ long notices stay up.
   the guided run's MAP take are 0 of 114,688 pixels off the fields the
   original displayed at three captured rows, and the black frames of its
   opening (the page module's load) and of its close fall on the
-  original's frames. A hub with a costume or the infected menu player
-  takes the same field path since 3k (the variant models were already
-  exported raw), not compared by pixels (no capture with a costume). Still
-  drawn by the renderer as described above: a hub frame that draws the
-  infected menu player's glow (0020EC80 -> 001F4BF0 -> 001CD520, its logic
-  oracle-proven; the sprite's place in the list not compared;
-  FINISH_LINE.md L18). The MAIN hub away from the count-up takes the same
-  field path but has not been compared by pixels.
+  original's frames; and since 2026-12-07 (`STATUS_FIELD.md` 3l) every
+  hub frame: the MAIN hub opened with START (5 of 114,688 pixels off a
+  constructed fork capture), a costume's hub (AREA14's suit: 4 off) and
+  the infected menu player's glow frame (001CD520's sprite the list's last
+  primitive, the original's rand word seeded: 6 off), each pixel one level
+  and each frame 0 pixels off the original's own GS stream through the
+  port's GS model (GS-model residue, FINISH_LINE.md L10); the hub's open,
+  its ITEM child and page, and its close fall on the original's frames
+  black for black and picture for picture at every captured loop top.
 - Status: **PARTIAL**. Glyph pixels are
   drawn from the port's own atlas (the original's TEX0 / CLUT, TEST and
   ALPHA are not modelled) and are not compared (no fb2 frame shows text).
