@@ -14,6 +14,10 @@ EmGameState g;
 /* The progress block (D_00810858, the health) lives in the scene state the
  * game's em_scene_bindings.c owns; this test provides its own. */
 EmSceneState *em_scene_state(void) { static EmSceneState state; return &state; }
+/* The player module's vitals latch (em_player.c, not linked here): the pose
+ * host re-latches the +0x234 mirror after the cure's heal (FIN-B2, efde44e2);
+ * this fixture holds no live vitals to latch. */
+void player_states_vitals_latch_sync(void) {}
 static EmTransitionFade fade;
 static int quit;
 
