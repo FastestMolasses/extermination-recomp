@@ -764,7 +764,11 @@ recording-derived and stay in the ignored `build/`.
   (capture_gs_original.py --write rROW:ADDR:HEX). A `c<n>` field is the
   list frame n - 1 built (presented one frame later, as the original's), so
   the frame that starts from c<n>'s `bg` / `ui_clock` is c<n + 2>'s field
-  (STATUS_FIELD.md 3i).
+  (STATUS_FIELD.md 3i). With the effects attached, `<name>.particles` holds the
+  effect manager's particle records D_007709C0 (0x80 x 0x90) and the words
+  D_00275C40 / D_00275C44 after the frame, in the original's layout (the
+  `fx` table of tools/find_capture.py's `fx_records` jobs pairs with it;
+  FINISH_LINE.md section 56).
   `EM_SOUND_DUMP=<file>` with `EM_SOUND_DUMP_AT=<a>-<b>[,...]` (comparison
   only; guided_chain.py / watch_takes.py --snd-dump) writes, at every script
   frame (with EM_START_AT_COUNTER0) or EM_INPUT_PLAY tick whose recorded

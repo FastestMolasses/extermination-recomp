@@ -1605,7 +1605,7 @@ Advertise the items above only.
   hub's and the MAP page's models are drawn by the renderer's skinned path
   with the original's matrices. 001DDE10's depth-of-field pass is drawn by
   the GS model only (not by the GPU renderer); its pixels are bit-exact
-  against 7 captured frames of it (`make test-dof-pass-reference`). The 2D overlay pass (message glyphs, letterbox, fades) is drawn by
+  against 7 captured frames of it (`make test-dof-pass-reference`), and in the held face's frame (a04c_00, FINISH_LINE.md section 56) the port's eight pass sprites carry the original's depths and alphas exactly; that frame's open difference lies before the pass (the effect sprites). The 2D overlay pass (message glyphs, letterbox, fades) is drawn by
   the GPU over the GS field, and the status screen's frames (the hub and
   its pages) still draw with the GPU renderer, not the GS model (GS_EXACT.md
   section 9; their uploads go to the status runtime's GS data). (The
