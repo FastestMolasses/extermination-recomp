@@ -5303,3 +5303,63 @@ damage 6, branch 10, options 9, audio 3 side runs); `check_no_disassembly.py --s
 in isolation. The guided chain was not run here (another lane was running it on main). The AREA06 / AREA13 mid-route
 beats used for the measurement fail their end-block checks (1 of 12 pass), as before this change: a06_04 fails
 identically on port main's binary (daa2c45b). No emulator was run.
+
+## 83. Lane BEATS (2026-12-08): the mid-route beats on main; a06_04 and a06_05 were not a regression
+
+The task: `tools/mid_route_beats.py a06_04` and `a06_05` fail on port main (daa2c45b), while the guided chain (1463
+segments) is exact; find the change that broke them and fix it.
+
+**Every beat on main and before the window.** All 39 chains and the 20 beats in no chain (`--single` form, 179 beat
+results) were run on main daa2c45b and on 6f123884 (2026-12-06 23:29, before every first-parent merge of 2026-12-07 and
+-08). The pass set is identical: 55 of the 176 results both runs have pass on both (a01u, a01u_s0, a03, a13b_arrival,
+a13d, a13d_hatch, a15, a15a, a15b, a15c, a19, a22, a22b, bosst in full; a06_00 in a06 and a06b, a01v_00, a03c_00,
+a03d_00, a04d_00, a08_00, a13b_01..03, a13b_04 of a13b_lift, a13c_00..02, a19b_00 of a13d_hatch, a19c_00, a19d_00,
+a04b_g2, g63, g64), and no result passes before and fails on main. Main adds a01_s7 (new on 2026-12-07, PASS): 56 of
+179. Seven results changed text but fail both times, each nearer the recording on main: a04c_01 (a timeout before, an
+end report now), a04c_02 (not reached before), a04e_00 / a04e_01 (the card was refused before), a07_00, a13c_04 .. 06.
+g77 and g79 time out the same way on both (the player dies: g77 at pad frame 5700 with infection 100, g79 at 800). The
+other failures are the creature and card differences the area docs already list (AREA06_PORT.md "Where AREA06
+stands", LEVEL2_CRASHES.md, AREA16_PORT.md). LSIDE-FIX's 1 of 12 for the AREA06 and AREA13 chains (section 82) is this
+same state.
+
+**a06_04 and a06_05 from their own cards: the same failure since 2026-11-20 at least.** Bisected by hand over three
+points, each built and run with the same tool: aaa50ba1 (2026-11-20), 6f123884 (2026-12-06), c1140f65 (2026-12-08,
+the parent of baseline-zero) and main give byte-identical problem lines (a06_04: the end 165.20 from the recording,
+the end block a new game's; a06_05: D_00810707 00 / 01, D_0081085A 90 / 70, D_0081085E b4 / c8). On main after
+lside-fix-2 (79812f84) too. No merge of the window is involved.
+
+**The cause is the card start, not port code.**
+- a06_04: with `EM_START_AT_TRACE_KINDS` over the cable 0x823B50 and `EM_START_AT_TRACE_SPAN=1f0:10`, the card run's
+  cable starts at +0x1F8 = 2 with the +0x1F4 counter at 0x43; the recording's source state (a06_03's end) has 1 and
+  0xE2. The card restarts the cable (its phase is RAM, not save data: AREA06_PORT.md), the player is held at
+  (-353.7, -608.7) under it from script frame 102 (the path steering waits, the script clock stands), the counter
+  reaches 0 at engine frame 1815 and the first spark takes health 80 -> 72 three frames later; more sparks empty it,
+  the game over returns to the title (001AC070 again at engine frame 4632), and the end block is the restarted game's.
+  The recording passes the same place at row 98 with the counter at 0x80 and walks on. Running the beat with the
+  source state's records restored (`EM_START_AT_RESTORE`, the a08 mechanism) does not help: anchor mode drops the path
+  and the run ends 117 units off.
+- a06_05: the recording takes a second hit at row 570 (health 72 -> 60, infection 90 -> 100, the turn byte
+  D_00810707); the card run, whose room objects start at their load state rather than at a06_04's end, takes only the
+  first and ends at 72 / 90.
+- **The original's path:** `python3 tools/test_level_smoke_area01r.py --run --until a06_05` on main's binary (daa2c45b,
+  binary sha256 607d1ccc...) plays New Game through 68 live phases, and check.log has "a06_04: PASS 526 native rows ...
+  ending camera bytes and progress block equal to saved RAM" and the same for a06_05 (1011 rows). The port does what
+  the original does where the recording's state is the port's state.
+
+No port code changed: there is no defect to fix, and the beats' expectations are the original's (the recordings' end
+RAM); only a card cannot reach them. Changing the expectations would hide the card's limit, so they stay FAIL.
+
+**Tool changes (tools/mid_route_beats.py).**
+- `CARD_LIMITS`: a06_04 and a06_05 print a "known (its card)" line with the reason above under their FAIL when run
+  from their own card (not in a chain), so the next lane does not chase them. Pass/fail is unchanged.
+- The pad row limit follows em_start_at.c's `PAD_MAX` (65536, since the guided chains) instead of 4096: g78 (7,501 pad
+  changes) stopped on the tool's assertion before the binary ran, on main and before the window alike. It now runs:
+  it plays to its script's end with no fault and fails its end check (81.67 from the recording, seven end-block
+  ranges), a beat result to read later rather than a tool stop.
+
+**Gates** (on 79812f84, main with lside-fix-2; the change is a Python tool and docs): `make -j8 INC=1` zero warnings;
+test-newgame-control PASS (9.599849); test-level14-player-frame-reference PASS (1384 / 1384); test-area11-return PASS;
+the guided chain's first 20,000 ticks (`watch_takes.py --check --ticks 20000 --root ../extermination-decomp/build/guided_play
+g01_title_newgame`): 18,420 of 18,420 compared ticks on the recording, all 40 segments exact; every beat that passed
+on main passes with the changed tool (the 30 runs holding them, 117 results: 56 of 56 PASS, the rest unchanged FAIL); `check_no_disassembly.py --staged` clean; the staged index builds
+in isolation. No emulator was run.
