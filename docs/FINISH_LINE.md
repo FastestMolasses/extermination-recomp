@@ -4237,3 +4237,68 @@ colour: compare stream colours, not only pixels. (3) A scouting run must not wri
 **Gates:** check_no_disassembly clean, `make -j8 INC=1` zero warnings, test-newgame-control, test-render-context-live-reference,
 test-render-context, test-sight-live. Emulator: the scouts and three fc_k4h captures under the run lock through the
 decomp's tools, sessions closed by the tools; none left running.
+
+## 70. Lane SOUND-9 (2026-12-07): movie timing (L09 item 11), the movie player's own sound commands, the movies' length
+
+Order: SOUND_SECOND_HALF.md 5 item 11 (one field more after each movie), the movies' length, then the
+wrapper's own commands (0x46..0x4E and the tail's 0x28 mute). Fixed from the decomp's C (00203350,
+001AAE40, 002034C0's 00206210, 00206520, 00206320, 002036E0's feed end, the SDK packers 0011A758..0011A918).
+
+**Item 11: the exchange's field (fixed).** The original's 001009C8 always waits for the next vblank, and the
+sound thread makes one RPC 0x64 exchange per vblank before the main thread's work after the wait. The port's
+step runs its vblank and exchange at the top, standing for the previous iteration's P vblank. Inside the
+blocking movie every vblank's exchange belongs to its own step, so the port ran one exchange too few at the
+movie's start and one too many after its end: the epilogue (001F9BF0) left one row early. `em_frame.c` now runs
+the first wait's exchange right after the prologue in the arming step and none at the next step's top (that
+step only samples the sound state for the dump: `EmFrameSoundService.top`). The field toggles and vblank
+counts, and so the field rule (GS_EXACT.md 10.4), are unchanged. Evidence: `make test-movie-exchange-order`
+(new, `tools/test_movie_exchange_order.py`): on all eight kept movie-end captures (decomp `build/sndpics/orig`,
+g01 262..270, g02 17032..17040, g04 8546..8554 and 11096..11104, g05 2444..2452 and 14982..14990, g11
+3174..3182, g13 5117..5125) the original's exchanges between loop tops equal its vsyncs, the prologue is the
+movie iteration's first exchange, 00206210's 0x46 its third, the last movie exchange empty, the epilogue the
+first after the next top, step W in that top's field; then `em_frame.c` with stubs must put each command group
+in the same exchange for movies of 2, 3, 4, 7 and 27 vblanks (the build before the fix fails). The guided run's
+dump (`watch_takes.py --snd-dump g01:262-270,g02:17032-17040`) puts the epilogue in rows 1579 and 20247 as in
+the original, and `compare_sound_ticks.py` finds every key of g02's nine rows equal, the movie row included.
+`tests/fade_test.c`'s blocking-movie assertions follow the new order (and gained two stubs it needed at HEAD).
+**The comparison tools:** none compensated for the extra field (watch_takes pairs by the engine counter and
+skips take.rec's movie rows; guided_chain, mid_route_beats, find_compare, the drive replays and
+record_beat_rands have no movie or vblank alignment), so none changed.
+
+**Item 12: the wrapper's own commands (sent).** 00206210's set-up (0x46, 0x48 x 2 with the IOP buffer
+D_00275B4C, 0x4E 8), 00206520's key-on at the gate (0x4D x 2, 0x4A x 2: 0x7FFF / 0 or, with the output-mode
+byte D_0081011C set, 0x3000 / 0x3000; 0x4B 3), 002036E0's tail mute (two 0x28 with zero masters when its feed
+loop ends) and 00206320's stop (0x4A x 2 zero, 0x4C 3, 0x49 x 2, 0x47), with the sound object D_002DF800, are
+translated (`em_stream_lanes_original.c`) and run from `em_frontend.c` movie_pump where 00203350 runs them. The
+IOP driver counts 0x46..0x4E (its PCM input path stays a boundary, IOP_STREAM.md); the mute's 0x28 reaches the
+SPU2 stage's masters, which the movie's PCM passes through. Evidence: `make test-movie-sound-reference` runs the
+original instructions of the four functions and nine packers (every instruction but one word of compiler
+padding) against the native module in 816 cases over three RAM images (captured and random objects, both
+output modes, six IOP buffers, packer arguments on both sides of each bound, 64-bit registers for the `long`
+parameters): commands, return values and the object equal; on the eight movie-end captures the native
+set-up, key-on, mute and stop equal the original's exchanges command for command (136 commands).
+
+**The movies' length (documented).** The 11 to 23 fields the guided run's movies take more in the original are
+not counted by the movie code, which the port already reproduces (two opening waits, the gate, the paired
+sends, the end stall, two closing waits): they are disc and IOP waits before the gate (00113C68's search in
+002034C0, 00113C38 and the ring's first fill, 00203990) and, in E007 and E010, one field of the teardown's
+stream stop (00203C90's loop on 00113CD0). At g02 (E001) the original counts 4,751 exchanges from prologue to
+epilogue, the port 4,741 (4,740 before item 11). Not reproduced in the Original profile (disc at host speed);
+the drive switch does not time movie stream reads yet (SOUND_SECOND_HALF.md 5 item 13 has the next step).
+
+**Left.** The key-on's exchange position inside a movie (the original's comes after the opening's disc time);
+the mono setting's 0x3000 movie volume (IOP side, untranslated); core 1's BVOL 0 and ADMA off at a movie's end
+(SPU2_OUTPUT.md). L09 has no lane item open; 5.8 stays a user decision.
+
+**Lessons** (decomp `docs/LIBRARY_INBOX.md`, sound9): a step model that runs the vblank's exchange at the step's
+top inverts its ownership inside a blocking call that consumes vblanks; count the original's exchanges between
+loop tops at every movie end. An oracle that loads arguments as sign-extended ints hides `long` parameters'
+64-bit compares: pass whole registers.
+
+**Gates** (each commit): `check_no_disassembly.py --staged` clean, `make -j8 INC=1` zero warnings, test-newgame-control,
+test-movie-sound-reference, test-iop-stream, test-stream-lanes, test-spu2-voice, test-startup-audio, test-replay-audio,
+test-spu2-movie-route, test-attract-demo, test-movie-exchange-order, test-fade, test-movie-field, the main loop's
+reference and frame audit; after merging port main (c5eb5661) the same, then the AREA11 level smoke and
+test-level-smoke-audio PASS, and the whole guided chain from the title (`watch_takes.py --check --root
+../extermination-decomp/build/guided_play g01_title_newgame`): 1463 of 1463 segments, 676,358 ticks exact, as before.
+No emulator was run (the eight movie-end captures were already kept).
