@@ -103,14 +103,17 @@ static int refuse(const char *what, uint32_t address)
 static int draw_tiles(EmWeather *weather, const EmSnowConfig *config, const EmWeatherFrame *frame, const float eye[3],
                       int emit);
 
-int em_snow_runtime_tick_actor(EmWeather *weather, const float eye[3], unsigned selector,
-                               unsigned transition, unsigned fade_state)
+int em_snow_runtime_tick_actor(EmWeather *weather, uint32_t flags, const float eye[3], unsigned selector,
+                               unsigned transition, unsigned fade_state, uint8_t *d8106BF)
 {
     if (!snow.loaded) return 0;
-    EmWeatherFrame frame = em_weather_tick(weather, snow.flags, 0x0b00, selector,
+    EmWeatherFrame frame = em_weather_tick(weather, flags, 0x0b00, selector,
                                            transition, fade_state, weather_random, NULL);
     if (frame.released)
         return 1;
+    /* 001E55F0 state 1 with the flags' 0x0E000070 bits: D_008106BF = 00128250(intensity) */
+    if ((weather->state == 1 || weather->state == 3) && (flags & 0x0e000070U))
+        *d8106BF = frame.intensity;
     if (frame.draw != 1) return 0;
     return draw_tiles(weather, &snow.config, &frame, eye, 1);
 }

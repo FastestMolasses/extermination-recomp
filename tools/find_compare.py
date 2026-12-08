@@ -224,6 +224,7 @@ def orig_rows():
             h = q[f'r{i}h'].tobytes()
             hp = q[f'r{i}hp'].tobytes()
             recs[i] = dict(st=(h[4], h[5], h[6]), hp=struct.unpack_from('<h', hp, 0)[0],
+                           hit=struct.unpack_from('<H', hp, 2)[0],   # +0x36, the hit mailbox (lane FIN-CAPS round 14)
                            pos=struct.unpack('<3f', q[f'r{i}p'].tobytes()), alloc=h[0],
                            x=q[f'r{i}x'].tobytes().hex() if spec.get('span') else None)
         out.append(dict(c=struct.unpack('<I', b('counter'))[0], t8=task[0], tb=task[3], pl=(head[0], head[4], head[5]),
@@ -243,7 +244,7 @@ def port_rows():
                 j = json.loads(line)
             except ValueError:
                 continue
-            recs[j['c']] = {n[0]: dict(st=(n[2], n[3], n[4]), hp=n[8], pos=tuple(n[5:8]),
+            recs[j['c']] = {n[0]: dict(st=(n[2], n[3], n[4]), hp=n[8], hit=n[9], pos=tuple(n[5:8]),
                                        x=n[10] if len(n) > 10 else None) for n in j['n']}
     out = []
     for line in open(work / 'reload.jsonl'):
@@ -349,7 +350,7 @@ def compare(orig, port, co, cp):
                         missing += 1
                     d = False
                 else:
-                    d = orec['st'] != prec['st'] or orec['hp'] != prec['hp'] or \
+                    d = orec['st'] != prec['st'] or orec['hp'] != prec['hp'] or orec['hit'] != prec['hit'] or \
                         any(abs(a - b) > 0.01 for a, b in zip(orec['pos'], prec['pos'])) or \
                         (orec['x'] is not None and orec['x'] != prec['x'])
             else:

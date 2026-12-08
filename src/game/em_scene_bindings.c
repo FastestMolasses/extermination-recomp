@@ -1201,7 +1201,12 @@ void em_scene_creature_trace(FILE *f, int t, const float pos[3], const float *he
         }
     }
     int n = 0;
-    for (uint32_t i = 0; records && i < EM_ACTOR_POOL_CAPACITY; ++i) {
+    /* AREA11 (its own bindings, no actor view): the listed behaviours' records
+     * from the pool's original-layout image (em_actor_pool_record_image: the
+     * bytes the pool owns, +0x1F0.. included; lane FIN-CAPS round 14, the
+     * security gun 00825940 and its cable 00827490 on the return visit). */
+    const int area11 = !records && s_state.d810700 == 0x0B;
+    for (uint32_t i = 0; (records || area11) && i < EM_ACTOR_POOL_CAPACITY; ++i) {
         const EmActor *a = &s_pool.records[i];
         unsigned k = 0;
         while (k < nkinds && a->callback != kinds[k]) ++k;
@@ -1209,8 +1214,14 @@ void em_scene_creature_trace(FILE *f, int t, const float pos[3], const float *he
         const uint32_t at = EM_ACTOR_POOL_BASE + i * EM_ACTOR_RECORD_SIZE;
         uint8_t h[0x38] = {0};
         float p[3] = {0, 0, 0};
-        if (em_area01_actor_view_snapshot(&s_area01_live.actors, at, sizeof h, h) < 0 ||
-            em_area01_actor_view_snapshot(&s_area01_live.actors, at + 0xB0, sizeof p, p) < 0)
+        static uint8_t image[EM_ACTOR_RECORD_SIZE];
+        if (area11) {
+            em_actor_pool_record_image(&s_pool, a, image);
+            em_area11_bindings_trace_image(a, image);
+            memcpy(h, image, sizeof h);
+            memcpy(p, image + 0xB0, sizeof p);
+        } else if (em_area01_actor_view_snapshot(&s_area01_live.actors, at, sizeof h, h) < 0 ||
+                   em_area01_actor_view_snapshot(&s_area01_live.actors, at + 0xB0, sizeof p, p) < 0)
             continue;
         /* Then +0x34 (a creature's HP halfword) and +0x36 (its hit mailbox). */
         fprintf(f, "%s[%u, \"%08x\", %u, %u, %u, %.4f, %.4f, %.4f, %d, %u", n++ ? ", " : "", (unsigned)i,
@@ -1232,7 +1243,9 @@ void em_scene_creature_trace(FILE *f, int t, const float pos[3], const float *he
         if (span_len) {
             uint8_t x[0x100];
             fputs(", \"", f);
-            if (em_area01_actor_view_snapshot(&s_area01_live.actors, at + span_off, span_len, x) == 0)
+            if (area11) {
+                for (unsigned k = 0; k < span_len; ++k) fprintf(f, "%02x", image[span_off + k]);
+            } else if (em_area01_actor_view_snapshot(&s_area01_live.actors, at + span_off, span_len, x) == 0)
                 for (unsigned k = 0; k < span_len; ++k) fprintf(f, "%02x", x[k]);
             fputc('"', f);
         }

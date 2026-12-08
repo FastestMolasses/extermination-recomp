@@ -503,12 +503,35 @@ are deleted.
   (`em_aim_fire_runtime_adopt_flash`) and bound to 001F5040 after the call
   (`em_aim_fire_runtime_bind_flash`). Evidence: the g11 chain plays g49's
   rows 0 .. 3085 on the row with the gun in lifecycle 4 every tick (no
-  sight hit there, so lifecycle 1 and the shot are not yet exercised live);
+  sight hit there; lifecycle 1 and the shot are exercised by fc_l07c, below);
   the binding has no oracle of its own (the translation's is
   test_security_gun_rest_reference).
-- **Fail-stop:** the lifecycle-2 swing, which only D_00810788 == 0xFF
-  reaches (its lamp view, 00102958 and 0x70003A20 are not bound in
-  em_gun_tick's typed path), still faults.
+- **The lifecycle-2 swing (bound, lane FIN-CAPS round 14, FINISH_LINE.md
+  section 72):** only D_00810788 == 0xFF reaches it, so only the return
+  visit: a cable cut on that visit, or (every tick) a cable cut on the
+  first visit, whose taken bit 0x50 the cable's lifecycle 0 reads. Its
+  lamp view (r_child_220: the lamp record at +0x220 found in the pool, its
+  live slot 3 and node +0xA0), 00102958 (the gun's bone 3 +0x90 copied to
+  the lamp's slot 3, em_indicator_bind_live_set_node) and the 0x70003A20
+  word (handed to em_player_closure_live_store_3A20 when written) are
+  bound in em_area11_bindings.c's gun workers; before that a return visit
+  after the cut faulted at once (FAULT at 007ACCDC). Evidence:
+  fc_k5c_x_cut_g49 (599 ticks, the gun and the lamp every tick) and
+  fc_k5c_g49_cut (the cut on the return visit) equal.
+- **Lifecycle 1's shot on the player, live (lane FIN-CAPS round 14,
+  FINISH_LINE.md section 72):** fc_l07c_g49_door0 walks through AREA11
+  door [0] into the gun's sight; its seven hits (health 55 to 20) play on the
+  same ticks as the original, all 1199 ticks equal. Two binding defects
+  stopped it first: a store to a scratchpad word the composition does not
+  map (0x70003910) latched the composition's miss address, so the next
+  read (0x700031A0) faulted; a miss is now cleared when the module serves
+  the word (`composition()`). And the shot's +0x224 = 5.0 went into the
+  player record's image, which the stage's vitals load then overwrote: the
+  record's +0x220..+0x22F (health, pending damage, infection, pending
+  infection) live in one storage elsewhere between stages (EmAimFireLive's
+  vitals), now served from there (`player_vitals()`), so the damage lands
+  and the +0 |= 2 mark clears as in the original (before, it stayed set and
+  every later shot skipped the player).
 - **The lamp** (001C5680 on model 0x7A) keeps its (0, 0, 0, 0.25) colour on
   the first visit and draws its one 001F54E0 rand() per tick
   (`tick_indicator`); its +0x4C 001CACB0 draws nothing yet (OWNER_DRAW.md

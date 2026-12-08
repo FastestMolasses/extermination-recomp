@@ -39,8 +39,14 @@ int em_snow_runtime_tick_outdoor(EmWeather *weather, uint32_t self, uint32_t fla
                                  unsigned cam_top_mode, int cam_scene);
 /* cam_top_mode / cam_scene: D_008101E4 and D_0081024E (the camera block's
  * +0x04 and +0x6E), which 001E67C0 reads for AREA21's camera cases. */
-int em_snow_runtime_tick_actor(EmWeather *weather, const float eye[3], unsigned selector,
-                               unsigned transition, unsigned fade_state);
+/* tick_actor: AREA11's 001E67C0 branch over the loaded snow config. `flags` is
+ * D_008106C8 as 001E55F0 reads it every call (001B0070), not the manifest's
+ * load-time value: AREA11's return visit (entries 1 and 3) sets 0x20089944,
+ * whose 0x40 group rolls other targets and bursts (and whose 0x0C000060 bits
+ * select 001E5AC0: the caller takes tick_outdoor for those). The call stores
+ * D_008106BF (*d8106BF) as the original does, which 001DE920 reads. */
+int em_snow_runtime_tick_actor(EmWeather *weather, uint32_t flags, const float eye[3], unsigned selector,
+                               unsigned transition, unsigned fade_state, uint8_t *d8106BF);
 
 /* The level smoke's view (the tick log's "snow"): the last list a drawing
  * call closed. */

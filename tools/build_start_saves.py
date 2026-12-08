@@ -440,6 +440,17 @@ CONSTRUCTED['x_night_a08_00'] = {
         (0x810CA7, bytes((0x09,)), 'CA7 = 9: SCOPE MOUNT commits the night vision scope (CA4 stays 0xFF)')]}
 
 
+# Lane FIN-CAPS round 14, K5: the AREA11 return visit (card g49's state, the cable ride's arrival) after a first visit
+# whose player cut the security gun's cable (decomp CAPTURES_C10.md aim_11: a light melee at the strand's foot; the cable's
+# hit stores taken bit 0x50 in area 11's row, 001B1190). D_00810860 + 11 * 0x20 + (0x50 >> 5) * 4 = 0x8109C8, bit 16.
+# On the next visit the cable's lifecycle 0 reads the bit (001B11E0) and puts the gun in lifecycle 2; with event flag
+# 0x30 at 0xFF (as on this card) the gun runs its swing every tick.
+CONSTRUCTED['x_cut_g49'] = {
+    'state': 'guided-20261117/s87/route_g49/g48_area17_cable', 'area': 0x0B, 'check_area00_sub': False,
+    'patches': [(0x8109CA, bytes((0x01,)), 'taken bit 0x50 of area 11 (D_008109C8 bit 16): the gun\'s cable cut on '
+                                         'the first visit (aim_11)')]}
+
+
 def constructed(name):
     """The arrival dict of a constructed start: the beat folder's own state, patched."""
     p = CONSTRUCTED[name]
