@@ -9,7 +9,11 @@ Captures (tools/capture_sound_original.py <take> R0 R1 --spu --iop-ticks --event
     cores (its first 250 rows are the earlier spu_reads_r0_250);
   - g46_area17_ramp rows 230..600 (spu_reads_r230_600): AREA17 after its bank loads (rows 0..230
     DMA the banks into SPU2 memory, so the window starts after them: its spu2_ram_R0.bin holds the
-    samples it plays), with three looping samples and 20 key-offs.
+    samples it plays), with three looping samples and 20 key-offs;
+  - g42_area18_area14 rows 200..600 (spu_reads_r200_600, lane SOUND-7): AREA18, its ENVX reads only
+    (core 0 carries the music and core 1 two loops keyed before the window, so neither sum is ever
+    free of voices the model cannot know): five rate-14 releases (ADSR2 0x5FCE, a step every 8
+    samples) and six SFX voices that play on past their loop ends (the fork's endx events).
 The event log (--event-reads) names every register write, key and ENVX read.
 
 tests/spu2_sfx_voices.c drives the port's SFX driver (em_sfx_driver_apply, the SPU2 side of the
@@ -26,7 +30,9 @@ key-on), and their reads are dropped.
 Mutations that must fail: the envelope stepping after the sample it scales
 (EM_SFX_MUTATE_ENV_LATE, the port before 2026-12-07's lane SOUND-5); the rate counter emptied at
 the decay-to-sustain change (EM_SFX_MUTATE_SUSTAIN_FRESH, the port before lane SOUND-6): the first
-rate-0x7F sustain step then comes 32,768 samples after the sustain starts, not 30,720.
+rate-0x7F sustain step then comes 32,768 samples after the sustain starts, not 30,720; the rate
+counter kept at a key-off (EM_SFX_MUTATE_KOFF_CARRY; only AREA18's slow releases can see it, so
+each mutation must be caught by some window, not by every one).
 
 What it proves (the fork is the emulator, not the console): the ADPCM decode, Gaussian, ADSR
 (exponential attack, exponential decay, the rate-0x7F sustain steps, linear releases), the
@@ -53,8 +59,14 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import export_sfx_registry as registry  # noqa: E402
 
 ORIG = ROOT.parent / 'extermination-decomp/build/sndpics/orig'
-WINDOWS = (('g02 rows 0..1500 (AREA11)', ORIG / 'g02_area11/spu_reads_r0_1500'),
-           ('g46 rows 230..600 (AREA17)', ORIG / 'g46_area17_ramp/spu_reads_r230_600'))
+# (title, capture, what it compares): 'samples' = both cores' voice sums and every ENVX read;
+# 'reads' = the ENVX reads only (a window whose cores are never free of voices the model cannot know:
+# AREA18's music on core 0 and two loops on core 1 keyed before the window).
+WINDOWS = (('g02 rows 0..1500 (AREA11)', ORIG / 'g02_area11/spu_reads_r0_1500', 'samples'),
+           ('g46 rows 230..600 (AREA17)', ORIG / 'g46_area17_ramp/spu_reads_r230_600', 'samples'),
+           # AREA18's rate-14 releases (ADSR2 0x5FCE: a step every 8 samples, five key-offs) and six
+           # SFX voices playing on past their loop ends
+           ('g42 rows 200..600 (AREA18)', ORIG / 'g42_area18_area14/spu_reads_r200_600', 'reads'))
 BIN = ROOT / 'build/spu2_sfx_voices'
 LINE = re.compile(r'voices: (\d+) of (\d+) samples differ \(first -?\d+\); envx: (\d+) of (\d+) reads differ'
                   r'.*; core 0 (\d+) of (\d+), core 1 (\d+) of (\d+)')
@@ -217,7 +229,8 @@ def prepare(capture):
 
 
 MUTATIONS = (('model', []), ('env-late', ['-DEM_SFX_MUTATE_ENV_LATE']),
-             ('sustain-fresh', ['-DEM_SFX_MUTATE_SUSTAIN_FRESH']))
+             ('sustain-fresh', ['-DEM_SFX_MUTATE_SUSTAIN_FRESH']),
+             ('koff-carry', ['-DEM_SFX_MUTATE_KOFF_CARRY']))
 
 
 def build(name, flags=()):
@@ -229,14 +242,14 @@ def build(name, flags=()):
 
 
 def main():
-    for _, capture in WINDOWS:
+    for _, capture, _ in WINDOWS:
         for need in ('tap.wav.events', 'tap.wav.stages', 'spu2_ram_R0.bin', 'spu2_regs_R0.bin'):
             if not (capture / need).exists():
                 sys.exit(f'FAIL: {capture / need} missing (see the docstring)')
     BIN.mkdir(parents=True, exist_ok=True)
     binaries = {name: build(f'spu2_sfx_voices_{name}', flags) for name, flags in MUTATIONS}
-    failures = []
-    for title, capture in WINDOWS:
+    failures, caught = [], set()
+    for title, capture, kind in WINDOWS:
         cover = prepare(capture)
         print(f'{title}: {cover["samples"]} samples ({cover["loops"]} looping), {cover["pitches"]} pitches, '
               f'{cover["key_ons"]} key-ons, {cover["key_offs"]} key-offs; left out: voices {cover["foreign"]}')
@@ -246,18 +259,21 @@ def main():
             res = subprocess.run([str(binaries[name]), *args], cwd=ROOT, capture_output=True, text=True)
             m = LINE.search(res.stdout)
             print(f'  {name}: ' + (m.group(0) if m else (res.stdout + res.stderr).strip()[-300:]))
-            if not m or int(m.group(2)) < 400000 or int(m.group(4)) < 20000:
+            if not m or int(m.group(2)) < (400000 if kind == 'samples' else 0) or int(m.group(4)) < 20000:
                 failures.append(f'{title} {name}: no result')
                 continue
             differ = int(m.group(1)) + int(m.group(3))
             if name == 'model' and differ:
                 failures.append(f'{title}: the SFX voices differ from the original')
-            if name != 'model' and not differ:
-                failures.append(f'{title}: {name} was not caught')
+            if name != 'model' and differ:
+                caught.add(name)
+    # every mutation must be caught by some window (koff-carry only by AREA18's slow releases)
+    failures += [f'{name} was caught by no window' for name, _ in MUTATIONS[1:] if name not in caught]
     if failures:
         print('FAIL: ' + '; '.join(failures))
         return 1
-    print('PASS: the port\'s SFX voices equal both cores\' voice sums and envelopes over AREA11 and AREA17')
+    print('PASS: the port\'s SFX voices equal both cores\' voice sums and envelopes over AREA11 and AREA17, '
+          'and every envelope read over AREA18 (slow releases, loop passes); every mutation caught')
     return 0
 
 

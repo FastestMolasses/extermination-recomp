@@ -44,11 +44,10 @@ compared through that map (EON / NON on the mapped voices' bits only: the
 other bits are the history's), each voice record's serial (+0x0A) by its
 difference from the first row's global serial, and command 5's address
 (the port names the sample, the original its SPU2 address) by a one-to-one
-map learned over the window. The stream voices' age (+0x1C) and bank handle
-(+0x22) count from each run's boot and are left out, and so are the free
-records (state 0, no owner): what a voice's last life left, or the boot (the
-original's never-keyed voices hold bank handle 0 where the port's hold
-0xFFFF: SOUND_SECOND_HALF.md "Open").
+map learned over the window. The stream voices' age (+0x1C) counts from each
+run's boot and is left out (their bank handle +0x22 is compared: 0 in both
+since lane SOUND-7, SOUND_SECOND_HALF.md 5.4), and so are the free records
+(state 0, no owner): what a voice's last life left, or the boot.
 
 Nothing original is printed beyond compared values. Exit 0 when every key is
 equal at every paired tick (or with --report-only).
@@ -245,7 +244,7 @@ def norm_voices(vo, vm=None, ser0=0):
             continue    # a free record: its fields are what its last life (or the boot) left
         f[4] = (f[4] - ser0) & 0xFFFF
         if f[6] == 3:
-            f[4] = f[7] = f[16] = None
+            f[4] = f[7] = None
         out[vm(v) if vm else v] = f
     return out
 

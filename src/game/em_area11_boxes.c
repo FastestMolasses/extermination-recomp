@@ -712,7 +712,15 @@ static int h_sound_call(void *ctx, EmArea00LowCall *c)
     int32_t l, r;
     c->v0 = 0;
     c->f0 = 0;
-    if (!em_sfx_request_words(sc->box->actor->pos, 0, 300.0f, &l, &r))
+    /* 001FBF50 reads the record's +0xB0 as the owner's tick has left it so far
+     * (the drum's landing cue: the position already on the floor). The tick
+     * works on its own copy and stores the record only after it, so the cue
+     * takes the working position (AREA19's drum at g12 counter 165656: the
+     * record's still held the previous frame's height, 372.34 against 370.0;
+     * SOUND_SECOND_HALF.md 5.3). */
+    const Box *box = sc->box;
+    const float *pos = box->drum ? box->drum_state.position : box->crate.position;
+    if (!em_sfx_request_words(pos, 0, 300.0f, &l, &r))
         return 0;
     memcpy(sc->stack + 0x38, &l, 4);
     memcpy(sc->stack + 0x3C, &r, 4);

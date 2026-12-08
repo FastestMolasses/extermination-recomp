@@ -363,7 +363,9 @@ void em_sfx_envelope_key_off(EmSfxEnvelope *envelope)
 {
     if (envelope->phase == EM_SFX_ENV_OFF) return;
     envelope->phase = EM_SFX_ENV_RELEASE;
-    envelope->counter = 0;
+#ifndef EM_SFX_MUTATE_KOFF_CARRY
+    envelope->counter = 0;              /* measured: AREA18's rate-14 releases */
+#endif
     if (envelope->level <= 0) {
         envelope->level = 0;
         envelope->phase = EM_SFX_ENV_OFF;
@@ -471,7 +473,14 @@ void em_sfx_driver_init(EmSfxDriver *driver, const EmSfxRegistry *registry,
     driver->registry = registry;
     for (unsigned i = 0; i < EM_SFX_VOICES; ++i) {
         EmSfxVoice *voice = &driver->voices[i];
-        voice->owner = voice->bank = 0xFFFF;
+        /* The boot state: owner +0x06 = 0xFFFF and +0x4E = 0x78, but the bank
+         * handle +0x22 (and +0x24 / +0x26) stays 0. Only 00118EC0's reap
+         * writes 0xFFFF there, so a never-keyed record and the stream voices
+         * 0..3 hold 0 in every original capture (SOUND_SECOND_HALF.md 5.4).
+         * It matters for 001195A8: a bank free of handle 0 is refused while
+         * the stream voices (state 1) hold it. */
+        voice->owner = 0xFFFF;
+        voice->bank = 0;
         voice->base = 0x78;
         if (stream_voices >> i & 1) {
             voice->state = 1;
