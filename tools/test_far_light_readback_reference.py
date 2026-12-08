@@ -20,8 +20,8 @@ Compared at every original transfer, and no port transfer at another frame:
     bank's draw environment has its own half-line XYOFFSET, so the bank says which
     field's Z the transfer reads): the read-back word 001D73A0 returns (the flare
     decision, word 0), which pixels are 0 (nothing drawn), and the Z values: exact,
-    or off by one LSB, or more (the GS model's open Z items, docs/GS_EXACT.md "Not
-    exact": pinned counts below, any change fails);
+    or off by one LSB, or more (pinned counts below, all 0 since GS model round 7;
+    any change fails);
   - the flare: the 001CEFD0 calls from one transfer to the next, after an in-phase
     transfer.
 The chain's loads are shorter in the port (the disc answers at host speed; the
@@ -65,10 +65,19 @@ TAKES = ['g75_area20_area21', 'g76_area21_prep'] + (['g77_area21_phase1'] if ref
 # Z-only strips are the depth there). Lane PORT-FLARE-DRAW (2026-11-19) draws it
 # (em_background_live): every decision and coverage equal, 'more' 349 -> 324
 # (AREA21_PORT.md "Step K's Z read-back").
+# Lane GS-MODEL round 7 (2026-12-07, GS_EXACT.md 3.3, FINISH_LINE.md section 67):
+# Z from the binary32 STQ setup with the block step added once per block and no
+# step along the row when the three Z are equal in binary32; every in-phase Z read
+# back is exact (g75 lsb1 1 -> 0; g76 lsb1 297 -> 0, more 8 -> 0; g77 lsb1 213 -> 0,
+# more 324 -> 0; EM_TEST_FULL=1 run, 6,322 transfers). g76's 2 decisions at
+# ticks 3973 and 6450 (block (511,0) / (508,0): the original reads Z 0xFFFFFF, the
+# port nothing drawn) are not the GS model: a bisect puts them at merge 525241e2
+# (HEALING drawn as the GS field, STATUS_FIELD.md 3i); their pin stays 0 and the
+# test fails on them until they are fixed (tests/sweep_baseline.json).
 PINNED = {
-    'g75_area20_area21': dict(lsb1=1, more=0, decision=0, coverage=0, other_phase=0, other_phase_decision=0),
-    'g76_area21_prep': dict(lsb1=297, more=8, decision=0, coverage=0, other_phase=0, other_phase_decision=0),
-    'g77_area21_phase1': dict(lsb1=213, more=324, decision=0, coverage=0, other_phase=0, other_phase_decision=0),
+    'g75_area20_area21': dict(lsb1=0, more=0, decision=0, coverage=0, other_phase=0, other_phase_decision=0),
+    'g76_area21_prep': dict(lsb1=0, more=0, decision=0, coverage=0, other_phase=0, other_phase_decision=0),
+    'g77_area21_phase1': dict(lsb1=0, more=0, decision=0, coverage=0, other_phase=0, other_phase_decision=0),
 }
 
 

@@ -223,23 +223,25 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
     if (py1 > d->sy1) py1 = d->sy1;
     if (py0 > py1)
         return 0;
-    Plane pc[4], pf, pz;
+    Plane pc[4], pf;
     for (int q = 0; q < 4; q++)
         pc[q] = plane(V[0]->rgba[q], V[1]->rgba[q], V[2]->rgba[q], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pz = plane(V[0]->z, V[1]->z, V[2]->z, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    float inv_area = 1.0f / (float)A;
-    double zgx = (double)pz.nx * 16.0 * (double)inv_area, zgy = (double)pz.ny * 16.0 * (double)inv_area;
-    double zstep = (double)pz.nx * 16.0 / (double)A;
-    int ztop = 0;
-    for (int i = 1; i < 3; i++)
-        if (Y[i] < Y[ztop] || (Y[i] == Y[ztop] && X[i] < X[ztop]))
-            ztop = i;
     ColSetup csu;
     if (iip || d->fog)
         col_setup(&csu, V, X, Y);
+    /* Z (z_setup): the setup's binary32 factors, the block step and the
+     * binary32 lane offsets per triangle, the row start per row */
+    StqSetup zsetup;
+    stq_setup(&zsetup, X, Y);
+    ZSetup zsu;
+    z_setup(&zsu, &zsetup, V);
     g->kind = 1;
-    memcpy(&g->zstep, &zstep, 8);
+    memcpy(&g->zg4, &zsu.g4, 8);
+    for (int dl = 0; dl < 7; dl++) {
+        const float l = (float)zsu.lane[dl];
+        memcpy(&g->zl[dl], &l, 4);
+    }
     g->rgba = (uint32_t)v2->rgba[0] | (uint32_t)v2->rgba[1] << 8 | (uint32_t)v2->rgba[2] << 16
             | (uint32_t)v2->rgba[3] << 24;
     for (int q = 0; q < 4; q++) {
@@ -312,7 +314,7 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
                 rw->cacc[q] = (i32)col_start128(&csu, q, xd, y);
         if (d->fog)
             rw->facc = (i32)col_start128(&csu, 4, xd, y);
-        double zrow = (double)V[ztop]->z + ((double)xd - X[ztop] / 16.0) * zgx + ((double)y - Y[ztop] / 16.0) * zgy;
+        const double zrow = z_start(&zsu, &zsetup, xd, y);
         memcpy(&rw->zrow, &zrow, 8);
         if (xd < xmin) xmin = xd;
         if ((int)hi > xmax) xmax = (int)hi;

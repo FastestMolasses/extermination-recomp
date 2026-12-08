@@ -12,7 +12,9 @@ stream does not do (docs/GS_EXACT.md 3.7; on g40_costume_close row 2700 it
 gives 532 pixels instead of 14). It compares the drawn field (the buffer the
 CRTC shows at stop 3, DISPFB2: FBP 0 in most scenes, 0x38 in AREA04's a04c;
 FBW 8, 512 x 224, PSMCT32) with the fork's FINISHED buffer at stop 3 (s3.vram), and
-reports the pixels whose R, G or B differ, the largest channel difference, and
+reports the pixels whose R, G or B differ, the largest channel difference, the
+words of the field's Z buffer (ZBUF_1 as the stream left it, the field's width;
+since lane GS-MODEL round 7) that differ, and
 for each such pixel the last four primitives that changed its word (a second
 replay with the model's draw hook, EmGs.draw_hook, watching the off pixels):
 their numbers among the field's drawn primitives, PRIM (the attribute bits and
@@ -60,28 +62,32 @@ GSPICS = DECOMP / 'build/gspics'
 OUT = ROOT / 'build/gs_replay_residue'
 W, H = 512, 224
 
-# key: (folder under build/gspics, row) -> pixels off (R, G or B), max channel difference. Round 5 of lane
+# Round 5 of lane
 # GS-MODEL (2026-12-07, the STQ triangles' binary32 setup, GS_EXACT.md 4.5) took the total from 178 to 28; round 6
 # (the colour / fog row start from the same setup, 3.2, and the binary32 edges, 3.1) from 28 to 13, and FIN-SWEEP
-# round 9's four dumps (FINISH_LINE.md section 58: 35 pixels with round 4's model) are 0.
+# round 9's four dumps (FINISH_LINE.md section 58: 35 pixels with round 4's model) are 0; round 7 (Z from the same
+# setup, GS_EXACT.md 3.3) took g61_water 400's 10 to 0 and pins the field's Z buffer too: 3,191 Z words off in the 15
+# dumps before (43 / 44 / 122 / 49 / 52 / 331 / 1,727 / 27 / 16 / 28 / 26 / 92 / 489 / 38 / 107 in PINS order), 0 since.
+# key: (folder under build/gspics, row) -> pixels off (R, G or B), max channel difference, Z words off in the
+# field's Z buffer.
 PINS = {
-    'g42_l10:1500': ('orig/g42_l10', 1500, 0, 0),
-    'g42_l10b:1498': ('orig/g42_l10b', 1498, 0, 0),
-    'g61_water:40': ('orig/g61_water', 40, 0, 0),
-    'g61_water:200': ('orig/g61_water', 200, 0, 0),
-    'g61_water:400': ('orig/g61_water', 400, 10, 5),
-    'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 0, 0),
-    'g40_costume_close:3400': ('orig/g40_costume_close', 3400, 0, 0),
-    'gsdump_g73:2700': ('gsdump/g73_area04_area20', 2700, 0, 0),
-    'gsdump_g73:3500': ('gsdump/g73_area04_area20', 3500, 0, 0),
-    'haze_sw:6480': ('orig/fc_l15c_g47_haze_face_sw', 6480, 0, 0),
-    'haze_sw:6500': ('orig/fc_l15c_g47_haze_face_sw', 6500, 0, 0),
+    'g42_l10:1500': ('orig/g42_l10', 1500, 0, 0, 0),
+    'g42_l10b:1498': ('orig/g42_l10b', 1498, 0, 0, 0),
+    'g61_water:40': ('orig/g61_water', 40, 0, 0, 0),
+    'g61_water:200': ('orig/g61_water', 200, 0, 0, 0),
+    'g61_water:400': ('orig/g61_water', 400, 0, 0, 0),
+    'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 0, 0, 0),
+    'g40_costume_close:3400': ('orig/g40_costume_close', 3400, 0, 0, 0),
+    'gsdump_g73:2700': ('gsdump/g73_area04_area20', 2700, 0, 0, 0),
+    'gsdump_g73:3500': ('gsdump/g73_area04_area20', 3500, 0, 0, 0),
+    'haze_sw:6480': ('orig/fc_l15c_g47_haze_face_sw', 6480, 0, 0, 0),
+    'haze_sw:6500': ('orig/fc_l15c_g47_haze_face_sw', 6500, 0, 0, 0),
     # FIN-SWEEP round 9's dumps (FINISH_LINE.md section 58): the streams of g16 rows 6148 / 6150, g15 row 3238 and
     # the AREA04 a04c field (FBP 0x38); 4 (max 27), 15, 12 and 4 pixels with round 4's model
-    'g16_boxes6148:6148': ('orig/g16_boxes6148', 6148, 0, 0),
-    'g15_tendrils3238:3238': ('orig/g15_tendrils3238', 3238, 0, 0),
-    'g16_boxes6150:6150': ('orig/g16_boxes6150', 6150, 0, 0),
-    'h_a04c_gs:2250': ('orig/h_a04c_gs', 2250, 0, 0),
+    'g16_boxes6148:6148': ('orig/g16_boxes6148', 6148, 0, 0, 0),
+    'g15_tendrils3238:3238': ('orig/g15_tendrils3238', 3238, 0, 0, 0),
+    'g16_boxes6150:6150': ('orig/g16_boxes6150', 6150, 0, 0, 0),
+    'h_a04c_gs:2250': ('orig/h_a04c_gs', 2250, 0, 0, 0),
 }
 QUICK = ('g42_l10b:1498', 'g61_water:400', 'h_a04c_gs:2250')
 
@@ -135,7 +141,7 @@ static void hook(void *ctx, uint64_t prim, unsigned kind, const EmGsVertex *v, c
  * last HIST changing primitives in last[] (n x HIST Writers, the last first). Returns the
  * refusal bits; *drawn the primitives drawn. */
 unsigned rr_replay(uint8_t *mem, const uint8_t *gif, size_t bytes, uint32_t n, const uint32_t *addr,
-                   void *last, uint32_t *drawn, uint32_t *refused)
+                   void *last, uint32_t *drawn, uint32_t *refused, uint64_t *zbuf)
 {
     Rr *r = calloc(1, sizeof *r);
     if (!r) return ~0u;
@@ -154,12 +160,23 @@ unsigned rr_replay(uint8_t *mem, const uint8_t *gif, size_t bytes, uint32_t n, c
     const unsigned ref = r->gs.refusals;
     *drawn = r->drawn;
     *refused = r->gs.refused_prims;
+    *zbuf = r->gs.ctx[0].zbuf;
     em_gs_release(&r->gs);
     free(r->prev);
     free(r);
     return ref;
 }
 unsigned rr_writer_size(void) { return sizeof(Writer); }
+/* the w x h Z values of the buffer ZBUF_1 names (ZBP, PSM), fbw wide, through the model's addressing */
+void rr_read_z(uint8_t *mem, uint64_t zbuf, uint32_t fbw, uint32_t w, uint32_t h, uint32_t *out)
+{
+    EmGs g;
+    em_gs_init(&g, mem);
+    const uint32_t zbp = (uint32_t)(zbuf & 0x1FF) * 32, psm = 0x30 | (uint32_t)((zbuf >> 24) & 0xF);
+    for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++)
+            out[y * w + x] = em_gs_read_pixel(&g, zbp, fbw, psm, x, y);
+}
 unsigned rr_hist(void) { return HIST; }
 '''
 
@@ -190,7 +207,8 @@ def build():
     n = C.CDLL(str(lib))
     n.rr_replay.restype = C.c_uint
     n.rr_replay.argtypes = [C.c_void_p, C.c_char_p, C.c_size_t, C.c_uint32, C.c_void_p, C.c_void_p,
-                            C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]
+                            C.POINTER(C.c_uint32), C.POINTER(C.c_uint32), C.POINTER(C.c_uint64)]
+    n.rr_read_z.argtypes = [C.c_void_p, C.c_uint64, C.c_uint32, C.c_uint32, C.c_uint32, C.c_void_p]
     n.rr_writer_size.restype = C.c_uint
     n.rr_hist.restype = C.c_uint
     if n.rr_writer_size() != C.sizeof(Writer):
@@ -218,7 +236,7 @@ def stop_json(d, k):
 
 
 def replay(lib, d, watch=None):
-    """(model field as H x W x 4 uint8, words, drawn, refusals, refused prims, writers)."""
+    """(model memory as words, drawn, refusals, refused prims, writers, stream bytes, ZBUF_1 at the end)."""
     stop_json(d, 1)
     stop_json(d, 3)
     mem = np.frombuffer((d / 's1.vram').read_bytes(), dtype=np.uint8).copy()
@@ -229,11 +247,19 @@ def replay(lib, d, watch=None):
     addr = np.ascontiguousarray(watch if n else np.zeros(1), dtype=np.uint32)
     hist = lib.rr_hist()
     last = (Writer * (max(1, n) * hist))()
-    drawn, refused = C.c_uint32(), C.c_uint32()
+    drawn, refused, zbuf = C.c_uint32(), C.c_uint32(), C.c_uint64()
     ref = lib.rr_replay(mem.ctypes.data, gif, len(gif), n, addr.ctypes.data, C.addressof(last),
-                        C.byref(drawn), C.byref(refused))
+                        C.byref(drawn), C.byref(refused), C.byref(zbuf))
     writers = [[w for w in last[i * hist:(i + 1) * hist] if w.count] for i in range(n)]
-    return mem.view('<u4'), drawn.value, ref, refused.value, writers, len(gif)
+    return mem.view('<u4'), drawn.value, ref, refused.value, writers, len(gif), zbuf.value
+
+
+def z_words(lib, mem, zbuf, fbw):
+    """The field's Z buffer (ZBUF_1's ZBP and format, the field's width) as H x W values of the format's bits."""
+    out = np.zeros(W * H, dtype=np.uint32)
+    lib.rr_read_z(np.ascontiguousarray(mem).ctypes.data, zbuf, fbw, W, H, out.ctypes.data)
+    fmt = (zbuf >> 24) & 0xF
+    return out & (0xFFFFFFFF if fmt == 0 else 0xFFFFFF if fmt == 1 else 0xFFFF)
 
 
 def fmt(w):
@@ -272,15 +298,19 @@ def measure(lib, folder, row):
     fbp, fbw = field_fb(d)
     words = ct32_words(fbp, fbw).ravel()
     ref = np.frombuffer((d / 's3.vram').read_bytes(), dtype='<u4')[words]
-    model, drawn, refusals, refused, _, nbytes = replay(lib, d)
+    model, drawn, refusals, refused, _, nbytes, zbuf = replay(lib, d)
     got = model[words]
+    # the field's Z buffer, ZBUF_1 as the stream left it (GS_EXACT.md 3.3: every Z word, since lane GS-MODEL
+    # round 7)
+    refmem = np.frombuffer((d / 's3.vram').read_bytes(), dtype=np.uint8)
+    zoff = int((z_words(lib, model.view(np.uint8), zbuf, fbw) != z_words(lib, refmem, zbuf, fbw)).sum())
     rgb = lambda w: np.stack([(w >> s) & 0xFF for s in (0, 8, 16)], axis=1).astype(np.int16)
     diff = np.abs(rgb(got) - rgb(ref)).max(axis=1)
     off = np.nonzero(diff)[0]
-    res = dict(fbp=fbp, pixels=int(off.size), max=int(diff.max()), drawn=drawn, refusals=refusals, refused=refused,
+    res = dict(fbp=fbp, pixels=int(off.size), max=int(diff.max()), z=zoff, zbuf=zbuf, drawn=drawn, refusals=refusals, refused=refused,
                bytes=nbytes, writers=Counter(), rows=[])
     if off.size:
-        _, _, _, _, hist, _ = replay(lib, d, words[off])
+        _, _, _, _, hist, _, _ = replay(lib, d, words[off])
         for i, ws in zip(off, hist):
             y, x = divmod(int(i), W)
             # the field-wide overlays (a box of at least half the field) blend
@@ -303,8 +333,8 @@ def main(argv):
     ap.add_argument('--no-pins', action='store_true', help='report only; never fail on a changed count')
     a = ap.parse_args(argv)
     if a.list:
-        for k, (f, r, n, m) in PINS.items():
-            print(f'{k:26s} {f}/r{r}: {n} pixels, max {m}')
+        for k, (f, r, n, m, z) in PINS.items():
+            print(f'{k:26s} {f}/r{r}: {n} pixels, max {m}, Z words {z}')
         return 0
     full = os.environ.get('EM_TEST_FULL') == '1'
     keys = a.keys or (list(PINS) if full else list(QUICK))
@@ -313,19 +343,20 @@ def main(argv):
     print(f'gs_replay_residue: mode {"full" if full or a.keys else "quick"}: {len(keys)} of {len(PINS)} pinned dumps')
     for k in keys:
         if k in PINS:
-            folder, row, pin_n, pin_m = PINS[k]
+            folder, row, pin_n, pin_m, pin_z = PINS[k]
         else:
             folder, _, row = k.rpartition(':')
-            row, pin_n, pin_m = int(row), None, None
+            row, pin_n, pin_m, pin_z = int(row), None, None, None
         if not (GSPICS / folder / f'r{row}' / 's1.gs.zst').exists():
             print(f'  SKIP {k}: no dump on this machine ({folder}/r{row})')
             continue
         r = measure(lib, folder, row)
         ws = ', '.join(f'{w} {n}' for w, n in r['writers'].most_common())
-        ok = pin_n is None or a.no_pins or (r['pixels'], r['max']) == (pin_n, pin_m)
+        ok = pin_n is None or a.no_pins or (r['pixels'], r['max'], r['z']) == (pin_n, pin_m, pin_z)
         tag = 'PASS' if ok else 'FAIL'
-        pin = '' if pin_n is None else f' (pin {pin_n}, max {pin_m})'
-        print(f'  {tag} {k} (FBP {r["fbp"]:#x}): {r["pixels"]} pixels off, max {r["max"]}{pin}; {r["drawn"]} primitives drawn, '
+        pin = '' if pin_n is None else f' (pin {pin_n}, max {pin_m}, Z {pin_z})'
+        print(f'  {tag} {k} (FBP {r["fbp"]:#x}): {r["pixels"]} pixels off, max {r["max"]}, Z words off {r["z"]} '
+              f'(ZBUF {r["zbuf"]:#x}){pin}; {r["drawn"]} primitives drawn, '
               f'refusals {r["refusals"]:#x}; last writers below field-wide overlays (PRIM/kind): {ws or "-"}')
         if a.verbose:
             print('\n'.join(r['rows']))
