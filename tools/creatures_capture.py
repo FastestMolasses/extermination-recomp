@@ -717,6 +717,13 @@ for _card in ('sight_zoom', 'sight_night', 'sight_delta', 'sight_interceptor', '
               'x_delta_g50', 'x_icpt_g50', 'x_gl1_g49', 'x_icpt_g49', 'x_missile_g49'):
     JOBS['fc_k4s_' + _card] = dict(dir='fincaps', card=_card, pad='policy', policy='route', play=900, records=(),
                                    kinds='0', wait=0, delay=3, shift=0, route=SIGHT_ROUTE)
+# lane FIN-SWEEP round 11, K4: the sights' pixels. The same route, cut after the first R2 shots, under the software
+# renderer with the GS memory and the GIF stream (gsdump) at three frames from control: F 100 (the scope stance steady,
+# camera state 2), F 170 (after the L1 zoom), F 297 (the first R2 + CIRCLE shot's frame)
+for _card in ('sight_night', 'sight_delta', 'sight_interceptor', 'sight_missile'):
+    JOBS['fc_k4g_' + _card] = dict(dir='fincaps', card=_card, pad='policy', policy='route', play=340, records=(),
+                                   kinds='0', wait=0, delay=3, shift=0, route=SIGHT_ROUTE, gs=(100, 170, 297),
+                                   gsdump=True)
 
 
 # lane FIN-CAPS round 2: constructed captures. A job's `pokes` [(frame from control, field, value)] and `heal`
