@@ -1095,6 +1095,13 @@ test-message-capture: $(BIN)
 test-replay-audio:
 	mkdir -p build && $(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc tests/replay_audio_test.c -o build/replay_audio_test && ./build/replay_audio_test
 
+# 00203350's sound prologue 001F9B20 and epilogue 001F9BF0 (docs/SOUND_SECOND_HALF.md 5
+# item 10): the original instructions against em_stream_lanes_original, and the g75 movie's
+# fork capture (about 1 s).
+.PHONY: test-movie-sound-reference
+test-movie-sound-reference:
+	python3 tools/test_movie_sound_reference.py
+
 .PHONY: test-stream-lanes
 test-stream-lanes:
 	mkdir -p build && $(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -ffp-contract=off -Isrc tests/stream_lanes_test.c src/game/em_stream_lanes_original.c -o build/stream_lanes_test && ./build/stream_lanes_test

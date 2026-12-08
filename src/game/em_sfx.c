@@ -331,6 +331,23 @@ int em_sfx_voice_record(int voice, uint16_t *state, uint16_t *bank)
     return 0;
 }
 
+int em_sfx_voice_alloc_view(int voice, uint16_t *state, uint16_t *serial, uint16_t *kind)
+{
+    if (!s.registry.entries || voice < 0 || voice >= EM_SFX_VOICES || !state || !serial || !kind) return -1;
+    *state = s.driver.voices[voice].state;
+    *serial = s.driver.voices[voice].serial;
+    *kind = s.driver.voices[voice].kind;
+    return 0;
+}
+
+int em_sfx_voice_set_alloc(int voice, uint16_t state, uint16_t kind)
+{
+    if (!s.registry.entries || voice < 0 || voice >= EM_SFX_VOICES) return -1;
+    s.driver.voices[voice].state = state;
+    s.driver.voices[voice].kind = kind;
+    return 0;
+}
+
 const EmSfxDriver *em_sfx_driver_state(uint64_t *ticks)
 {
     if (ticks) *ticks = s.ticks;

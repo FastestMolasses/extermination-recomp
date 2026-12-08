@@ -338,7 +338,15 @@ static const struct {
 static void begin_movie(uint32_t serial, int new_game, unsigned selector)
 {
     em_startup_audio_stop();
-    em_sfx_stop_all();
+    /* 00203350's sound prologue: 001FBC50 (every SFX track stopped, the
+     * ambient cache and the delayed cues reset, both cores' effect return
+     * 0x1999), then 001F9B20 (the streams stopped, the stream voices freed);
+     * their commands leave with the next field's exchange, the movie's
+     * first. Its 00113280(0) drive query has no host-speed effect. */
+    if (em_scene_bindings_001FBC50() < 0 || em_stream_live_001F9B20() < 0) {
+        fail("00203350: 001FBC50 / 001F9B20 (the movie's sound prologue)");
+        return;
+    }
     if (selector >= sizeof k_movies / sizeof k_movies[0] || !k_movies[selector].path) {
         fail("movie selector without an exported movie");
         return;
@@ -494,6 +502,12 @@ static int movie_pump(void *unused)
     em_movie_close(f.movie);
     f.movie = NULL;
     f.texture_screen = -1;
+    /* 00203350's epilogue after its two closing vblank waits: 001F9BF0 (the
+     * stream voices freed, both cores' master volume and effect mode, the
+     * lanes' initial state 001F9820 again), then D_00821058 = 0. Its commands
+     * leave with the next field's exchange (SOUND_SECOND_HALF.md 5 item 10). */
+    if (!f.failed && em_stream_live_001F9BF0() < 0)
+        fail("00203350: 001F9BF0 (the movie's sound epilogue)");
     if (!f.new_game_movie) {
         em_startup_complete(&f.flow, f.movie_serial, f.failed ? -1 : 1);
     }

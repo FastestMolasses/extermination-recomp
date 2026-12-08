@@ -113,6 +113,74 @@ static int w_001FBC50(void *ctx)
     return em_scene_bindings_001FBC50();
 }
 
+/* D_0027CCC0's records for the movie player's 001F9B20 / 001F9BF0
+ * (00119890(0, v), 0011A470 and 001F9820's 0011A2B0). One storage: before
+ * the New Game's registry load the raw view the boot's 0011A2B0 claimed in
+ * (S.voice_table), after it the SFX driver's records (em_sfx), which hold the
+ * same four stream voices (the boot's check). */
+static uint16_t raw16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+
+static void raw16_set(uint8_t *p, uint16_t v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+}
+
+/* The boot's 001F9820 always claims in the raw view (the SFX driver's
+ * reserved records are checked against it afterwards). */
+static int sfx_records(void) { return S.booted && em_sfx_driver_state(NULL) != NULL; }
+
+static int w_voice_get(void *ctx, int32_t voice, uint16_t *state, uint16_t *kind)
+{
+    (void)ctx;
+    uint16_t serial;
+    if (voice < 0 || voice >= 48) return -1;
+    if (sfx_records()) return em_sfx_voice_alloc_view(voice, state, &serial, kind);
+    *state = raw16(S.voice_table + voice * VOICE_RECORD);
+    *kind = raw16(S.voice_table + voice * VOICE_RECORD + 0x1A);
+    return 0;
+}
+
+static int w_voice_set(void *ctx, int32_t voice, uint16_t state, uint16_t kind)
+{
+    (void)ctx;
+    if (voice < 0 || voice >= 48) return -1;
+    if (sfx_records()) return em_sfx_voice_set_alloc(voice, state, kind);
+    raw16_set(S.voice_table + voice * VOICE_RECORD, state);
+    raw16_set(S.voice_table + voice * VOICE_RECORD + 0x1A, kind);
+    return 0;
+}
+
+/* 0011A2B0 over the records' owner. With the SFX driver's records, the raw
+ * view takes their +0x00 / +0x0A / +0x1A first (the fields the scan reads)
+ * and the claimed record's +0x00 / +0x1A go back. Its other path, taking
+ * over a busy voice when none is free (a voice record cleared, command 3,
+ * D_0027F740 + 0x28), is not bound to the SFX driver's records and
+ * fail-stops: after 001F9BF0's frees the four stream voices are free. */
+static int (*s_0011A2B0_raw)(void *ctx, int32_t a0, int32_t *voice);
+
+static int w_0011A2B0(void *ctx, int32_t a0, int32_t *voice)
+{
+    if (!sfx_records()) return s_0011A2B0_raw(ctx, a0, voice);
+    for (int v = 0; v < 48; ++v) {
+        uint16_t state, serial, kind;
+        uint8_t *e = S.voice_table + v * VOICE_RECORD;
+        if (em_sfx_voice_alloc_view(v, &state, &serial, &kind) != 0) return -1;
+        raw16_set(e, state);
+        raw16_set(e + 0x0A, serial);
+        raw16_set(e + 0x1A, kind);
+    }
+    const uint64_t scan = S.voice_scan;
+    if (s_0011A2B0_raw(ctx, a0, voice) < 0) return -1;
+    if (*voice < 0) return 0;
+    if (S.voice_scan != scan) {
+        fail("0011A2B0 took over a busy voice for 001F9820 (not bound to the SFX driver's records)");
+        return -1;
+    }
+    const uint8_t *e = S.voice_table + *voice * VOICE_RECORD;
+    return em_sfx_voice_set_alloc(*voice, raw16(e), raw16(e + 0x1A));
+}
+
 /* ------------------------------------------------------------ the view */
 
 static uint8_t *d810D38(void)
@@ -402,6 +470,10 @@ int em_stream_live_boot(const char *path)
     w.w_001FC280 = w_001FC280;
     w.w_001FBC50 = w_001FBC50;
     em_iop_stream_lane_workers(S.ctx.iop, &w);
+    s_0011A2B0_raw = w.w_0011A2B0;
+    w.w_0011A2B0 = w_0011A2B0;
+    w.w_voice_get = w_voice_get;
+    w.w_voice_set = w_voice_set;
     em_stream_lanes_bind(&S.lanes, &S.data, &S.globals, &w); /* keeps the two sectors above */
     if (em_stream_lanes_001F9820(&S.lanes) != 0) return fail("001F9820");
     /* One storage for D_0027CCC0: the voices 001F9820 took (0011A2B0 on the
@@ -689,6 +761,32 @@ int em_stream_live_001FD470(int32_t mask)
 { ENTRY("001FD470", em_stream_lanes_001FD470(&S.lanes, mask)); }
 int em_stream_live_00119828(int32_t a0, int32_t a1, int32_t a2)
 { ENTRY("00119828", em_stream_lanes_00119828(&S.lanes, a0, a1, a2)); }
+
+/* The four voices 001F9820 holds must stay the SFX driver's reserved
+ * stream voices (the boot's check, again after 001F9BF0's 001F9820). */
+static int stream_voices_reserved(void)
+{
+    const EmStreamLanesState *st = &S.lanes.state;
+    const int32_t voices[4] = {st->lane[0].voice, st->voice_right, st->lane[1].voice, st->lane[2].voice};
+    uint64_t mask = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (voices[i] < 0 || voices[i] >= 48) return -1;
+        mask |= UINT64_C(1) << voices[i];
+    }
+    return mask == em_sfx_stream_voices() ? 0 : -1;
+}
+
+int em_stream_live_001F9B20(void)
+{ ENTRY("001F9B20", em_stream_lanes_001F9B20(&S.lanes)); }
+
+int em_stream_live_001F9BF0(void)
+{
+    if (enter() < 0) return -1;
+    if (leave(em_stream_lanes_001F9BF0(&S.lanes), "001F9BF0") < 0) return -1;
+    if (stream_voices_reserved() != 0)
+        return fail("001F9BF0's 001F9820 took other voices than the SFX driver's reserved stream voices");
+    return 0;
+}
 
 /* 001FA5A0 writes only the ring slot and the push index (STREAM_LANES.md
  * "Binding notes"): the message service's translation over a view copied
