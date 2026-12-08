@@ -104,7 +104,9 @@ in (3, 1) and (4, 1).
 
 - **The tendrils 001546C0 in AREA03 and AREA04 draw since 2026-11-01** (001CB1F0, kind
   10: CHAIN_PAGE.md section 6.6, `make test-object-method-reference`, which holds
-  a03b_00's units). Their pixels are not compared with an original frame.
+  a03b_00's units). Pixels compared (FINISH_LINE.md section 50): AREA04 sub 1 (g52 rows 60 / 90) and
+  AREA02 sub 2's kind-10 units (g51 5040) equal the replay of the original's GS stream, 0 pixels; AREA03 (g15 3240) 1 pixel
+  off it, under the depth-of-field pass, not traced.
 - **001C81C0 has no oracle** of its own; its parts are em_pose_host's (001C8480,
   001C8F10, 001C90D0, 001C92C0, 001CA0A0, 001CA1C0, proven there), the loop is new.
 - **The held face** (a04c_00): in AREA04 sub 1's event with the player at infection 100

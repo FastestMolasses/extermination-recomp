@@ -11,6 +11,7 @@ halfword and position (0.01). Prints the first difference of each field and the 
 
 Usage (port root, native arm64 macOS):
   ../extermination-decomp/.venv/bin/python tools/find_compare.py <job> [--ticks N] [--no-run] [--shift N] [--rshift N] [--drive]
+      [--gs] [--field 0|1] [--capture-rands D] [--env EM_X=V ...]
   (lane FLYER: the jobs of tools/flyer_capture.py and lane CREATURES' tools/creatures_capture.py too, their captures in fork_refs/flyer/ and their
    pad the capture's pad.ema; --cap <dir> reads a scouting run's <dir>/<job>; --shift defaults to the job's
    `shift`, else 1)
@@ -82,6 +83,17 @@ def run_port(pokes=None):
         # its rand() draws part from the original's (PAGEWALK's pw_g47_long); with the drive's timing the
         # streams stay together without --capture-rands (card g47: b_g47_disc / b_g47_idle)
         env['EM_PS2_DISC_DRIVE_TIMING'] = '1'
+    if '--field' in sys.argv:
+        # lane FIN-SWEEP round 7: the capture's field parity (D_00810E80 XOR D_00810E88 at its loop tops; a card's
+        # LOAD GAME can leave the port on the other one, every line then half a line off: DRAW_LIST_AUDIT.md
+        # section 4 "The half line"); EM_START_AT_FIELD flips the port's field bit once at control (comparison only)
+        env['EM_START_AT_FIELD'] = sys.argv[sys.argv.index('--field') + 1]
+    for i, a in enumerate(sys.argv):
+        # lane FIN-SWEEP round 7: --env EM_X=V passes one more comparison-only variable to the port (e.g. the
+        # EM_GS_STREAM_* dump of docs/STARTUP.md for a prim-by-prim split); run_port drops the caller's EM_ variables
+        if a == '--env' and i + 1 < len(sys.argv) and '=' in sys.argv[i + 1]:
+            k, _, v = sys.argv[i + 1].partition('=')
+            env[k] = v
     if spec.get('span'):     # the records' bytes [+off, +off + len) (the capture's r<i>x span)
         env['EM_START_AT_TRACE_SPAN'] = f"{spec['span'][0]:x}:{spec['span'][1]:x}"
     if spec.get('gs') and '--gs' in sys.argv and pokes is not None and BASE:
