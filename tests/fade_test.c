@@ -34,6 +34,10 @@ void em_gfx_begin_frame(EmGfx *gfx, float r, float g, float b, float a)
     frame_draws = 0;
 }
 void em_gfx_gs_world_drop(EmGfx *gfx) { (void)gfx; }
+/* The frame step's present tag and its GS display release (em_frame.c): no
+ * presenter here. */
+void em_gfx_present_tag(EmGfx *gfx, uint64_t tag) { (void)gfx; (void)tag; }
+void em_gfx_gs_display_release(EmGfx *gfx) { (void)gfx; }
 void em_gfx_end_frame(EmGfx *gfx) { (void)gfx; ++presents; }
 void em_gfx_overlay_canvas(EmGfx *gfx, float w, float h)
 {
