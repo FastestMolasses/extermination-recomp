@@ -320,6 +320,17 @@ packet chain over R.pc).
     with another decision (ticks 3973 and 6450, blocks at (511, 0) and
     (508, 0): the original's Z 0xFFFFFF, the port's 0) are not the GS model
     (a bisect puts them at merge 525241e2, HEALING drawn as the GS field, STATUS_FIELD.md 3i); their pin stays 0 (tests/sweep_baseline.json).
+  - **The two decisions fixed (lane FIN-SWEEP round 13, 2026-12-08;
+    FINISH_LINE.md section 71).** Both transfers are the first world tick
+    after the status screen closes (take.rec's frame state 3, 5, 1 at
+    ticks 3971..3973 and 6448..6450, in the port and the original): they read what the close frame (0x1AE040 state 5, whose
+    001AEE40(0x20) starts the transition; 001AEE70 then appends its
+    full-screen fade, Z 0x0FFFFFF0, clamped to 0xFFFFFF in Z24) left in
+    local memory. The port drew that frame's list nowhere, so its memory
+    still held the last status field's Z (0). Frames without a world frame
+    or a list frame now put their kicked head and slot 1 onto the GS
+    model's memory (em_sgp_memory_frame, GS_EXACT.md section 11): g76 1548
+    of 1548 in-phase transfers exact, the baseline entry removed.
 
 ## Grid (lane PORT-A21-GRID, 2026-11-18, branch `a21grid`)
 
