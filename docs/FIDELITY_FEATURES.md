@@ -1315,7 +1315,9 @@ only shows that field.
 
 - How: `src/gs/em_gs_raster` is the clean-room GS model (GS_EXACT.md
   sections 1..8: 906 designed conformance tests drawn by PCSX2's software
-  renderer, 703 bit-exact, the open items counted); `src/gs/em_gs_world`
+  renderer, 788 bit-exact since 2026-12-07 (703 at first), the open items
+  counted; perspective STQ triangles from the reference's binary32 setup,
+  GS_EXACT.md 4.5, exact in every row of the designed probes 18 to 21); `src/gs/em_gs_world`
   records each world frame's register writes, the original state blocks
   its lists REF (read from the boot builder's GS blocks), the kicked list's
   draw environment and clear, and runs them at the kick on worker threads
