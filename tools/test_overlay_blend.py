@@ -19,11 +19,11 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     binary, capture = output / 'fixture', output / 'pixels.bmp'
     subprocess.run(['cc', '-std=c11', '-O1', '-g', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror',
-        '-Isrc', 'tests/overlay_blend_test.c', 'src/gfx/metal/em_gfx_metal.m',
+        '-Isrc', '-Ibuild/gen', 'tests/overlay_blend_test.c', 'src/gfx/metal/em_gfx_metal.m',
         'src/gs/em_gs_world.c', 'src/gs/em_gs_raster.c', 'src/gs/em_gs_frame.c', 'src/gs/em_gs_display.c',
         'src/platform/mac/em_platform_mac.m', 'src/game/em_lighting.c',
         'src/game/em_packet_chain_original.c', 'src/game/em_status_ui_leftovers.c',
-        'src/game/em_object_unit.c',
+        'src/game/em_object_unit.c', 'src/em_data_root.c',
         '-framework', 'Cocoa', '-framework', 'Metal', '-framework', 'QuartzCore',
         '-lm', '-o', str(binary)], cwd=ROOT, check=True)
     subprocess.run([str(binary), str(capture)], cwd=ROOT, check=True, timeout=30)

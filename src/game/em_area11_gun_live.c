@@ -94,10 +94,48 @@ static const uint8_t *overlay(uint32_t a, uint32_t n)
     return id == AREA11_OVERLAY_ID && base == 0x00823500u ? em_module_loader_memory(ml, a, n) : NULL;
 }
 
+/* The composition's map asked first for a word the gun may own itself:
+ * em_aim_fire_live_map latches a miss in the host (fault_address), which
+ * would refuse every later read of the composition's words in this call
+ * (the player hit's 0x70003910 store, then its 0x700031A0 read: lane
+ * FIN-CAPS round 14), so a miss that falls through to the gun's own words
+ * leaves the host as it was. */
+static uint8_t *composition(uint32_t a, uint32_t n, int write)
+{
+    EmAimFireLive *h = em_aim_fire_binding_host();
+    const int clean = h && !h->depth && !h->fault_function && !h->fault_address;
+    uint8_t *p = em_aim_fire_binding_bytes(a, n, write);
+    if (!p && clean && !h->fault_function && h->fault_address == a)
+        em_aim_fire_live_clear_fault(h);
+    return p;
+}
+
+/* The player record's +0x220..+0x22F between two stages (the gun runs in
+ * the actor stage): health, pending damage, infection, pending infection
+ * have one storage each elsewhere (the composition's `vitals`, as
+ * em_area11_bindings.c's player_vitals), which the next stage loads into
+ * the record before 0021C440 reads +0x224. The shot's +0x224 = 5 written
+ * into the record image was overwritten by that load (lane FIN-CAPS round
+ * 14: the gun's shots never hurt the player). A word access gets the
+ * storage; any other access in that span gets no view. */
+static uint8_t *player_vitals(uint32_t a, uint32_t n, int *handled)
+{
+    const EmAimFireLive *h = em_aim_fire_binding_host();
+    *handled = 0;
+    if (!h || !h->player || a + n <= h->player_address + 0x220u || a >= h->player_address + 0x230u)
+        return NULL;
+    *handled = 1;
+    if (n != 4 || (a - h->player_address) % 4u)
+        return NULL;
+    return h->vitals[(a - h->player_address - 0x220u) / 4u];
+}
+
 static uint8_t *map(Live *l, uint32_t a, uint32_t n, int write)
 {
     uint8_t *p;
+    int handled;
     if (l->fault || !n) return NULL;
+    if ((p = player_vitals(a, n, &handled)) || handled) return p;
     if (!write && (p = span(a, n, 0x00275B40u, 4, &l->d275B40))) return p;
     if (a >= l->gun && (uint64_t)a + n <= (uint64_t)l->gun + EM_ACTOR_RECORD_SIZE) {
         if ((p = span(a, n, l->gun + 0x28u, 4, l->g->h28))) return p;
@@ -126,7 +164,7 @@ static uint8_t *map(Live *l, uint32_t a, uint32_t n, int write)
         return (uint8_t *)(uintptr_t)overlay(a, n);
     if (a == 0x700031D0u && n == 4 && (write || l->has_d0)) { l->has_d0 = 1; return (uint8_t *)&l->shadow_d0; }
     if (a == 0x700031D4u && n == 4 && (write || l->has_d4)) { l->has_d4 = 1; return (uint8_t *)&l->shadow_d4; }
-    if ((p = em_aim_fire_binding_bytes(a, n, write))) return p;
+    if ((p = composition(a, n, write))) return p;
     if ((p = span(a, n, 0x700038A0u, sizeof S.s38A0, S.s38A0))) return p;
     if ((p = span(a, n, 0x70003910u, sizeof S.s3910, S.s3910))) return p;
     if ((p = span(a, n, 0x70003A20u, sizeof S.s3A20, S.s3A20))) return p;

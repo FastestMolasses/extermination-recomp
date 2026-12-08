@@ -26,6 +26,7 @@ static void setup(void)
     actor->allocated=1;actor->generation=19;actor->callback=EM_PLAYER_EQUIPMENT_CALLBACK;
     actor->self=actor;actor->status=2;actor->u04[0]=1;actor->model=0;actor->param=0x15;
     slot->live=1;slot->generation=19;slot->n.self=&slot->n;
+    S.live_hi=4; /* the scans stop at the highest live slot (a2f58c0b); slot 3 is the one made live */
     slot->held=2;slot->word[0]=0x286400;slot->word[1]=0x286500;
     slot->n.bone[0]=&slot->bone[0];slot->n.bone[1]=&slot->bone[1];
     slot->model_address=0x234560;slot->n.h2E=0x1234;slot->n.vA0[0]=0xC0FFEE;

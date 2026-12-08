@@ -147,6 +147,11 @@ typedef struct {
 /* 1 and *out for a bound gun, cable or fan node, else 0. */
 int em_area11_bindings_gun_fan_log(const EmActor *actor, EmArea11GunFanLog *out);
 
+/* Comparison only (EM_START_AT_TRACE in AREA11): the node words EmActor has
+ * no field for (+0x28, +0x2A, +0x34 and the +0xA0 colour) over a record's
+ * em_actor_pool_record_image. */
+void em_area11_bindings_trace_image(const EmActor *actor, uint8_t *image);
+
 /* Comparison only (EM_START_AT_RESTORE through em_scene_restore_bugs; the
  * guided chain g11): a card's LOAD GAME rebuilds AREA11's records, so the
  * security gun's patrol timers and sway (+0x04, +0x28, +0x2A, +0x1F4..+0x21F,

@@ -369,9 +369,11 @@ static int tick_box(EmActor *actor, Node *node, const EmArea11World *world)
  * The cable hit effect enters the aim/fire composition and fails if one of
  * its required live owners is unavailable. The gun's lifecycles 4 and 1 remain
  * fail-stop (EM_GUN_FAULT_UNTRANSLATED at
- * 0x825B74 / 0x826190) and its lifecycle-2 swing, which only D_00810788 ==
- * 0xFF reaches (a return visit): its lamp view r_child_220, 00102958 and
- * 0x70003A20 are unbound. */
+ * 0x825B74 / 0x826190) in em_gun_tick; tick_gun hands them to
+ * em_area11_gun_live. Its lifecycle-2 swing, which only D_00810788 == 0xFF
+ * reaches (a return visit after the cable's hit, this visit's or an earlier
+ * one's), runs on gun_child_220 / gun_swing_00102958 and a call-local
+ * 0x70003A20 (FINISH_LINE.md section 72). */
 typedef struct {
     EmActor *actor;
     Node *node;
@@ -383,6 +385,9 @@ typedef struct {
     EmActor *linked_actor;
     EmGunCable *cable;     /* active typed view, published at the effect boundary */
     int freed;
+    /* Lifecycle 2's swing (a return visit): the lamp at +0x220 and its view. */
+    EmActor *swing_lamp_actor;
+    EmGunLamp swing_lamp;
 } GunCall;
 
 static int gun_report(const char *what)
@@ -600,6 +605,54 @@ static int gun_lamp_apply(GunCall *c)
     return 0;
 }
 
+/* The record at an original pool address, or NULL. */
+static EmActor *actor_at(uint32_t address)
+{
+    for (unsigned i = 0; s_pool && address && i < EM_ACTOR_POOL_CAPACITY; ++i)
+        if (address_of(&s_pool->records[i]) == address)
+            return &s_pool->records[i];
+    return NULL;
+}
+
+/* Lifecycle 2's swing with D_00810788 == 0xFF (0x826D60..0x826ED4, a return
+ * visit after the cable's hit): the lamp at +0x220 as a view, its +0xA0 the
+ * node's colour (written back after the call, gun_swing_apply) and its
+ * +0x11C its bone slot 3 (em_indicator_bind_live_record). */
+static int gun_child_220(void *ctx, uint32_t child, EmGunLamp **view)
+{
+    GunCall *c = ctx;
+    *view = NULL;
+    EmActor *p = actor_at(child);
+    EmIndicatorBindRecord rec;
+    if (!p || !p->allocated || !node_of(p))
+        return gun_report("lifecycle 2: the lamp at +0x220 is not a live record");
+    if (em_indicator_bind_live_record(p, &rec) != 1 || !rec.slot[3])
+        return gun_report("lifecycle 2: the lamp's bone slot 3 is not bound");
+    memset(&c->swing_lamp, 0, sizeof c->swing_lamp);
+    memcpy(c->swing_lamp.fA0, node_of(p)->a0, sizeof c->swing_lamp.fA0);
+    c->swing_lamp.bone3_11C = rec.slot[3];
+    c->swing_lamp_actor = p;
+    *view = &c->swing_lamp;
+    return 0;
+}
+
+/* 00102958(lamp bone 3 + 0x90, gun bone 3 + 0x90): the gun's bone-3 world
+ * matrix (its EmOwnerBone, as 001A2370's) into the lamp's slot 3 node. */
+static int gun_swing_00102958(void *ctx, uint32_t dst, uint32_t src)
+{
+    GunCall *c = ctx;
+    uint32_t gun3 = 0;
+    const EmOwnerBone *bone = em_area11_boxes_owner_slot(c->actor, 3, &gun3);
+    if (!bone || src != gun3 + 0x90u)
+        return gun_report("lifecycle 2: 00102958 from other than the gun's bone 3 +0x90");
+    if (!c->swing_lamp_actor || dst != c->swing_lamp.bone3_11C + 0x90u)
+        return gun_report("lifecycle 2: 00102958 into other than the lamp's bone 3 +0x90");
+    float m[16];
+    em_owner_services_copy_qw4_00102958(m, bone->world);
+    return em_indicator_bind_live_set_node(c->swing_lamp_actor, 3, m) < 0
+               ? gun_report("lifecycle 2: the lamp's slot 3 copy failed") : 0;
+}
+
 /* 001B11E0(+0x9A): the taken-bit test over the canonical D_00810860 rows. */
 static int cable_001B11E0(void *ctx, uint8_t id, int32_t *result)
 {
@@ -726,7 +779,8 @@ static void gun_workers(GunCall *c, EmGunWorkers *w)
     w->s_bone_f32 = gun_bone_f32;
     w->w_001A2370 = gun_001A2370;
     w->w_001AFA90 = gun_001AFA90;
-    /* r_child_220 / w_00102958: the lifecycle-2 swing (return visit). */
+    w->r_child_220 = gun_child_220;   /* the lifecycle-2 swing (return visit) */
+    w->w_00102958 = gun_swing_00102958;
     w->w_001B11E0 = cable_001B11E0;
     w->w_001B1190 = cable_001B1190;
     w->w_001EFE00 = cable_001EFE00;
@@ -759,8 +813,14 @@ static int tick_gun(EmActor *actor, Node *node, const EmArea11World *world)
     c.node = node;
     if (!em_scene_progress_at(s_scene, 0x00810788u, 1))
         return fault(0x00810788u, EM_SCENE_FAULT_BAD_INDEX, "D_00810788 is not canonical");
-    /* D_00810758[256]: the gun reads [0x30] only (001BA1C0(self, 0x30)). */
-    const EmGunWorld gw = {em_scene_progress_spawn_view(s_scene), NULL, NULL, NULL};
+    /* D_00810758[256]: the gun reads [0x30] only (001BA1C0(self, 0x30)).
+     * 0x70003A20 (the swing's countdown ratio, written before it is read):
+     * a call-local word, then the player closure's copy of the word (as
+     * 00827B10's tail store) when the swing wrote it. */
+    const uint32_t unwritten = UINT32_C(0xFFFFFFFF);
+    float s3A20;
+    memcpy(&s3A20, &unwritten, 4);
+    const EmGunWorld gw = {em_scene_progress_spawn_view(s_scene), NULL, NULL, &s3A20};
     EmGunWorkers w;
     gun_workers(&c, &w);
     EmGun g;
@@ -768,6 +828,12 @@ static int tick_gun(EmActor *actor, Node *node, const EmArea11World *world)
     EmGunFault f = {0, 0};
     if (em_gun_tick(&g, &gw, &w, &f) < 0)
         return gun_fault(&f, "security gun 00825940");
+    uint32_t bits3A20;
+    memcpy(&bits3A20, &s3A20, 4);
+    if (bits3A20 != unwritten)
+        em_player_closure_live_store_3A20(bits3A20);
+    if (c.swing_lamp_actor)
+        memcpy(node_of(c.swing_lamp_actor)->a0, c.swing_lamp.fA0, sizeof c.swing_lamp.fA0);
     if (c.freed)
         return 1;
     gun_store(&c, &g);
@@ -1104,6 +1170,17 @@ int em_area11_bindings_gun_fan_log(const EmActor *actor, EmArea11GunFanLog *out)
             }
     }
     return 1;
+}
+
+void em_area11_bindings_trace_image(const EmActor *actor, uint8_t *image)
+{
+    const Node *node = node_of(actor);
+    if (!node || !node->binding || !image)
+        return;
+    memcpy(image + 0x28, &node->h28, 2);
+    memcpy(image + 0x2A, &node->h2A, 2);
+    memcpy(image + 0x34, &node->h34, 2);
+    memcpy(image + 0xA0, node->a0, sizeof node->a0);
 }
 
 static uint32_t image_word(const uint8_t *ram, uint32_t address)
@@ -2125,17 +2202,20 @@ static int free_self_001AFC10(EmActor *actor)
  * the actor (the 001C1DC0 of 0x1AE040 state 4 has spawned its successor). */
 static int tick_weather(EmActor *actor, Node *node, const EmArea11World *world)
 {
-    /* Outside AREA11: D_008106C8's flags (001B0070), em_snow_runtime's
-     * 001E5AC0 branch (AREA13's outdoor entries). */
-    int released = s_scene->d810700 != 0x0B
+    /* D_008106C8's flags (001B0070), read every call. Outside AREA11, and in
+     * AREA11 when they hold 0x0C000060 bits (the return visit's 0x20089944:
+     * 001E55F0 then calls 001E5AC0, not 001E67C0), em_snow_runtime's outdoor
+     * call; AREA11's 001E67C0 branch otherwise (the first visit's 0x20081910). */
+    const uint32_t flags = em_scene_req_u32(s_scene, EM_SCENE_REQ_C8);
+    int released = s_scene->d810700 != 0x0B || (flags & 0x0C000060u)
         ? em_snow_runtime_tick_outdoor(&node->weather, em_scene_bindings_pool_address(actor),
-                                       em_scene_req_u32(s_scene, EM_SCENE_REQ_C8), s_scene->d810700, s_scene->d810701,
+                                       flags, s_scene->d810700, s_scene->d810701,
                                        world->cutscene ? 1u : 0u, s_scene->req[EM_SCENE_REQ_B8],
                                        (unsigned)(int)em_frame_transition()->substate, &s_scene->req[0x0F],
                                        g.cam.top_mode, g.cam.cine_scene)
         : em_snow_runtime_tick_actor(
-        &node->weather, world->cutscene ? s_walk_eye : g.cam.eye, world->cutscene ? 1u : 0u,
-        s_scene->req[EM_SCENE_REQ_B8], (unsigned)(int)em_frame_transition()->substate);
+        &node->weather, flags, world->cutscene ? s_walk_eye : g.cam.eye, world->cutscene ? 1u : 0u,
+        s_scene->req[EM_SCENE_REQ_B8], (unsigned)(int)em_frame_transition()->substate, &s_scene->req[0x0F]);
     if (released < 0)
         return fault(0x001E55F0u, EM_SCENE_FAULT_WORKER_FAILED,
                      "weather: a render-context call or packet write of 001E55F0 / 001E67C0 faulted");

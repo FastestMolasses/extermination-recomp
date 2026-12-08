@@ -1483,6 +1483,10 @@ original" is a number.
   model of the GS, not hardware. The field-to-buffer pairing rule is not
   established at 4 of 19 points (the harness reads each point's pairing
   from its own registers).
+- Since 2026-12-08: AREA17's creature haze (the cry and the ring of
+  001E04E0, the camera on the creature), three frames of a constructed
+  capture from card g47: **0 pixels** of 114,688 each, alpha included,
+  against the software-renderer stops (FINISH_LINE.md section 72, K16).
 
 **Each field shown at its interlaced height, and the options screen's SCREEN ADJUST moves the picture**
 
