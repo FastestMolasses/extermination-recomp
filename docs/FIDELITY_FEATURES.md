@@ -356,9 +356,16 @@ title follow the original boot task frame for frame.
 - The boot's reset 001AB430 runs as the original's stores (the original
   instructions against the port's settings, and the fork's boot RAM); the
   title flow's teardown before the intro movie (001AC3B0) takes the
-  original's ticks around the movie (a fork capture from power-on).
-- Status: **PARTIAL**. 001AC3B0 has no instruction oracle and the title's
-  first drawn frame is not compared (`FINISH_LINE.md` 8.1); the card check's
+  original's ticks around the movie (a fork capture from power-on), and
+  `make test-boot-screens-reference` part 4 (2026-12-08) runs its original
+  instructions under the frame machine's movie phase against em_startup:
+  the calls, the movie byte, the selector and the task slots equal on every
+  tick, with the stream read phase D_00282157 held 0 to 17 ticks before
+  the movie request (`FINISH_LINE.md` section 77).
+- Status: **PARTIAL**. The title screen is drawn from a composed picture
+  through the overlay, not the GS model: against the original's captured
+  field 65.7 % of the pixels are equal, the logo art's sampling differs
+  (`FINISH_LINE.md` section 77); the card check's
   two screens are drawn by the page stream's overlay, not the GS model's
   field (their text, cursor and legend match the captured fields; their
   fade-in phase is within a frame, not compared exactly).
@@ -849,7 +856,16 @@ programs.
   pixel within 3 of the original's, the snow included;
   `tools/test_gs_second_half_reference.py`, `DRAW_LIST_AUDIT.md` section 4).
   Before 2026-11-19 the port drew AREA21's flakes with the normal rows.
-- Status: **PARTIAL**. First level only. Sprite positions/colours follow the
+- AREA11's return visit (the 0x40 weather group: 001E55F0's outdoor call
+  001E5AC0, its strips and haze) is pixel-exact: the guided chain g45 to g49
+  in one run against the original's GS memory at g49 rows 300 and 2400
+  (decomp build/gspics/orig/g49_snow_gs, software renderer), 114,688 of
+  114,688 pixels at both, the three weather nodes' blocks byte-equal to the
+  original's RAM at eight rows of g48 / g49 to row 300 (`FINISH_LINE.md` section 77,
+  after two fixes: the flag word the flag-0x30 manager stores before its
+  spawn call, and the target clamp's scratchpad gate).
+- Status: **PARTIAL**. First level only (the return visit's snow above is
+  compared pixel for pixel). Sprite positions/colours follow the
   draws, whose values differ from a capture's at every snapshot
   (`RAND_ORDER.md`); only glow markers are compared with captures (count and
   geometry; their colour as the original 001F4D40 over each side's own

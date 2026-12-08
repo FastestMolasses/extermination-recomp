@@ -44,12 +44,20 @@ TASK, FADE, BUSY, REC = 0x28A750, 0x28A9A0, 0x275BD8, 0x810040
 AFTER = 40
 LIMIT = 3000
 JOBS = {'one': dict(slot2=False), 'two': dict(slot2=True), 'snap': dict(slot2=True, snap=True),
-        'title': dict(slot2=False, title=True), 'nocard': dict(slot1=False, slot2=False, screen=1),
+        'title': dict(slot2=False, title=True), 'titlegs': dict(slot2=False, title=True, gs=True), 'nocard': dict(slot1=False, slot2=False, screen=1),
         'full': dict(slot2=False, full=True, screen=1)}
 SCREEN_TICKS, VRAM_AT = 40, 10
 FULL_FREE = 40          # free clusters (KiB) left on the `full` card: under 18 + 70
 MOVIE, SELECTOR, READ_PHASE = 0x821058, 0x275C78, 0x282157
 TITLE_AFTER = 300
+# `titlegs` (lane FIN-CAPS round 16, FINISH_LINE.md 8.1): `title` plus the GS local memory (the software
+# renderer's) at loop tops R + 1..R + 3 of the rows R = D + TITLE_GS, D the first tick whose loop top shows the
+# title menu 001AC480 in sub 2 (its first draw runs in the tick from D), into decomp
+# build/gspics/orig/boot_title/r<R>/s<k>.vram / .json, the layout of tools/capture_gs_original.py, so that
+# tools/compare_gs_frame.py pairs them with the port's boot dumps (EM_GS_DUMP_AT=c<counter>); the run ends
+# after the last stop.
+TITLE_GS = (0, 1, 2, 3, 16, 62, 116)
+GS_OUT = DECOMP / 'build/gspics/orig/boot_title'
 
 
 def full_card(folder):
@@ -79,6 +87,8 @@ def run(job):
     out = OUT / job
     if out.exists():
         sys.exit(f'{out} exists (a capture is never overwritten)')
+    if spec.get('gs') and GS_OUT.exists():
+        sys.exit(f'{GS_OUT} exists (a capture is never overwritten)')
     out.mkdir(parents=True)
     (out / 'fields').mkdir()
     tmp = Path(tempfile.mkdtemp(prefix='bootcard_'))
@@ -108,6 +118,9 @@ def run(job):
             screen = None
             if spec.get('title'):
                 movie_seen = False
+                drawn = None        # `titlegs`: D, the first loop top with the menu in sub 2
+                teardown = False
+                stops = {}
                 for n in range(6000):
                     slots = s.read(TASK, 0x60)
                     mv = s.read(MOVIE, 4)[0]
@@ -115,8 +128,31 @@ def run(job):
                                       selector=s.read(SELECTOR, 4)[0], read_phase=s.read(READ_PHASE - 3, 4)[3],
                                       fade=s.read(FADE, 0x10).hex()))
                     movie_seen = movie_seen or mv == 1
-                    if end is None and movie_seen and mv == 0:
+                    if end is None and movie_seen and mv == 0 and not spec.get('gs'):
                         end = n + TITLE_AFTER
+                    # the title task's movie phase (001AC070 state 1, 001AC3B0 past its state 0; the boot
+                    # task's step 1 shows state 0 only), then its menu's sub 2
+                    teardown = teardown or (slots[8] == 1 and slots[9] >= 1)
+                    if spec.get('gs') and drawn is None and teardown and slots[8] == 2 and slots[9] == 2:
+                        drawn = n
+                        meta['title_drawn_tick'] = n
+                        for r in TITLE_GS:     # a tick can be a stop of several rows (R + k = R' + k')
+                            for k in (1, 2, 3):
+                                stops.setdefault(drawn + r + k, []).append((drawn + r, k))
+                        end = max(stops)
+                    for R, k in stops.get(n, ()):
+                        d = GS_OUT / f'r{R}'
+                        d.mkdir(parents=True, exist_ok=True)
+                        rel = f'bootcard/gs_{R}_{k}.vram'
+                        c.call('gs_vram', path=rel)
+                        field = c.call('gs_field', path=f'bootcard/gs_{R}_{k}.png')
+                        shutil.move(str(s.root / rel), d / f's{k}.vram')
+                        shutil.move(str(s.root / f'bootcard/gs_{R}_{k}.png'), d / f's{k}.png')
+                        (d / f's{k}.json').write_text(json.dumps(dict(
+                            row=R + k, stop=k, tick=n, counter=s.u32(session.FRAME_COUNTER),
+                            on_take=True, e80=s.u32(session.FRAME_INDEX), e88=s.u32(session.FIELD),
+                            slots=slots.hex(), fade=s.read(FADE, 0x10).hex(), regs=field.get('regs'),
+                            renderer=field.get('renderer'), psm=field.get('psm')), indent=1) + '\n')
                     if end is not None and n >= end:
                         break
                     s.step(1)
