@@ -4,6 +4,21 @@
     "reason": "first_control: exact 1,095 of 114,688 against the pinned floor 1,096 (tools/test_fb2_pixels.py FLOORS, the user's 2026-10-16 reset). Bisected: first bad commit 32b5afe8 (GS model: STQ stepped along triangle rows in binary32 blocks; 1,096 at its parent). Not a closer-to-the-original result at this point, so the floor was not re-pinned: against the original capture 10 pixels of the field moved by 1 LSB (4 nearer, 5 further, one exact pixel (y 195, x 421) lost), total absolute channel error 6,505,713 -> 6,505,718 of 6.5 M, mean channel error 18.91 both. The point is camera-not-exact, so this pixel count cannot show GS closeness; the same commit took the GS conformance reference from 703 to 733 bit-exact tests (colour values off 1,874 -> 272). Open decision for the GS lane or the user: re-pin the floor to 1,095 on the conformance evidence, or pick a camera-exact point as the floor's measure. Deterministic.",
     "status": "FAIL"
   },
+  "make:level-smoke-branch": {
+    "owner": "lane GS-FRAME / status GS page owner (port module fix needed)",
+    "reason": "PORT MODULE BUG, not a test fault: src/game/em_status_gs_page.c slot1_gif refuses 'a slot-1 DMA tag other than CNT / NEXT / REF / REFS' (tag 003FE430) on the br_map_item run, so the run ends without its final PASS line. The check reads the live run and the fail-stop is the port's own. Introduced with the world frame's slot-1 walk (949d58f3, GS frame: draw a world frame's slot-1 packets); the segment holds a tag id the walk does not handle (CALL/RET/END or a bad NEXT target). Reproduce: EM_BRANCH_SIDES=br_map_item python3 tools/test_level_smoke_branch.py",
+    "status": "FAIL"
+  },
+  "make:level-smoke-full": {
+    "owner": "lane GS-FRAME / status GS page owner (port module fix needed)",
+    "reason": "runs test-level-smoke-side, which fails for the status GS page slot-1 tag fault (see make:level-smoke-side)",
+    "status": "BUILD"
+  },
+  "make:level-smoke-side": {
+    "owner": "lane GS-FRAME / status GS page owner (port module fix needed)",
+    "reason": "PORT MODULE BUG, not a test fault: src/game/em_status_gs_page.c slot1_gif refuses 'a slot-1 DMA tag other than CNT / NEXT / REF / REFS' (tag 00368CD0) on the side run, so the run ends without its final PASS line. The check reads the live run and the fail-stop is the port's own. Introduced with the world frame's slot-1 walk (949d58f3, GS frame: draw a world frame's slot-1 packets); the segment holds a tag id the walk does not handle (CALL/RET/END or a bad NEXT target). Reproduce: make test-level-smoke-side; the message is in build/level_smoke_side/run.log",
+    "status": "BUILD"
+  },
   "make:level14-player-frame-strict": {
     "owner": "lane PLAYER-STATES (the strict 0015BCF0 oracle, docs/LEVEL_ORACLE_AUDIT.md section on level14 player frame)",
     "reason": "by design: the strict oracle exits nonzero (1,384 of 1,384 cases) until main applies the proposal; the Makefile says it is opt-in and in no aggregate. The gating check is make:level14-player-frame-reference (the expected-failure check)",
