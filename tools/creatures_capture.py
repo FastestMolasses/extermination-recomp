@@ -348,6 +348,37 @@ JOBS = {
     'fc_l15_g47_haze': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=6600, kind=0x00133E30,
                             records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30', drive=True,
                             heal=(60, 30, 100.0), route=[('idle', 30000)], gs=(6440, 6470, 6490, 6510, 6528)),
+    # lane FIN-CAPS round 8, L15: fc_l15_g47_haze's run with the player turned toward the disc centre (340, 270) at +6410
+    # ([58]'s move 0 phase 1 starts at +6405 there, the haze 001E04E0 at +6463), so the camera behind him looks at the
+    # creature and its ring; the GS memory and the GIF stream (s1.gs.zst) at loop tops F + 1..3 of three haze frames
+    'fc_l15b_g47_haze_face': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=6600, kind=0x00133E30,
+                                  records=(58,), span=(0x1F0, 0x80), wait=0, delay=3, shift=0, kinds='133e30', drive=True,
+                                  heal=(60, 30, 100.0), route=[('idle', 6410), ('face', 102.2), ('idle', 30000)],
+                                  gs=(6480, 6500, 6520), gsdump=True),
+    # lane FIN-CAPS round 8, K3 (constructed: booster B's count written to 1 at frame 40, each write in capture.json):
+    # card a07_00 (latched: D_00810707 1, D_008104E4 1 from the load, so the load's music start 001FAE70 took cue 0x18);
+    # 60 s of latched play, the status hub opened and closed at +600, then at +3700 HEALING's booster B (kind 4: health
+    # 100, infection 0) through the hub's ITEM -> HEALING, the confirm (LEFT, Cross), the page closed; 900 ticks after
+    'fc_k3c_a07_boosterb': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=4800,
+                                pokes=[(40, 'boosterb', 1)], records=(), kinds='0', wait=0, delay=3, shift=0,
+                                watchb=(0x00810707, 0x008104E4, 0x00810C86, 0x00810131, 0x00810132, 0x00810141, P + 0x1F0),
+                                route=[('control',), ('idle', 600), ('pad', 0x0008, 128, 128, 2), ('idle', 90),
+                                       ('pad', 0x1000, 128, 128, 2), ('idle', 60), ('pad', 0x1000, 128, 128, 2),
+                                       ('idle', 2950), ('pad', 0x0008, 128, 128, 2), ('idle', 70)]
+                                + [('pad', 0, 0x00, 0x7F, 10), ('pad', 0x4000, 0x00, 0x7F, 2), ('idle', 50)] * 2
+                                + [('idle', 20), ('pad', 0x4000, 128, 128, 2), ('idle', 120), ('pad', 0x0080, 128, 128, 2),
+                                   ('idle', 20), ('pad', 0x4000, 128, 128, 2), ('idle', 300)]
+                                + [('pad', 0x1000, 128, 128, 2), ('idle', 40)] * 3 + [('idle', 4800)]),
+    # lane FIN-CAPS round 8, K24's status variant: AREA19 sub 1 (card a19d_00, k24_fire's start), the fire [39] (0x823D10;
+    # k24_fire's walking contacts at x 865 / 860, z 916): running jumps west into it from x 880 / 876 / 872 / 884, so the
+    # contact 0x823CA0 meets the player in a jump or a fall (+0x1F0 0x0F outside (1, 8, 2 / 4 / 5): 0021BB00 answers 1);
+    # the player's +0xF and +0x1F0 logged on change
+    'fc_k24s2_a19d00_leap': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=2400,
+                                records=(), watch=(0x00823D10,), kinds='0', wait=0, delay=3, shift=0,
+                                watchb=(P + 0xF, P + 0x1F0),
+                                route=[('control',)] + sum([[('walk', 905.0, 916.0, 1.5), ('face', -90.0),
+                                                             ('leap', -90.0, xj, 40), ('idle', 120)]
+                                                            for xj in (880.0, 876.0, 872.0, 884.0)], []) + [('idle', 2400)]),
     # lane FIN-CAPS round 4, K13 played: AREA19 sub 1 (card a19d_00, entry 1 at (956.8, 370, 883.4)): door id 8 (the world
     # graph's [52], pool [62] at (969.7, 380, 859.3): room move e0 / e1) and back, then door id 3 ([49], pool [59] at (973,
     # 370, 940): e2 / e3, the seal [48]'s lock bit 3) and back
@@ -512,7 +543,9 @@ POKE_FIELDS = {'health': (0x00810858, '<f', 'health'), 'vit': (P + 0x220, '<f', 
                'infection': (0x0081085C, '<f', 'infection'),
                # the position: the record's +0xA0 / +0xB0 copies on the original (FIN-B's height pokes), g.pos in the port
                'posx': (P + 0xA0, '<f', 'posx'), 'posy': (P + 0xA4, '<f', 'posy'), 'posz': (P + 0xA8, '<f', 'posz'),
-               'pos2x': (P + 0xB0, '<f', None), 'pos2y': (P + 0xB4, '<f', None), 'pos2z': (P + 0xB8, '<f', None)}
+               'pos2x': (P + 0xB0, '<f', None), 'pos2y': (P + 0xB4, '<f', None), 'pos2z': (P + 0xB8, '<f', None),
+               # lane FIN-CAPS round 8 (K3): booster B's count D_00810C86 (= D_00810C64[0x22]; the poke build's item_22)
+               'boosterb': (0x00810C86, '<B', 'item_22')}
 
 
 def job_pokes(spec):
@@ -890,6 +923,12 @@ class Route:
                 self.last[i] = key
                 self.events.append((k, i, h[0], h[4], h[5], h[6]))
                 print(f'  frame {k}: [{i}] +0 {h[0]} +4 {h[4]} +5 {h[5]} +6 {h[6]}', flush=True)
+        for a in self.spec.get('watchb', ()):   # lane FIN-CAPS round 8: bytes logged on change (address)
+            v = s.read(a & ~3, 4)[a & 3]   # the session reads aligned words
+            if self.last.get(('b', a)) != v:
+                self.last[('b', a)] = v
+                self.events.append((k, 'b', hex(a), v))
+                print(f'  frame {k}: byte {a:08x} = {v:#x}', flush=True)
         steps = self.spec['route']
         while self.i < len(steps):
             st = steps[self.i]
@@ -1050,6 +1089,28 @@ class Route:
                     return (0, 128, 128)
                 lx, ly = stick_toward(s, math.degrees(math.atan2(st[1] - px, st[2] - pz)))
                 return (0, lx, ly)
+            if st[0] == 'pad':           # lane FIN-CAPS round 8 (K3): ('pad', buttons, lx, ly, n): that row n ticks
+                if self.n >= st[4]:
+                    self.i, self.n = self.i + 1, 0
+                    continue
+                self.n += 1
+                return (st[1], st[2], st[3])
+            if st[0] == 'leap':          # lane FIN-CAPS round 8 (K24): ('leap', bearing, x, n): a full stick toward the
+                n = self.n              # bearing; once the player's x has passed x (moving toward it) CROSS is held 3
+                px = f3(s, 0x00810350)[0]   # ticks with the stick (a running jump, 0015EC50); the stick held n ticks more
+                if n == 0 and not getattr(self, 'leapt', False):
+                    if getattr(self, 'leap_from', None) is None:
+                        self.leap_from = px
+                    if (px - st[2]) * (self.leap_from - st[2]) > 0:
+                        lx, ly = stick_toward(s, st[1])
+                        return (0, lx, ly)
+                    self.leapt = True
+                if self.n >= st[3] + 3:
+                    self.i, self.n, self.leapt, self.leap_from = self.i + 1, 0, False, None
+                    continue
+                self.n += 1
+                lx, ly = stick_toward(s, st[1])
+                return (0x4000 if self.n <= 3 else 0, lx, ly)
             if st[0] == 'face':
                 yaw = math.degrees(struct.unpack('<f', s.read(P + 0xC4, 4))[0])
                 if abs((st[1] - yaw + 180.0) % 360.0 - 180.0) <= 6.0:
@@ -1175,6 +1236,10 @@ def run(job):
                                         pos=struct.unpack('<3f', s.read(0x810350, 12)), area=list(s.read(0x810700, 4)[:3]),
                                         regs=field.get('regs'), renderer=field.get('renderer'), psm=field.get('psm'))
                             (d / f's{kk}.json').write_text(json.dumps(info, indent=1) + '\n')
+                            if spec.get('gsdump') and kk == 1:   # lane FIN-CAPS round 8 (L15): the GIF stream from loop top
+                                c.call('gs_dump', path=f'gsp_{F}', frames=3, timeout=180)   # F + 1 (capture_gs_original --gs-dump)
+                            if spec.get('gsdump') and kk == 3 and (s.root / f'gsp_{F}.gs.zst').exists():
+                                os.replace(s.root / f'gsp_{F}.gs.zst', d / 's1.gs.zst')
                 r.note('end')
             except BaseException as e:
                 meta['error'] = f'{type(e).__name__}: {e}'
