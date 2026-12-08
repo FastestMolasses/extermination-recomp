@@ -138,6 +138,16 @@ int em_world_models_001C6120(const EmWorldModels *bank, uint32_t bank_word, uint
  * table-less bank (count 0). */
 int em_world_models_add(EmWorldModels *bank, uint32_t address, const uint8_t *bytes, uint32_t room,
                         const EmWorldModel **out);
+/* A table-less bank that holds what one frame's draws read (the status
+ * draws' models, 001CA940's library and world-bank models): the original
+ * reads a model at its address on every call, and the host storage behind
+ * an address can be freed and replaced between frames (an area reset's
+ * world bank, a screen module's reload). em_world_models_empty forgets
+ * every model (no byte is read); em_world_models_frame does so when
+ * `frame` differs from *stamp, then sets *stamp = frame (1 emptied, 0 not).
+ * Within one frame a different model at an address still refuses. */
+void em_world_models_empty(EmWorldModels *bank);
+int em_world_models_frame(EmWorldModels *bank, uint32_t *stamp, uint32_t frame);
 /* Parse an EMOM file (tools/export_player_model.py: 'EMOM', version 1,
  * the address, the size S, four zero words, then S model bytes) into a
  * table-less bank of that one model (a view into `data`). 0, or -1 (the

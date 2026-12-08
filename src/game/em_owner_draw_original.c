@@ -503,6 +503,25 @@ int em_world_models_add(EmWorldModels *bank, u32 address, const uint8_t *bytes, 
     return 0;
 }
 
+void em_world_models_empty(EmWorldModels *bank)
+{
+    if (!bank) return;
+    bank->table_address = 0;
+    bank->count = 0;
+    bank->span = NULL;
+    bank->span_size = 0;
+    bank->model_count = 0;
+    bank->record_count = 0;
+}
+
+int em_world_models_frame(EmWorldModels *bank, uint32_t *stamp, uint32_t frame)
+{
+    if (!bank || !stamp || *stamp == frame) return 0;
+    *stamp = frame;
+    em_world_models_empty(bank);
+    return 1;
+}
+
 int em_object_model_parse(EmWorldModels *bank, const uint8_t *data, size_t size)
 {
     if (!bank) return -1;
