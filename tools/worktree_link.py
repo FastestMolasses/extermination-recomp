@@ -13,7 +13,7 @@ the user's own disc; nothing is copied):
                                through a symlink instead of changing main's
                                files (export_status_pages and
                                level_asset_audit check for that)
-  * build/start_saves, build/beat_rands   directory symlinks (recordings,
+  * build/start_saves, build/beat_rands, build/boss_fight   directory symlinks (recordings,
                                never deleted; read-only use)
 
 Existing entries are left alone: a real file or a different symlink at a
@@ -25,7 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-DIR_LINKS = ('data', 'build/start_saves', 'build/beat_rands')
+DIR_LINKS = ('data', 'build/start_saves', 'build/beat_rands', 'build/boss_fight')
 
 
 def main_checkout(here):

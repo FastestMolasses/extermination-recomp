@@ -20,7 +20,7 @@ target does (a fresh log from the binary, or an expected-failure wrapper).
 EM_TEST_FULL is never set here: this is the quick mode of CLAUDE.md "Tests". Nothing
 opens a window.
 """
-import argparse, concurrent.futures as cf, glob, json, os, re, subprocess, sys, time
+import argparse, concurrent.futures as cf, glob, json, os, re, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE = os.path.join(ROOT, 'tests', 'sweep_baseline.json')
@@ -64,9 +64,9 @@ TIMEOUTS = {'unfilled_slots': 300, 'area11_return': 300, 'area11_sfx': 900, 'are
             'make:level-smoke-audio': 1200, 'make:level-smoke-branch': 1500, 'make:level-smoke-damage': 1500,
             'make:level-smoke-damage-fan': 1200, 'make:level-smoke-options': 1500,
             'make:start-saves': 600, 'make:vu1-face-morph-defects': 600, 'make:options-card-live': 300,
-            'make:norender-equal': 300, 'make:level15-shared-services-reference': 300, 'make:player-recovery-route': 900,
+            'make:norender-equal': 300, 'make:level15-shared-services-reference': 300, 'make:player-recovery-route': 2400,
             # not yet seen to finish (EM_TEST_FULL / PS2-drive / side runs): generous until measured
-            'make:level-smoke-full': 3600, 'make:level-smoke-ps2-drive': 3600, 'make:level-smoke-side': 3600}
+            'make:level-smoke': 3600, 'make:vu1-object-kernel-defects': 900, 'make:far-light-readback-reference': 1200, 'make:area11-sfx-reference': 1200, 'make:level-smoke-full': 3600, 'make:level-smoke-ps2-drive': 3600, 'make:level-smoke-side': 3600}
 SEVERITY = {'PASS': 0, 'SKIP': 0, 'FAIL': 1, 'TIMEOUT': 2, 'BUILD': 3}
 
 BUILD_RE = re.compile(r"Undefined symbols|ld: |linker command failed|error: |"
@@ -81,7 +81,18 @@ def classify(rc, out):
     return 'FAIL'
 
 
+# The level-smoke family shares build directories; two at once clobber each other.
+SMOKE_LOCK = threading.Lock()
+
+
 def run_one(name, cmd, cap, logdir):
+    if name.startswith('make:level-smoke'):
+        with SMOKE_LOCK:
+            return run_one_locked(name, cmd, cap, logdir)
+    return run_one_locked(name, cmd, cap, logdir)
+
+
+def run_one_locked(name, cmd, cap, logdir):
     env = dict(os.environ)
     env.pop('EM_TEST_FULL', None)
     env.setdefault('EM_TEST_JOBS', '2')

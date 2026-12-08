@@ -55,6 +55,7 @@ import itertools
 import json
 from pathlib import Path
 import random
+import re
 import struct
 import subprocess
 import sys
@@ -266,6 +267,25 @@ tsr.FUNCS[0x1AD1A0] = 0x90            # executed here (byte-matched), not stubbe
 TRACE_EXTRA_ARGS = {0x200830: 0, 0x1D19D0: 0}   # D_0028A564 is a pointer the port has no value for
 
 
+
+OFFSET_OWNED = set(tsr.OFFSET)
+
+
+def reset_constant_stores():
+    """The constant stores of 001AF2C0 (the decomp's byte-matched
+    src/func_001AF2C0.c): (address, size, value) for every `D_xxxxxxxx = n;`
+    with an integer constant, the width from the global's declaration. The
+    block's zero fill and the stores from other globals are not modelled."""
+    text = (DECOMP / 'src/func_001AF2C0.c').read_text()
+    width = {m.group(2): {'char': 1, 'short': 2, 'int': 4}[m.group(1)]
+             for m in re.finditer(r'extern (?:volatile )?(?:unsigned )?(char|short|int) D_([0-9A-F]{8})', text)}
+    body = text[text.index('void func_001AF2C0'):]
+    out = []
+    for m in re.finditer(r'^\s*D_([0-9A-F]{8}) = (0x[0-9A-Fa-f]+|\d+);', body, re.M):
+        out.append((int(m.group(1), 16) & 0xFFFFFFFF, width[m.group(1)], int(m.group(2), 0)))
+    return out
+
+
 class ChainOracle(tsr.TaskOracle):
     def load(self, address, size=4):
         if self.recording and address == 0x28A564 and size == 4:
@@ -276,6 +296,15 @@ class ChainOracle(tsr.TaskOracle):
         # 001FF080 registers the slot-2 loader task, which runs after this
         # task's tick; it leaves D_00275BD8 as the caller set it.
         super().stub(caller, callee)
+        # 001AD230 is 001AF2C0, the New Game reset; the stub returns what the
+        # native returned but cannot show its stores. Its constant stores that
+        # land on the snapshot's owned bytes are applied from the byte-matched
+        # decomp function, so the replay's state after the tick includes them
+        # (the logged post state does: the port's reset writes them too).
+        if callee == 0x1AD230:
+            for address, size, value in reset_constant_stores():
+                if all(address + i in OFFSET_OWNED for i in range(size)):
+                    self.save(address, value, size)
 
 
 def chain_original(elf, entry, snap, config):

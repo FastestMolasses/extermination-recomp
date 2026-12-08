@@ -1,12 +1,17 @@
 {
-  "make:area-load-reference": {
-    "owner": "port orchestrator (New Game / area-load lane)",
-    "reason": "replay_chain: at tick 9 (state 1 sub 0, callee 001AD230) the native run writes D_00810CA7 = 7 and the original 001ACEC0 replay does not (tools/test_area_load_reference.py compares all 208 snapshot bytes; 0x810CA7 is the only difference). The oracle stubs the callee, so either the native 001AD230 path now writes the equipment byte earlier than the original or the stub boundary lost a write. Not bisected (last known passing: before the 2026-11-18 snapshot-layout growth 7ca4757e, unverified)",
+  "make:fb2-pixels": {
+    "owner": "lane GS-MODEL / user (the floor was their 2026-10-16 decision)",
+    "reason": "first_control: exact 1,095 of 114,688 against the pinned floor 1,096 (tools/test_fb2_pixels.py FLOORS, the user's 2026-10-16 reset). Bisected: first bad commit 32b5afe8 (GS model: STQ stepped along triangle rows in binary32 blocks; 1,096 at its parent). Not a closer-to-the-original result at this point, so the floor was not re-pinned: against the original capture 10 pixels of the field moved by 1 LSB (4 nearer, 5 further, one exact pixel (y 195, x 421) lost), total absolute channel error 6,505,713 -> 6,505,718 of 6.5 M, mean channel error 18.91 both. The point is camera-not-exact, so this pixel count cannot show GS closeness; the same commit took the GS conformance reference from 703 to 733 bit-exact tests (colour values off 1,874 -> 272). Open decision for the GS lane or the user: re-pin the floor to 1,095 on the conformance evidence, or pick a camera-exact point as the floor's measure. Deterministic.",
     "status": "FAIL"
   },
-  "make:fb2-pixels": {
-    "owner": "lane GS-MODEL (rounds 1-5 of 2026-12-07, 32b5afe8..5fa139b8)",
-    "reason": "first_control exact-match fraction 0.0095476 (1,095 of 114,688 pixels) is one pixel under its floor 0.0095564 (1,096); deterministic; the point is camera-not-exact and its floor was set before the 2026-12-07 GS model rounds changed the CPU rasterizer. Not bisected; the floor is the GS lane to re-measure or the pixel to restore (tools/test_fb2_pixels.py FLOORS). Not lowered here",
+  "make:level-smoke-full": {
+    "owner": "lane GS-FRAME / scene coordinator owner (port module fix needed)",
+    "reason": "runs test-level-smoke-side, which fails for the scene coordinator fault at 0020CDC0 (see make:level-smoke-side)",
+    "status": "BUILD"
+  },
+  "make:level-smoke-side": {
+    "owner": "lane GS-FRAME / scene coordinator owner (port module fix needed)",
+    "reason": "PORT bug, not a test fault: on port main 20901915 the side run stops at phase status_pages frame 5496 with 'the scene coordinator faulted at 0020CDC0 (code 2); the game task is stopped' (build/level_smoke_side/run.log). The earlier status GS page slot-1 tag fault was fixed by main; this is the next failure behind it. Reproduce: make test-level-smoke-side",
     "status": "FAIL"
   },
   "make:level14-player-frame-strict": {
