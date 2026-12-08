@@ -509,8 +509,8 @@ XYOFFSET into it, after the walk at the frame close, so the walk records an
 environment-again mark (again[]: the primitive it precedes) and forgets
 the registers that block writes (the environment, CLAMP_1, TEX1_1, TEST_1,
 COLCLAMP: the frame's from there on). Any other REF into bank A in the pass,
-a context-2 or FOGCOL write in it, a second CALL of the same pass or more than 16 marks
-fault. Counts: `passes`, `pass_prims`, `pass_direct`, `again`. On every
+a context-2 or FOGCOL write in it, a second CALL of the same pass or more than
+`EM_CHAIN_PAGE_MARKS_MAX` (2048) marks of the page fault. Counts: `passes`, `pass_prims`, `pass_direct`, `again`. On every
 captured page the pass draws 8 sprites (copy, blend, four times) with marks
 before primitives 1, 3, 5, 7 and after 8 (relative to the pass), from 32
 DIRECT packets.
