@@ -575,7 +575,7 @@ static void attract_tick(int begin)
         const char *at = getenv("EM_ATTRACT_EXIT_AT");
         if (t && at && at[0] && t->user[1] == 4 && t->user[3] == 1 &&
             (unsigned)(t->user[0x16 - 8] | t->user[0x17 - 8] << 8) == (unsigned)atoi(at))
-            em_scene_state()->d810E70 |= 0x40;
+            em_frame_scene_input_hold(em_scene_state(), 0x40);
     }
     int r = em_scene_attract_001ACA20(f.attract_demo, begin);
     if (attract_test()) attract_rc = r;
