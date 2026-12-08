@@ -105,6 +105,14 @@ int em_sgp_field_claim_page(void);
 int em_sgp_field_claim_hub(void);
 /* 1 in a frame em_sgp_field_claim claimed, until its kick. */
 int em_sgp_field_frame(void);
+/* The title menu's frame (001AC480 sub-states 2..4 draw 001AC7F0;
+ * em_title_gs): with the GS frame on, this frame's slot-1 builders and the
+ * screen effects' REFs (the transition fade) write the render context's
+ * slot 1 even before the area's bind (the boot's title), and step V draws
+ * the kicked list through the GS model (em_sgp_kick). Call before the
+ * frame's first builder. 1 claimed, 0 not (the GS frame is off: the GPU
+ * renderer draws the overlay picture; or a latched fault). */
+int em_sgp_title_claim(void);
 /* Whether this frame's 2D layer (its slot 1: the letterbox bars, the
  * message glyph runs, the transition fade) was drawn into the GS field: a
  * world frame's slot-1 walk (em_sgp_world_slot1, D_008106C4 clear) or a

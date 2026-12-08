@@ -83,8 +83,9 @@ DWELL = {
     '_S': (4, 'em_stream_live.c: the field counter D_00810E90 and a lane\'s field stamp; em_chain_page_live.c: '
               'the page log\'s main-loop stamp (S.log.frame); em_load_veil_live.c: its log\'s main-loop '
               'stamp and step serial (S.log.frame / serial, one word)'),
-    '_G': (1, 'em_status_gs_page.c: the step serial whose 2D layer the GS field holds (G.in_field_serial, '
-              'compared only with em_frame_serial)'),
+    '_G': (2, 'em_status_gs_page.c: the step serial whose 2D layer the GS field holds (G.in_field_serial, '
+              'compared only with em_frame_serial), and the count of packets built since the boot (G.packets, '
+              'em_sgp_packets, read by no caller; the title\'s GS frames add one per frame)'),
     '_R': (1, 'em_render_context_live.c: step V\'s kick count (R.kicks), one per frame'),
     '_s': (2, 'em_sfx.c: the IOP driver\'s clock at the next field (s.half_line) and the SPU2 samples '
               'rendered since the clock started (s.samples): the IOP clock as the sound effects keep it'),
@@ -269,6 +270,12 @@ def main():
         ring_masks, w, rd = ring(r)
         if w != rd:
             failures.append(f'{n}: the IOP command ring is not drained (write {w}, read {rd})')
+    # The slot-1 arena (em_render_context_live.c s_arena_words, the original's
+    # packet buffers): the title route's GS title frames (em_title_gs,
+    # FINISH_LINE.md section 78) left 001AC7F0's lists there, as the original's
+    # buffers hold them at New Game; the switch draws no title, so those words
+    # are still 0 there. Accepted only where the switch's word is 0.
+    title_slot1 = []
     accepted, dwell_seen, counts = {}, {}, {}
     for name in statics + ['loader', 'loader_snapshot', 'iop']:
         masks = host_masks(title, name) if name in statics else ring_masks if name == 'iop' else []
@@ -289,6 +296,9 @@ def main():
             if q in dwell:
                 dwell_seen.setdefault(owner, []).append(f'+0x{q:x} {da[q:q + 8].hex()}/{db[q:q + 8].hex()}')
                 continue
+            if owner == '_s_arena_words' and db[q:q + 8] == bytes(8):
+                title_slot1.append(q)
+                continue
             accepted.setdefault(owner, []).append(f'+0x{q:x} title {da[q:q + 8].hex()} switch {db[q:q + 8].hex()}')
     for owner, rows in accepted.items():
         failures.append(f'{owner}: {len(rows)} word(s) differ outside the title dwell: ' + '; '.join(rows[:4]))
@@ -298,6 +308,8 @@ def main():
             failures.append(f'{owner}: {len(dwell_seen[owner])} title-dwell word(s), {limit} reviewed (DWELL): ' +
                             '; '.join(dwell_seen[owner][:4]))
 
+    if title_slot1:
+        print(f'new game switch: {len(title_slot1)} slot-1 arena words hold the title\'s packets (the switch: 0)')
     passes = []
     for c, n in zip(controls, ('title control', 'switch control')):
         out = c.communicate(timeout=600)[0]

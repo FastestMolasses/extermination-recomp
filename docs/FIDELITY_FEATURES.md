@@ -362,13 +362,20 @@ title follow the original boot task frame for frame.
   the calls, the movie byte, the selector and the task slots equal on every
   tick, with the stream read phase D_00282157 held 0 to 17 ticks before
   the movie request (`FINISH_LINE.md` section 77).
-- Status: **PARTIAL**. The title screen is drawn from a composed picture
-  through the overlay, not the GS model: against the original's captured
-  field 65.7 % of the pixels are equal, the logo art's sampling differs
-  (`FINISH_LINE.md` section 77); the card check's
-  two screens are drawn by the page stream's overlay, not the GS model's
-  field (their text, cursor and legend match the captured fields; their
-  fade-in phase is within a frame, not compared exactly).
+- The title menu is drawn through the GS model as the original draws it
+  (2026-12-08, `FINISH_LINE.md` section 78): 001AC7F0's sprites over screen
+  module 1's GS upload, the black clear and the fade's REF, in the frame's
+  slot 1. Every captured title field is 0 pixels off the original's, both
+  buffers: the first drawn field and the fade-in (14 stops, decomp
+  `build/gspics/orig/boot_title`), and the cursor's three states, the frames
+  around each change and the idle fade-out (51 stops,
+  `build/gspics/orig/boot_title_menu`).
+- Status: **PARTIAL**. The card check's two screens are drawn by the page
+  stream's overlay, not the GS model's field (their text, cursor and legend
+  match the captured fields; their fade-in phase is within a frame, not
+  compared exactly). The title after a death or a quit is drawn the same way
+  but not compared with a capture; the confirm fade-out (CROSS) is not
+  captured (the same draw and fade as the compared idle fade-out).
 
 **Movies play on the game's own field clock**
 

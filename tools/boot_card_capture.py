@@ -44,7 +44,8 @@ TASK, FADE, BUSY, REC = 0x28A750, 0x28A9A0, 0x275BD8, 0x810040
 AFTER = 40
 LIMIT = 3000
 JOBS = {'one': dict(slot2=False), 'two': dict(slot2=True), 'snap': dict(slot2=True, snap=True),
-        'title': dict(slot2=False, title=True), 'titlegs': dict(slot2=False, title=True, gs=True), 'nocard': dict(slot1=False, slot2=False, screen=1),
+        'title': dict(slot2=False, title=True), 'titlegs': dict(slot2=False, title=True, gs=True),
+        'titlemenu': dict(slot2=False, title=True, gs=True, menu=True), 'nocard': dict(slot1=False, slot2=False, screen=1),
         'full': dict(slot2=False, full=True, screen=1)}
 SCREEN_TICKS, VRAM_AT = 40, 10
 FULL_FREE = 40          # free clusters (KiB) left on the `full` card: under 18 + 70
@@ -58,6 +59,15 @@ TITLE_AFTER = 300
 # after the last stop.
 TITLE_GS = (0, 1, 2, 3, 16, 62, 116)
 GS_OUT = DECOMP / 'build/gspics/orig/boot_title'
+# `titlemenu` (lane TITLE-GS, FINISH_LINE.md 78): `titlegs`'s D, then the menu's cursor states and its idle
+# fade-out. Each MENU_PADS entry holds its buttons for two ticks from D + offset (001AC480 sub 2 reads the
+# press edge: Down moves the cursor 0 -> 1 -> 2, the third Down is clamped, Up goes back to 1); its GS stops
+# are the rows P + 0..2 and P + 20 (loop tops P + 1..P + 5 and P + 21..23). The last press restarts the
+# 1200-tick idle timer; F, the first loop top in sub 4 (the idle fade-out), adds the rows F + MENU_FADE.
+# Into decomp build/gspics/orig/boot_title_menu/r<R>/, never overwritten.
+MENU_PADS = ((150, ['DOWN']), (200, ['DOWN']), (250, ['DOWN']), (300, ['UP']))
+MENU_FADE = (0, 1, 2, 4, 8, 16, 24, 32)
+MENU_GS_OUT = DECOMP / 'build/gspics/orig/boot_title_menu'
 
 
 def full_card(folder):
@@ -87,8 +97,9 @@ def run(job):
     out = OUT / job
     if out.exists():
         sys.exit(f'{out} exists (a capture is never overwritten)')
-    if spec.get('gs') and GS_OUT.exists():
-        sys.exit(f'{GS_OUT} exists (a capture is never overwritten)')
+    gs_out = MENU_GS_OUT if spec.get('menu') else GS_OUT
+    if spec.get('gs') and gs_out.exists():
+        sys.exit(f'{gs_out} exists (a capture is never overwritten)')
     out.mkdir(parents=True)
     (out / 'fields').mkdir()
     tmp = Path(tempfile.mkdtemp(prefix='bootcard_'))
@@ -121,6 +132,8 @@ def run(job):
                 drawn = None        # `titlegs`: D, the first loop top with the menu in sub 2
                 teardown = False
                 stops = {}
+                pads = {}
+                fade_from = None
                 for n in range(6000):
                     slots = s.read(TASK, 0x60)
                     mv = s.read(MOVIE, 4)[0]
@@ -136,12 +149,32 @@ def run(job):
                     if spec.get('gs') and drawn is None and teardown and slots[8] == 2 and slots[9] == 2:
                         drawn = n
                         meta['title_drawn_tick'] = n
-                        for r in TITLE_GS:     # a tick can be a stop of several rows (R + k = R' + k')
+                        rows = TITLE_GS
+                        if spec.get('menu'):
+                            rows = sorted({P + d for P, _ in MENU_PADS for d in (0, 1, 2, 20)})
+                            pads = {}
+                            for P, b in MENU_PADS:
+                                pads[drawn + P] = pads[drawn + P + 1] = b
+                                pads.setdefault(drawn + P + 2, 0)
+                            meta['menu_pads'] = {str(k): v for k, v in sorted(pads.items())}
+                        for r in rows:     # a tick can be a stop of several rows (R + k = R' + k')
                             for k in (1, 2, 3):
                                 stops.setdefault(drawn + r + k, []).append((drawn + r, k))
                         end = max(stops)
+                        if spec.get('menu'):
+                            end = drawn + MENU_PADS[-1][0] + 1200 + 200      # F's stops replace it
+                    if spec.get('menu') and drawn is not None:
+                        if n in pads:
+                            s.pad(pads[n])
+                        if fade_from is None and slots[8] == 2 and slots[9] == 4:
+                            fade_from = n
+                            meta['fade_out_tick'] = n
+                            for r in MENU_FADE:
+                                for k in (1, 2, 3):
+                                    stops.setdefault(n + r + k, []).append((n + r, k))
+                            end = max(stops)
                     for R, k in stops.get(n, ()):
-                        d = GS_OUT / f'r{R}'
+                        d = gs_out / f'r{R}'
                         d.mkdir(parents=True, exist_ok=True)
                         rel = f'bootcard/gs_{R}_{k}.vram'
                         c.call('gs_vram', path=rel)

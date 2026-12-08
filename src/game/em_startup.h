@@ -85,6 +85,8 @@ typedef struct {
     int failed;                 /* host completion failure; do not advance */
     uint32_t pending_serial;
     EmStartupEventKind pending_kind;
+    int title_drawn;            /* this tick called 001AC7F0 (001AC480 sub 2, 3 or 4) */
+    unsigned title_cursor;      /* the cursor byte +0xF at that call (before the tick's input) */
 } EmStartupView;
 
 /* Public storage for stack/static allocation; fields are private to .c.
@@ -100,6 +102,8 @@ typedef struct {
     uint16_t timer;
     EmStartupScreen screen;
     int failed, handed_off, movie_skip_sent;
+    int title_drawn;            /* 001AC7F0 ran this tick, with the cursor title_cursor */
+    unsigned title_cursor;
 } EmStartup;
 
 void em_startup_init(EmStartup *startup, EmStartupNotify notify, void *user);
