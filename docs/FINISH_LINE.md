@@ -4099,7 +4099,7 @@ search of AREA02's ladder and hang nodes within reach of the car's track (x -284
 
 **Gates** (each commit): `check_no_disassembly.py --staged` clean, `make -j8 INC=1` zero warnings, test-newgame-control
 PASS (9.599849), test-player-probe-reference PASS (136 shove bodies), test-player-ladder-entry-reference PASS; after
-merging port main (713a313d) the same, and fc_k7c / fc_k13ao re-compared (equal). Emulator: 21 creatures_capture jobs
+merging port main (713a313d) the same, and fc_k7c / fc_k13ao re-compared (equal). Emulator: 19 creatures_capture jobs
 under the run lock, sessions closed by the tool, none left running; captures kept in decomp `build/fork_refs/fincaps/`.
 
 **Lessons.** (1) A door into another area loads at the host's disc speed, so a per-tick comparison parts at the
