@@ -216,8 +216,12 @@ triangle Z step.)
 |nx*16*512| < 2^31 * 2^13 < 2^63 (exactness lens).
 
 **Float steps.** Per pixel:
-- **Triangle Z.** `zz = zrow + (x - xd) * zstep`, then floor, in binary64
-  (:2460-2461).
+- **Triangle Z.** Since 2026-12-07 (GS_EXACT.md 3.3, lane GS-MODEL round
+  7): each lane starts at `zrow + lane` (the binary32 lane offset) and adds
+  the block step `zg4 = 4 dZ/dx` once per block, then floor, in binary64
+  (`z_row`, `z_pix`; on the GPU `fx_zpix` runs the kb additions with the
+  soft binary64 add). The line below this section's tables still names the
+  earlier `zrow + (x - xd) * zstep`.
 - **Triangle STQ.** w1 and w2 as binary64 quotients, w0 = 1 - w1 - w2, three
   binary64 dot products rounded to binary32, then stq_div (:2486-2493). The
   specialized loop repeats the same expression at :3028ff.

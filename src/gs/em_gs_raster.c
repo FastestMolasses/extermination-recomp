@@ -23,11 +23,6 @@ static inline int64_t floordiv64(int64_t a, int64_t b)
     int64_t q = a / b, r = a % b;
     return (r != 0 && ((r < 0) != (b < 0))) ? q - 1 : q;
 }
-static inline i128 floordiv128(i128 a, i128 b)
-{
-    i128 q = a / b, r = a % b;
-    return (r != 0 && ((r < 0) != (b < 0))) ? q - 1 : q;
-}
 /* The same quotients through 64-bit division when the dividend fits (the
  * values are those of the 128-bit division; only the instruction differs). */
 static inline int fits64(i128 a) { return a >= -(i128)INT64_MAX && a <= (i128)INT64_MAX; }
@@ -151,6 +146,76 @@ static float stq_start_h(const StqSetup *s, const StqAttr *a, int xd, int y, dou
 static float stq_start(const StqSetup *s, const StqAttr *a, int xd, int y)
 {
     return stq_start_h(s, a, xd, y, 0.0);
+}
+/* Z in triangles (GS_EXACT.md 3.3; settled 2026-12-07, lane GS-MODEL round
+ * 7): the STQ setup's binary32 factors (stq_setup) over the exact vertex Z
+ * differences, everything after them in binary64:
+ *   dZ/dx = (Zm - Zt) fa + (Zb - Zt) fb, dZ/dy = (Zm - Zt) fc + (Zb - Zt) fd;
+ *   the row start at xd from the per-half base B as stq_start's,
+ *   z0 = (ZB + dZ/dy (y - YB)) + dZ/dx (xd - XB);
+ *   in 4-pixel blocks aligned to window x mod 4 (jd = xd mod 4), lane j of
+ *   the start block holds v = z0 + f32(f32(j - jd) * f32(dZ/dx)) and each
+ *   next block adds 4 dZ/dx to every lane, v = v + 4 dZ/dx; the pixel is
+ *   floor(v): the block step in binary64, the lane offsets binary32
+ *   products (round 7; the order of the sums from probe 24). When the three
+ *   vertex Z are equal in binary32 the row has no step (below). */
+typedef struct {
+    double gx, gy, g4;          /* dZ/dx, dZ/dy, the block step 4 dZ/dx */
+    double z[3];                /* the vertex Z                          */
+    double lane[7];             /* the binary32 lane offsets, d = -3..3  */
+} ZSetup;
+static void z_setup(ZSetup *zs, const StqSetup *s, const EmGsVertex *V[3])
+{
+    for (int i = 0; i < 3; i++) zs->z[i] = (double)V[i]->z;
+    const double e1v = zs->z[s->p] - zs->z[s->t], e2v = zs->z[s->q] - zs->z[s->t];
+    const double ax = e1v * (double)s->fa, bx = e2v * (double)s->fb;
+    const double ay = e1v * (double)s->fc, by = e2v * (double)s->fd;
+    zs->gx = ax + bx;
+    zs->gy = ay + by;
+    zs->g4 = 4.0 * zs->gx;
+    const float gxf = (float)zs->gx;
+    for (int d = -3; d <= 3; d++) {
+        const float l = (float)d * gxf;
+        zs->lane[d + 3] = (double)l;
+    }
+    /* the three vertex Z equal in binary32 (Z32 values apart by less than
+     * its ulp, above 2^24): no step along the row, every pixel takes the
+     * row start (probe 24: the 12 random triangles with that property had
+     * 3,605 values off without it and none with it, the designed planes'
+     * 71 another 31,773; GS_EXACT.md 3.3) */
+    const float z0f = (float)zs->z[0], z1f = (float)zs->z[1], z2f = (float)zs->z[2];
+    if (z0f == z1f && z1f == z2f) {
+        zs->g4 = 0.0;
+        for (int d = 0; d < 7; d++) zs->lane[d] = 0.0;
+    }
+}
+static inline double z_start(const ZSetup *zs, const StqSetup *s, int xd, int y)
+{
+    const int b = 16 * y < s->Y[s->m] ? s->t : s->lb;
+    const double ty = (double)(16 * y - s->Y[b]) * 0.0625, tx = (double)(16 * xd - s->X[b]) * 0.0625;
+    const double py = zs->gy * ty, r1 = zs->z[b] + py, px = zs->gx * tx;
+    return r1 + px;
+}
+/* The row's four lanes, each the row start plus its lane offset, then the
+ * block step added once per block (probe 24: the order of the sums; the
+ * product kb * 4 dZ/dx left 8,152 of its designed values off, this 3,116).
+ * Pixels are taken in increasing x along the row. */
+typedef struct {
+    double v[4];
+    int64_t kb;
+} ZRow;
+static inline void z_row(ZRow *r, const ZSetup *zs, double z0, int jd)
+{
+    for (int j = 0; j < 4; j++) r->v[j] = z0 + zs->lane[j - jd + 3];
+    r->kb = 0;
+}
+/* pixel x's Z: kb blocks after the start block, lane j */
+static inline uint64_t z_pix(ZRow *r, const ZSetup *zs, int64_t kb, int j)
+{
+    for (; r->kb < kb; r->kb++)
+        for (int k = 0; k < 4; k++) r->v[k] = r->v[k] + zs->g4;
+    const double zz = r->v[j];
+    return zz <= 0.0 ? 0 : (uint64_t)floor(zz);
 }
 typedef struct {
     int B, shift, xr, blk;
@@ -2531,27 +2596,61 @@ static int in_diamond(int px, int py, int cx, int cy, int xmajor)
     return xmajor ? ay < 0 : ax < 0;
 }
 
-static void line_attr(const EmGsVertex *v0, const EmGsVertex *v1, int iip, int64_t num, int64_t den, Frag *fr)
+/* Line attributes (section 3.6; settled 2026-12-07, lane GS-MODEL round 7):
+ * stepped along the major axis one pixel at a time from the first pixel
+ * drawn. Colour and F in binary32: g = f32(f32(c1 - c0) / f32(len)) with
+ * len the major extent in pixels, the first pixel f32(c0 + f32(g * f32(s)))
+ * (s its major distance from v0, negative for the pixel before the start),
+ * each next pixel f32(v + g); the 8.7 value is floor(128 v). Z in binary64:
+ * gz = (z1 - z0) / len, the first pixel z0 + gz s, each next pixel z + gz;
+ * floor. */
+typedef struct {
+    float c[5], g[5];           /* R, G, B, A, F                        */
+    double z, gz;
+    int64_t num;                /* the major distance of the current pixel, 1/16 */
+    int started, iip;
+} LineAcc;
+static void line_acc_init(LineAcc *a, const EmGsVertex *v0, const EmGsVertex *v1, int iip, int64_t den)
 {
-    /* position t = num / den along the major axis (0 at v0, 1 at v1);
-     * 8.7 values floored (section 3.6; Gouraud lines: open item 8.5) */
-    if (!iip || den == 0) {
+    const float len = (float)den * 0.0625f;       /* den < 2^20: exact */
+    for (int k = 0; k < 5; k++) {
+        const float c0 = k < 4 ? (float)v0->rgba[k] : (float)v0->f, c1 = k < 4 ? (float)v1->rgba[k] : (float)v1->f;
+        const float dc = c1 - c0;
+        a->c[k] = c0;
+        a->g[k] = dc / len;
+    }
+    a->z = (double)v0->z;
+    a->gz = ((double)v1->z - (double)v0->z) / ((double)den * 0.0625);
+    a->started = 0;
+    a->iip = iip;
+}
+static void line_attr(LineAcc *a, const EmGsVertex *v1, int64_t num, Frag *fr)
+{
+    if (!a->started) {
+        const float sf = (float)num * 0.0625f;
+        for (int k = 0; k < 5; k++) {
+            const float p = a->g[k] * sf;
+            a->c[k] = a->c[k] + p;
+        }
+        a->z = a->z + a->gz * ((double)num * 0.0625);
+        a->num = num;
+        a->started = 1;
+    }
+    for (; a->num < num; a->num += 16) {
+        for (int k = 0; k < 5; k++)
+            a->c[k] = a->c[k] + a->g[k];
+        a->z = a->z + a->gz;
+    }
+    int out[5];
+    for (int k = 0; k < 5; k++)
+        out[k] = clampi((int)floor((double)a->c[k] * 128.0), 0, 255 * 128 + 127);
+    if (!a->iip) {
         fr->r = v1->rgba[0] << 7; fr->g = v1->rgba[1] << 7; fr->b = v1->rgba[2] << 7; fr->a = v1->rgba[3] << 7;
     } else {
-        int c0[4] = {v0->rgba[0], v0->rgba[1], v0->rgba[2], v0->rgba[3]};
-        int c1[4] = {v1->rgba[0], v1->rgba[1], v1->rgba[2], v1->rgba[3]};
-        int out[4];
-        for (int k = 0; k < 4; k++)
-            out[k] = clampi((int)(c0[k] * 128 + floordiv64((int64_t)(c1[k] - c0[k]) * 128 * num, den)), 0, 255 * 128 + 127);
         fr->r = out[0]; fr->g = out[1]; fr->b = out[2]; fr->a = out[3];
     }
-    if (den == 0) {
-        fr->f = (int)v1->f << 7; fr->z = v1->z;
-    } else {
-        fr->f = clampi((int)((int64_t)v0->f * 128 + floordiv64(((int64_t)v1->f - (int64_t)v0->f) * 128 * num, den)), 0, 255 * 128 + 127);
-        i128 z = (i128)v0->z + floordiv128(((i128)v1->z - (i128)v0->z) * num, den);
-        fr->z = z < 0 ? 0 : (uint64_t)z;
-    }
+    fr->f = out[4];
+    fr->z = a->z <= 0.0 ? 0 : (uint64_t)floor(a->z);
 }
 
 static void draw_line(EmGs *gs, const Draw *d, const EmGsVertex *v0, const EmGsVertex *v1)
@@ -2570,6 +2669,8 @@ static void draw_line(EmGs *gs, const Draw *d, const EmGsVertex *v0, const EmGsV
     fr.has_tex = 0;
     if (d->tme)                        /* default mode: drawn untextured, flagged */
         refuse(gs, EM_GS_REFUSE_UNMEASURED, "textured line");
+    LineAcc acc;
+    line_acc_init(&acc, v0, v1, iip, (int64_t)da * dir);
     /* the pixel before the start */
     if (a0 % 16 != 0) {
         int ab = dir > 0 ? (int)floordiv64(a0, 16) : (int)floordiv64(a0 + 15, 16);
@@ -2578,7 +2679,7 @@ static void draw_line(EmGs *gs, const Draw *d, const EmGsVertex *v0, const EmGsV
             int px = xmajor ? a0 : b0, py = xmajor ? b0 : a0;
             int cx = xmajor ? 16 * ab : 16 * cand, cy = xmajor ? 16 * cand : 16 * ab;
             if (in_diamond(px, py, cx, cy, xmajor)) {
-                line_attr(v0, v1, iip, (int64_t)(16 * ab - a0) * dir, (int64_t)da * dir, &fr);
+                line_attr(&acc, v1, (int64_t)(16 * ab - a0) * dir, &fr);
                 const int ly = xmajor ? cand : ab;
                 if (ly >= 0 && own_row(gs, ly))
                     plot(gs, d, xmajor ? ab : cand, ly, &fr);
@@ -2604,7 +2705,7 @@ static void draw_line(EmGs *gs, const Draw *d, const EmGsVertex *v0, const EmGsV
         int cx = xmajor ? (int)pa : (int)(16 * B), cy = xmajor ? (int)(16 * B) : (int)pa;
         if (in_diamond(px, py, cx, cy, xmajor))
             continue;
-        line_attr(v0, v1, iip, (pa - a0) * dir, (int64_t)da * dir, &fr);
+        line_attr(&acc, v1, (pa - a0) * dir, &fr);
         const int ly = xmajor ? (int)B : A;
         if (ly >= 0 && own_row(gs, ly))
             plot(gs, d, xmajor ? A : (int)B, ly, &fr);
@@ -2771,26 +2872,18 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
     if ((gs->band_rows || gs->band_count > 1) && band_misses(gs, py0, py1))
         return;
     /* planes */
-    Plane pc[4], pf, pz;
+    Plane pc[4], pf;
     const EmGsVertex *flat = v2;
     for (int k = 0; k < 4; k++)
         pc[k] = plane(V[0]->rgba[k], V[1]->rgba[k], V[2]->rgba[k], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pz = plane(V[0]->z, V[1]->z, V[2]->z, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     int64_t cstep[4], fstep = step512(&pf, A);
     ColSetup csu;
     col_setup(&csu, V, X, Y);
-    /* Z (section 3.3): the row start is taken from the top vertex with the
-     * gradients' numerators scaled by the binary32 reciprocal of the area;
-     * the in-row step is the exact dZ/dx; double arithmetic, then floor */
-    float inv_area = 1.0f / (float)A;
-    double zgx = (double)pz.nx * 16.0 * (double)inv_area, zgy = (double)pz.ny * 16.0 * (double)inv_area;
-    double zstep = (double)pz.nx * 16.0 / (double)A;
-    /* the top vertex: least Y, then least X */
-    int ztop = 0;
-    for (int i = 1; i < 3; i++)
-        if (Y[i] < Y[ztop] || (Y[i] == Y[ztop] && X[i] < X[ztop]))
-            ztop = i;
+    /* Z (section 3.3): the binary32 setup's factors, binary64 after them,
+     * 4-pixel blocks with binary32 lane offsets (z_setup) */
+    ZSetup zsu;
+    z_setup(&zsu, &csu.su, V);
     for (int k = 0; k < 4; k++)
         cstep[k] = step512(&pc[k], A);
     /* STQ (section 4.5): the vertex values on the STQ grid, S, T, Q
@@ -2853,22 +2946,20 @@ static void draw_triangle(EmGs *gs, const Draw *d, const EmGsVertex *v0, const E
             cst[k] = cstep[k];
         }
         facc = col_start128(&csu, 4, xd, y);
-        double zrow = (double)V[ztop]->z + ((double)xd - X[ztop] / 16.0) * zgx + ((double)y - Y[ztop] / 16.0) * zgy;
+        ZRow zr;
+        z_row(&zr, &zsu, z_start(&zsu, &csu.su, xd, y), jd);
         fst = fstep;
         for (int x = (int)lo; x <= (int)hi; x++) {
+            int64_t kb = (x - xr) >> 2;
+            int j = (x - xr) & 3;
             /* Z first: a pixel the Z test or DATE rejects needs none of
              * the other attributes (each is a function of x and y alone,
              * set again for every pixel), so they are computed only for
              * the pixels that pass (plot_dst, P12) */
-            {
-                double zz = zrow + (double)(x - xd) * zstep;
-                fr.z = zz <= 0.0 ? 0 : (uint64_t)floor(zz);
-            }
+            fr.z = z_pix(&zr, &zsu, kb, j);
             Dst o;
             if (!plot_dst(gs, d, x, y, &fr, &o))
                 continue;
-            int64_t kb = (x - xr) >> 2;
-            int j = (x - xr) & 3;
             if (iip) {
                 fr.r = clampi((int)(cacc[0] + kb * cst[0] + cl[0][j - jd + 3]), 0, 0x7FFF);
                 fr.g = clampi((int)(cacc[1] + kb * cst[1] + cl[1][j - jd + 3]), 0, 0x7FFF);
@@ -3283,22 +3374,16 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
     if (py1 > d->sy1) py1 = d->sy1;
     if ((gs->band_rows || gs->band_count > 1) && band_misses(gs, py0, py1))
         return;
-    Plane pc[4], pf, pz;
+    Plane pc[4], pf;
     const EmGsVertex *flat = v2;
     for (int q = 0; q < 4; q++)
         pc[q] = plane(V[0]->rgba[q], V[1]->rgba[q], V[2]->rgba[q], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pz = plane(V[0]->z, V[1]->z, V[2]->z, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
     int64_t cstep[4], fstep = step512(&pf, A);
     ColSetup csu;
     col_setup(&csu, V, X, Y);
-    float inv_area = 1.0f / (float)A;
-    double zgx = (double)pz.nx * 16.0 * (double)inv_area, zgy = (double)pz.ny * 16.0 * (double)inv_area;
-    double zstep = (double)pz.nx * 16.0 / (double)A;
-    int ztop = 0;
-    for (int i = 1; i < 3; i++)
-        if (Y[i] < Y[ztop] || (Y[i] == Y[ztop] && X[i] < X[ztop]))
-            ztop = i;
+    ZSetup zsu;
+    z_setup(&zsu, &csu.su, V);
     for (int q = 0; q < 4; q++)
         cstep[q] = step512(&pc[q], A);
     double sv[3], tv[3], qv[3];
@@ -3369,16 +3454,13 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
             cst[q] = cstep[q];
         }
         facc = col_start128(&csu, 4, xd, y);
-        double zrow = (double)V[ztop]->z + ((double)xd - X[ztop] / 16.0) * zgx + ((double)y - Y[ztop] / 16.0) * zgy;
+        ZRow zr;
+        z_row(&zr, &zsu, z_start(&zsu, &csu.su, xd, y), jd);
         fst = fstep;
         const uint32_t frb = fbase + ftab[y & 2047];
         const uint32_t zrb = k.zacc ? zbase + ztab[y & 2047] : 0;
         for (int x = (int)lo; x <= (int)hi; x++) {
-            uint64_t z;
-            {
-                double zz = zrow + (double)(x - xd) * zstep;
-                z = zz <= 0.0 ? 0 : (uint64_t)floor(zz);
-            }
+            const uint64_t z = z_pix(&zr, &zsu, (x - xr) >> 2, (x - xr) & 3);
             const uint32_t zval = (uint32_t)(z > zmx ? zmx : z);
             const uint32_t zaddr = k.zacc ? zrb + zcol[x & 2047] : 0;
             if (ZM != SP_ZNONE) {
