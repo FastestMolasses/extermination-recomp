@@ -83,22 +83,33 @@ JOBS = {
     # +0x1F0..+0x22F (p = +0x1F0: +0x20 the radius phase, +0x24 the life, +0x34 the seed, +0x38 the tick,
     # +0x3C the kind) to 'cr'; `gs` keeps the GS memory at the loop tops R + 1 .. R + 3 of rows R
     # (decomp build/gspics/orig/<job>/r<R>/, tools/compare_gs_frame.py), under the software renderer.
-    'h_a04c_idle': dict(card='a04c_00', pad='idle', play=2420, records=(21, 22), kinds='1becc0',
+    # lane FIN-SWEEP round 9: `shift` 0 for every a04c_00 job: after this card's LOAD GAME the port's control row is the
+    # original's (no FIN-A2 one-row offset), and with that pairing find_compare finds every tick equal (rand, health,
+    # position, the records' work blocks) with the port's own rand() stream; do not pass --capture-rands here (it sets each
+    # frame's rand() state to the one of two frames earlier and sends the Gunner [15] elsewhere; FINISH_LINE.md section 58)
+    'h_a04c_idle': dict(card='a04c_00', pad='idle', shift=0, play=2420, records=(21, 22), kinds='1becc0',
                         span=(0x1F0, 0x40), gs=(2180, 2250, 2330)),
     # lane FIN-SWEEP round 7 (FINISH_LINE.md L10, the held face): h_a04c_idle again with the fork's GS dump at
     # two of its rows, for the replay split (the original's GS stream through the port's CPU GS model)
-    'h_a04c_gs': dict(card='a04c_00', pad='idle', play=2260, records=(21, 22), kinds='1becc0',
+    'h_a04c_gs': dict(card='a04c_00', pad='idle', shift=0, play=2260, records=(21, 22), kinds='1becc0',
                       span=(0x1F0, 0x40), gs=(2180, 2250), gs_dump=True),
     # lane FIN-SWEEP round 8 (the held face): h_a04c_gs again with every rand() call (0x00122BB8) from its
     # first tick: the state before the call, the caller's return address and the loop counter (`rand_calls`:
     # table 'rn', a PC-triggered table, an inline probe with no observer effect: the fork's EXACTNESS OBS-02);
     # the port's EM_RAND_TRACE compares call for call
-    'h_a04c_rand': dict(card='a04c_00', pad='idle', play=2260, records=(21, 22), kinds='1becc0',
+    'h_a04c_rand': dict(card='a04c_00', pad='idle', shift=0, play=2260, records=(21, 22), kinds='1becc0',
                         span=(0x1F0, 0x40), rand_calls=True),
     # and with the effect manager's 0x80 particle records D_007709C0 (0x90 each, 001F40C0's sweep) and
     # D_00275C40 / D_00275C44 per tick (`fx_records`: table 'fx'), for the port's EM_GS_DUMP_AT .particles
-    'h_a04c_fx': dict(card='a04c_00', pad='idle', play=2260, records=(21, 22), kinds='1becc0',
+    'h_a04c_fx': dict(card='a04c_00', pad='idle', shift=0, play=2260, records=(21, 22), kinds='1becc0',
                       span=(0x1F0, 0x40), fx_records=True),
+    # lane FIN-SWEEP round 9 (the held face): the port's grey sprites and strips at row 2250 are the AREA04 sub 1
+    # Gunner [15]'s beam (00148B40's 001B3C30 timers: the bolt 001E2BA0, the hit 0x80000003 with its ring decal
+    # 001F0460(0), the flash node); this job keeps [15] (head, HP, position, its work block +0x1F0..+0x27F) beside
+    # the fountains and the ring lanes D_0028F700 + 0x4DBEC0 (7 x 32 slots of 0x60, 001F0720's) with their write
+    # indices D_0081F950 per tick (`lanes`: table 'ln')
+    'h_a04c_g15': dict(card='a04c_00', pad='idle', shift=0, play=2260, records=(15, 21, 22), kinds='1becc0,147390',
+                       span=(0x1F0, 0x90), lanes=True),
     # FIN-H: AREA13 sub 9 (card a13c_03, the route beat "blast"), stand still: the player drifts into the
     # blast effect 0x828F40 [31] whose +0x34 contact word is the empty 0x828F30 (001A8660 calls it)
     'h_a13c_idle': dict(card='a13c_03', pad='idle', play=900, records=(31,), kinds='828f40'),
@@ -168,6 +179,10 @@ def run(job):
                 c.call('table_add', name='fx', path='fx.tbl', trigger='tick',
                        spans=[dict(name='rec', src='ee', addr='0x007709C0', len=0x80 * 0x90),
                               dict(name='g', src='ee', addr='0x00275C40', len=8)])
+            if spec.get('lanes'):   # the ring lanes 0..6 and their write indices, per tick
+                c.call('table_add', name='ln', path='ln.tbl', trigger='tick',
+                       spans=[dict(name='ring', src='ee', addr='0x0076B5C0', len=7 * 0xC00),
+                              dict(name='idx', src='ee', addr='0x0081F950', len=0x1C)])
             r = fa2.Run(s, out)
             try:
                 r.boot_load()
@@ -207,7 +222,7 @@ def run(job):
                 print('  ERROR', meta['error'], flush=True)
             meta['steps'], meta['log'] = r.n, r.log
             tables = ('fa', 'cr') + (('rn',) if spec.get('rand_calls') else ()) + \
-                (('fx',) if spec.get('fx_records') else ())
+                (('fx',) if spec.get('fx_records') else ()) + (('ln',) if spec.get('lanes') else ())
             for t in tables:
                 c.call('table_remove', name=t)
             rop.disarm(c, s.root, out)

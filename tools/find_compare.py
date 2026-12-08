@@ -64,7 +64,9 @@ def run_port(pokes=None):
                EM_START_AT_TRACE=str(work / 'trace.jsonl'), EM_START_AT_TRACE_KINDS=spec.get('kinds', '0'))
     if '--capture-rands' in sys.argv:
         # the capture's own rand() state per row from control (a test aid: a card's LOAD GAME counts other
-        # frames than the original's, so the two streams part at the load; comparison only)
+        # frames than the original's, so the two streams part at the load; comparison only). Lane FIN-SWEEP round 9:
+        # check the run without it first: where the port's own stream already equals the original's from control
+        # (the a04c_00 jobs, `shift` 0), these rows set each frame two frames back and the creatures part (section 58)
         d = int(sys.argv[sys.argv.index('--capture-rands') + 1])
         o = orig_rows()
         co = control(o)
