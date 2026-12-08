@@ -3530,7 +3530,7 @@ recording one pi/8 turn step ahead: the tool fed a guided take's pad one tick ea
   it is not reached yet (a class-2 entry's record is not served) and its
   pixels are unverified.
 
-### Rooms behind doors no recording entered (AREA02, AREA03, AREA07, AREA08, AREA15, AREA18, AREA19): the room moves, their lights, the player after them
+### Rooms behind doors no recording entered (AREA00, AREA02, AREA03, AREA04, AREA06, AREA07, AREA08, AREA15, AREA18, AREA19): the room moves, their lights, the player after them
 
 - What: the hinged doors id 6 and id 5 in AREA07 sub 0, the slider id 0 in AREA18 and door id 8 in
   AREA19 sub 1 move the player to rooms no recording entered (AREA07 entries 1, 3 and 4, AREA18
@@ -3554,7 +3554,14 @@ recording one pi/8 turn step ahead: the tool fed a guided take's pad one tick ea
   no write, equal on all 1499 ticks each: AREA02 sub 1 entry 3, AREA03 sub 1 entry 3, AREA08 sub 0
   entries 1, 2 and 4, AREA15 entry 2 (there the camera word D_00810234 one ulp apart until the first room
   move).
-- Status: **VERIFIED** for those six rooms and for AREA07 sub 0's doors id 6 and id 5 both ways; **PARTIAL** for AREA18 and
+- Evidence (lane FIN-CAPS round 11; FINISH_LINE.md section 64): played with no write, all ticks equal: AREA00 sub 0
+  entries 1 and 2 (fc_k13x), AREA08 sub 3 entry 1 (fc_k13y), AREA03 sub 1 entries 5 and 4 after the seal 001581A0 shot
+  open its lock bit (fc_k13ab). Placed at the door's own spawn point by one write (and the lock byte written where the
+  door is locked), all ticks equal: AREA00 sub 2 entries 11 and 12 (fc_k13ai), AREA06 sub 1 entries 2 and 1 (fc_k13ae),
+  AREA19 sub 0 entries 5 and 6 (fc_k13af), AREA04 sub 0 entries 12 and 11 (fc_k13aj), AREA04 sub 1 entries 12 and 11
+  (fc_k13ak); AREA00 sub 0 entry 11 (fc_k13ah) equal until the player's fall there ends in the game over and the
+  host-speed load parts rand().
+- Status: **VERIFIED** for those six rooms, round 11's rooms (AREA00 sub 0 entry 11 up to the game over) and AREA07 sub 0's doors id 6 and id 5 both ways; **PARTIAL** for AREA18 and
   AREA19 sub 1 (the placement's write parts rand() (AREA18) or the camera (AREA19) near the write;
   the room moves themselves equal).
 
@@ -3570,6 +3577,18 @@ recording one pi/8 turn step ahead: the tool fed a guided take's pad one tick ea
   the original (the player's position written: each write in capture.json), equal in the port with the same writes on all
   2399 / 1499 ticks (the player, rand(), the camera, both beasts' records; the writes' own frames' position samples aside).
 - Status: **VERIFIED** for these two runs (constructed: a player can reach both, but no recording of play did).
+
+### AREA21's cannon: mounting it, turning it and firing both barrels (placed capture)
+
+- What: during the final fight's phase 1 a player standing at the cannon's seat (001AA8D0: y within 3, x / z within 3.5
+  of either side point) mounts it with Use (+0x1F0 0x39); the cannon (0x828700) then turns and lifts with the stick
+  (0x829310, clamped) and fires its two barrels in turn (0x828E80's shells, the recoil, sound 0x454).
+- How: 00160220 / 001AAC00 / 001AA8D0 in the frame machine's AREA21 step, and the cannon group's translation
+  `src/game/em_area21_overlay_cannon.c`.
+- Evidence (lane FIN-CAPS round 11; FINISH_LINE.md section 64): fc_k23d_g77_cannon, the player placed on the seat point on
+  the original by one write, Use, 12 volleys with turns: equal in the port with the same write on all 2399 ticks (the
+  player, rand(), the area bytes, the cannon's record with its work block).
+- Status: **VERIFIED** for this run (placed: a player walks to the seat in play; no recording of play used the cannon).
 
 ### Watching Claude's run
 

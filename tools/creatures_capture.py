@@ -655,6 +655,31 @@ JOBS = {
                                   pokes=[(40, 'lock810845', 0xED)],
                                   route=[('control',), ('idle', 50), ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 400),
                                          ('doorat', 486.3, 349.8, 7.0, 240), ('idle', 1500)]),
+    # (fc_k23c, kept: the 'face' step walked the placed player off the cannon's platform; he fell to y -9.5 and drowned.)
+    # The seat test is 001AA8D0 (00160220 on a Use press in AREA21, through 001AAC00's subtype 0x4A objects): the player's
+    # y within 3 of the object's and his x / z within 3.5 of the object's x + 13 (or x - 13) at its z; so placed at
+    # (113, 63, 69), no turn, Use pulses
+    'fc_k23d_g77_cannon': dict(dir='fincaps', card='g77', pad='policy', policy='route', play=2400, records=(55,),
+                               kinds='828700', span=(0x1F0, 0x40), wait=0, delay=3, shift=0,
+                               place=(40, 113.0, 63.0, 69.0), watchb=(P + 0x1F0, P + 0x1F1, P + 0x230),
+                               route=[('control',), ('idle', 50)]
+                               + [('press', 0x4000, 6), ('idle', 12)] * 6 + [('idle', 60)]
+                               + [('press', 0x2000, 3), ('idle', 40)] * 6
+                               + [('pad', 0, 0x40, 0x80, 30), ('press', 0x2000, 3), ('idle', 40),
+                                  ('pad', 0, 0xC0, 0x80, 60), ('press', 0x2000, 3), ('idle', 40)] * 3
+                               + [('pad', 0x0800, 128, 128, 3), ('idle', 40)] * 4 + [('idle', 2400)]),
+    # AREA19 sub 0 hinged id 4 (960.5, 265, 788.3; room move e3 / e4, no gate) from g56 (fc_k13ad's walk stopped at (1009.8,
+    # 865.4)), placed at e3 (965.5, 265, 803.3)
+    'fc_k13al_g56_door4': dict(dir='fincaps', card='g56', pad='policy', policy='route', play=1500, records=(),
+                               kinds='0', wait=0, delay=3, shift=0, place=(40, 965.5, 265.0, 803.3),
+                               route=[('control',), ('idle', 50), ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 400),
+                                      ('doorat', 960.5, 788.3, 7.0, 240), ('idle', 1500)]),
+    # AREA19 sub 0 hinged id 5 (739.5, 200, 1081.8; room move e8 / e7) from a19_02 (entry 8), placed at e8 (734.5, 200,
+    # 1066.8): fc_k13t / t2's walks were hurt back on the way
+    'fc_k13am_a1902_door5': dict(dir='fincaps', card='a19_02', pad='policy', policy='route', play=1500, records=(),
+                                 kinds='0', wait=0, delay=3, shift=0, place=(40, 734.5, 200.0, 1066.8),
+                                 route=[('control',), ('idle', 50), ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 400),
+                                        ('doorat', 739.5, 1081.8, 7.0, 240), ('idle', 1500)]),
     # lane FIN-CAPS round 2, K16 constructed: fc_k16_g47_idle's stand with the health rewritten to 100 every 30 ticks
     # (health D_00810858 and the record's +0x220: the creature's attacks no longer end the run); the haze 001E04E0
     'fc_k16_g47_heal': dict(dir='fincaps', card='g47', pad='policy', policy='route', play=30000, kind=0x00133E30,
