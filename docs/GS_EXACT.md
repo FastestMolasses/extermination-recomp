@@ -74,18 +74,23 @@ channel values on both).
 
 | capture set (decomp `build/b16/`) | tests | bit-exact | colour values off | Z values off |
 |---|---|---|---|---|
-| gscap (GSCAP lane: layout, raster, shade, texture, pixel, frame, probe2) | 252 | 228 | 16 | 3,309 |
-| gscap3 (p3_start, p3_z, p3_stq) | 102 | 78 | 19 | 1,662 |
+| gscap (GSCAP lane: layout, raster, shade, texture, pixel, frame, probe2) | 252 | 231 | 9 | 3,309 |
+| gscap3 (p3_start, p3_z, p3_stq) | 102 | 80 | 16 | 1,662 |
 | gscap4 (p4_rcp, p4_z, p4_misc) | 48 | 45 | 3 | 22 |
-| gscap5 (p5_s, p5_q) | 78 | 48 | 348 | 0 |
+| gscap5 (p5_s, p5_q) | 78 | 74 | 7 | 0 |
 | gscap6 (p6_cov, p6_tfx, p6_z) | 61 | 45 | 0 | 220 |
-| gscap7 (p7_lvl, p7_wrap, p7_z, p7_zc, p7_scope, p7_flush) | 218 | 152 | 28 | 11,356 |
-| gscap8 (p8_span, p8_class, p8_misc, p8_gif, p8_more, p8_gif2) | 147 | 140 | 18 | 0 |
-| **all** | **906** | **736** | **432** | **16,569** |
+| gscap7 (p7_lvl, p7_wrap, p7_z, p7_zc, p7_scope, p7_flush) | 218 | 170 | 2 | 11,356 |
+| gscap8 (p8_span, p8_class, p8_misc, p8_gif, p8_more, p8_gif2) | 147 | 143 | 15 | 0 |
+| **all** | **906** | **788** | **52** | **16,569** |
 
-Since 2026-12-07 (lane GS-MODEL round 4, section 4.5's affine rule for Q-equal
-triangles) the table is the one above: 3 more tests exact, 160 more colour
-values, every one of them p5_s s_gen_1's (8.2); before that rule 733 / 272
+Since 2026-12-07 (lane GS-MODEL round 5, section 4.5's binary32 setup and
+row start for STQ triangles) the table is the one above: 52 more tests
+exact and 380 fewer colour values off, every one of them an STQ triangle's
+(p5_s 257 -> 7, p5_q 91 -> 0, GSCAP persp / level_class 7 -> 0, p3_stq 3
+-> 0, p7 28 -> 2, p8_class 3 -> 0); Z unchanged. Before it 736 / 432
+(gscap 228 / 16, gscap3 78 / 19, gscap5 48 / 348, gscap7 152 / 28, gscap8
+140 / 18). Round 4 (the affine rule for Q-equal triangles) made it 736 /
+432 from 733 / 272, every added value p5_s s_gen_1's; before that rule 733 / 272
 (gscap 227 / 20, gscap5 46 / 184). Before the row stepping (lane GS-MODEL), 703 tests were bit-exact with 1,874 colour values off
 (gscap 228 / 18, gscap3 77 / 21, gscap5 41 / 1,734, gscap7 124 / 83, gscap8
 143 / 15).
@@ -102,6 +107,12 @@ fault (section 6).
   (8.3);
 - the texture functions and fog at the interpolators' precision;
 - the perspective divide for constant S, T, Q, and sprites with any Q;
+- STQ triangles, Q varying (S, T, Q stepped in binary32) and Q equal (the
+  affine rule's U, V in 16.16), from the binary32 setup and row start of
+  4.5 (since 2026-12-07, lane GS-MODEL round 5): every one of the 366
+  designed triangle tests of probes 18 to 21 (each row's reading names the
+  reference's arithmetic to an eighth of a binary32 ulp) and 20 of probe
+  16's 21 Q-equal triangle tests;
 - the STQ vertex grid and the span it depends on (3.7, 4.5): every span
   boundary the model uses is measured, or strict mode faults where an
   unmeasured one could change a pixel (section 6);
@@ -136,10 +147,12 @@ fault (section 6).
   off; GSCAP `z_interp_z32` has 1,874 off by 2..120 (Z32 values above
   2^24) and `z_range16` one off by 16,383 (8.1). Most of gscap7's Z count
   is the level-class Z repeated across its variants.
-- Texture coordinates of perspective triangles: 389 colour values in the
-  STQ tests (226 of them p5_s s_gen_1, the affine rule's open gradient) (one 1/16 texel at isolated pixels; 8.2). Before the row
-  stepping of 4.5 (2026-12-07) up to 2.0 % of the pixels of the varying-Q
-  triangles were off.
+- Texture coordinates of perspective triangles: 9 colour values in the
+  STQ tests (p5_s s_s3_1 2, s_vhalf_1 3, s_v1000_1 1, s_c2_1 1: Q-equal
+  triangles whose S changes 2^-23 a pixel, one 1/16 texel at single
+  mid-row pixels; p7_lvl ct32_3 and small_3 1 each; 8.2). 389 before round
+  5's binary32 setup (2026-12-07); before the row stepping of 4.5 up to
+  2.0 % of the pixels of the varying-Q triangles were off.
 - UV (FST 1) triangles: 24 values in 5 tests, one 1/16 texel or texel
   (section 8.7).
 - A few isolated pixels of Gouraud lines and of edges through pixel
@@ -149,8 +162,8 @@ Section 8 has the exact counts and what is known about each. The game's
 **level class** is the most important case for the Original profile: a
 fogged, Gouraud, perspective T8 + CLUT tristrip with MODULATE, alpha test
 and Z. Five original tests cover it
-(gscap `level_class`, p3_stq `level_0..3`): its colour is exact
-except 3 values in 36,864. Its Z is off by one LSB on 0.8-4.8 % of pixels
+(gscap `level_class`, p3_stq `level_0..3`): its colour is exact (since
+round 5's binary32 setup; 3 values in 36,864 before). Its Z is off by one LSB on 0.8-4.8 % of pixels
 (8.1).
 
 ## 2. Local memory, GIF and transfers
@@ -802,25 +815,84 @@ See 3.4.
 - **In a triangle** (since 2026-12-07, lane GS-MODEL): S, T and Q are
   stepped along each row in binary32, not evaluated per pixel. At the row's
   first drawn pixel xd (the first covered pixel, or the scissor's left
-  column) each takes its exact plane value rounded to binary32, V0. The
+  column) each takes the binary32 row start V0 of the setup below (since
+  round 5; before it the exact plane value rounded to binary32). The
   pixels go in blocks of B aligned to window x mod B; lane j of the block
-  holding xd (jd = xd mod B) holds f32(V0 + f32((j - jd) * f32(dV/dx))),
-  and each next block adds f32(B * dV/dx) to every lane, the sum rounded to
-  binary32 (to nearest). **B is 4, and 8 when Q is equal at the three
+  holding xd (jd = xd mod B) holds f32(V0 + f32((j - jd) * dV/dx)), with
+  dV/dx the setup's binary32 gradient, and each next block adds
+  f32(B * dV/dx) to every lane, the sum rounded to binary32 (to nearest). **B is 4, and 8 when Q is equal at the three
   vertices.** The quotient below then divides the stepped values. This is
   the shape of a 4-lane (8-lane) binary32 SIMD loop, so it is very likely
   PCSX2's software renderer's arithmetic rather than the GS's (whose
   internal precision is not documented); the Original profile measures
   against that reference.
+- **The binary32 setup and row start** (settled 2026-12-07, lane GS-MODEL
+  round 5; `stq_setup`, `stq_grad`, `stq_start` in em_gs_raster.c). Every
+  STQ triangle's attributes (S, T, Q; U, V under the affine rule below) are
+  set up in binary32, every operation rounded to nearest:
+  - the vertices are sorted by Y, stable (of two at one Y the first sent
+    comes first): t the top, m the middle, b the bottom; e1 = m - t,
+    e2 = b - t in pixels (exact);
+  - det = f32(f32(e1x e2y) - f32(e1y e2x)) and four factors fa =
+    f32(e2y / det), fb = f32(-e1y / det), fc = f32(-e2x / det),
+    fd = f32(e1x / det) (correctly rounded divisions);
+  - per attribute with vertex values V: e1v = f32(Vm - Vt), e2v =
+    f32(Vb - Vt), dV/dx = f32(f32(e1v fa) + f32(e2v fb)), dV/dy =
+    f32(f32(e1v fc) + f32(e2v fd));
+  - the row start at xd of row y: from the base vertex B,
+    f32(f32(VB + f32(dV/dy (y - YB))) + f32(dV/dx (xd - XB))), where B is
+    the top vertex for the rows above the middle vertex (16 y < Ym in
+    1/16 pixel) and the middle vertex for the others, the row exactly at
+    Ym included; when the top two vertices share a Y, the left one of them,
+    whatever the order they were sent in.
+  The model's quotient stays the correctly rounded binary32 division.
+  - Found with two designed captures (decomp
+    `build/gs_model5_capture/probe_stq6.py` and `probe_stq7.py`, kept in
+    `build/fork_refs/pixels/b16/gscap20`, `gscap21`;
+    test_gs_raster_reference part J), the address texture of p5 (a pixel
+    names floor(f32(S / Q) 2^14) - 8): S = cQ + R with c on the 1/16-texel
+    grid and R a plane growing about 1/8 ulp a pixel, so each row's reading
+    flips once, where the reference's computed S / Q crosses c, and the
+    flip pins its error at that pixel to about an eighth of an ulp.
+    Probe 20 (123 tests: Q planes with full-mantissa gradients in three
+    geometry classes and two vertex orders, dyadic Q planes that leave S's
+    error alone, S equal at the vertices that leaves Q's error alone, the
+    flip near the row's first pixel, scissor-clipped starts): the exact
+    plane rounded once (the rule before) left 607 of its 3,814 rows off;
+    the rule above none. Probe 21 (100 tests: top-flat triangles in all
+    six submission orders and bottom-flat ones in three, Q varying and Q
+    equal; the middle vertex on a row and 1/16 above and below it) settled
+    the sort, the tie and the half boundary.
+  - The same rule takes the affine rule's open start (106 of 1,746 rows,
+    round 4) and s_gen_1's group step (-88,852: the setup's gradient is
+    the value two ulps off the exact quotient that round 4 asked for) with
+    it. All 906 tests: 736 -> 788 bit-exact, colour values 432 -> 52;
+    probes 16, 18, 19: 653 -> 1 word (p16 tq4_1); in game 178 -> 28 pixels
+    (section 7, `gs_replay_residue.py`).
+  - Ruled out on probes 20 and 21 (the scratch harness pins each row's
+    start interval, then the C model): lanes from the start formula
+    evaluated per lane (756 of 906 tests exact); fused multiply-adds; the
+    products summed in the other order (x term first); the exact plane
+    rounded once; the start's sum rounded once (753); a left-edge
+    walk; the left edge as the base below the middle vertex; factors as
+    f32(1 / det) times the edge terms (690 of 906 tests exact); the
+    gradient rounded once from exact products (767); the base always the
+    top vertex (749); "y <= Ym" for the half (p21_mid, 24 tests off); the
+    tie by X ascending (p21_tie 8 tests off) or by submission order alone
+    (16); the right vertex of a top-tied pair as base (32). The ones with a
+    count in brackets were run as mutations of the C model (switched on in
+    a scratch copy), and each fails test_gs_raster_reference.
 - **When Q is equal at the three vertices: the affine rule** (since
   2026-12-07, lane GS-MODEL round 4; it replaces the B = 8 stepping
   above, which stays only for a Q-equal triangle whose vertex texels fail
   stq_texels' range). The reference does not divide per pixel: it steps
   the texel coordinates as the UV sprite's columns (3.4). Each vertex's
   coordinate in texels is u = f32(S / Q) * 2^TW (v: T and 2^TH), after the
-  vertex grid; U and V are the exact planes of those values. At the row's
-  first drawn pixel xd, W0 = trunc((f32(U(xd, y)) - h) * 2^16), toward
-  zero (h = 0.5 bilinear, 0 nearest; the plane rounded to binary32 once);
+  vertex grid; U and V are set up from those values by the binary32 setup
+  above (since round 5; round 4 used their exact planes). At the row's
+  first drawn pixel xd, W0 = trunc((U0 - h) * 2^16), toward zero (h = 0.5
+  bilinear, 0 nearest; U0 the setup's binary32 row start, f32(dU/dx) its
+  gradient);
   the pixels go in groups of four aligned to window x mod 4, lane L of the
   group holding xd (r = xd mod 4) is W0 + L_(L - r) with L_k =
   trunc(f32(k * f32(dU/dx)) * 2^16), k = -3 .. 3, and each next group adds
@@ -847,11 +919,12 @@ See 3.4.
   - In game the game's Q-equal STQ triangles are few: g61_water row 400
     23 -> 20 pixels, haze +6500 16 -> 14; every other kept dump unchanged
     (tools/gs_replay_residue.py).
-  - Open (8.2): the start is one binary32 step off in 106 of 1,746 rows
-    whose W0 the readings pin, and s_gen_1 needs G one unit larger than
-    trunc gives (4 dU/dx 2^16 = -88,851.98 needs -88,852: a gradient two
-    binary32 ulps larger than the exact one rounded; no binary32 setup
-    tried gives it, every other test excludes floor or round).
+  - Round 4 left the start one binary32 step off in 106 of 1,746 rows
+    whose W0 the readings pin, and s_gen_1 needing G one unit larger than
+    trunc of the exact gradient gives (-88,852 against -88,851). Both were
+    the setup: with round 5's binary32 setup and row start (above) every
+    pinned row and s_gen_1 are exact. Left: 8 words at single mid-row
+    pixels of five Q-equal tests (8.2).
 - **The texel coordinate** is `floor(f32(S / Q) * size * 16)` in 1/16
   texel: the quotient is rounded to binary32 before the scale. Nearest uses
   >> 4; bilinear uses − 8 as in 4.2. Coordinates beyond 2^40 are clamped
@@ -1211,8 +1284,18 @@ span fault, as the port's fail-stop rule requires.
   bit-exact, and where 2.6.3's capture of the same packets exists the model
   must differ from it in exactly the fork's 24 tests. Its two packets also
   go through part F's bands.
-- The open items are recorded with their exact counts (`OPEN`, 203 tests),
-  so any change of a count fails.
+- **H.** STQ sprites and Q-equal STQ triangles (4.4, 4.5; lane GS-MODEL
+  round 2): the fork's probe-16 capture (`gscap16`): the 32 sprite tests
+  (240 sprites) bit-exact, the 21 triangle tests at their pinned counts (`STQ16_OPEN`:
+  since round 5 one word, tq4_1).
+- **I.** STQ triangles with designed S planes (8.2; round 3): probes 18 and
+  19 (`gscap18`, `gscap19`), 143 tests; since round 5 all bit-exact
+  (`STQ18_OPEN` empty).
+- **J.** STQ triangles with Q varying and the setup's vertex order (4.5;
+  round 5): probes 20 and 21 (`gscap20`, `gscap21`), 223 tests, all
+  bit-exact.
+- The open items are recorded with their exact counts (`OPEN`, 203 tests
+  in 2026-09; 118 since round 5), so any change of a count fails.
 
 Result on 2026-09-27 (fix round):
 - 703 of 906 tests bit-exact. The other 203 are all recorded as open, with
@@ -1227,6 +1310,10 @@ Re-run on 2026-10-10 with the row rule of section 3.4: the same 703 of
 Part G added on 2026-10-10: 45 of 45 bit-exact on the fork, 24 of 45 equal
 to the fork's differences from 2.6.3; F 32 packets (39 in full mode), none
 differs from one EmGs.
+
+Re-run on 2026-12-07 (lane GS-MODEL round 5, the binary32 setup of 4.5):
+788 of 906 bit-exact (1,019 of 1,158 in full mode), 52 colour and 16,569 Z
+values off; H 1 word, I 0, J 223 of 223 exact.
 
 **`tools/test_dof_pass_reference.py`** (`make test-dof-pass-reference`,
 2026-10-10; quick about 0.5 s with the library built, 5 s with a rebuild;
@@ -1391,6 +1478,12 @@ the original (decomp `build/gspics/{orig,gsdump}/<take>/r<R>/`, made by
   fails the target until the pins and this document state the new numbers.
   The dumps are local captures: missing ones are skipped, nothing
   disc-derived is committed.
+- The pins since round 5 (2026-12-07; round 4's in brackets): g42_l10 row
+  1500 2 pixels (26), g42_l10b 1498 3, max 55 (15, max 57), g61_water 40 /
+  200 / 400 1 / 0 / 15 (3 / 2 / 20), g40_costume_close 2700 / 3400 2 / 3
+  (14 / 69), g73 2700 / 3500 0 / 2 (3 / 4), the haze frames +6480 / +6500
+  0 / 0 (8 / 14): 28 pixels in all (178). What is left is 8.2's round-5
+  list.
 
 ## 8. Open items (exact counts, 2026-09-27)
 
@@ -1432,7 +1525,7 @@ Next capture: apex-top and general triangles with dZ/dx = k/512 exactly,
 each vertex's Z varied alone, to separate the vertex, gradient and edge
 terms.
 
-### 8.2 Perspective STQ residue (Q-equal: 653 colour values in the designed sets after round 4's affine rule; Q varying: p5_q 91 and the in-game pixels)
+### 8.2 Perspective STQ residue (since round 5's binary32 setup: 8 colour values in the designed sets, 2 in p7_lvl, 28 in-game pixels in 11 dumps; round 4 left 653, p5_q 91 and 178)
 
 Before 2026-12-07: p5 1,734; p3_stq 5; GSCAP texture 9; p7 1-2 per
 perspective test, read as a relative noise of about 2^-19 with no
@@ -1553,6 +1646,36 @@ Left of 8.2 after it:
   STQ, blended, texture the copy buffer at TBP 0x2580) at x 275..283, rows
   0..3, over scene STQ triangles (0x03C, 0x07D); the rest are scene STQ
   triangles (0x03C, fogged; 0x01C) at isolated points. All 8.2.
+
+Round 5 (2026-12-07, lane GS-MODEL-5; FINISH_LINE.md section 60). **The
+"noise" was the reference's binary32 setup** (4.5: gradient factors
+divided by a binary32 determinant, a per-half base vertex, a stable sort by
+Y, the left vertex of a top-tied pair). Probe 20 read Q-varying rows to an
+eighth of an ulp and probe 21 the vertex order; with the rule the designed
+sets went 653 -> 1 word (p16, p18, p19) and 0 in the 223 new tests, p5_q 91
+-> 0, s_gen_1 226 -> 0, and four in-game dumps (the two haze frames, g73 2700, g61_water 200) to 0.
+Left:
+- **Five Q-equal tests, 8 words** (p5_s s_s3_1 2, s_vhalf_1 3, s_v1000_1
+  1, s_c2_1 1; p16 tq4_1 1): single pixels mid-row (x 136..439), one 1/16
+  texel apart. p5_s's dS/dx is 2^-23
+  a pixel, 2^-13 texel: 8 units of the 16.16 W a pixel, so one unit of W0
+  or of the lane offsets moves the flip by an eighth of a pixel. Whether
+  it is W0's truncation, a lane offset or the group step is not pinned:
+  a flip probe in U (the affine rule's own variable, steps of a few units
+  a pixel) would pin it.
+- **p7_lvl ct32_3 and small_3**, one value each (level-class variants;
+  unchanged since before round 4).
+- **In game, 28 pixels** (tools/gs_replay_residue.py): g42_l10 1500 2 and
+  1498 3 (max 55) and g61_water 40 1, last written by fogged STQ tristrips
+  (PRIM 0x03C), the 55 under a thin one; g61_water 400 15 (max 5) under the
+  refraction triangles that sample the copy buffer at TBP 0x2580, whose
+  copy already differs in 12 words: section 8.8's copy / UV-sprite class,
+  not the STQ rule; g40_costume_close 2700 2 and 3400 3 (copy fans PRIM
+  0x05D, one 0x056 line strip); g73 3500 2 (max 171), the known coverage
+  swap where two UV strips (0x154) meet. Next: the 0x03C pixels' rows
+  through the probe-20 method (each one's triangle is in the dump: read its
+  vertices with `-v` and check the row's start and steps against the
+  rule), and the copy buffer's 12 words (8.8).
 
 ### 8.3 Colour starts at edge-exact rows (5 values), and one more
 

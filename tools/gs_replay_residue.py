@@ -59,19 +59,20 @@ GSPICS = DECOMP / 'build/gspics'
 OUT = ROOT / 'build/gs_replay_residue'
 W, H = 512, 224
 
-# key: (folder under build/gspics, row) -> pixels off (R, G or B), max channel difference
+# key: (folder under build/gspics, row) -> pixels off (R, G or B), max channel difference. Round 5 of lane
+# GS-MODEL (2026-12-07, the STQ triangles' binary32 setup, GS_EXACT.md 4.5) took the total from 178 to 28.
 PINS = {
-    'g42_l10:1500': ('orig/g42_l10', 1500, 26, 1),
-    'g42_l10b:1498': ('orig/g42_l10b', 1498, 15, 57),
-    'g61_water:40': ('orig/g61_water', 40, 3, 3),
-    'g61_water:200': ('orig/g61_water', 200, 2, 1),
-    'g61_water:400': ('orig/g61_water', 400, 20, 5),
-    'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 14, 4),
-    'g40_costume_close:3400': ('orig/g40_costume_close', 3400, 69, 3),
-    'gsdump_g73:2700': ('gsdump/g73_area04_area20', 2700, 3, 4),
-    'gsdump_g73:3500': ('gsdump/g73_area04_area20', 3500, 4, 171),
-    'haze_sw:6480': ('orig/fc_l15c_g47_haze_face_sw', 6480, 8, 1),
-    'haze_sw:6500': ('orig/fc_l15c_g47_haze_face_sw', 6500, 14, 1),
+    'g42_l10:1500': ('orig/g42_l10', 1500, 2, 1),
+    'g42_l10b:1498': ('orig/g42_l10b', 1498, 3, 55),
+    'g61_water:40': ('orig/g61_water', 40, 1, 1),
+    'g61_water:200': ('orig/g61_water', 200, 0, 0),
+    'g61_water:400': ('orig/g61_water', 400, 15, 5),
+    'g40_costume_close:2700': ('orig/g40_costume_close', 2700, 2, 4),
+    'g40_costume_close:3400': ('orig/g40_costume_close', 3400, 3, 1),
+    'gsdump_g73:2700': ('gsdump/g73_area04_area20', 2700, 0, 0),
+    'gsdump_g73:3500': ('gsdump/g73_area04_area20', 3500, 2, 171),
+    'haze_sw:6480': ('orig/fc_l15c_g47_haze_face_sw', 6480, 0, 0),
+    'haze_sw:6500': ('orig/fc_l15c_g47_haze_face_sw', 6500, 0, 0),
 }
 QUICK = ('g42_l10:1500', 'g61_water:400', 'haze_sw:6500')
 
