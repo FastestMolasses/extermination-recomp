@@ -24,6 +24,11 @@
   "reason": "by design: the strict oracle exits nonzero (1,384 of 1,384 cases) until main applies the proposal; the Makefile says it is opt-in and in no aggregate. The gating check is make:level14-player-frame-reference (the expected-failure check)",
   "status": "FAIL"
  },
+ "make:new-game-switch": {
+  "owner": "lane SOUND-9 / IOP stream (15c2a8cd, 2257f2e8)",
+  "reason": "tools/test_new_game_switch.py: \"iop: 1 word differs outside the title dwell: +0x401fd0 title 1e000000f0060000 switch 0f00000000040000\" (the only word outside the title-dwell set; field parity 0). The IOP/stream state a New Game switch reaches differs from a title run by one word; the movie-sound exchange changes of 2026-12-07 (2257f2e8, 15c2a8cd) touch that state. Not bisected; not a fixture issue (no fixture symbol or stub is involved)",
+  "status": "FAIL"
+ },
  "make:spu2-a2-tools": {
   "owner": "lane SOUND (docs/SPU2_OUTPUT.md \"Exact observation patch for main\")",
   "reason": "tools/prepare_spu2_observer.py applies the diff documented in docs/SPU2_OUTPUT.md to a copy of src/; 2 of 9 hunks fail in src/game/em_iop_stream.c (frame_end observer after the voice sum; sd_set_param EVOLL/EVOLR). The context moved when e6cbc9e5 (SOUND-6 item 3, SPU2 core stage) and 4704aafb (S01 Gaussian) changed that file. The documented patch must be regenerated against current main; not a test-side fix",

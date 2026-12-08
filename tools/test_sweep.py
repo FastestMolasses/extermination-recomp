@@ -62,7 +62,11 @@ TIMEOUTS = {'unfilled_slots': 300, 'area11_return': 300, 'area11_sfx': 900, 'are
             'make:app': 600, 'make:area11-sfx': 600, 'make:area01-exploration': 900, 'make:boss-fight': 1500,
             'make:fast-from': 900, 'make:fb2-pixels-area01': 900, 'make:level-smoke-aim': 1500,
             'make:level-smoke-audio': 1200, 'make:level-smoke-branch': 1500, 'make:level-smoke-damage': 1500,
-            'make:level-smoke-damage-fan': 1200, 'make:level-smoke-options': 1500}
+            'make:level-smoke-damage-fan': 1200, 'make:level-smoke-options': 1500,
+            'make:start-saves': 600, 'make:vu1-face-morph-defects': 600, 'make:options-card-live': 300,
+            'make:norender-equal': 300, 'make:level15-shared-services-reference': 300, 'make:player-recovery-route': 900,
+            # not yet seen to finish (EM_TEST_FULL / PS2-drive / side runs): generous until measured
+            'make:level-smoke-full': 3600, 'make:level-smoke-ps2-drive': 3600, 'make:level-smoke-side': 3600}
 SEVERITY = {'PASS': 0, 'SKIP': 0, 'FAIL': 1, 'TIMEOUT': 2, 'BUILD': 3}
 
 BUILD_RE = re.compile(r"Undefined symbols|ld: |linker command failed|error: |"
