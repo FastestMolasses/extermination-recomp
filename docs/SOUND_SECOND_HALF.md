@@ -132,7 +132,7 @@ g04..g12 and g74 / g75 for the history, g75 rows 1767..1884.
 | g80 100..700 | the ending scene | 601 | lane 4 | 5.2 |
 | g80 21000..21600 | the credits | 601 | none | |
 
-Every window from g60 on has f30 equal (slot 1 rewritten since). The key-on
+Every window from g60 on has f30 equal (slot 1 rewritten since). After the 5.3 fix the run again to the g12 window (181,129 ticks on the recording) has f30 equal on all 601 ticks; only the first row's vo / envx 2 remain. The key-on
 serial runs behind the original's by 8 at AREA11 (item 5), 20 at AREA00's
 arrival, 109 at AREA15's, 162 at AREA14's, 196 from AREA21's arrival to the
 credits; in g03 every step of it follows a same-exchange key-off the original
@@ -259,26 +259,29 @@ comparison and each first visible in every area (the first level included):
    001FC580 through `em_area01_audio_services` (its own exact 001FBF50,
    whose listener is that host's view of D_00810360). Inactive, never
    played; the write is not traced (not in a compared window).
-   **Traced 2026-12-07 (lane SOUND-7): two drum landings at g12's start,
-   their gains off by 1 to 3; upstream of the sound code.** One-row
-   captures of the original at the start of g04..g12 put the record's
-   history in g10 (first write), g11 (3442 / 2316 at g12's start) and g12;
-   a bisection then a capture of g12 rows 0..80 (decomp
-   `build/sndpics/orig/g12_area19_area15/r0_80`, kept) put the last writes
-   at counters 165656 and 165665: AREA19's drums (00156620) landing, each
-   001FC580(node, 0x1A0) through 001FBF50 (radius 300, scale 4096). The
-   port's continuous run from the title (`watch_takes.py --snd-dump
-   g12_area19_area15:0-80`) writes the same slot with the same sound on the
-   same two counters, after the same g11 value (3442 / 2316, equal), but
-   with gains 3319 / 3282 against the original's 3317 / 3279 and 3499 /
-   2782 against 3498 / 2781. The player is on the recording there (within
-   0.01 in every segment), and a gain step of 1 at these levels is about
-   0.1 world units of distance, so the inputs differ: the drum's landing
-   position (its +0xB0) or the listener / camera words 001FBF50 reads
-   (D_00810360, D_008105D0, D_0081027C). Not a sound-code difference; the
-   next step belongs to the AREA19 drums' translation: read those words at
-   the two calls on the fork (a watch table on 001FC580) and in the port.
-   Audible only as a 0.06% level change of two delayed landing cues.
+   **Fixed 2026-12-07 (lane SOUND-7): the drum's landing cue read the
+   record before the drum stored its tick.** One-row captures of the
+   original at the start of g04..g12 put the record's history in g10 (first
+   write), g11 (3442 / 2316 at g12's start) and g12; a bisection then a
+   capture of g12 rows 0..80 (decomp `build/sndpics/orig/g12_area19_area15/r0_80`,
+   kept) put the last writes at counters 165656 and 165665: AREA19's drums
+   (00156620) landing, each 001FC580(node, 0x1A0) through 001FBF50 (radius
+   300, scale 4096). The port wrote the same slot with the same sound on the
+   same counters but with gains 3319 / 3282 against the original's
+   3317 / 3279 and 3499 / 2782 against 3498 / 2781. A fork watch table on
+   001FC580 (decomp `build/sndpics/orig/g12_area19_area15/w1fc580b_r30_44`,
+   kept: a0, the listener D_00810360, D_008105D0, D_0081027C and the two
+   drums' +0xB0) against the port's inputs to 001FBF50 at the same calls:
+   the listener, the camera word and D_0081027C equal to the bit; the drums'
+   positions differ, the first by (-0.17, +2.34, -0.25) (838.49, 372.34,
+   924.19 against 838.66, 370.0, 924.44), the second in height only (370.72
+   against 370.0, the floor), as the drum stood a frame earlier. 00156620 stores the landed height
+   before it calls 001FC580; the port's drum (`em_drum_original`) ticks on its
+   own copy of the record and stores it after the tick, and the box host's
+   001FBF50 read the record (the previous frame's height). The host now
+   gives 001FBF50 the owner's working position (`em_area11_boxes.c`
+   `h_sound_call`; the crate's too). The g12 window from the title again:
+   D_00281F30 equal on all 601 ticks (it differed on all 601).
 4. **The original's never-keyed voice records hold bank handle 0** (and the
    stream voices' records too), the port's 0xFFFF (`em_sfx_driver_init`).
    001195A8 (the bank free, em_ee_sound_lib.c) refuses a handle while a

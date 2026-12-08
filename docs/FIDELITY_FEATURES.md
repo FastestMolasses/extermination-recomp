@@ -1842,7 +1842,10 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   samples are exact by construction (the exporter refuses a loop body whose
   third pass differs from its second); no sound sets the exponential release
   (`SPU2_OUTPUT.md` "Slow releases and loop passes"). The voice records' bank
-  handle at boot is 0, as the original's (it was 0xFFFF; L09 5.4). Since lane SOUND-6 the
+  handle at boot is 0, as the original's (it was 0xFFFF; L09 5.4). A drum's or crate's
+  break cue now takes its level from where the owner has just put it (a landing drum's
+  levels were one frame stale: 3319 / 3282 against 3317 / 3279), so the AREA15 window's
+  delayed cues equal the original's on every tick (L09 5.3). Since lane SOUND-6 the
   music stream's voices step their envelope first too, and the stream
   backend's voices equal the original's core 0 voice sum on all 103,306
   samples of an AREA18 window (`make test-spu2-stream-voices`, `SPU2_OUTPUT.md`
