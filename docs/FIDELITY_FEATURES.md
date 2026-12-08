@@ -1834,8 +1834,18 @@ Loops wrap at the same sample. Nothing is re-encoded or shipped.
   the sustain"). The fix: the envelope's rate counter carries across the
   decay-to-sustain change, so a held sound's first slow sustain step (-5)
   comes 30,720 samples into the sustain, not 32,768 (it came 0.04 s late).
-  Not covered: a sound effect playing past its loop end, exponential and slow
-  releases. Since lane SOUND-6 the
+  Since lane SOUND-7 (2026-12-07) the slow releases and the loop passes are
+  measured too: on an AREA18 window (g42 rows 200..600) with five rate-14
+  releases and six SFX voices playing past their loop ends, all 55,794 ENVX
+  reads equal the model, and they fix the key-off rule (a key-off empties the
+  envelope's rate counter; carrying it puts 87 reads off). A loop pass's
+  samples are exact by construction (the exporter refuses a loop body whose
+  third pass differs from its second); no sound sets the exponential release
+  (`SPU2_OUTPUT.md` "Slow releases and loop passes"). The voice records' bank
+  handle at boot is 0, as the original's (it was 0xFFFF; L09 5.4). A drum's or crate's
+  break cue now takes its level from where the owner has just put it (a landing drum's
+  levels were one frame stale: 3319 / 3282 against 3317 / 3279), so the AREA15 window's
+  delayed cues equal the original's on every tick (L09 5.3). Since lane SOUND-6 the
   music stream's voices step their envelope first too, and the stream
   backend's voices equal the original's core 0 voice sum on all 103,306
   samples of an AREA18 window (`make test-spu2-stream-voices`, `SPU2_OUTPUT.md`

@@ -110,22 +110,23 @@ SCISSOR_V263_DIFFER = 24
 # kept in build/fork_refs/pixels/b16/gscap16), the reference in both EM_REFERENCE modes.
 STQ16_SET = ('gscap16', ['p16_spr_s', 'p16_spr_t', 'p16_tri_q'])
 STQ16_FORK = refs.FORK / 'pixels/b16' / STQ16_SET[0]
-# colour words off per test (the open row start of GS_EXACT.md 8.2); every other p16 test is exact
+# colour words off per test (the affine rule's open row start, GS_EXACT.md 4.5 / 8.2; 928 before it); every
+# other p16 test is exact
 STQ16_OPEN = {
-    'tq0_0': 115, 'tq0_1': 11, 'tq0_2': 21, 'tq0_3': 12, 'tq1_0': 50, 'tq1_1': 43, 'tq1_2': 24, 'tq1_3': 31,
-    'tq2_0': 80, 'tq2_1': 11, 'tq2_2': 1, 'tq2_3': 71, 'tq3_0': 57, 'tq3_1': 48, 'tq3_2': 8, 'tq3_3': 47,
-    'tq4_0': 94, 'tq4_1': 78, 'tq4_2': 61, 'tq4_3': 65,
+    'tq0_1': 3, 'tq0_2': 2, 'tq0_3': 8, 'tq1_0': 6, 'tq1_1': 1, 'tq1_2': 2, 'tq2_0': 4, 'tq2_1': 2, 'tq2_3': 3,
+    'tq3_0': 4, 'tq3_1': 3, 'tq3_2': 4, 'tq3_3': 5, 'tq4_0': 1, 'tq4_1': 2, 'tq4_2': 1, 'tq4_3': 4,
 }
 # Part I: STQ triangles with designed S planes (lane GS-MODEL round 3, 2026-12-07; GS_EXACT.md 4.5, 8.2):
 # the fork's captures of decomp build/gs_model3_capture/probe_stq4.py (p18) and probe_stq5.py (p19), kept in
 # build/fork_refs/pixels/b16/gscap18 / gscap19, the reference in both EM_REFERENCE modes. Every row's S crosses
 # the 1/16-texel grid once, so the row's reading names its S to about a binary32 ulp: dyadic dS/dx (p18) is
-# exact; a full-mantissa dS/dx a little off the grid (p19) is exact in 69 of 76 tests. The open counts are the
-# 8.2 rule left (rows below the middle vertex at Q = 2; a step whose fraction of an ulp the binary32 block sum
-# drops: rl6 4,956).
+# exact; a full-mantissa dS/dx a little off the grid (p19) is exact in 71 of 75 tests. Since round 4 these
+# Q-equal triangles take the affine rule (GS_EXACT.md 4.5: U, V in 16.16 fixed point, groups of four); the open
+# counts are its row start (8.2: the start is one binary32 step off in 106 of 1,746 pinned rows). The rule before
+# (S, T, Q stepped in binary32 blocks of 8) left rl6 4,956 and rsc0 159: the mutation this part catches.
 STQ18_SETS = [('gscap18', ['p18_row', 'p18_row2']), ('gscap19', ['p19_row', 'p19_row2'])]
-STQ18_OPEN = {'p18_row2/rl1_o0': 60, 'p19_row/ra0_o0': 308, 'p19_row/ra0_o2': 308, 'p19_row/rl6_o0': 4956,
-              'p19_row/rl6_o2': 4956, 'p19_row2/rsc0': 159}
+STQ18_OPEN = {'p18_row2/rl1_o0': 31, 'p19_row/ra0_o0': 26, 'p19_row/ra0_o2': 26, 'p19_row/rl6_o0': 93,
+              'p19_row/rl6_o2': 93, 'p19_row2/rsc0': 72}
 FREEZE_VRAM, LOCALMEM, PAGE = 425, 4 << 20, 8192
 PSM = {"CT32": 0x00, "CT24": 0x01, "CT16": 0x02, "CT16S": 0x0A, "T8": 0x13, "T4": 0x14,
        "Z32": 0x30, "Z24": 0x31, "Z16": 0x32, "Z16S": 0x3A}
@@ -152,7 +153,6 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap/shade/z_interp_z32': (0, 1888),
     'gscap/shade/z_range16': (1, 1),
     'gscap/texture/level_class': (1, 34),
-    'gscap/texture/persp_0': (4, 0),
     'gscap/texture/persp_1': (3, 0),
     'gscap/texture/persp_2': (2, 0),
     'gscap/texture/persp_3': (1, 0),
@@ -204,18 +204,16 @@ OPEN: dict[str, tuple[int, int]] = {
     'gscap5/p5_q/sq_gen_9': (7, 0),
     'gscap5/p5_s/s_c2_1': (1, 0),
     'gscap5/p5_s/s_gen_0': (7, 0),
-    'gscap5/p5_s/s_gen_1': (12, 0),
-    'gscap5/p5_s/s_gen_2': (47, 0),
-    'gscap5/p5_s/s_gen_3': (2, 0),
-    'gscap5/p5_s/s_gen_4': (4, 0),
-    'gscap5/p5_s/s_gen_5': (5, 0),
+    'gscap5/p5_s/s_gen_1': (226, 0),
+    'gscap5/p5_s/s_gen_2': (3, 0),
+    'gscap5/p5_s/s_gen_3': (4, 0),
+    'gscap5/p5_s/s_gen_4': (2, 0),
+    'gscap5/p5_s/s_gen_5': (4, 0),
     'gscap5/p5_s/s_s3_1': (3, 0),
     'gscap5/p5_s/s_s5_1': (1, 0),
     'gscap5/p5_s/s_s6_1': (2, 0),
     'gscap5/p5_s/s_v1000_1': (1, 0),
-    'gscap5/p5_s/s_v1000_4': (3, 0),
     'gscap5/p5_s/s_vhalf_1': (3, 0),
-    'gscap5/p5_s/s_vhalf_4': (2, 0),
     'gscap6/p6_z/z_apex0_ABC': (0, 22),
     'gscap6/p6_z/z_apex0_ACB': (0, 22),
     'gscap6/p6_z/z_apex0_BCA': (0, 22),

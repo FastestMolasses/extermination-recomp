@@ -1496,6 +1496,15 @@ test-fb2-pixels-area01: $(BIN)
 test-gs-raster-reference:
 	python3 tools/test_gs_raster_reference.py
 
+# The model's in-game residue (docs/GS_EXACT.md 7 "The in-game replay"): the
+# original's GS stream of each kept dump (decomp build/gspics, software
+# renderer) through the model in one GIF call and one flush, against the fork's
+# finished field; the pixels off and their last writers, pinned. Default: three
+# dumps; EM_TEST_FULL=1: every pinned dump. Missing dumps are skipped.
+.PHONY: test-gs-replay-residue
+test-gs-replay-residue:
+	python3 tools/gs_replay_residue.py
+
 # The Original profile's GS memory (GS_EXACT.md section 9): the library image
 # and the area load's uploads through the C model against the disc model.
 .PHONY: test-gs-memory-reference

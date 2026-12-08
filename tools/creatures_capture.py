@@ -369,6 +369,47 @@ JOBS = {
                                 + [('idle', 20), ('pad', 0x4000, 128, 128, 2), ('idle', 120), ('pad', 0x0080, 128, 128, 2),
                                    ('idle', 20), ('pad', 0x4000, 128, 128, 2), ('idle', 300)]
                                 + [('pad', 0x1000, 128, 128, 2), ('idle', 40)] * 3 + [('idle', 4800)]),
+    # lane FIN-CAPS round 9, K3 (constructed as fc_k3c: booster B's count written to 1 at frame 40): 60 s of latched play
+    # (the infected minute: the drain, cue 0x18), then the guided run's HEALING recipe (decomp tools/guided_run/threats.py
+    # heal / segments.use_healing) with its waits on the hub bytes: START until D_00810131 / 132 are 1 1, the stick left
+    # + CROSS twice (ITEM, then its hover 5 HEALING), DOWN to booster B's entry (kind 4), CROSS, the confirm (D_00810135
+    # 4), LEFT, CROSS; then TRIANGLE out and 900 ticks of play after the cure
+    'fc_k3d_a07_boosterb': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=5200,
+                                pokes=[(40, 'boosterb', 1)], records=(), kinds='0', wait=0, delay=3, shift=0,
+                                watchb=(0x00810707, 0x008104E4, 0x00810C86, 0x00810131, 0x00810132, 0x00810135,
+                                        0x00810141, P + 0x1F0),
+                                route=[('control',), ('idle', 3600), ('pad', 0x0008, 128, 128, 2),
+                                       ('waitb', 0x00810131, 1, 120), ('waitb', 0x00810132, 1, 120), ('idle', 20)]
+                                + [('pad', 0, 0x00, 0x7F, 10), ('pad', 0x4000, 0x00, 0x7F, 2), ('idle', 50)] * 2
+                                + [('idle', 20), ('healpick', 4), ('pad', 0x4000, 128, 128, 2),
+                                   ('waitb', 0x00810135, 4, 200), ('idle', 30), ('pad', 0x0080, 128, 128, 2), ('idle', 20),
+                                   ('pad', 0x4000, 128, 128, 2), ('idle', 360)]
+                                + [('padunless', 0x00810131, 0, 0x1000, 2), ('idle', 40)] * 3 + [('idle', 4800)]),
+    # fc_k3d's route with the status screen opened at +2400 (fc_k3d's latched drain killed the player at +3388, health
+    # 28 at the card, before its +3600 opening)
+    'fc_k3e_a07_boosterb': dict(dir='fincaps', card='a07_00', pad='policy', policy='route', play=4000,
+                                pokes=[(40, 'boosterb', 1)], records=(), kinds='0', wait=0, delay=3, shift=0,
+                                watchb=(0x00810707, 0x008104E4, 0x00810C86, 0x00810131, 0x00810132, 0x00810135,
+                                        0x00810141, P + 0x1F0),
+                                route=[('control',), ('idle', 2400), ('pad', 0x0008, 128, 128, 2),
+                                       ('waitb', 0x00810131, 1, 120), ('waitb', 0x00810132, 1, 120), ('idle', 20)]
+                                + [('pad', 0, 0x00, 0x7F, 10), ('pad', 0x4000, 0x00, 0x7F, 2), ('idle', 50)] * 2
+                                + [('idle', 20), ('healpick', 4), ('pad', 0x4000, 128, 128, 2),
+                                   ('waitb', 0x00810135, 4, 200), ('idle', 30), ('pad', 0x0080, 128, 128, 2), ('idle', 20),
+                                   ('pad', 0x4000, 128, 128, 2), ('idle', 360)]
+                                + [('padunless', 0x00810131, 0, 0x1000, 2), ('idle', 40)] * 3 + [('idle', 4800)]),
+    # lane FIN-CAPS round 9, K24's status variant (constructed): card a19d_00, the player written 16 units above the fire
+    # [39]'s floor where fc_k24s2's contacts were (865.5, 370, 918.5) at frame 845 (its contacts at +856 / +953), so he
+    # falls into the burning fire (the contact 0x823CA0 with +0x1F0 a fall, not 1 / 0: 0021BB00 answers 1)
+    'fc_k24t_a19d00_fall': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=1500,
+                                records=(), watch=(0x00823D10,), kinds='0', wait=0, delay=3, shift=0,
+                                place=(845, 865.5, 386.0, 918.5), watchb=(P + 0xF, P + 0x1F0, P + 4, P + 5),
+                                route=[('control',), ('idle', 3000)]),
+    # fc_k24t's write landed inside the fire's volume (the contact a tick later, +0x1F0 still 0): from 50 units up
+    'fc_k24u_a19d00_fall': dict(dir='fincaps', card='a19d_00', pad='policy', policy='route', play=1500,
+                                records=(), watch=(0x00823D10,), kinds='0', wait=0, delay=3, shift=0,
+                                place=(845, 865.5, 420.0, 918.5), watchb=(P + 0xF, P + 0x1F0, P + 4, P + 5),
+                                route=[('control',), ('idle', 3000)]),
     # lane FIN-CAPS round 8, K24's status variant: AREA19 sub 1 (card a19d_00, k24_fire's start), the fire [39] (0x823D10;
     # k24_fire's walking contacts at x 865 / 860, z 916): running jumps west into it from x 880 / 876 / 872 / 884, so the
     # contact 0x823CA0 meets the player in a jump or a fall (+0x1F0 0x0F outside (1, 8, 2 / 4 / 5): 0021BB00 answers 1);
@@ -929,6 +970,11 @@ class Route:
                 self.last[('b', a)] = v
                 self.events.append((k, 'b', hex(a), v))
                 print(f'  frame {k}: byte {a:08x} = {v:#x}', flush=True)
+        for a in self.spec.get('watchw', ()) or [int(x, 16) for x in os.environ.get('CREATURES_WATCHW', '').split(',') if x]:
+            v = s.read(a & ~3, 4).hex()   # lane FIN-CAPS round 9: aligned words logged on change (CREATURES_WATCHW=<hex>,..)
+            if self.last.get(('w', a)) != v:
+                self.last[('w', a)] = v
+                self.events.append((k, 'w', hex(a & ~3), v))
         steps = self.spec['route']
         while self.i < len(steps):
             st = steps[self.i]
@@ -1089,6 +1135,32 @@ class Route:
                     return (0, 128, 128)
                 lx, ly = stick_toward(s, math.degrees(math.atan2(st[1] - px, st[2] - pz)))
                 return (0, lx, ly)
+            if st[0] == 'waitb':         # lane FIN-CAPS round 9 (K3): ('waitb', address, value, n): idle until the byte
+                v = s.read(st[1] & ~3, 4)[st[1] & 3]   # (an aligned word read) equals value, at most n ticks
+                if v == st[2] or self.n >= st[3]:
+                    if v != st[2]:
+                        print(f'  frame {k}: waitb {st[1]:08x} == {st[2]:#x} not met in {st[3]} ticks', flush=True)
+                    self.i, self.n = self.i + 1, 0
+                    continue
+                self.n += 1
+                return (0, 128, 128)
+            if st[0] == 'padunless':     # lane FIN-CAPS round 9 (K3): ('padunless', address, value, buttons, n): the row
+                v = s.read(st[1] & ~3, 4)[st[1] & 3]   # n ticks unless the byte already equals value (TRIANGLE out of
+                if v == st[2] or self.n >= st[4]:      # the status pages without reopening the hub)
+                    self.i, self.n = self.i + 1, 0
+                    continue
+                self.n += 1
+                return (st[3], 128, 128)
+            if st[0] == 'healpick':      # lane FIN-CAPS round 9 (K3): ('healpick', kind): the HEALING page lists the kinds
+                if getattr(self, 'heal_moves', None) is None:   # 0..4 whose counts D_00810C82..86 are not 0 (002160B0),
+                    c = s.read(0x00810C80, 8)[2:7]              # cursor on the first: DOWN once per entry before the kind's
+                    self.heal_moves = [kk for kk in range(5) if c[kk]].index(st[1]) if c[st[1]] else 0
+                    print(f'  frame {k}: HEALING counts {list(c)}: {self.heal_moves} DOWN press(es)', flush=True)
+                if self.n >= self.heal_moves * 22:
+                    self.i, self.n, self.heal_moves = self.i + 1, 0, None
+                    continue
+                self.n += 1
+                return (0x0040, 128, 128) if (self.n - 1) % 22 < 2 else (0, 128, 128)
             if st[0] == 'pad':           # lane FIN-CAPS round 8 (K3): ('pad', buttons, lx, ly, n): that row n ticks
                 if self.n >= st[4]:
                     self.i, self.n = self.i + 1, 0
@@ -1169,6 +1241,8 @@ def run(job):
     card = fa2.card_for(spec['card'], tmp)
     scratch = out / 'session'
     scratch.mkdir()
+    if spec.get('gs'):   # lane FIN-CAPS round 9 (GS-MODEL-3's finding): GS stops read the software renderer's memory
+        os.environ['GUIDED_REPLAY_RENDERER'] = '13'   # (fc_l15b ran under 17: its stops are not a pixel reference)
     t0 = time.time()
     meta = dict(what='lane CREATURES original capture (title, LOAD GAME of the port\'s start card, a '
                      'closed-loop pad: tools/creatures_capture.py)', job=job, spec=spec, state=str(rgr.TITLE),
@@ -1263,6 +1337,7 @@ def run(job):
     rows += [(0, 128, 128)] * (spec['play'] - len(rows))
     fl.write_ema1(rows, out / 'pad.ema')
     meta['seconds'] = round(time.time() - t0, 1)
+    meta['renderer'] = int(os.environ.get('GUIDED_REPLAY_RENDERER', '17'))   # the session's (record_guided_run's default)
     (out / 'capture.json').write_text(json.dumps(meta, indent=1) + '\n')
     print(job, 'done in', meta['seconds'], 's ->', out, flush=True)
 
