@@ -158,10 +158,20 @@ but the disc and the pinned ELF) returned 0 in 36.2 s (33.5 s CPU, peak 3.7 GB r
   `export_scene_manifest.py`: only comment lines differ, and the fresh Python one is identical) and
   `spu2/effects.*` (main has none; identical to the fresh run but `method`). Main also holds 172
   files no recipe step writes (older exporters' outputs and `.bak` files); none is required.
+  `tools/asset_freshness.py` counts them as untracked (169 on 2026-12-08) and `orphans --move
+  build/asset_orphans_<date>` moves them aside; with them moved, the gates (newgame-control,
+  startup/replay audio, spu2-voice) pass.
 - `make test-app ASSETBUILD=native` runs the app's real setup through `em_assets_build` twice
   (first launch, then "Rebuild Game Data"): see the Timing section.
 
 ### JSON reports: what may differ, per file class
+
+Main's tree (`../extermination-recomp/assets`) is the native builder's disc-only output since
+2026-12-07 (lane ASSET-REFRESH, 2026-12-08: a fresh native run of all 244 steps against it: every
+binary identical, 60 JSON reports differ only in the run-path logs, `collision/log` and
+`background_asset/log`, and the records' hashes of those reports). Rows below marked "main's tree
+only" describe the earlier tree a Python run made with the captures present; they no longer occur
+against main.
 
 The binaries are always byte-identical. A JSON report is byte-identical too, except for these
 fields (nothing in `src/` reads them):
@@ -175,11 +185,11 @@ fields (nothing in `src/` reads them):
 | `scene_snow/page_textures.json` | `textures[4].users` (main's tree only) | main's file predates the `0x00255320` source block (001E7050's breath); a fresh Python run lists it, as the native one does |
 | `levels/*/world_texture_catalog.json` (13x, 19x, 19s1, 00 sub 2, 06 sub 1) | `textures[16 or 17].users` (main's tree only) | the same `0x00255320` source block: main's catalogs predate it; fresh Python runs list it, as the native ones do |
 | `area01_world_textures.json`, `area00/02/04_sub*_world_textures.json`, and the 03x / 04x scratch catalogs `build/area03x/assets/tree/*/sub*/world_texture_catalog.json` | `textures[15..18].users` (main's tree only) | the same `0x00255320` source block (`001CFBE0 source 0x00255320`): main's files predate it; fresh Python runs list it, as the native ones do |
-| `area01_boot_scripts/manifest.json` | `capture_mutated_words` (main's tree only) | main's tree was made with the AREA01 route captures present (the words each capture's RAM differs from the ELF window); the disc path, Python (`EM_DISC_ONLY=1`) or native, has none: `{}` |
-| `levels/07/sub0`, `levels/14/sub0` `world_textures_mode1_*.emot` | (binary, main's tree only) | `player_texture_variants@*` rewrites these variant files later in the recipe; proved "fresh" against the step's own Python output |
-| `levels/*/shadow_receivers.json` | `captures`, `compared_bytes`, `capture_paths` (main's tree only) | main's tree was made with the recorded captures present (each compared with the bank); the disc-only path, Python or native, has none: 0, 0, [] |
-| `levels/*/player_texture_variants.json` | `variants[].cross_checked` (main's tree only) | the same: the fork-recording cross-check runs only where recordings exist |
-| `scene_snow/world_models.json` | `models[].placed_behaviours`, `models[].captured_behaviours`, `verified` (main's tree only) | with the developers' AREA11 captures present the Python verifies the bank against each and lists the behaviours it saw bound; the disc path (no captures; `--no-verify` in a fresh run) lists none and takes the placed behaviours from the seven REQUIRED owners, as the native step does |
+| `area01_boot_scripts/manifest.json` | `capture_mutated_words` (a Python run with the AREA01 route captures present) | with the captures present the Python lists the words each capture's RAM differs from the ELF window; the disc path, Python (`EM_DISC_ONLY=1`) or native, has none: `{}`, as main's tree (native disc-only output since 2026-12-07) holds |
+| `levels/07/sub0`, `levels/14/sub0` `world_textures_mode1_*.emot` | none now (binary) | an older main tree held `level_world_textures@*`'s versions of these variant files; `player_texture_variants@*` rewrites them later in the recipe, and main's tree (native disc-only output) holds the rewritten files: identical to a fresh native run (2026-12-08) |
+| `levels/*/shadow_receivers.json` | `captures`, `compared_bytes`, `capture_paths` (a Python run with the recorded captures present) | with the captures present the Python compares each with the bank; the disc-only path, Python or native, has none: 0, 0, [], as main's tree holds |
+| `levels/*/player_texture_variants.json`, `scene_snow/player_texture_variants.json` | `variants[].cross_checked` (a Python run with fork recordings present) | the fork-recording cross-check runs only where recordings exist and not under `EM_DISC_ONLY=1` (export_area11_player_variants honours it since 2026-12-08); main's tree and the native step have [] |
+| `scene_snow/world_models.json` | `models[].placed_behaviours`, `models[].captured_behaviours`, `verified` (a Python run with the developers' AREA11 captures present) | with the captures present the Python verifies the bank against each and lists the behaviours it saw bound; the disc path (no captures; `--no-verify` in a fresh run) lists none and takes the placed behaviours from the seven REQUIRED owners, as the native step does and main's tree holds |
 | `area*/**/sfx/banks.json` | `captures`, `slots` (main's tree only) | main's tree was made with the recorded captures present (each capture's driver tables checked against the disc rule); the disc path, Python (`EM_DISC_ONLY=1`) or native, lists none |
 | `area04/sub0/sfx/sfx_registry.json`, `area22/sub0/sfx/sfx_registry.json` | the key-on fields `pan_level`, `level`, `product`, `slide`, `pan_slide` (main's tree only) | main's files predate those fields (their `.emsr` is identical); a fresh Python run writes them, as the native one does |
 | `area*_shadow_receivers.json` (main's tree only) | `captures`, `compared_bytes` | as `levels/*/shadow_receivers.json`: main's tree was made with the recorded captures present |

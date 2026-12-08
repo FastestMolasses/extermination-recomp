@@ -232,9 +232,10 @@ owner). Run it at merges; fix or re-baseline with `--update-baseline` (and edit 
 
 **Asset freshness.** The sweep ends with `python3 tools/asset_freshness.py` (~4 s, a warning,
 never a failure): it lists installed assets whose exporter changed since they were made
-(`tools/asset_exporters.json` maps each export step to the paths it writes; the local
-`assets/.freshness.json` stamps each asset with its step's code hash, last commit and input
-hashes). The code hash covers the functions, classes and import-time lines the step's script
+(the steps are `tools/asset_recipe.json`'s, every step setup_assets.py runs, with the paths each
+writes; the local `assets/.freshness.json` stamps each asset with its step's code hash, last
+commit and input hashes), and counts the untracked files no step writes (`orphans --move
+build/asset_orphans_<date>` moves them aside). The code hash covers the functions, classes and import-time lines the step's script
 can reach (also through path-string loads, split producers and tools data files), as tokens, so
 an edit to a test module or a comment no export runs flags nothing (the tool's docstring has the
 rule; `stamp --fresh` moves old whole-file stamps to it). Re-export a flagged step with `python3 tools/asset_freshness.py record <step>` in a
