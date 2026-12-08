@@ -397,12 +397,68 @@ static void test_asset(void)
     free(data);
 }
 
+/* A frame's bank over storage that is freed and replaced between frames
+ * (an area reset's world bank file, a reloaded screen module): the old
+ * storage is freed for real, so AddressSanitizer reports any read of it. */
+static void test_frame_reload(void)
+{
+    size_t size;
+    uint8_t *f = synthetic(&size);
+    const uint8_t *t = f + 0x20;
+    const uint32_t m0 = rd32(t + 4) & ~3u, m1 = rd32(t + 8);
+    const uint32_t m0_size = 0x40 + 0x82 * 16 + 0x50, m1_size = 0x40 + 2 * 0x82 * 16 + 2 * 0x50;
+    const uint32_t at = 0x01644E80u + 0x40u;
+    uint8_t *first = malloc(m1_size), *other = malloc(m0_size);
+    if (!first || !other) exit(2);
+    memcpy(first, t + m1, m1_size);
+    memcpy(other, t + m0, m0_size);
+    static EmWorldModels bank;
+    memset(&bank, 0, sizeof bank);
+    uint32_t stamp = 0;
+    const EmWorldModel *e = NULL;
+    CHECK(em_world_models_frame(&bank, &stamp, 7) == 1 && stamp == 7);
+    CHECK(em_world_models_add(&bank, at, first, m1_size, &e) == 0 && e && e->bytes == first);
+    /* The reload: the same model at the same address in new storage. */
+    uint8_t *again = malloc(m1_size);
+    if (!again) exit(2);
+    memcpy(again, first, m1_size);
+    free(first);
+    /* A bank kept across the reload refuses it (the fault the port hit). */
+    CHECK(em_world_models_add(&bank, at, again, m1_size, NULL) == -1);
+    /* The next frame's bank starts empty and takes the new storage. */
+    CHECK(em_world_models_frame(&bank, &stamp, 7) == 0 && bank.model_count == 1);
+    CHECK(em_world_models_frame(&bank, &stamp, 8) == 1 && bank.model_count == 0 && bank.record_count == 0);
+    CHECK(em_world_models_bytes(&bank, at + 0x40u, 16) == NULL);
+    CHECK(em_world_models_add(&bank, at, again, m1_size, &e) == 0 && e && e->bytes == again);
+    CHECK(em_world_models_bytes(&bank, at + 0x40u, 0x104u * 16u) == again + 0x40);
+    CHECK(e && e->model.skeleton[1].parent == 0 && fbits(e->model.skeleton[1].bind[0]) == fbits(2.0f));
+    /* Within a frame another model at that address still refuses. */
+    CHECK(em_world_models_add(&bank, at, other, m0_size, NULL) == -1 && bank.model_count == 1);
+    /* A long game: a new address every frame never fills the bank. */
+    for (uint32_t frame = 9; frame < 9 + 4 * EM_WORLD_MODELS_MAX; ++frame) {
+        em_world_models_frame(&bank, &stamp, frame);
+        if (em_world_models_add(&bank, 0x01000000u + 0x10000u * frame, other, m0_size, NULL) != 0) {
+            fprintf(stderr, "frame %u refused\n", (unsigned)frame);
+            ++failures;
+            break;
+        }
+    }
+    CHECK(bank.model_count == 1);
+    em_world_models_empty(&bank);
+    CHECK(bank.model_count == 0 && bank.record_count == 0 && !bank.span && bank.count == 0);
+    CHECK(em_world_models_frame(NULL, &stamp, 1) == 0 && em_world_models_frame(&bank, NULL, 1) == 0);
+    free(again);
+    free(other);
+    free(f);
+}
+
 int main(void)
 {
     test_cull();
     test_kernel_submit();
     test_bank();
     test_tableless();
+    test_frame_reload();
     test_asset();
     if (failures) {
         fprintf(stderr, "owner_draw_test: %d failure(s)\n", failures);

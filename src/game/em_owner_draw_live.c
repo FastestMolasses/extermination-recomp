@@ -101,6 +101,7 @@ static struct {
     /* 001F3E30's mode-0 draw: the library models it bound (Roger export),
      * the open unit's start (001C7900's) and the token's bytes. */
     EmWorldModels library;
+    uint32_t library_frame; /* the frame the library bank was filled in */
     uint32_t open_start, open_frame;
     int open;
     EmOwnerDrawLiveRegion token_region;
@@ -1067,8 +1068,20 @@ static int page_draw(const EmWorldModels *bank, EmOwnerServicesOwner *owner, con
 
 /* ------------------------------------------------ the draw methods */
 
-/* The frame's method units start over; the model table stays (the blocks
- * are the area's resident bytes). */
+/* The frame's method units and their model table start over each frame:
+ * em_owner_draw_live_page_method_bytes answers only for the frame that
+ * drew them (the chain page's walk at step V). The table's bytes are
+ * AREA01 live's resource() views: the module loader's storage (which a
+ * disc read over the same interval frees and replaces) or the Roger
+ * export's library and door banks (loaded once, never freed). A free
+ * inside the table's one frame would need a slot-2 read after slot 0's
+ * draws over a model's interval. Measured 2026-12-08 (FINISH_LINE section
+ * 82): every one of the 36 loader frees and area-bank installs in the
+ * status_pages side run, the level smoke through a01_arrival and the
+ * AREA06 / AREA13 mid-route beats (drawn) came in a frame with no owner
+ * unit and no method unit: area banks are read while the area loads (the
+ * pool draws nothing) and screen modules into their own buffer from
+ * 0x019A3F40 while the status screens own the frame. */
 static void method_frame(void)
 {
     const uint32_t frame = em_frame_counter();
@@ -1522,6 +1535,14 @@ int em_owner_draw_live_001CA940_library(int32_t flags, uint32_t model)
     if (!L.open || L.open_frame != em_frame_counter())
         return report(0x001CA940u, "001CA940 without its 001C7900 in the same frame");
     L.open = 0;
+    /* The bank holds this frame's models only (em_world_models_frame).
+     * Its world-bank entries point into em_area11_boxes' bank file, which
+     * every area reset frees and replaces (001AF8E0's bind, twice on an
+     * AREA06 load), so a bank kept across frames would hold freed bytes and
+     * refuse the area's own model again as "another model at its address"
+     * (FINISH_LINE section 82). The Roger export's entries never move, and
+     * re-adding them each frame parses the same bytes. */
+    em_world_models_frame(&L.library, &L.library_frame, em_frame_counter());
     if (bind_views(&L.library) < 0) return -1;
     /* The model (header, blocks, skeleton records) from the Roger export,
      * at its library address. */
@@ -1580,23 +1601,13 @@ const EmObjectUnitPieces *em_owner_draw_live_page_unit(uint32_t address)
  * smoke's status_pages beat, FINISH_LINE section 80). The bank therefore
  * starts empty with each frame's first status draw; within a frame a
  * second model at the same address still faults. */
-static void status_bank_clear(void)
-{
-    L.status_bank.table_address = 0;
-    L.status_bank.count = 0;
-    L.status_bank.span = NULL;
-    L.status_bank.span_size = 0;
-    L.status_bank.model_count = 0;
-    L.status_bank.record_count = 0;
-}
-
 static void status_frame_begin(void)
 {
     const uint32_t frame = em_frame_counter();
     if (L.status_frame == frame) return;
     L.status_frame = frame;
     L.status_count = 0;
-    status_bank_clear();
+    em_world_models_empty(&L.status_bank);
 }
 
 int em_owner_draw_live_001CB4F0(EmOwnerServicesOwner *owner, const uint32_t rgb[4], uint32_t record,
@@ -1902,5 +1913,7 @@ void em_owner_draw_live_reset(void)
     L.post_frame = L.post_first = 0;
     L.bank = NULL;
     L.status_count = L.status_frame = 0;
-    status_bank_clear();
+    em_world_models_empty(&L.status_bank);
+    em_world_models_empty(&L.library);
+    L.library_frame = 0;
 }

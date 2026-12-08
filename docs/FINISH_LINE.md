@@ -5257,3 +5257,49 @@ test_level14_player_frame_expected_failure.py).
 test-level14-shared-player-reference, test-spu2-a2-tools, test-iop-stream, test-spu2-voice, test-player-states-host,
 test-player-pose-host, test-area11-interaction-host PASS; the full reference sweep (`tools/test_sweep.py`, quick mode) 417 of 417 PASS (card_screen after its serial retry); `check_no_disassembly.py --staged` clean; the
 staged index builds in isolation. No emulator was run.
+
+## 82. Lane LSIDE-FIX round 2 (2026-12-08): the other two address-keyed caches in em_owner_draw_live
+
+Section 80 found the status draws' model bank holding host pointers into storage that a reload had freed. The two
+other caches in src/game/em_owner_draw_live.c that keep host pointers by original address were audited the same way.
+
+**`L.library` (001CA940's bank; reloaded: fixed).** It is filled by `em_owner_draw_live_001CA940_library` (001F3E30's
+mode 0 through em_aim_fire_runtime and em_area01_live) and was never emptied. Its entries point into two storages:
+(1) em_area11_boxes' world model bank file (slot 0x43, D_0028A59C: AREA06's beam pieces, AREA13's world-bank pieces),
+which `em_area11_boxes_bind_world_bank` frees and replaces at every area reset (001AF8E0 in the scene coordinator's
+state 0: every area change, LOAD GAME, a game started again from the title). Instrumented runs showed the AREA11 ->
+AREA01 change replacing it, and an AREA06 load from a card installing the same bank twice with new storage each time.
+(2) The Roger export (`em_area11_roger_resource`), loaded once and never freed. After a reload the kept entries
+pointed into freed memory: the same model drawn again on a later visit would be refused as "another model at its
+address" ("the library model does not parse"), the range lookup `em_world_models_bytes` could return a stale entry's
+freed bytes, and the bank (64 models, 512 records) could fill up over a long game. The original reads the model at
+its address on every call. **Fix:** the bank now holds one frame's models. It is emptied at the frame's first 001CA940
+and by `em_owner_draw_live_reset`, through two new helpers in em_owner_draw_original.c, `em_world_models_frame` and
+`em_world_models_empty`. The status bank of section 80 uses them too. Within a frame a different model at one address
+still refuses. The Roger entries re-parse the same bytes each frame, so no frame draws differently.
+
+**`method_model` (the draw methods' model table; not reloaded within its life: comment).** It was already emptied
+every frame (`method_frame`), and its only reader, `em_owner_draw_live_page_method_bytes` (the chain page's walk at
+step V), answers only for the frame that drew it. Its bytes are AREA01 live's `resource()` views: module-loader
+storage, or the Roger export's library and door banks. A free inside its one frame would need a slot-2 disc read,
+after slot 0's draws in step E, over a drawn model's interval. Measured with every loader free and area-bank install
+logged against that frame's owner and method unit counts: the status_pages side run, the level smoke through
+a01_arrival, and the AREA06 / AREA13 mid-route chains with drawing on (12 beats, 16,000 library draws) gave 36 frees
+and installs, all in frames with no owner unit and no method unit. Area banks are read while the area loads (the pool
+draws nothing); screen modules load into their own buffer from 0x019A3F40 while the status screens own the frame. The
+comment above `method_frame` now says so (the old one claimed the table "stays").
+
+**Test:** `make test-owner-draw` (ASan/UBSan), new case `test_frame_reload`. A model is added from malloc'd storage,
+that storage is freed and the model copied to new storage, as the area reset does. The bank kept in the same frame
+refuses the copy (the fault). The next frame's bank takes the new storage and its range lookup returns the new bytes.
+Within that frame another model at the address still refuses. A bank kept by frame never fills over 256 frames.
+
+**Port code changed:** src/game/em_owner_draw_live.c, src/game/em_owner_draw_original.{h,c}, tests/owner_draw_test.c.
+
+**Gates:**
+`make -j8 INC=1` zero warnings; test-newgame-control PASS (9.599849); `make test-owner-draw` PASS (ASan/UBSan, with
+`test_frame_reload`); `make test-level-smoke-side` PASS (status_pages, panel_no_battery, fence_door_side1; aim 8,
+damage 6, branch 10, options 9, audio 3 side runs); `check_no_disassembly.py --staged` clean; the staged index builds
+in isolation. The guided chain was not run here (another lane was running it on main). The AREA06 / AREA13 mid-route
+beats used for the measurement fail their end-block checks (1 of 12 pass), as before this change: a06_04 fails
+identically on port main's binary (daa2c45b). No emulator was run.
