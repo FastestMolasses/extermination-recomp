@@ -1235,8 +1235,12 @@ wrote in the port, which the original fills with leftovers from its own
 history (TEX0 0x20038C559D421C20). Natural states (the AREA14 suit, the
 pending infection's latch) were used instead. The same applies to the
 original's 00214570, which can change D_00810C60 from 1 to 2 in an area
-(item 0x19): a rare path not reached by any recording (FINISH_LINE.md
-section 44).
+(item 0x19) (FINISH_LINE.md section 44). Round 6 (FINISH_LINE.md section
+48): no player reaches this fail-stop (an area with costume 1 loaded a packet
+that covers costume 2's blocks; the infected latch refuses START until its
+rebind), and the restore 00200970(1) now sends the live packet: before, a
+page closed in a costume or infected left costume 0's texels in the player's
+first 128 GS blocks.
 
 ## 4. The captures (decomp, ignored)
 
