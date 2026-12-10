@@ -5406,6 +5406,10 @@ the original's at every beat end the proof reaches.
   depends on how long each screen-module load took before the page came up, and the drive switch does not time those
   loads. The streams never rejoin, and the creatures follow the values (the player's position parts at +10722). Same
   class as the status-page transients in a13, a15c, k01 and boss (166 / 170 isolated rows that rejoin). Not code.
+  **Closed by lane FIN-A04C (section 86):** the load length was the cause; the drive switch now times every
+  screen-module load (the guided takes' fork recordings) and a04c is EQUAL at all three ends (in CARD_PROOF since).
+  The a13 / boss transients are another mechanism: the background's state at control is one step behind the
+  original's (the LOAD GAME card screen ran 230 frames against 231); with it one step on, both are rand()-exact.
 - **k01: k01_01 .. 03 EQUAL, k01_04 differs** (0.12 units, D_00810A2C 00 / 10, at the game over frame). After the
   AREA14 arrival (port +2998, the original 213 frames later) every row is equal until a scripted placement while
   the player is held (+4 = 4, no pad change): the port moves the player at +4199, the original at +4200, and the
@@ -5433,8 +5437,8 @@ the rows are not aligned).
 
 **Open.** ~~k01's one-frame-early scripted placement in AREA14~~: closed in section 85 (not code: the drive switch's
 model serves the arrival scene's voice read one seek field fewer than the original's; with the original's own drive
-timing every row is equal and k01 is in CARD_PROOF). a04c's status-page draw stays in the disc-timing class, where
-only a screen-module load model would move it.
+timing every row is equal and k01 is in CARD_PROOF). ~~a04c's status-page draw~~: closed in section 86 (the page modules' load length; the drive switch now times
+screen-module loads, and a04c is EQUAL with it on).
 
 **Tool changes.**
 - em_start_at.c: `EM_START_AT_PAD_OUT=<file>` (the effective pad log), `EM_START_AT_FRAMES=2` (the script clock
@@ -5513,3 +5517,86 @@ player's +4, health. Without the replay the model's 6 fields put the scene a fra
 **Tool changes.** tools/beat_card_proof.py: `drive_table` (the original's reads from a `beatproof_drive` capture, keyed
 on the port's frames; the capture command in its comment) and its use in `against_capture`; tools/mid_route_beats.py:
 CARD_PROOF k01.
+
+## 86. Lane FIN-A04C (2026-12-10): a04c's status-page draw was the page modules' load length; the drive switch times screen-module loads
+
+Section 84 left card run a04c differing from a04c_01 on: rand() parted at +9488 by one draw, the status background's
+pulse (0020A7A0, em_status_background_step) firing on a page frame in the port where the original's had not fired.
+
+**Cause, proven from the original's capture (bp_a04c).** The background steps on every status-page frame except while
+the page waits for its module (D_00275BD8 set); layer 1's pulse draws rand() when its phase reaches 180 (0.25 a step).
+The reload trace now logs D_00275BD8 and the pulse layers' phase and timer (`"bd8"`, `"bg"`, em_frontend.c) beside the
+capture's `bd8` column. Both runs open the status screen on the same frames (+8526, +9361, +9456; the pad closes each
+visit on the same frame) and the background is 147.25 / 57.25 at control in the port; what differs is each visit's
+module wait:
+
+| Visit (module) | Original D_00275BD8 frames | Port before | Port now |
+|---|---:|---:|---:|
+| +8526 (0x22) | 8529..8553 (25) | 8529..8538 (10) | 25 |
+| +9361 (0x23) | 9364..9387 (24) | 9364..9373 (10) | 24 |
+| +9456 (0x1F) | 9496..9513 (18) | 9496..9504 (9) | 18 |
+| +9456 (0x23) | 9557..9575 (19) | 9557..9566 (10) | 19 |
+
+The port ran 15 + 14 = 29 more background steps before the third visit, so layer 1 reached 180 at +9488 (29 steps
+from 172.75 at +9460); the original, 29 steps behind, reached it after the 0x1F wait, at +9538, 50 frames later.
+The port at the time answered these loads at host speed even with the drive switch on: the switch measured only
+modules 0x21, 3 and 0x37 (MODULE_LOADER.md 1.7). So the draw follows from load length, case (a), not from a page frame
+the port runs for a code reason.
+
+**The switch extended (comparison and option only; the Original default is unchanged).** The guided takes' fork
+recordings (decomp `build/drive_replay_guided/<take>/<take>.loader`, with each take's stream `.reads`) hold every
+screen-module read's busy polls. Two rules cover them (MODULE_LOADER.md 1.7 "The screen-module rule"):
+- the header read is busy 1 field when the drive's head (where its last read of any kind ended, the music stream's
+  refills included, in time order) is within 14,496 sectors of it, else 6: 247 of 248 header reads (63 near: 1;
+  184 far: 6; one far 7). The idle gap and the distance from the loader's own last read do not decide it;
+- the chunk read right after it is busy by its sector count alone (24 / 30: 2, 49: 3, 129 / 145: 7, 161 / 177: 8,
+  193: 9, 241: 11; 254 of 254).
+`em_module_loader.c` `screen_module_busy` applies them to a screen module's reads (modules 0x1E..0x31: the status pages
+and the other screens) that neither the replay nor the MEASURED table covers. Not to the game module (3) or the
+attachment modules 0x32..0x35: they load inside an area load (all 95 recorded attachment loads follow an area read),
+whose other reads stay at host speed, and timing them alone made g48's and g67's area loads 7 frames longer than the
+runs their card proofs' port pads were made from, so both stopped being aligned at their ends. The head comes from the stream drive's model (`em_iop_stream_drive_head`,
+`em_stream_live_drive_head`, the binder's head hook). With it the four waits above are the original's frame for frame,
+and the LOAD GAME card screen's module 0x2A wait too (23 frames, both). The same arithmetic gives the page waits earlier
+captures recorded but the switch did not model (AIMCAP's 28 / 18 / 23 rows, LAUNCHER_OPTIONS.md; not re-run).
+
+**Result.** a04c: a04c_00, a04c_01 and a04c_02 EQUAL against the original's card run; rand() equal on every row from
+control to the first area arrival (11,603 rows) but one, +9538, where the original's pulse fires a frame before the
+port's and the streams rejoin the next frame. a04c joins CARD_PROOF (tools/mid_route_beats.py). Every CARD_PROOF unit and
+a15c re-run against its capture with the rule (44 units, 101 beat ends): all EQUAL; rand() to the first arrival as
+before the rule but a04c (1 row), g48 (1 row, 1,258 before) and a04d (374, 388 before).
+
+**The other status-page transients are another mechanism.** a13's 166 and boss's 170 isolated rand() rows are not
+module loads (a13's long visit +7203..+8873 loads no module; the rule changes neither count). They are the
+background's state at control: the original's is one step ahead. With the port's own words advanced one step at
+control (`EM_START_AT_STATUS_BG`, comparison only) a13, boss and a04c are rand()-exact on every row to their first
+arrival (11,260 / 8,367 / 11,603) and every beat end stays EQUAL. The step comes from the LOAD GAME card screen,
+which steps the background from its first frame (mc state 01 00) to its exit (mc state 03 02 03 01): 231 frames in
+the original's capture, 230 in the port's run. Inside it the card record's first step (D_00810040 +2 from 0 to 1) took 9 frames in the
+original and 3 in the port, and the drivers' presses fall differently (section 55 found the same 230 / 231 on fc_k3c). That is
+the memory card's and the capture driver's timing, not the disc and not a code path; not changed here. a15c was
+already exact (0 rows).
+
+**k01's far seek (the orchestrator's request).** FIN-K01 found k01's voice read 43,662 sectors past the head taking 7
+seek fields where the stream drive model serves 6. Measured over the guided takes' 14,778 stream reads with a known
+head (decomp `build/drive_replay_guided`): in the model's unmeasured gap (1,605..72,123) 36 reads, 2 fields up to
+14,496 (19 of 20; one 6 at 9,432), and from 26,678 on 11 reads of 6 and 5 of 7 (36,284 7, 37,756 6, 40,928 6, 41,988 7,
+42,004 7, 44,412 7, 44,746 6, 53,990 7). Over all 868 reads beyond 1,604 the 7s are spread through every distance
+(13 of 252 in the measured full class, 77 of 580 beyond it), and neither the target sector, the head's sector nor the
+idle gap before the read separates 6 from 7. A distance rule that gives k01's read 7 would serve the wrong value to most
+recorded reads near it, so the model is unchanged; k01 keeps FIN-K01's drive replay (section 85). Proposed lane: a
+fork capture with logging probes on the stream read's issue (00112610) and its completion poll, with the EE cycle, over
+a stretch with many far seeks, to test whether the issue time inside the field decides 6 or 7 (the loop top is
+vsync-locked in every take: its phase does not vary). If it does, that is the EE's timing within the frame, which the
+port does not reproduce, and the replay stays the comparison tool. The same capture can settle the model's 2-or-6
+boundary between 14,496 and 26,678 (the nearest-range rule serves 2 up to 36,864, where the fork took 6).
+
+**Gates.** `make -j8 INC=1` 0 warnings; `make test-newgame-control` PASS 9.599849 (locked_ticks 1301: the switch is
+off there); `make test-start-at` PASS; the guided chain's first 20,000 ticks (`watch_takes.py --check --ticks 20000`,
+drive replay on) 18,420 of 18,420 compared ticks on the recording, every segment exact; `check_no_disassembly.py
+--staged` clean.
+
+**Port code changed.** em_module_loader.c / .h (the screen-module rule, the head hook), em_iop_stream.c / .h
+(`em_iop_stream_drive_head`), em_stream_live.c / .h (`em_stream_live_drive_head`), em_scene_bindings.c (the head
+hook), em_frontend.c (the reload trace's `bd8` and `bg`), tools/mid_route_beats.py (a04c in CARD_PROOF). Docs:
+MODULE_LOADER.md 1.7, LAUNCHER_OPTIONS.md, FIDELITY_FEATURES.md.

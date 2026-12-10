@@ -1930,6 +1930,15 @@ static void reload_trace_frame(void)
             "\"area\": [%u, %u, %u], \"pad\": %u, \"e80\": %u, \"clk\": %d, \"wfc\": %d", g.pos[0], g.pos[1],
             g.pos[2], hp, g.pd_pend_hp, (unsigned)em_random_peek(), sc->spad3B8D, sc->d810700, sc->d810701,
             sc->d810702, (unsigned)sc->d810E70, e80, (int)sc->spad3B68, (int)sc->d810750);
+    /* lane FIN-A04C: D_00275BD8 (a screen module's load in progress) and the status background's pulse
+     * layers 1 / 2 (D_002655A0 +0x28 phase, +0x2C timer, +0x48, +0x4C), as the capture's 'bd8' column and
+     * a CREATURES_WATCHW over D_002655A0 read them */
+    {
+        EmStatusBackground bg;
+        em_status_background_live_state(&bg);
+        fprintf(tf, ", \"bd8\": %u, \"bg\": [%.2f, %d, %.2f, %d]", sc->d275BD8, bg.layer[1].phase,
+                (int)bg.layer[1].timer, bg.layer[2].phase, (int)bg.layer[2].timer);
+    }
     /* lane FIN-CAPS round 4 (the sights, K4 / K5): the live camera's block D_008101E0..D_0081024F (the action
      * and state bytes E0..E7, the zoom word D_00810248) and the eye / target D_008105D0..D_008105EF, as
      * tools/creatures_capture.py's 'cam' and 'eye' columns; a row without the live camera has no "cam" */

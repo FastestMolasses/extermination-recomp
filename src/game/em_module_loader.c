@@ -199,6 +199,21 @@ static const Measured MEASURED[] = {
     {1u, 0x0EA73800u >> 11, 273u, 12u},   /* module 0x37 chunk 0: DATA.DAT byte 0xEA73800 */
 };
 
+/* The screen-module rule's chunk table (em_module_loader.h; docs/MODULE_LOADER.md
+ * 1.7): busy fields per DATA.DAT chunk size, from the fork recordings of the 79
+ * guided takes (decomp build/drive_replay_guided/<take>/<take>.loader, the
+ * screen-module loads' chunk reads: 254 reads, one value per size, every one
+ * issued right after its header, a near seek). */
+static const struct {
+    uint32_t sectors, busy;
+} CHUNK_BUSY[] = {
+    {24u, 2u}, {30u, 2u}, {49u, 3u}, {129u, 7u}, {145u, 7u}, {161u, 8u}, {177u, 8u}, {193u, 9u}, {241u, 11u},
+};
+/* The header's two values (the same recordings: 247 of 248 header reads, the
+ * other a far seek of 7). */
+#define HEADER_BUSY_NEAR 1u
+#define HEADER_BUSY_FAR 6u
+
 struct EmModuleLoader {
     EmStatusSceneLoader ld; /* the loader globals (single storage while bound) */
     uint32_t d28A480[2], d28A488[2];
@@ -248,6 +263,9 @@ struct EmModuleLoader {
     uint32_t replay_n, replay_served, replay_near, replay_missed;
     EmModuleLoaderReplayCounter replay_counter;
     void *replay_ctx;
+    /* the drive's head for the screen-module rule (em_module_loader_set_head_hook) */
+    EmModuleLoaderHeadHook head_hook;
+    void *head_ctx;
 };
 
 static EmModuleLoader *s_live;
@@ -399,6 +417,36 @@ static int replay_take(EmModuleLoader *ml, uint32_t lsn, uint32_t sectors, uint3
     return 1;
 }
 
+/* The measured drive's screen-module rule (em_module_loader.h): 1 with *busy
+ * for a read of a screen-module load (the record's +8 == 0) the rule covers,
+ * else 0. */
+static int screen_module_busy(EmModuleLoader *ml, uint32_t lsn, uint32_t sectors, uint32_t *busy)
+{
+    const EmTask *rec = ml->record;
+    /* Screen modules only: the status pages and the other screens (0x1E ..
+     * 0x31). The game module and the attachment modules 0x32 .. 0x35 load
+     * inside an area load, whose other reads stay host speed. */
+    if (!rec || rec->user[0] != 0 || rec->user[6] < EM_MODULE_LOADER_SCREEN_FIRST ||
+        rec->user[6] > EM_MODULE_LOADER_SCREEN_LAST)
+        return 0;
+    if (sectors == 1u && lsn == file_base(ml, 0) + rec->user[6]) {
+        uint32_t head;
+        int near_ = 0;
+        if (ml->head_hook && ml->head_hook(ml->head_ctx, &head) == 1)
+            near_ = (lsn > head ? lsn - head : head - lsn) <= EM_MODULE_LOADER_HEADER_NEAR;
+        *busy = near_ ? HEADER_BUSY_NEAR : HEADER_BUSY_FAR;
+        return 1;
+    }
+    if (lsn < file_base(ml, 1))
+        return 0;
+    for (size_t i = 0; i < sizeof CHUNK_BUSY / sizeof CHUNK_BUSY[0]; ++i)
+        if (CHUNK_BUSY[i].sectors == sectors) {
+            *busy = CHUNK_BUSY[i].busy;
+            return 1;
+        }
+    return 0;
+}
+
 static int drive_ready(void *ctx, int32_t mode, int32_t *reply)
 {
     EmModuleLoader *ml = ctx;
@@ -441,6 +489,8 @@ static int drive_read(void *ctx, uint32_t lsn, uint32_t sectors, uint32_t buf,
                 found = 1;
             }
         }
+        if (!found)
+            found = screen_module_busy(ml, lsn, sectors, &busy);
         if (!found)
             ++ml->unmeasured;
     }
@@ -805,6 +855,14 @@ void em_module_loader_set_read_hook(EmModuleLoader *ml, EmModuleLoaderReadHook h
         return;
     ml->read_hook = hook;
     ml->read_ctx = ctx;
+}
+
+void em_module_loader_set_head_hook(EmModuleLoader *ml, EmModuleLoaderHeadHook hook, void *ctx)
+{
+    if (!ml)
+        return;
+    ml->head_hook = hook;
+    ml->head_ctx = ctx;
 }
 
 void em_module_loader_set_bank_hook(EmModuleLoader *ml, EmModuleLoaderBankHook hook, void *ctx)

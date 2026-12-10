@@ -6913,6 +6913,15 @@ static void loader_read(void *ctx, uint32_t lsn, uint32_t sectors, const EmTask 
     em_stream_live_loader_read(lsn, sectors, measured);
 }
 
+/* The measured drive's screen-module rule reads the PS2 drive's head (the
+ * stream drive's model: the sector after its last read, a stream read's or
+ * a loader read's; MODULE_LOADER.md 1.7). */
+static int loader_head(void *ctx, uint32_t *sector)
+{
+    (void)ctx;
+    return em_stream_live_drive_head(sector);
+}
+
 /* 001FF590 mode 0's 001FB370: the stream owner's sound-bank upload. */
 static int loader_bank(void *ctx, uint32_t address, const uint8_t *bytes, uint32_t size,
                        uint32_t *result)
@@ -7080,6 +7089,7 @@ int em_scene_bindings_module_loader_boot(const char *pack_path)
     }
     em_module_loader_set_bank_hook(ml, loader_bank, NULL);
     em_module_loader_set_read_hook(ml, loader_read, NULL);
+    em_module_loader_set_head_hook(ml, loader_head, NULL);
     em_module_loader_set_area_done_hook(ml, loader_area_done, NULL);
     em_module_loader_set_area_chain_hook(ml, loader_area_chain, ml);
     if (em_module_loader_set_drive(ml, em_settings()->ps2_disc_drive_timing

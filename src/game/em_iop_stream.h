@@ -344,6 +344,11 @@ void em_iop_stream_drive_stats(const EmIopStream *s, EmIopDriveStats *out);
  * classes. */
 enum { EM_IOP_SEEK_AFTER_LOADER_READ = 17 };
 void em_iop_stream_loader_read(EmIopStream *s, uint32_t lsn, uint32_t sectors, int measured);
+/* The drive's head: 1 with *sector = the sector after the last read (a
+ * stream read's or, with the switch on, a loader read's), 0 while it is
+ * not known (no read yet, or after a break). The module loader's measured
+ * drive reads it for a screen-module header's seek (em_module_loader.h). */
+int em_iop_stream_drive_head(const EmIopStream *s, uint32_t *sector);
 
 /* The drive replay (a comparison-only developer switch, EM_PS2_DRIVE_REPLAY:
  * docs/STARTUP.md "Developer switches", IOP_STREAM.md "Drive replay"; never

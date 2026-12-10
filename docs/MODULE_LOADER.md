@@ -250,9 +250,30 @@ area files of D_0028A3C0 (file 0x10 + area in the table).
   developer switch `EM_PS2_DRIVE_REPLAY` a bank load's read with an entry
   of the replay table takes that entry's busy polls first, derived from a
   fork recording's per-tick slot-2 record (IOP_STREAM.md "Drive replay";
-  `em_module_loader_set_drive_replay`, `make test-module-loader-replay`). The page modules other than 0x21 have no
-  recording (no capture shows a status page open; module 0x37 has one since lane ENDING, above): with the switch their
-  loads take the host-speed 10 dispatches, and their reads are counted.
+  `em_module_loader_set_drive_replay`, `make test-module-loader-replay`).
+- **The screen-module rule** (lane FIN-A04C, 2026-12-10; FINISH_LINE.md section 86). Until then every screen-module
+  load but 0x21's, 3's and 0x37's took the host-speed 10 dispatches with the switch on too. The fork recordings of the
+  79 guided takes (decomp `build/drive_replay_guided/<take>/<take>.loader`, beside each take's stream `.reads`) hold
+  every screen-module read's busy polls, and two rules cover all of them:
+  - the **header** (INDEX.IDX sector = the module number, one sector) is busy **1** field when the PS2 drive's head
+    (the sector after its last read, a stream read's or a loader read's, in time order) lies within 14,496 sectors of
+    it, else **6**: 247 of 248 header reads (63 near: 1; 184 far: 6, one 7; the near distances run 42..10,289, the far
+    15,372 and up; 14,496 is the stream model's own fast-seek bound, IOP_STREAM.md "Drive model"). The idle gap
+    before the read does not decide it: a status page opened long after the last page usually follows a music refill
+    (the head far away, 6), the next page of the same visit follows the previous page's chunk (near, 1), and a page
+    in a silent room follows its last page (near, 1);
+  - the **chunk** (DATA.DAT, read right after its header, so always a near seek) is busy by its sector count only:
+    24 or 30 sectors 2, 49 3, 129 or 145 7, 161 or 177 8, 193 9, 241 11 (254 reads, one value per count; module 0x21's
+    and 0x37's rows above fit the same counts).
+  With the switch on (`em_module_loader.c` `screen_module_busy`, the head from `em_stream_live_drive_head`) a
+  screen-module load (the record's +8 == 0, modules 0x1E..0x31: the status pages and the other screens) whose read
+  neither the replay nor the table above covers takes these. The game module (3) and the attachment modules
+  0x32..0x35 keep host speed: they load inside an area load (all 95 recorded attachment loads follow an area read),
+  whose other reads the switch does not time, and timing them alone moved card runs g48 and g67 off their port pads;
+  a chunk of a sector count no recording holds stays host speed and counts as unmeasured (the header still takes the
+  seek rule, which does not depend on the module). Card run a04c (bp_a04c, FINISH_LINE.md section 86): the four status-page loads keep D_00275BD8 set for
+  25, 24, 18 and 19 frames, the original's (10, 10, 9 and 10 before), and the LOAD GAME card screen's module 0x2A load
+  23 frames, the original's.
 
 ### 1.8 The loader's cursor seeds
 
