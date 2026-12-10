@@ -344,6 +344,234 @@ None is needed on the Mac. They are stop-gaps for the phone only.
 5. **After each item,** re-run cine / calm / slide / AREA01 beat / fire / peak at 7 and 3 workers on a quiet machine, recording load. Keep a table of ns per pixel, busiest worker, main thread and ticks over. Done for the quick wins as a whole (Progress P10) and for the medium items as a whole (Progress P16, at 1, 3 and the default worker count, and windowed for AREA11).
 6. **Efficiency-core placement** of the workers under background load (per-worker CPU spread as a proxy).
 
+## 8. Performance round 2 (2026-12)
+
+Lane PERF-PLAN, 2026-12-10, on main c300477c (the whole game ported). The
+rule is unchanged: the Original profile's bytes do not change (512x448 GS
+framebuffer, the 59.94 Hz tick, no frame skipped); every lever below names
+the proof that it does not. The measurements are on the M1 Pro (8 + 2
+cores, the floor is the M1), headless, with other lanes running on the
+machine: each run records the load beside it (load average 4-10 for the
+final tables, 8-17 for the first passes), A and B are interleaved, and the
+numbers that decide anything were taken twice. They are not quiet-machine
+numbers; a redo on a quiet machine belongs to the round's close.
+Energy is a proxy, not `powermetrics` (that needs the user's sudo): the
+process's `ri_energy_nj` from `proc_pid_rusage` and the system's GPU energy
+from IOReport, sampled ten times a second in a paced (59.94 Hz) headless
+run.
+
+### 8.1 Baseline (main c300477c)
+
+Headless, unpaced, the raster drawn (`EM_HEADLESS_RASTER=1`), the demo
+replay and the recorded route to a01_00; ms a tick as mean [p95], the ticks
+over the 16.68 ms period, and the game thread's CPU.
+
+| scene (ticks) | 6 workers (default) | 3 workers | 1 worker (the caller's thread) |
+|---|---|---|---|
+| AREA11 cinematic (1,297) | 10.0 [17.9], 164 over, main 7.0 | 12.1 [19.9], 244 over | 24.3 [30.4], 1,287 over (68.6 % speed) |
+| AREA11 calm (114) | 6.3 [9.9], 0 over, main 6.2 | 7.5 [9.8], 0 | 19.4 [26.9], 84 over (78 %) |
+| AREA11 slide (121) | 5.1 [5.6], 0, main 5.1 | 6.2 [7.0], 0 | 21.7 [24.2], 121 over (77 %) |
+| a01 beat (780) | 11.4 [17.3], 79 over, main 9.9 | 12.0 [19.0], 255 over | 29.3, all over (57 %) |
+| a01 fire (376) | 8.8 [9.5], 0, main 8.7 | 8.9 [9.9], 0 | 30.0, all over (55 %) |
+| a01 peak (149) | 8.5 [9.1], 0, main 8.4 | 9.0 [10.6], 0 | 32.8, all over (51 %) |
+
+| other metrics | main c300477c |
+|---|---|
+| tick-time deviation (sd), 6 workers | cinematic 4.3 ms, beat 3.6, calm 2.0, fire 0.46, slide 0.24 |
+| longest tick | 1.54-1.62 s, once, at the AREA11 load (all game-thread CPU); the next are 60-140 ms waits with 12-40 ms of CPU |
+| launch to the frame loop | 182 ms (window create about 350 ms more when a window opens) |
+| resident size | 574 MiB at the first frame; peak 964-968 MiB (demo), 1,052 MiB (a01); 898 MiB at 1 worker |
+| process CPU for the demo replay | 111-115 s for 34-35 s of wall (6 workers), 103 s (3 and 1) |
+| paced energy, the demo's level part, 6 workers | 5.06 W, 84.5 mJ a tick, 1.51 cores busy, 99.7 % on performance cores; system GPU 0.3-0.6 W |
+| disk | the binary 9.6 MiB, the app bundle 9.1 MiB; the generated assets 3,245 MiB in 1,396 files |
+
+The asset footprint: world texture packs (`world_textures_mode*_costume*.emot`,
+255 files) 1,534 MiB; two module packs 439 MiB; movies 330 MiB; streamed
+audio 249 MiB; sound registry 242 MiB with its JSON; models 185 MiB.
+
+### 8.2 Where the time and the energy go
+
+- **The GS workers are about two thirds of the CPU energy.** Of the 23 ms
+  of CPU a demo tick costs at 6 workers, the game's thread is 5-7 ms and the
+  workers together about 16-17 ms; the audio thread (the SPU2 cores and the
+  reverb, running silent in a headless run) is about 0.07 of a core. The
+  pacer sleeps (`nanosleep`) and the workers wait on condition variables:
+  a `sample` of a paced run shows no spin anywhere, and the idle threads are
+  the system's.
+- **The game's thread** is 5-10 ms a tick in play (8.4-9.9 ms in AREA01):
+  the VU1 page programs and the recorder's parse lead it. It is the frame's
+  floor at 3 and more workers.
+- **Frames with text were serial** (P21): 29 % of the route's frames, 2.6
+  times the cost of the others, and nearly all of the missed periods above.
+- **Their texture checks are made again every frame** (P23): about 95
+  `texture_entry` walks and 430,000 texels a frame, about 1.2 ms of the
+  game's thread, in every stretch with text on the screen.
+- **One load tick** was 1.6 s of parsing (P22), and the boot read 476 MiB
+  into the heap that it then barely touched (P20).
+- **One worker is not one core's worth of 60 Hz.** The GS frame alone is
+  16-24 ms on one performance core, before the game's 5-10 ms: 51-78 % of
+  full speed. This is the path a 4-core host gets today (the generic rule
+  is the online processors less three), and the path any host without
+  worker threads gets.
+- **The exact GPU model live (`EM_GS_GPU=1`) is not ahead yet.** In the
+  same harness it ran the demo at 20.5-23.2 ms a tick (72-83 % speed; the
+  game thread 5-6 ms, the pack thread 15-18 ms, no pipelining), and paced
+  it cost 85.3 mJ a tick against 84.5 for 6 CPU workers, with the system
+  GPU at 0.72 W against 0.3-0.6 W. GS_GPU_DESIGN 18's replay numbers (4.6
+  ms of worker CPU a frame) are the kernel's; the live path's pack and its
+  wait are what is left (8.4 below).
+- **Energy by worker count (paced, the demo's level part):** 6 workers 84.5
+  mJ a tick, 4 workers 82.1, 3 workers 81.1-81.2, 2 workers 80.2 (all at
+  59.94 ticks a second), 1 worker 78.6 at 47 ticks a second. Fewer workers
+  cost less because fewer cores wake, but the whole spread is 5 %.
+
+### 8.3 Levers, ranked by measured gain per effort
+
+Done in this lane (Progress P20-P23, each its own commit):
+
+| | lever | gain (measured) | proof of the same bytes |
+|---|---|---|---|
+| P21 | the tail drawn by the frame's workers | frames with text 14.9 -> 9.0 ms (6 workers), 17.7 -> 9.5 (3); the cinematic 10.0 -> 6.4 and 12.1 -> 7.8; missed periods 164-255 -> 0; deviation 4.3 -> 2.1 ms | test-gs-world with and without `EM_GS_TAIL=0`; 1,838 picture hashes; guided chain |
+| P22 | the sound registry parsed from memory | the 1.6 s load tick gone (1,625-1,974 -> 16-22 ms) | old and new loader field for field over the installed registry; three refusals |
+| P20 | the two big packs mapped | resident size 574 -> 98 MiB at the first frame, peaks -460 MiB; launch 182 -> 131 ms | the file's bytes either way; the module and stream tests |
+| P23 | the kept texture checks stay over a tail | frames with text 8.8 -> 6.75 ms (the game thread 8.8 -> 6.2); the cinematic 6.4-6.7 -> 5.6-5.7; the a01 beat 9.7 -> 8.75 | a proof build re-walks every kept answer (16.9 million equal); picture hashes |
+
+After the four (6 workers, the same harness): the cinematic 5.6-5.7 ms a
+tick [p95 7.4-7.8], calm 6.3, slide 4.9, the a01 beat 8.75 [9.3], fire 8.7,
+peak 8.4; no tick over the period in any of the six scenes at 6 or at 3
+workers, and none among the route's 4,403 measured frames with text (6.75
+ms, from 14.85). Paced energy is unchanged (84.4-84.5 mJ a tick before and
+after: the same work, now on time; main held 59.82 ticks a second through
+the demo, the new build 59.94).
+
+Next, in order (none started):
+
+1. **Two workers where the host has four cores, and a worker thread for the
+   single worker** (hours; exact: every worker count draws the same bytes,
+   test-gs-world). The generic rule gives a 4-core host one worker on the
+   caller's thread. Measured here with the counts forced: see 8.5.
+2. **The live `EM_GS_GPU` path** (a lane, 8.4): the route to hosts whose CPU
+   cannot hold the frame, and the only large energy lever besides item 5.
+3. **Asset size** (a lane, 8.6): 3.2 GiB, of which the world texture packs'
+   1,534 MiB hold 794 MiB of distinct 4 KiB blocks.
+4. **The energy-optimal worker count when paced** (hours; exact as item 1):
+   the fewest workers that hold the period cost 4-5 % less than six. A
+   rule that starts at 3 and adds workers when frames run long would get it;
+   it is small, and a wrong guess costs a missed period, so it waits for
+   quiet-machine numbers.
+5. **NEON in the CPU span loops (L1)**: a question for the user (8.7).
+6. **The game thread's hot paths** (days; exact by the reference tests and
+   the guided chain): the VU1 page programs and the parse are 5-10 ms a
+   tick and set the floor at 3 and more workers. A short paced sample (2.8 s
+   of the opening) of the thread's busy time: the VU1 output batch (`emvuo_batch`) 11 %, the
+   texture checks 8 % (P23 takes the walks out), `emvu_xform` 5.5 %, two
+   more VU1 page batches 4-5 % each, the swizzle address functions 8 %
+   together (the walks again), then a long flat tail. P19's profile-first
+   method applies; nothing here is a quick win.
+7. **Smaller items**: the registry's PCM is still copied to the heap (74
+   MiB; pointing into the mapping needs the file's samples aligned, an
+   exporter and native-builder change); the replay harness parses its 80 MB
+   recording with `sscanf` (485 ms, tests only); the window's creation
+   loads system text services (about 250 ms of a 350 ms create, a system
+   cost; measure on a quiet machine before touching it).
+
+Not done, and why: nothing that changes the Original profile's bytes, the
+tick or the frame count; no frame skip; no lower-resolution or approximate
+path.
+
+### 8.4 Proposed lane: GPU-LIVE (the exact GPU model as a live path)
+
+- **Goal.** `EM_GS_GPU=1` holds 59.94 Hz through the first level's scenes on
+  the M1 with the same field hashes as the CPU model, at lower process
+  energy than 6 CPU workers; then the same on a host that cannot hold the
+  CPU path (2 workers forced).
+- **Where it stands** (this lane's runs): 20.5-23.2 ms a tick, 72-83 % of
+  full speed, 85.3 mJ a tick. The frame is not pipelined (the game's thread
+  waits for the GPU frame) and the pack is one thread's 15-18 ms.
+- **Work, in GS_GPU_DESIGN 18.5's order**: pipelining (the game's thread
+  records the next frame while the GPU draws: the two-job scheme the CPU
+  path has), the pack in parallel bands, the texel fetch and the de-swizzle
+  on the GPU, then the energy gate.
+- **Files.** `src/gs/gpu/*`, `src/gs/em_gs_world.c` (the `w->gpu` branches),
+  `tools/test_gs_gpu.py`.
+- **Proof.** `tools/test_gs_gpu.py` (82 of 82 frames identical today) on
+  every commit; `EM_PRESENT_LOG` hashes of the demo and the route to a01_00
+  equal to the CPU model's; a fault or a refusal falls back to the CPU model
+  for that frame, never to a different picture.
+- **Done when.** 0 ticks over the period in the six scenes, the hashes
+  equal, and the paced energy below the CPU path's on the same day's runs.
+
+### 8.5 The low-end path
+
+Two findings, measured with the counts forced on the M1 Pro (an
+experiment binary; not committed). They are for the hosts without Apple's
+core types (Windows and Linux later), where the rule is the online
+processors less three, and one worker runs on the caller's thread:
+
+| ms a tick (speed) | 1 worker, caller's thread (today) | 1 worker, its own thread | 2 workers |
+|---|---|---|---|
+| AREA11 cinematic | 24.8 (67 %) | 18.2 (90 %) | 10.4, 0 over |
+| AREA11 calm / slide | 19.8 / 21.7 (77 %) | 15.3 / 15.7 (97-98 %) | 9.5 / 8.6, 0 over |
+| a01 beat / fire / peak | 28.9 / 29.5 / 32.1 (52-58 %) | 18.9 / 19.9 / 22.9 (73-86 %) | 11.1 / 10.9 / 12.2 (p95 15.4), 0 over |
+
+- **Two workers hold the period everywhere measured** (85 of the route's
+  14,111 in-level ticks over it). A 4-core host should get 2 workers, not
+  1: the rule becomes the processors less two, at least 1, when the Windows
+  and Linux lanes bring their worker threads.
+- **A single worker should have its own thread**: the frame is drawn beside
+  the game's thread instead of inside its tick (the parse-once path with
+  one worker; the picture hashes of the demo's first 1,775 lines are the
+  same). It is a two-line condition in `em_gs_world_create_raster`, but
+  `EM_GS_THREADS=1` is also the tests' reference path (the frame drawn
+  directly at the kick), so the change needs its own switch value and a
+  test-gs-world case; it belongs with those lanes, since no Apple host
+  takes the one-worker path (the M1 gets 6 workers, the iPhone Air 4).
+- Neither reaches 60 Hz in AREA01 on one core's worth of GS: that is
+  item 2 (the GPU model) or the L1 question.
+
+### 8.6 Proposed lane: ASSET-SIZE
+
+- **Goal.** The generated assets under 2 GiB with no change to any byte the
+  game reads, and no slower area load.
+- **Measured.** The 255 world texture packs are 1,534 MiB (seven
+  mode-by-costume variants a sub-area); 794 MiB of that is distinct at 4 KiB
+  blocks, and a fast general compressor leaves 15 % of it. The module
+  loader's pack is installed twice in different scopes
+  (`assets/module_loader/modules.emml` 227 MiB is the one the game opens;
+  `assets/levels/modules.emml`, 212 MiB, has no reader in `src/`: confirm
+  with the native builder's step and the level module tests before dropping
+  it). `sfx_registry.json` (25 MiB) and the other JSON beside binary packs
+  (59 MiB) are read by tools, not by the game.
+- **Work.** A shared block store for the texture packs (the variants point
+  at common blocks; the loader maps it, P20's helper), written by both the
+  Python exporter and the native builder; the unread files out of the app's
+  required set.
+- **Proof.** The loader returns the same bytes for every (area, sub, mode,
+  costume): a sweep comparing the old packs with the new store; then
+  `make test-asset-parity` and the guided chain.
+- **Done when.** The size target holds, the sweep is equal, the area load
+  tick is no longer than today.
+
+### 8.7 Questions for the user
+
+1. **NEON in the CPU span loops (L1), declined 2026-10-15: ask again.** Its
+   case now: the GS workers are about two thirds of the CPU energy at any
+   worker count, and on one worker the GS frame alone is 16-24 ms (51-78 %
+   of full speed), so a host without spare cores cannot hold 59.94 Hz on the
+   CPU path at all. Integer NEON in the span loops is exact by construction
+   (the same integer operations, eight pixels at a time) and provable the
+   same way as P14 (the test-gs-world memory compare and the frame hashes);
+   it is Apple-silicon-only code beside the portable loops. Section 4's
+   estimate stands unmeasured: 2-4 times on the specialized loops (0.36-0.58
+   of today's GS work), weeks of work, medium to high risk. It would take
+   the GS workers' share of the energy down by about half and bring a
+   one-worker tick from 24-33 ms to roughly 15-22 ms: real time in AREA11,
+   not in AREA01. The alternative for
+   the same hosts is the GPU lane (8.4), which also covers Windows and
+   Linux later; L1 does not.
+2. **The second module pack.** If `assets/levels/modules.emml` is confirmed
+   unread, may the asset builder stop writing it (212 MiB)?
+
 ## Progress
 
 Each step of section 4's plan, with its measured before / after. Receipts: build/perf_investigation/ (runs/fpc_*, fpcontract/; runs/pres_*, present/; runs/q5_*, runs/q5w_*, qos/; runs/q1_*, q1/; runs/q2_*, q2/; runs/q3_*, q3/; runs/q4_*, runs/q4r2_*, runs/q4c_*, q4/; runs/q7_*, runs/q7c_*, runs/q7k_*, q7/; runs/q6_*, runs/q6r2_*, q6/; runs/sum_*, summary/; runs/m1*, m1/; runs/zt_*, runs/zc_*, zt/; runs/m3_*, runs/m3c_*, runs/m3p_*, m3/; runs/m2_*, runs/m2c_*, runs/m2s_*, m2/).
@@ -1927,6 +2155,10 @@ Measured against P22's binary (M1 Pro, headless, uncapped, load average
 |---:|---|---|
 | 6 | 6.65 / 6.36, p95 11.3 / 10.7, sd 2.2 / 2.1, game thread 6.55 / 6.23 | 5.69 / 5.57, p95 7.8 / 7.4, sd 1.2 / 1.1, game thread 5.14 / 4.88 |
 | 3 | 7.79, p95 10.7, game thread 6.63 | 7.68, p95 9.65, game thread 5.30 (the workers set this tick) |
+
+On the route to a01_00 at 6 workers the 4,403 frames with a tail went from
+8.84 ms (p95 11.5, the game thread 8.78) to 6.75 ms (p95 8.4, the game
+thread 6.19), and the a01 beat from 9.69 [11.9] to 8.75 [9.3].
 
 With P21 the cinematic went from 10.0 ms (p95 17.9, 164 ticks over) on main
 to 5.6 ms (p95 7.6, none over) at 6 workers.
