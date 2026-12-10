@@ -7,6 +7,7 @@
  * words; no instruction stream is reproduced. */
 #include "game/em_iop_stream.h"
 #include "game/em_spu2_gauss.h"
+#include "em_file_map.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -841,32 +842,30 @@ void em_iop_stream_set_tap(EmIopStream *s, EmIopStreamTap fn, void *ctx)
 
 int em_iop_stream_disc_load(EmIopStreamDisc *disc, const char *path)
 {
-    FILE *f;
+    EmFileMap map;
     long size;
-    uint8_t *b;
+    const uint8_t *b;
     uint32_t rows, i, table;
     memset(disc, 0, sizeof *disc);
-    if (!(f = fopen(path, "rb"))) {
-        fprintf(stderr, "iop_stream: cannot open %s (run tools/export_streams.py)\n", path);
+    /* The whole file as read-only bytes; only the sectors a stream reads
+     * become resident (em_file_map.h). */
+    if (em_file_map_open(&map, path) != 0) {
+        fprintf(stderr, "iop_stream: cannot read %s (run tools/export_streams.py)\n", path);
         return -1;
     }
-    if (fseek(f, 0, SEEK_END) || (size = ftell(f)) < (long)EMST_HEADER || fseek(f, 0, SEEK_SET)) {
-        fclose(f);
+    if (map.size < EMST_HEADER) {
+        em_file_map_close(&map);
         fprintf(stderr, "iop_stream: %s is not an EMST file\n", path);
         return -1;
     }
-    if (!(b = malloc((size_t)size)) || fread(b, 1, (size_t)size, f) != (size_t)size) {
-        fclose(f);
-        free(b);
-        fprintf(stderr, "iop_stream: cannot read %s\n", path);
-        return -1;
-    }
-    fclose(f);
+    b = map.data;
+    size = (long)map.size;
     if (memcmp(b, "EMST", 4) || rd32(b + 4) != 1 || rd32(b + 0x18) != 68 || rd32(b + 0x1C) != 179 ||
         rd32(b + 0x24) != 0)
         goto bad;
     disc->blob = b;
     disc->size = (size_t)size;
+    disc->mapped = map.mapped;
     for (i = 0; i < 2; i++) {
         disc->lsn[i] = rd32(b + 0x08 + 4 * i);
         disc->sectors[i] = rd32(b + 0x10 + 4 * i);
@@ -898,14 +897,15 @@ int em_iop_stream_disc_load(EmIopStreamDisc *disc, const char *path)
     return 0;
 bad:
     fprintf(stderr, "iop_stream: %s is not a valid EMST 1 file\n", path);
-    free(b);
+    em_file_map_close(&map);
     memset(disc, 0, sizeof *disc);
     return -1;
 }
 
 void em_iop_stream_disc_free(EmIopStreamDisc *disc)
 {
-    free(disc->blob);
+    EmFileMap map = {disc->blob, disc->size, disc->mapped};
+    em_file_map_close(&map);
     memset(disc, 0, sizeof *disc);
 }
 

@@ -2488,7 +2488,13 @@ the kick: the workers draw the body, then the stream runs whole on the
 model that holds the GS registers on the calling thread (as a GIF frame's
 does, `gif_direct`, with the same checks: textured kicks reading resident
 or drawn memory, a transfer's blocks resident from the transfer on) and the
-field is read again; such a frame is not pipelined. Left out, on purpose:
+field is read again; such a frame is not pipelined. (**Since 2026-12-10,
+PERFORMANCE.md P21 and P23**, with more than one worker the frame stays
+pipelined: the recorder's checks run at the call, the stream is handed to
+the running frame, and the worker that ends the frame runs it on that same
+model and reads the field again, in the same order after the body; the
+recorder's kept texture checks stay, because a transfer makes blocks
+resident and marks none drawn. `EM_GS_TAIL=0` is the order above.) Left out, on purpose:
 the message service's glyph runs (em_message_live's glyph sink records the
 cursor range of each run, and the walk skipped those tags), because the GPU
 overlay pass still drew the glyph strips, the letterbox bars and the fade.

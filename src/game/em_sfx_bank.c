@@ -1,6 +1,7 @@
 #include <stdatomic.h>
 #include "game/em_sfx_bank.h"
 #include "game/em_spu2_gauss.h"
+#include "em_file_map.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,15 +94,37 @@ static int emsr_op_valid(const EmSfxRegistry *registry, const EmSfxOp *op,
     }
 }
 
+/* The registry file's bytes and the read position (em_sfx_registry_load). */
+typedef struct {
+    const uint8_t *data;
+    size_t size, at;
+} EmsrCursor;
+
+/* The next n bytes into b: 1, or 0 when the file ends first (a short read). */
+static int emsr_take(EmsrCursor *c, unsigned char *b, size_t n)
+{
+    if (c->size - c->at < n) return 0;
+    memcpy(b, c->data + c->at, n);
+    c->at += n;
+    return 1;
+}
+
 int em_sfx_registry_load(EmSfxRegistry *registry, const char *path)
 {
     if (!registry || !path) return 0;
-    FILE *file = fopen(path, "rb");
-    if (!file) return 0;
+    /* The whole file as bytes, parsed from memory: the records are a few
+     * bytes each and the samples one halfword each, and one library read
+     * per record made the area load wait about 1.4 s on a 74 MiB registry
+     * (docs/PERFORMANCE.md P22). The same checks in the same order. */
+    EmFileMap map;
+    if (em_file_map_open(&map, path) != 0) return 0;
+    EmsrCursor cur = {map.data, map.size, 0};
+    EmsrCursor *file = &cur;
     EmSfxRegistry next = {0};
+    uint32_t *seen = NULL, seen_mask = 1023u;
     unsigned char b[32];
     int valid = 0;
-    if (fread(b, 1, 24, file) != 24 || memcmp(b, "EMSR", 4) ||
+    if (!emsr_take(file, b, 24) || memcmp(b, "EMSR", 4) ||
         read32(b + 4) != 2 || (read32(b + 20) && read32(b + 20) != EM_SFX_PAN_TABLE)) goto done;
     next.pan_count = read32(b + 20);
     next.sample_count = read32(b + 8);
@@ -114,17 +137,22 @@ int em_sfx_registry_load(EmSfxRegistry *registry, const char *path)
     next.samples = calloc(next.sample_count, sizeof *next.samples);
     next.ladder = calloc(next.ladder_count, sizeof *next.ladder);
     if (!next.entries || !next.samples || !next.ladder) goto done;
+    /* the entries read so far, by (id, area, sub): index + 1, 0 = empty;
+     * at least twice the entries, so a probe always ends */
+    while (seen_mask + 1u < 2u * next.entry_count) seen_mask = 2u * seen_mask + 1u;
+    seen = calloc((size_t)seen_mask + 1u, sizeof *seen);
+    if (!seen) goto done;
     for (unsigned i = 0; i < next.ladder_count; ++i) {
-        if (fread(b, 1, 2, file) != 2) goto done;
+        if (!emsr_take(file, b, 2)) goto done;
         next.ladder[i] = read16(b);
     }
     for (unsigned i = 0; i < next.pan_count; ++i) {
-        if (fread(b, 1, 2, file) != 2) goto done;
+        if (!emsr_take(file, b, 2)) goto done;
         next.pan_table[i] = read16(b);
     }
     for (unsigned i = 0; i < next.entry_count; ++i) {
         EmSfxEntry *entry = &next.entries[i];
-        if (fread(b, 1, 16, file) != 16) goto done;
+        if (!emsr_take(file, b, 16)) goto done;
         entry->id = read32(b);
         entry->area = (int16_t)read16(b + 4);
         entry->sub = (int16_t)read16(b + 6);
@@ -143,14 +171,24 @@ int em_sfx_registry_load(EmSfxRegistry *registry, const char *path)
             if (entry->count || !entry->reason || entry->bank ||
                 entry->reason > EMSR_MAX_REASON) goto done;
         } else goto done;
-        for (unsigned j = 0; j < i; ++j)
-            if (next.entries[j].id == entry->id &&
-                next.entries[j].area == entry->area &&
-                next.entries[j].sub == entry->sub) goto done;
+        /* No two entries share (id, area, sub): looked up in a table of
+         * the entries read so far (the scan over all of them was quadratic,
+         * about 0.6 s for 34,500 entries; the same verdict). */
+        {
+            uint32_t h = (entry->id * 0x9E3779B1u) ^ ((uint32_t)(uint16_t)entry->area * 0x85EBCA6Bu) ^
+                         ((uint32_t)(uint16_t)entry->sub * 0xC2B2AE35u);
+            for (h &= seen_mask;; h = (h + 1u) & seen_mask) {
+                const uint32_t e = seen[h];
+                if (!e) break;
+                if (next.entries[e - 1u].id == entry->id && next.entries[e - 1u].area == entry->area &&
+                    next.entries[e - 1u].sub == entry->sub) goto done;
+            }
+            seen[h] = i + 1u;
+        }
         unsigned key_ons = 0;
         for (unsigned j = 0; j < entry->count; ++j) {
             EmSfxOp *op = &entry->ops[j];
-            if (fread(b, 1, 32, file) != 32) goto done;
+            if (!emsr_take(file, b, 32)) goto done;
             op->tick = read16(b);
             op->kind = b[2];
             op->note = b[3];
@@ -203,7 +241,7 @@ int em_sfx_registry_load(EmSfxRegistry *registry, const char *path)
     }
     for (unsigned i = 0; i < next.sample_count; ++i) {
         EmSfxSample *sample = &next.samples[i];
-        if (fread(b, 1, 8, file) != 8) goto done;
+        if (!emsr_take(file, b, 8)) goto done;
         sample->frames = read32(b);
         sample->loop_start = read32(b + 4);
         if (!sample->frames || sample->frames > EMSR_MAX_FRAMES ||
@@ -214,15 +252,17 @@ int em_sfx_registry_load(EmSfxRegistry *registry, const char *path)
                                                 : sample->frames - sample->loop_start);
         sample->pcm = malloc(total * sizeof *sample->pcm);
         if (!sample->pcm) goto done;
-        for (uint32_t j = 0; j < total; ++j) {
-            if (fread(b, 1, 2, file) != 2) goto done;
-            sample->pcm[j] = (int16_t)read16(b);
-        }
+        if ((file->size - file->at) / 2u < total) goto done;
+        const uint8_t *pcm = file->data + file->at;
+        for (uint32_t j = 0; j < total; ++j)
+            sample->pcm[j] = (int16_t)read16(pcm + 2u * j);
+        file->at += (size_t)total * 2u;
     }
-    if (fgetc(file) != EOF || ferror(file)) goto done;
+    if (file->at != file->size) goto done;
     valid = 1;
 done:
-    fclose(file);
+    em_file_map_close(&map);
+    free(seen);
     if (!valid) {
         em_sfx_registry_free(&next);
         return 0;
