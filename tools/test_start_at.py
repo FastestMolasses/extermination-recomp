@@ -85,6 +85,8 @@ COMPATIBLE = {
     'EM_PS2_DRIVE_REPLAY', 'EM_IOP_TICK_PHASE', 'EM_START_AT_COUNTER0',   # the disc-drive timing
     'EM_GS_BANDS', 'EM_GS_EARLY_OPS', 'EM_GS_EARLY_PARSE', 'EM_GS_LIST', 'EM_GS_SPEC', 'EM_GS_SPEC_CHECK',
     'EM_GS_GPU',  # an experiment: the GPU GS model draws the frames (the same bytes)
+    'EM_GS_GPU_PACK_THREADS',  # the GPU model's pack threads (the same bytes; PERFORMANCE.md P31)
+    'EM_GS_GPU_STATS',  # the GPU model's mean times, printed (a diagnostic; PERFORMANCE.md P32)
     'EM_GS_TAIL',  # =0: a world frame's tail on the game's thread after the wait (the same bytes; PERFORMANCE.md P21)
     'EM_GS_STREAM_DIR', 'EM_GS_STREAM_EVERY', 'EM_GS_STREAM_FIRST', 'EM_GS_STREAM_MAX',  # comparison only: frame stream dumps
     'EM_GS_STREAM_ALL',  # comparison only: the stream dumps also write the frames with their own CLUT loads (version 2)

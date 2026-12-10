@@ -415,6 +415,11 @@ typedef struct {
     /* draws spans s0 .. of the parsed list into that memory; 0, or -1 */
     int (*draw)(void *ctx, const EmGsList *l, uint32_t s0);
     void (*destroy)(void *ctx);
+    /* optional: the next frame's list, parsed whole, is known while the
+     * frame before is still drawn (the game's thread, about to wait for
+     * it): the model may prepare its draw of spans s0 .. meanwhile. It
+     * reads the list only, never the memory. */
+    void (*prepare)(void *ctx, const EmGsList *l, uint32_t s0);
 } EmGsWorldGpu;
 extern const EmGsWorldGpu *em_gs_world_gpu;
 

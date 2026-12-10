@@ -2225,6 +2225,56 @@ Replay of the 73 frames, ms a frame: pack 4.86 with one thread, 3.08 with
 three (the fill 2.5 -> 0.8; the serial pass is 2.3); wall 10.6 -> 8.6.
 `tools/test_gs_gpu.py` passes with 1 and 3 threads.
 
+### P32. The GPU frame pipelined (2026-12-10)
+
+Under `EM_GS_GPU=1` one worker parsed the frame, packed it, committed it and
+waited for the GPU, and the early parse (M4) was off: nothing of frame N + 1
+began before frame N's GPU draw ended. Now, as on the CPU path, the game's
+thread parses frame N + 1 at its kick while the GPU still draws frame N (the
+early parse, unchanged), and when that parse ends first the GPU model packs
+N + 1 at once into a second pack (`EmGsWorldGpu.prepare`, called from
+`em_gs_world_preparse` and `em_gs_world_kick`: the one hook this lane adds to
+`em_gs_world.c`). The worker's stretch for N + 1 is then the upload, the
+encode, the GPU's draw and the field's readout.
+
+**What the game reads back** (the question the pipelining had to answer).
+Every read and write of GS local memory from the game's side already waits
+for the running frame (`em_gs_world_wait`), which under the switch returns
+after the GPU's command buffer completed: the field's readout, store images
+and frame read-backs, the memory pointer, texture uploads, a memory restore,
+direct GIF frames, a frame's tail. The parse reads memory only for CLUT
+loads, and those wait for the frame before (`em_gs_list_prior`) or have
+this frame's own earlier spans drawn first (`own_drain`). The prepared pack
+reads the parsed list only. So no new synchronization point was needed, and
+none was removed (GS_GPU_DESIGN.md 18.8 lists them).
+
+A frame with a pending tail (text on the screen) is not parsed early, on
+either path: the parser's model is the tail's until it ran.
+
+One fault on the way, kept here because the gates found it and a shorter
+run did not: the first version let a prepare begin before the running
+frame's draw had claimed its pack, so both packed into the same one; the
+guided chain stopped at presented frame 22,495 (both threads waiting in the
+fill, no wrong byte before it). The two packs are now claimed under a lock
+(`em_gs_gpu_live.m`), whichever of the two comes first.
+
+In uncapped runs the pack was prepared for 1,901 of the demo's 4,000 GS
+frames and 8,260 of the 17,142 of the guided chain's first 20,000 ticks (the
+rest: tails, and frames whose GPU draw had already ended at the kick); the
+worker's own pack time fell from 3.1 to 1.9 ms a frame. P33 has the ticks.
+
+The same bytes, live: the guided chain's first 20,000 ticks played with the
+switch give the same field hash for each of the 29,656 presented frames as
+the CPU model (`EM_PRESENT_LOG`, byte-identical logs), with 18,420 of 18,420
+ticks on the recording; 120 frames dumped from GPU-drawn runs (50 across the
+AREA11 slide, 70 across the AREA01 fire: `EM_GS_STREAM_DIR` under the
+switch) hold exactly the memory the CPU model's replay of each gives
+(`tools/test_gs_gpu.py`: 193 of 193 with the 73 of P30; 1,033,090 triangles
+on the kernel). Gates: `make -j8 INC=1` 0 warnings, newgame-control PASS
+(9.599849), test-start-at PASS (the two new diagnostics
+`EM_GS_GPU_PACK_THREADS` and `EM_GS_GPU_STATS` are listed compatible), the
+guided chain's first 20,000 ticks on the default path 18,420 of 18,420.
+
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
 Skeptic review, with 5 new headless runs and a code re-read. The synthesis's mechanism holds up: the Original profile draws on the CPU, and the depth-of-field pass and the effects multiply the overdraw. But it does not explain the user's complaint on the Mac. Headless, at the default 7 workers, the hill slide runs at 98.9-100 % of real time, and the AREA01 fire at 91-96 %. The pacer drops the time a late tick loses, but those late ticks only lose 1-9 %. "Really slow" fits only (a) the 3-worker iPhone default, measured at 74-83 % speed in AREA11 and 50-57 % near the fire on M1 performance cores, or (b) the windowed path, which was not measured. Each frame takes a drawable from nextDrawable at frame start and holds the previous one for a tick. IOS.md already measured waits of about 15 ms per step there. This should be ranked first, not last.

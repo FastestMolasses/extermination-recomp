@@ -1374,7 +1374,7 @@ macOS), headless. Receipts: `build/gpugs/logs/` (git-ignored).
 | `src/gs/gpu/em_gs_gpu_kern.metal` | The tile kernel: one thread a pixel, the fragment pipeline in integers. Built offline with `-fno-fast-math -ffp-contract=off` into `build/gs_gpu/em_gs_gpu.metallib` |
 | `src/gs/gpu/em_gs_gpu_pack.c`, `.h`, `em_gs_gpu_model.h` | The packer: a parsed frame (EmGsList) to the kernel's records. It compiles `em_gs_raster.c` into itself under its own names (`emgp_*`), so every setup value comes from the CPU model's own functions |
 | `src/gs/gpu/em_gs_gpu.m`, `.h` | The Metal runner: local memory as one shared buffer, one compute encoder a frame |
-| `src/gs/gpu/em_gs_gpu_live.m` | `EM_GS_GPU=1`: the model as em_gs_world's drawer |
+| `src/gs/gpu/em_gs_gpu_live.m` | `EM_GS_GPU=1`: the model as em_gs_world's drawer; two packs, so the next frame's is prepared while the frame before is drawn (18.8) |
 | `tests/gs_gpu_replay.m` | The replay and proof tool (`build/gs_gpu_replay`), with a bisect to the first differing primitive |
 | `tools/test_gs_gpu.py` | `make test-gs-gpu`; `--mutants` runs the negative controls |
 | `src/gs/em_gs_world.c` | `EM_GS_STREAM_DIR` (frame stream dumps) and the `EM_GS_GPU` hook (`em_gs_world_gpu`) |
@@ -1418,14 +1418,21 @@ EM_GS_GPU=1 build/extermination     # live frames through the GPU model (an expe
 - **The CPU model still draws what the kernel does not take**, span by span
   in list order, on the same shared memory: points and lines (29 of 46,493
   spans in the frames tried), a span that samples pages it writes itself (1),
-  16-bit frame or Z targets (none met), and the rest of section 8.3. Since
-  2026-12-07 (GS_EXACT.md 4.5, 4.7: lanes GS-MODEL rounds 4-6) STQ triangles
-  and UV (FST 1) triangles are the CPU model's too: their texel coordinates
-  are stepped in binary32 blocks or 16.16 groups from a binary32 setup,
-  which the kernel's per-pixel exact chain does not reproduce. The kernel's
-  Gouraud colour and fog row starts and its row spans come from the packer
-  (the CPU model's functions), so the binary32 colour start (GS_EXACT 3.2)
-  and the binary32 edges (3.1) reach it unchanged.
+  16-bit frame or Z targets (none met), and the rest of section 8.3.
+- **Textured triangles follow the CPU model's two rules (since 2026-12-10,
+  18.8).** From 2026-12-07 (GS_EXACT.md 4.5, 4.7: lanes GS-MODEL rounds 4-6)
+  the CPU model steps S, T, Q along a row in binary32 blocks (a sequential
+  sum with no closed form) and takes Q-equal STQ triangles and all UV
+  triangles through a 16.16 affine rule; the kernel's per-pixel exact chain
+  (FX-E) reproduced neither, so for three days every textured triangle was
+  the CPU model's and the switch drew almost nothing on the GPU. Now the
+  packer steps each row's S, T, Q block by block with the model's own
+  `stq_row_init` / `stq_row_at` and hands the kernel the binary32 words (the
+  kernel divides: `fx_stq_div`), the affine rule runs in the kernel in
+  64-bit integers from the model's row start, and the row's Z (the model's
+  `z_row` / `z_pix`, a sequential binary64 sum) is stepped by the packer
+  too. FX-E's chain, `fx_zpix` and FX-C stay in the arithmetic layer (18.6)
+  for a host that wants them; the kernel no longer calls them.
 
 ### 18.3 Exactness
 
@@ -1578,6 +1585,62 @@ Nothing here was run on another machine; these are the design's properties.
   finishing for.
 - **Cheaper than the GPU for weak machines:** the CPU-side wins in
   PERFORMANCE.md stay available to every host and need no GPU at all.
+
+### 18.8 The live path, 2026-12-10 (lane PERF-GPULIVE)
+
+What changed after the demo, in the order it was built (PERFORMANCE.md
+P30-P33 have the measurements):
+
+- **Rows from the packer.** A triangle's per-pixel values that the model
+  computes as a sequential sum are stepped on the CPU by the model's own
+  code and read by the kernel from one per-frame buffer (`stq`): the Z word
+  of every pixel of every drawn row (4 bytes), and for the stepped rule the
+  row's S, T, Q lanes block by block (12 bytes a pixel, the blocks aligned
+  to window x, 4 or 8 pixels as the model picks). The kernel keeps what has
+  a closed form in integers: the colour and fog blocks, the affine texel
+  rule, the divide, and the whole fragment pipeline. This is the general
+  answer to "the reference steps it in floats": do not emulate the float
+  sum per pixel on the GPU, hand its results over. It costs 2-20 MiB of
+  buffer a frame and about 1 ms of pack, and it removed the kernel's two
+  loops (64-bit soft additions for Z; FX-E's chain for S, T, Q).
+- **A two-pass pack** (`em_gs_gpu_pack.c`): order-dependent work serial,
+  each triangle's fill on a pool (P31).
+- **Pipelining** (`em_gs_world.c`, `em_gs_gpu_live.m`; P32). The early
+  parse (M4) runs under the switch, and when it ends while the frame before
+  is still on the GPU, the model packs the next frame at once into its
+  second pack (`EmGsWorldGpu.prepare`). The worker's own stretch is then
+  upload, encode, the GPU's draw and the field's readout.
+- **What the game reads back.** Local memory is one buffer the CPU and the
+  GPU share, and the CPU touches it only between GPU frames. Every reader
+  and writer on the game's side goes through `em_gs_world_wait` first,
+  which under the switch returns after the command buffer completed: the
+  field's readout (`read_rows`, on the worker after the wait), a store
+  image and a frame read-back (`em_gs_world_store_image`, `_read`), the
+  memory pointer (`em_gs_world_memory`), texture uploads
+  (`em_gs_world_upload_chain`), a memory restore, direct GIF frames and a
+  frame's tail. The parse reads memory only for CLUT loads: one from a page
+  the running frame draws waits for that frame (`em_gs_list_prior`), one
+  from a page the frame itself draws has the spans before it drawn first by
+  the CPU model on the same memory (`own_drain`), and the GPU's draw starts
+  after them. The prepared pack reads the parsed list and nothing else. So
+  the pipeline adds no place where a value could be read early, and none
+  needed a new synchronization point.
+- **Not pipelined:** a frame whose tail is pending (text on the screen: the
+  parser's model is the tail's until it ran) is parsed and packed by the
+  worker after the frame before, as on the CPU path.
+
+Left, in the order the measurements ask for it:
+
+1. The kernel's own time (about 5 ms a frame on this GPU; 1.5 ms of it the
+   swizzled texel fetch): a per-texture linear copy made on the GPU, a row
+   mask per tile, fewer dispatches.
+2. A third job in `em_gs_world` (recorded, packed, drawn), so the pack never
+   shares a thread with the game or with the GPU wait, and tails pipelined.
+3. The pack written straight into the shared buffers (the upload is a copy
+   of 2-20 MiB today, 0.3 ms).
+4. 18.5's items 4 and 6 to 9, unchanged: the de-swizzle on the GPU, the
+   proof set (conformance tests, random sweep, a per-frame dual-run), the
+   spans left on the CPU, failure handling, and the other platforms.
 
 ---
 
