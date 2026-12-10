@@ -2370,11 +2370,13 @@ test-gs-world` holds both rules with frames whose second read needs the
 barrier, drawn by one worker drawing the list (its bands one after another,
 the top first: a missing barrier gives wrong pixels every time) and by 3
 and 8 workers. The
-worker count is EM_GS_THREADS, else a host default: on Apple hosts the
-performance cores less two (6 on an M1 Pro), or every core less two where
-that leaves fewer than 4 (4 on the iPhone Air); elsewhere the processors
-less three; at most 8 (since 2026-10-11, PERFORMANCE.md "Progress" P3; the
-workers run at USER_INTERACTIVE QoS on Apple hosts). It is a host property:
+worker count is EM_GS_THREADS, else a host default: 3 on Apple hosts with 4
+or more performance cores, else every core less two, at most 4 (4 on the
+iPhone Air); elsewhere the processors less two, at most 4; a single worker
+on its own thread wherever a second core exists (since 2026-12-10,
+PERFORMANCE.md "Progress" P24; before, P3's rule: the performance cores
+less two, 6 on an M1 Pro; the workers run at USER_INTERACTIVE QoS on Apple
+hosts). It is a host property:
 the bytes are the same for any count. A texture's
 reads are ordered by the drawn blocks it covers whatever their residency
 (since 2026-10-10: `texture_entry` lists every drawn block, and a buffer

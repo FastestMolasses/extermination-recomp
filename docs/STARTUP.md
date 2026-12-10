@@ -545,7 +545,7 @@ recording-derived and stay in the ignored `build/`.
   `EM_INPUT_TEST` (prints the pad's changes), the disc-drive timing `EM_PS2_DRIVE_REPLAY` (with `EM_START_AT_COUNTER0`) and
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
   `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`, `EM_GS_SIMD`,
-  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_GPU`, `EM_GS_TAIL` (the same bytes), the frame stream dump
+  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_ONE_THREAD`, `EM_GS_GPU`, `EM_GS_TAIL` (the same bytes), the frame stream dump
   `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`, `EM_GS_STREAM_ALL`
   (comparison only); the presentation's
   `EM_HUD_FORCE`, `EM_HUD_HOVER`, `EM_SLOT1_FIELD` (world frames' slot 1 left undrawn, an A/B
@@ -1290,6 +1290,22 @@ pages the frame itself draws (the columns are named in the file's first
 line and in src/gs/em_gs_world.h).
 The same bytes in every case (`make test-gs-world` compares them);
 comparison and measurement aids.
+
+### EM_GS_THREADS=<n>, EM_GS_ONE_THREAD=1 / 0: the GS frame's workers
+
+The Original profile's GS frame is drawn by worker threads; every count
+draws the same bytes (`make test-gs-world`). Without a switch the count is
+the host's (PERFORMANCE.md "Progress" P24, since 2026-12-10): 3 on an Apple
+host with 4 or more performance cores; every core less two, at most 4, on
+an Apple host with fewer (the iPhone Air: 4); the online processors less
+two, at most 4, where the host names no core types; never fewer than one.
+A single worker draws on its own thread, beside the game's, wherever a
+second core exists. `EM_GS_THREADS=<n>` (1..16) sets the count;
+`EM_GS_THREADS=1` alone draws the frame on the game's thread at the kick
+(the tests' reference path). `EM_GS_ONE_THREAD=1` gives a single worker its
+own thread also with `EM_GS_THREADS=1`, and `EM_GS_ONE_THREAD=0` keeps a
+host default of one worker on the game's thread. Comparison and measurement
+aids, not launcher options.
 
 ### EM_GS_TAIL=0: a world frame's tail on the game's thread
 

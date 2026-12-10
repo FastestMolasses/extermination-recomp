@@ -255,6 +255,11 @@ its statuses are the ones that count.
     frame's span loops a pixel at a time instead of four (the same bytes;
     STARTUP.md "Developer switches"). A comparison aid, not a launcher
     option.
+  - `EM_GS_ONE_THREAD=1` / `0` (2026-12-10, PERFORMANCE.md "Progress"
+    P24): a single GS worker on its own thread or on the game's, and the
+    host's default worker count (3 on Apple hosts with 4 or more
+    performance cores; `EM_GS_THREADS=<n>` overrides). The same bytes at
+    every count; not launcher options.
   - `EM_GS_TAIL=0` (2026-12-10, PERFORMANCE.md "Progress" P21): a world
     frame's slot-1 stream with transfers (its tail) drawn on the game's
     thread after a wait for the frame, as before P21, instead of by the

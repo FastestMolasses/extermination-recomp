@@ -1142,20 +1142,32 @@ static void *worker_main(void *arg)
 }
 #endif
 
-/* The worker count: EM_GS_THREADS (1..16), else a host default that leaves
- * two cores of headroom (the game's thread, and the audio, movie and window
- * threads), at most 8. A host property: every count draws the same bytes. 1
- * runs the frame on the caller's thread at the kick (no worker threads).
+/* The worker count: EM_GS_THREADS (1..16), else a host default. A host
+ * property: every count draws the same bytes. EM_GS_THREADS=1 runs the frame
+ * on the caller's thread at the kick (no worker threads: the reference
+ * path).
+ *
+ * The default is the fewest workers that hold the 59.94 Hz period with
+ * margin, not every spare core (docs/PERFORMANCE.md P24). Since the loops
+ * draw four pixels at a time (P25), three workers on an M1 Pro's performance
+ * cores finish every measured frame before the game's thread has built the
+ * next one, so more workers shorten no tick and cost energy (paced: 6
+ * workers 6 % more than 3). Two cores stay free for the game's thread and
+ * the audio, movie and window threads.
  *
  * Apple hosts report their core types (hw.perflevel0 = performance cores,
  * hw.perflevel1 = efficiency cores). A frame waits for its slowest worker
- * (since M4 only for the band it draws last, split as it goes): where the
- * performance cores less the headroom still give 4 workers (M1 Pro: 8 - 2 =
- * 6), the workers stay off the efficiency cores; with fewer performance
- * cores (iPhone Air: 2 + 4) every core less the headroom draws (4). Other
- * hosts give no core types: the online processors less three, as before
- * (docs/PERFORMANCE.md Q5). */
+ * (since M4 only for the band it draws last, split as it goes), so with 4 or
+ * more performance cores the 3 workers and the game's thread fit on them;
+ * with fewer (iPhone Air: 2 + 4) every core less two draws, at most 4.
+ * Other hosts give no core types: the online processors less two, at most
+ * 4 (a 4-core host 2, which holds the period everywhere measured). A single
+ * worker draws on its own thread, beside the game's, wherever a second core
+ * exists: a frame drawn inside the game's tick costs the tick its whole
+ * time (17 ms against 12 in the AREA11 cinematic). */
 #define WORKER_HEADROOM 2
+#define WORKER_ENOUGH 3                /* on performance cores */
+#define WORKER_MOST 4                  /* on cores of unknown or mixed speed */
 
 #if defined(__APPLE__)
 static long sysctl_cores(const char *name)
@@ -1166,26 +1178,43 @@ static long sysctl_cores(const char *name)
 }
 #endif
 
-static uint32_t worker_count(void)
+uint32_t em_gs_world_worker_rule(long perf, long eff, long online, int *own_thread)
 {
+    long n;
+    if (perf >= WORKER_ENOUGH + 1) {
+        n = WORKER_ENOUGH;
+    } else {
+        n = (perf > 0 ? perf + eff : online) - WORKER_HEADROOM;
+        n = n > WORKER_MOST ? WORKER_MOST : n;
+    }
+    n = n < 1 ? 1 : n;
+    const long cores = perf > 0 ? perf + eff : online;
+    if (own_thread) *own_thread = n > 1 || cores >= 2;
+    return (uint32_t)n;
+}
+
+/* *one_thread: a single worker draws on its own thread, beside the game's
+ * (EM_GS_THREADS=1 keeps it on the caller's: the tests' reference path;
+ * EM_GS_ONE_THREAD=1 / 0 forces either). */
+static uint32_t worker_count(int *one_thread)
+{
+    *one_thread = 0;
 #if GSW_THREADS
+    const char *o = getenv("EM_GS_ONE_THREAD");
     const char *e = getenv("EM_GS_THREADS");
     if (e && *e) {
         const long n = strtol(e, NULL, 10);
+        *one_thread = o && o[0] == '1';
         return n < 1 ? 1u : n > (long)WORKERS_MAX ? WORKERS_MAX : (uint32_t)n;
     }
-    long n = 0;
+    long perf = 0, eff = 0;
 #if defined(__APPLE__)
-    const long perf = sysctl_cores("hw.perflevel0.logicalcpu");
-    const long eff = sysctl_cores("hw.nperflevels") >= 2 ? sysctl_cores("hw.perflevel1.logicalcpu") : 0;
-    if (perf > 0)
-        n = perf - WORKER_HEADROOM >= 4 ? perf - WORKER_HEADROOM : perf + eff - WORKER_HEADROOM;
+    perf = sysctl_cores("hw.perflevel0.logicalcpu");
+    eff = sysctl_cores("hw.nperflevels") >= 2 ? sysctl_cores("hw.perflevel1.logicalcpu") : 0;
 #endif
-    if (n == 0) {
-        const long cpus = sysconf(_SC_NPROCESSORS_ONLN);
-        n = cpus > 3 ? cpus - 3 : 1;
-    }
-    return n < 1 ? 1u : n > 8 ? 8u : (uint32_t)n;
+    const uint32_t n = em_gs_world_worker_rule(perf, eff, sysconf(_SC_NPROCESSORS_ONLN), one_thread);
+    if (o && *o) *one_thread = o[0] == '1';
+    return n;
 #else
     return 1u;
 #endif
@@ -1222,7 +1251,10 @@ EmGsWorld *em_gs_world_create_raster(int raster)
     }
     /* (the raster skip: one worker thread, which parses the frame while the
      * game builds the next one, as the drawing workers do) */
-    w->workers = w->no_raster || w->gpu ? 1u : worker_count();
+    int one_thread = 0;
+    w->workers = worker_count(&one_thread);
+    if (w->no_raster || w->gpu) w->workers = 1u;
+    one_thread = one_thread && w->workers == 1;
     const char *tc = getenv("EM_GS_TEX_COUNTERS");
     if (tc && tc[0]) {
         w->tc_file = fopen(tc, "w");
@@ -1299,7 +1331,7 @@ EmGsWorld *em_gs_world_create_raster(int raster)
         const long n = strtol(eops, NULL, 10);
         w->early_max = n > 0 ? (size_t)n : 0;
     }
-    if (w->workers > 1 || (lst && lst[0] == '1') || w->no_raster || w->gpu) {
+    if (w->workers > 1 || one_thread || (lst && lst[0] == '1') || w->no_raster || w->gpu) {
         int ok = 1;
         for (int i = 0; i < 2; ++i) {
             w->job[i].p.list = em_gs_list_create();
@@ -1347,7 +1379,7 @@ EmGsWorld *em_gs_world_create_raster(int raster)
     }
 #if GSW_THREADS
     if (w->gpu) w->worker[0].gs.tc_off = 1;     /* (its decoded copies would not see the GPU's writes) */
-    if (w->workers > 1 || w->no_raster || w->gpu) {
+    if (w->parse_once && (w->workers > 1 || one_thread || w->no_raster || w->gpu)) {
         pthread_mutex_init(&w->lock, NULL);
         pthread_cond_init(&w->go, NULL);
         pthread_cond_init(&w->done, NULL);
@@ -1448,6 +1480,7 @@ void em_gs_world_destroy(EmGsWorld *w)
 }
 
 uint32_t em_gs_world_workers(const EmGsWorld *w) { return w ? w->workers : 0; }
+uint32_t em_gs_world_threaded(const EmGsWorld *w) { return w ? (uint32_t)w->threaded : 0; }
 int em_gs_world_raster(const EmGsWorld *w) { return w && !w->no_raster; }
 
 int em_gs_world_raster_wanted(int headless)

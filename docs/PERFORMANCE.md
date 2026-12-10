@@ -454,7 +454,9 @@ Next, in order (none started):
    cannot hold the frame, and the only large energy lever besides item 5.
 3. **Asset size** (a lane, 8.6): 3.2 GiB, of which the world texture packs'
    1,534 MiB hold 794 MiB of distinct 4 KiB blocks.
-4. **The energy-optimal worker count when paced** (hours; exact as item 1):
+4. **The energy-optimal worker count when paced** (done: Progress P24, a
+   host default of 3 on Apple hosts with 4 or more performance cores;
+   exact as item 1):
    the fewest workers that hold the period cost 4-5 % less than six. A
    rule that starts at 3 and adds workers when frames run long would get it;
    it is small, and a wrong guess costs a missed period, so it waits for
@@ -528,6 +530,12 @@ processors less three, and one worker runs on the caller's thread:
   takes the one-worker path (the M1 gets 6 workers, the iPhone Air 4).
 - Neither reaches 60 Hz in AREA01 on one core's worth of GS: that is
   item 2 (the GPU model) or the L1 question.
+
+*Done 2026-12-10 (Progress P24, after P25's four-pixel blocks):* the rule
+is a function of the host's cores (`em_gs_world_worker_rule`), a single
+worker has its own thread, and with P25 that one worker holds the period in
+the three a01 scenes (11.1-12.2 ms a tick) and through 95 % of the route.
+The table above is P23's binary; P24 has today's.
 
 ### 8.6 Proposed lane: ASSET-SIZE
 
@@ -2165,6 +2173,88 @@ thread 6.19), and the a01 beat from 9.69 [11.9] to 8.75 [9.3].
 
 With P21 the cinematic went from 10.0 ms (p95 17.9, 164 ticks over) on main
 to 5.6 ms (p95 7.6, none over) at 6 workers.
+
+### P24. The worker count by host class; a single worker on its own thread (2026-12-10)
+
+P3's rule gave every spare performance core a worker (6 on an M1 Pro) and
+the hosts without core types the processors less three, with one worker
+drawing on the game's thread. Two things changed that: the paced
+measurements of section 8 (the fewest workers that hold the period cost the
+least), and P25, after which three workers finish every measured frame
+before the game's thread has built the next one.
+
+**The rule** (`em_gs_world_worker_rule(perf, eff, online)`, a function of
+the host's cores alone, pinned per host class in tests/gs_world_test.c):
+
+| host | before | now |
+|---|---|---|
+| Apple, 4 or more performance cores (M1 Pro 8 + 2, M3 Pro 6 + 6, M1 / M2 4 + 4, M4 4 + 6) | the performance cores less two where that left 4 (6 on the M1 Pro), else every core less two (6 on a 4 + 4 host, some on efficiency cores) | 3, beside the game's thread on the performance cores |
+| Apple, fewer (the iPhone Air 2 + 4) | every core less two: 4 | the same, at most 4 |
+| no core types, 5 or more processors | the processors less three, at most 8 | the processors less two, at most 4 |
+| no core types, 4 | 1, on the game's thread | 2 |
+| no core types, 2 or 3 | 1, on the game's thread | 1, on its own thread |
+| 1 processor | 1, on the game's thread | the same |
+
+`EM_GS_THREADS=<n>` still overrides, and `EM_GS_THREADS=1` alone is still
+the frame drawn on the game's thread at the kick (the tests' reference
+path). `EM_GS_ONE_THREAD=1 / 0` forces a single worker onto its own thread
+or the game's (STARTUP.md "Developer switches"). A single worker on its own
+thread is the parse-once path with one worker: the game's thread parses and
+goes on to the next frame while the worker draws.
+
+**Why 3.** Measured on the M1 Pro with the counts forced (P25's binary,
+headless, busy machine at load 4-9, interleaved). Uncapped, ms a tick [p95]
+and the busiest worker's ms:
+
+| workers | AREA11 cinematic | calm | slide | a01 beat | fire | peak | route ticks over the period |
+|---:|---|---|---|---|---|---|---:|
+| 1, the game's thread | 17.1 [22.2] | 15.4 | 15.9-16.2 | 19.9 [21.9] | 20.2 | 21.1 [22.8] | 7,466 of 14,613 |
+| 1, its own thread | 11.8-11.9 [15.5-15.8], 10.9 | 10.9, 10.4 | 9.7, 9.5 | 11.3 [13.4], 11.0 | 11.1 [13.7] | 12.2 [14.5], 12.1 | 708 of 14,652 (AREA11's heaviest minute) |
+| 2 | 7.3-7.8 [9.6-10.6], 6.1-6.6 | 7.1, 6.5 | 5.8-6.3, 5.5-5.9 | 8.64 [9.2], 6.5 | 8.59, 6.7 | 8.41 [8.9], 7.2 | 1 |
+| 3 | 5.8 [7.8], 4.6 | 6.1-6.2, 5.4 | 4.9-5.0, 4.3 | 8.54 [9.1], 4.6 | 8.47, 4.7 | 8.20 [8.7], 5.0 | 1 |
+| 4 | 5.4 [7.4], 3.8 | 5.7, 4.8 | 4.9, 3.6 | 8.52 [9.1], 3.8 | 8.45, 3.8 | 8.19 [8.7], 4.0 | 1 |
+| 6 | 5.2 [7.5], 3.3 | 5.8, 4.4 | 5.1-6.0, 3.1-3.7 | 8.98 [9.2], 3.2 | 8.51, 3.3 | 8.23 [8.7], 3.4 | 15 |
+
+From 3 workers on, the game's thread sets every tick (5 ms in AREA11, 8.2-
+8.6 in AREA01), so more workers shorten nothing. Two already hold the
+period everywhere, with the busiest worker at 7.2 ms of the 8.4 the game's
+thread takes at the a01 peak; three leave that worker at 5.0 ms, which is
+the margin for a slower or busier host. Paced at 59.94 Hz (the whole
+process's energy, proc_pid_rusage through the esample sampler):
+
+| mJ a tick (cores busy) | demo, counters 345-4620 | a01 beat | a01 peak | CPU s over the a01 route |
+|---|---|---|---|---:|
+| before P25, 6 workers (main) | 82.7 / 83.2 (1.51-1.55) | 112.9 (2.01) | 129.4 | 441 |
+| 6 workers | 68.1 / 68.5 (1.22) | 91.3 (1.58) | 97.7 | 360 |
+| 4 | 65.2 (1.11) | 88.1 (1.44) | 94.8 | 326 |
+| **3 (the default now)** | 64.1 (1.07) | 86.6 (1.42) | 93.3 | 317 |
+| 2 | 63.0 / 64.1 (1.02) | 85.3 (1.37) | 92.3 | 300 |
+| 1, its own thread | 62.0 / 64.3 (1.00) | 85.3 (1.38) | 93.2 (59.6 ticks a second: periods missed) | 298 |
+
+Three workers cost 5-6 % less than six and 1.5 % more than two; against
+main's default the two levers together take 22-23 % off the energy of a
+tick (demo 82.7 -> 64.1, the a01 beat 112.9 -> 86.6) with no tick lost (2
+of the paced route's 14,652 over the period, 3 before; none in the demo).
+
+**The other host classes** are the same measurements read for fewer cores;
+none was run on such a machine. A 4-core host gets 2 workers (the row
+above: the period held everywhere, on M1-class cores). A 2- or 3-core host
+gets one worker on its own thread: 11-12 ms a tick where the frame drawn
+inside the tick took 17-21, real time through the three a01 scenes and 95 %
+of the route. The 4 + 4 Apple hosts were given 6 workers by the old rule,
+two or more of them on efficiency cores, and a frame waits for its slowest
+worker; 3 on performance cores is the measured configuration above. The
+iPhone's count is unchanged (unmeasured: section 7). Before P25 the
+single worker's own thread gave 18-23 ms (section 8.5); with P25, 11-12.
+
+**The same bytes.** Every count draws the same bytes by construction (the
+bands' order is the list's). `make test-gs-world` (TSan) now also runs one
+worker on its own thread against the reference path and pins the rule's
+table; the picture hashes (`EM_PRESENT_LOG`) of the demo to counter 4700 at
+the new default, with one worker on its own thread and with one on the
+game's thread, and of the route to a01_00 at the new default, equal main's
+line for line; newgame-control 9.599849, test-start-at, the guided chain's
+first 20,000 ticks exact.
 
 ### P25. The span loops draw four pixels at a time (2026-12-10)
 
