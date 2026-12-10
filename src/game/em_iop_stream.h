@@ -241,8 +241,9 @@ typedef struct {
 } EmIopStreamExtent;
 
 typedef struct {
-    uint8_t *blob;
+    const uint8_t *blob;             /* read-only (a mapped file when `mapped`) */
     size_t size;
+    int mapped;                      /* em_file_map's flag for blob            */
     uint32_t lsn[2], sectors[2];     /* MUSIC.DAT, VOICE.DAT                   */
     char search[2][32];              /* D_0026EBB0, D_0026EBD0 (ELF strings)   */
     char path[2][32];                /* the disc's directory paths             */

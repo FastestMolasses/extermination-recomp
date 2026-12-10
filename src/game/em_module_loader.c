@@ -8,6 +8,7 @@
  */
 #include "game/em_module_loader.h"
 #include "game/em_sfx.h"
+#include "em_file_map.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -205,8 +206,9 @@ struct EmModuleLoader {
     EmTask *record;
     EmModuleLoaderViews views;
     uint8_t local_bd8, local_gate, local_ca4, local_ca6, local_3B90;
-    /* pack */
-    uint8_t *pack;
+    /* pack: read-only bytes (a mapped file, em_file_map.h) */
+    EmFileMap pack_map;
+    const uint8_t *pack;
     size_t pack_size;
     Range *ranges;
     uint32_t range_count;
@@ -665,36 +667,29 @@ EmModuleLoader *em_module_loader_open(const char *pack_path)
 {
     if (!pack_path)
         return NULL;
-    FILE *f = fopen(pack_path, "rb");
-    if (!f)
+    /* The pack as read-only bytes: only the sectors a load reads become
+     * resident (em_file_map.h). */
+    EmFileMap map;
+    if (em_file_map_open(&map, pack_path) != 0)
         return NULL;
     EmModuleLoader *ml = calloc(1, sizeof *ml);
-    uint8_t *data = NULL;
-    long n = -1;
-    if (ml && fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) >= (long)PACK_HEADER &&
-        fseek(f, 0, SEEK_SET) == 0 && (data = malloc((size_t)n)) &&
-        fread(data, 1, (size_t)n, f) == (size_t)n) {
-        fclose(f);
-        f = NULL;
-    }
-    if (f)
-        fclose(f);
-    if (!ml || !data || n < (long)PACK_HEADER || memcmp(data, "EMML", 4) != 0 ||
+    const uint8_t *data = map.data;
+    if (!ml || map.size < PACK_HEADER || memcmp(data, "EMML", 4) != 0 ||
         u32_at(data + 4) != PACK_VERSION) {
-        free(data);
+        em_file_map_close(&map);
         free(ml);
         return NULL;
     }
-    size_t size = (size_t)n;
+    size_t size = map.size;
     uint32_t count = u32_at(data + 8);
     if (count == 0 || count > (size - PACK_HEADER) / PACK_RANGE) {
-        free(data);
+        em_file_map_close(&map);
         free(ml);
         return NULL;
     }
     Range *ranges = calloc(count, sizeof *ranges);
     if (!ranges) {
-        free(data);
+        em_file_map_close(&map);
         free(ml);
         return NULL;
     }
@@ -704,12 +699,13 @@ EmModuleLoader *em_module_loader_open(const char *pack_path)
         if (sectors == 0 || sectors > MAX_READ_SECTORS || off > size ||
             (size_t)sectors * SECTOR > size - off) {
             free(ranges);
-            free(data);
+            em_file_map_close(&map);
             free(ml);
             return NULL;
         }
         ranges[i] = (Range){lsn, sectors, data + off};
     }
+    ml->pack_map = map;
     ml->pack = data;
     ml->pack_size = size;
     ml->ranges = ranges;
@@ -760,7 +756,7 @@ void em_module_loader_close(EmModuleLoader *ml)
         if (ml->regions[i].bytes && !shared) free(ml->regions[i].base);
     }
     free(ml->ranges);
-    free(ml->pack);
+    em_file_map_close(&ml->pack_map);
     free(ml);
 }
 
