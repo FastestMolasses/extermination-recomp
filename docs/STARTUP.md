@@ -870,6 +870,11 @@ recording-derived and stay in the ignored `build/`.
   the slot's health 90.0, then the scene faults at 00823CD0 (code 2,
   fail-stop). Both areas are still being finished on port main (the
   drawbridge run).
+  `EM_START_AT_PAD_OUT=<file>` (comparison only, tools/beat_card_proof.py) writes the pad the game
+  reads, one `<engine frame> <buttons hex> <lx> <ly>` line per change, for replaying a steered
+  script on the original from the same card; `EM_RELOAD_TRACE_BLOCKS=<n>,...` (comparison only)
+  adds the progress block to `EM_RELOAD_TRACE` at the end of the n-th frame after the first control
+  (FINISH_LINE.md section 84).
 
 ```sh
 make start-saves                      # once, and after the recordings change
