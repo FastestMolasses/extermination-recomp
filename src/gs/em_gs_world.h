@@ -235,6 +235,9 @@ int em_gs_gif_registers_only(const void *gif, size_t bytes);
  * pipelining for it). 0, or -1 (the fault latched; also when no world frame
  * was kicked before it). */
 int em_gs_world_tail(EmGsWorld *w, const void *gif, size_t bytes);
+/* How many tails the frame's workers ran instead of the caller (a count for
+ * tests and measurements; docs/PERFORMANCE.md P21). */
+uint64_t em_gs_world_tails_handed(const EmGsWorld *w);
 
 /* Waits until the workers have drawn the frame handed to them (if any) and
  * checks it: 0, or -1 (a refused primitive, a span fault, a malformed

@@ -545,7 +545,7 @@ recording-derived and stay in the ignored `build/`.
   `EM_INPUT_TEST` (prints the pad's changes), the disc-drive timing `EM_PS2_DRIVE_REPLAY` (with `EM_START_AT_COUNTER0`) and
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
   `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`,
-  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_GPU` (the same bytes), the frame stream dump
+  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_GPU`, `EM_GS_TAIL` (the same bytes), the frame stream dump
   `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`, `EM_GS_STREAM_ALL`
   (comparison only); the presentation's
   `EM_HUD_FORCE`, `EM_HUD_HOVER`, `EM_SLOT1_FIELD` (world frames' slot 1 left undrawn, an A/B
@@ -1278,6 +1278,20 @@ pages the frame itself draws (the columns are named in the file's first
 line and in src/gs/em_gs_world.h).
 The same bytes in every case (`make test-gs-world` compares them);
 comparison and measurement aids.
+
+### EM_GS_TAIL=0: a world frame's tail on the game's thread
+
+Added 2026-12-10 (PERFORMANCE.md "Progress" P21). A world frame whose
+slot-1 packets hold transfers (the glyph uploads of a subtitle, a message
+or a sight: GS_EXACT.md section 9, "Slot 1") hands that stream, the frame's
+tail, to the frame's workers: the worker that ends the frame runs it on the
+model that holds the GS registers and reads the field again, while the
+game's thread goes on to the next frame. `EM_GS_TAIL=0` restores the order
+before P21: the game's thread waits for the frame and runs the tail itself.
+The same bytes either way (`make test-gs-world` compares the memory with 2,
+3 and 8 workers both ways); a comparison and measurement aid. With one
+worker on the caller's thread, and under `EM_GS_STREAM_DIR`, the tail always
+runs on the game's thread.
 
 ### EM_IOP_TICK_PHASE=<half-lines>: the sound driver's tick phase (comparison only)
 

@@ -1453,7 +1453,7 @@ static void gif_frames(void)
  * world frame's memory with the stream run on one EmGs; 1, 2, 3 and 8
  * workers alike; the next world frame draws on; a tail without a kicked
  * world frame and one inside a recording fault. */
-static unsigned g_tail_px;
+static unsigned g_tail_px, g_tails_handed;
 static void tail_run(unsigned workers, uint8_t *mem_out)
 {
     char nb[8];
@@ -1487,6 +1487,10 @@ static void tail_run(unsigned workers, uint8_t *mem_out)
     record_world(w, 23u, 0, 0);
     CHECK(em_gs_world_kick(w, env, env_n, clr, clr_n) == 0);
     CHECK(em_gs_world_tail(w, gif, n) == 0);
+    /* (with worker threads the frame's last worker draws the tail,
+     * docs/PERFORMANCE.md P21: the frame is done once it is waited for) */
+    CHECK(em_gs_world_wait(w) == 0);
+    g_tails_handed += (unsigned)em_gs_world_tails_handed(w);
     CHECK(!em_gs_world_busy(w) && em_gs_world_resident(w, 0x2800));
     uint32_t fw, fh;
     const uint8_t *fld = em_gs_world_field(w, &fw, &fh, NULL);
@@ -1521,6 +1525,19 @@ static void world_tails(void)
         tail_run(counts[i], m[i]);
     }
     for (unsigned i = 1; i < 4; ++i) CHECK(memcmp(m[i], m[0], EM_GS_MEM_BYTES) == 0);
+    /* EM_GS_TAIL=0 (the tail on the caller's thread after the wait): the same memory */
+    setenv("EM_GS_TAIL", "0", 1);
+    const unsigned handed = g_tails_handed;
+    for (unsigned i = 1; i < 4; ++i) {
+        uint8_t *mw = malloc(EM_GS_MEM_BYTES);
+        CHECK(mw);
+        tail_run(counts[i], mw);
+        CHECK(memcmp(mw, m[0], EM_GS_MEM_BYTES) == 0);
+        free(mw);
+    }
+    CHECK(g_tails_handed == handed);
+    unsetenv("EM_GS_TAIL");
+    printf("world tails: %u of 3 threaded runs handed the tail to the frame's workers\n", handed);
     for (unsigned i = 0; i < 4; ++i) free(m[i]);
     CHECK(g_tail_px > 1000);
     setenv("EM_GS_THREADS", "1", 1);

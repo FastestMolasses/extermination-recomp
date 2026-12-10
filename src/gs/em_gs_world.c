@@ -108,6 +108,20 @@ typedef struct {
     uint64_t xyoffset;               /* the field's XYOFFSET_1 (em_gs_world_field_xyoffset) */
     int xyoffset_known;              /* 0: a list frame drew nothing into its displayed buffer */
     int list;                        /* a list frame (no head) */
+    /* The world frame's tail handed to the workers (em_gs_world_tail,
+     * docs/PERFORMANCE.md P21): its GIF data, set by the game's thread
+     * under the lock while the frame is drawn (tail_bytes != 0: the worker
+     * that ends the frame runs it), and what the run left for
+     * em_gs_world_wait. */
+    uint8_t *tail;
+    size_t tail_bytes, tail_cap;
+    struct {
+        size_t used;
+        uint32_t refusals, refused, span_faults;
+        uint64_t prims, pixels;
+        double ns, cpu_ns;
+        char reason[128];
+    } tail_out;
     Parse p;
 } Job;
 
@@ -192,6 +206,9 @@ struct EmGsWorld {
     EmGs *stream_gs;                 /* [2]: the parser as each job's parse began */
     Job *parsing;                    /* the job the parser takes (own_drain) */
     int early;                       /* the game's thread parses while it waits (EM_GS_EARLY_PARSE) */
+    int tail_wait;                   /* EM_GS_TAIL=0: a world frame's tail waits for the frame and runs on the
+                                      * game's thread (a developer switch; the same bytes) */
+    uint64_t tails_handed;           /* tails the workers ran (em_gs_world_tails_handed) */
     size_t early_max;                /* EM_GS_EARLY_OPS (a test switch): always, at most this many ops */
     gsw_au waiters;                  /* workers waiting on cv */
     /* the schedule, under the lock: the segment being drawn, its bands (the
@@ -292,6 +309,7 @@ struct EmGsWorld {
         uint64_t searches, probes, hits, misses, cliff, texels, resets;
         double hit_ns, miss_ns;
     } tc;
+    uint64_t selfchecked;            /* EM_GS_TEX_SELFCHECK builds: kept answers checked again */
     /* EM_GS_Z_COUNTERS=<file> (docs/PERFORMANCE.md P12): the workers' pixel
      * test counters (EmGs.pix), summed over the workers, one line per frame
      * waited for. A diagnostic: it changes nothing recorded or drawn. */
@@ -338,6 +356,18 @@ static int fail(EmGsWorld *w, const char *what, unsigned long long detail)
     }
     return -1;
 }
+
+/* What a stream run whole on the front model left (direct_stream). */
+typedef struct {
+    size_t used;
+    uint32_t refusals, refused, span_faults;
+    uint64_t prims, pixels;
+    char reason[128];
+} DirectOut;
+
+struct EmGsWorld;
+static int direct_outcome(struct EmGsWorld *w, const char *what, size_t bytes, const DirectOut *o, uint64_t *prims_out,
+                          uint64_t *pixels_out);
 
 static double now_ns(void)
 {
@@ -698,6 +728,7 @@ static void early_parse(EmGsWorld *w, Job *j)
     if (!w->parse_once || !w->early || j->p.began) return;
     const int running = w->busy && w->run && w->run != j;
     if (running && !AU_LOAD(w->run->p.done)) return;        /* the parser is the running frame's */
+    if (running && w->run->tail_bytes) return;              /* ... and its tail's (run_tail) */
     if (!w->early_max && (!w->threaded || !running || !AU_LOAD(w->live))) return;
     em_gs_list_prior(j->p.list, running && w->threaded ? w->run->p.list : NULL, prior_wait, w);
     j->p.quiet = 1;
@@ -1077,6 +1108,8 @@ static void run_frame(Worker *k)
 }
 
 #if GSW_THREADS
+static void run_tail(EmGsWorld *w);
+
 static void *worker_main(void *arg)
 {
     Worker *k = arg;
@@ -1093,6 +1126,15 @@ static void *worker_main(void *arg)
         pthread_mutex_unlock(&w->lock);
         run_frame(k);
         pthread_mutex_lock(&w->lock);
+        /* the frame's tail (em_gs_world_tail), by the worker that ends the
+         * frame: every other worker has run its part and waits for the next
+         * go, so the memory and the models are this thread's alone; the
+         * frame stays running (em_gs_world_wait) until the tail is drawn */
+        if (w->running == 1u && w->run->tail_bytes) {
+            pthread_mutex_unlock(&w->lock);
+            run_tail(w);
+            pthread_mutex_lock(&w->lock);
+        }
         AU_SUB(w->live, 1u);
         if (--w->running == 0) pthread_cond_signal(&w->done);
         pthread_mutex_unlock(&w->lock);
@@ -1246,6 +1288,8 @@ EmGsWorld *em_gs_world_create_raster(int raster)
      * parses at most n ops before the workers go on */
     const char *ear = getenv("EM_GS_EARLY_PARSE");
     w->early = !(ear && ear[0] == '0') && !w->no_raster && !w->gpu;
+    const char *tl = getenv("EM_GS_TAIL");
+    w->tail_wait = tl && tl[0] == '0';
     const char *eops = getenv("EM_GS_EARLY_OPS");
     if (eops && *eops) {
         const long n = strtol(eops, NULL, 10);
@@ -1375,6 +1419,7 @@ void em_gs_world_destroy(EmGsWorld *w)
     for (int i = 0; i < 2; ++i) {
         free(w->job[i].ops);
         free(w->job[i].gif);
+        free(w->job[i].tail);
     }
     if (w->tc_file) fclose(w->tc_file);
     if (w->zc_file) fclose(w->zc_file);
@@ -1384,6 +1429,10 @@ void em_gs_world_destroy(EmGsWorld *w)
     free(w->stream_before);
     free(w->stream_gs);
     free(w->stream_dir);
+#ifdef EM_GS_TEX_SELFCHECK
+    fprintf(stderr, "gs world: EM_GS_TEX_SELFCHECK: %llu kept texture checks equal to a fresh one\n",
+            (unsigned long long)w->selfchecked);
+#endif
     free(w->pool);
     if (w->gpu) {
         em_gs_world_gpu->destroy(w->gpu);
@@ -1849,6 +1898,8 @@ static uint32_t checked_hash(uint64_t key, uint64_t clamp)
 /* The blocks a TEX0 reads (the texels CLAMP_1 lets it reach, and its CLUT)
  * are all resident (uploaded) or in a buffer the model has drawn into; the
  * entry lists the drawn ones. 0, or -1 (not). */
+static int texture_walk(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *first, uint32_t *n);
+
 static int texture_entry(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *first, uint32_t *n)
 {
     const uint64_t key = tex0 & ~(UINT64_C(7) << 61);    /* CLD is not a read */
@@ -1862,10 +1913,48 @@ static int texture_entry(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *
             *first = w->checked[e - 1u].first;
             *n = w->checked[e - 1u].n;
             w->tc.hits++;
+#ifdef EM_GS_TEX_SELFCHECK
+            /* A proof build (docs/PERFORMANCE.md P23): every kept answer
+             * against the walk made again now; any difference stops the run. */
+            {
+                const uint32_t keep = w->pool_used;
+                uint32_t f2 = 0, n2 = 0;
+                const int r = texture_walk(w, tex0, clamp, &f2, &n2);
+                if (r != 0 || n2 != *n || (n2 && memcmp(w->pool + f2, w->pool + *first, n2 * sizeof *w->pool))) {
+                    fprintf(stderr, "gs world: EM_GS_TEX_SELFCHECK: a kept texture check differs from a fresh one "
+                                    "(TEX0 %#llx, CLAMP %#llx)\n", (unsigned long long)tex0, (unsigned long long)clamp);
+                    abort();
+                }
+                w->pool_used = keep;
+                w->selfchecked++;
+            }
+#endif
             return 0;
         }
     }
     w->tc.misses++;
+    if (texture_walk(w, tex0, clamp, first, n) < 0) return -1;
+    if (w->checked_count < CHECKED_MAX) {
+        w->checked[w->checked_count].tex0 = key;
+        w->checked[w->checked_count].clamp = clamp;
+        w->checked[w->checked_count].first = *first;
+        w->checked[w->checked_count].n = *n;
+        w->checked_count++;
+        w->checked_slot[slot] = (uint16_t)w->checked_count;   /* the empty slot the search ended at */
+    } else {
+        w->tc.cliff++;
+    }
+    return 0;
+}
+
+/* texture_entry's walk: the texture's reads over the recorder's tables as
+ * they are now. Every block it reads must be resident or drawn; the drawn
+ * ones are listed in the pool. The answer depends on the blocks' drawn
+ * flags alone once it is 0: a block that becomes resident later (a transfer)
+ * does not change it, and a resident block drawn over for the first time
+ * clears the kept answers (mark_drawn). */
+static int texture_walk(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *first, uint32_t *n)
+{
     const uint32_t tbp = (uint32_t)tex0 & 0x3FFFu, tbw = (uint32_t)(tex0 >> 14) & 0x3Fu;
     const uint32_t psm = (uint32_t)(tex0 >> 20) & 0x3Fu, tw = (uint32_t)(tex0 >> 26) & 15u;
     const uint32_t th = (uint32_t)(tex0 >> 30) & 15u, cbp = (uint32_t)(tex0 >> 37) & 0x3FFFu;
@@ -1911,16 +2000,6 @@ static int texture_entry(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *
     }
     *first = start;
     *n = w->pool_used - start;
-    if (w->checked_count < CHECKED_MAX) {
-        w->checked[w->checked_count].tex0 = key;
-        w->checked[w->checked_count].clamp = clamp;
-        w->checked[w->checked_count].first = *first;
-        w->checked[w->checked_count].n = *n;
-        w->checked_count++;
-        w->checked_slot[slot] = (uint16_t)w->checked_count;   /* the empty slot the search ended at */
-    } else {
-        w->tc.cliff++;
-    }
     return 0;
 }
 
@@ -2323,6 +2402,7 @@ static void start(EmGsWorld *w)
     w->tc_frames++;
     stream_begin(w, &w->job[w->rec]);
     w->run = &w->job[w->rec];
+    w->run->tail_bytes = 0;            /* (the workers wait for the go) */
     w->rec ^= 1;
     w->recording = 0;
     w->busy = 1;
@@ -2402,6 +2482,19 @@ int em_gs_world_wait(EmGsWorld *w)
     const uint32_t span_faults = w->parse_once ? j->p.span_faults : gs->span_faults;
     if (span_faults)
         return fail(w, "a span fault (an unmeasured span boundary decides the grid)", span_faults);
+    /* the tail the frame's workers ran (em_gs_world_tail, run_tail) */
+    uint64_t tail_prims = 0, tail_pixels = 0;
+    if (j->tail_bytes) {
+        DirectOut o;
+        o.used = j->tail_out.used;
+        o.refusals = j->tail_out.refusals;
+        o.refused = j->tail_out.refused;
+        o.span_faults = j->tail_out.span_faults;
+        o.prims = j->tail_out.prims;
+        o.pixels = j->tail_out.pixels;
+        memcpy(o.reason, j->tail_out.reason, sizeof o.reason);
+        if (direct_outcome(w, "world frame's tail", j->tail_bytes, &o, &tail_prims, &tail_pixels) < 0) return -1;
+    }
     w->field_w = 64u * ((uint32_t)(j->frame >> 16) & 0x3Fu);
     w->field_h = j->height;
     w->field_frame = j->frame;
@@ -2419,6 +2512,12 @@ int em_gs_world_wait(EmGsWorld *w)
     for (uint32_t i = 0; i < w->workers; ++i) {
         if (w->worker[i].cpu_ns > w->stats.cpu_max_ns) w->stats.cpu_max_ns = w->worker[i].cpu_ns;
         w->stats.cpu_sum_ns += w->worker[i].cpu_ns;
+    }
+    if (j->tail_bytes) {
+        w->stats.prims += tail_prims;
+        w->stats.pixels += tail_pixels;
+        w->stats.cpu_sum_ns += j->tail_out.cpu_ns;
+        if (j->tail_out.cpu_ns > w->stats.cpu_max_ns) w->stats.cpu_max_ns = j->tail_out.cpu_ns;
     }
     stream_end(w, j);
     if (w->zc_file) {
@@ -2707,15 +2806,14 @@ static int gif_frame_check(EmGsWorld *w, const uint8_t *p, size_t bytes)
     return off == bytes ? 0 : fail(w, "a GIF frame that is not whole GIF packets", off);
 }
 
-/* A GIF stream run whole on the model that holds the GS registers (the
- * parser, or the direct worker), on this thread while the workers wait, as
- * the GS runs a list, transfers included; after the recorder's checks over
- * a recording that is then dropped (the orderings it notes are the
- * workers', and the workers take no part). The frame before must have been
- * waited for. `what` names the stream in a refusal. Its primitive and pixel
- * counts are added to *prims / *pixels. 0, or -1 (the fault latched). */
-static int gif_direct(EmGsWorld *w, const void *gif, size_t bytes, const char *what, uint64_t *prims_out,
-                      uint64_t *pixels_out)
+/* gif_direct's three parts. direct_check: the recorder's checks over the
+ * stream, on a recording that is then dropped (the game's thread).
+ * direct_stream: the stream on the model that holds the GS registers, with
+ * every model's decoded textures dropped after it (the thread that owns the
+ * memory then: the game's with the workers waited for, or the worker that
+ * ends a frame with a tail, run_tail); it latches nothing. direct_outcome:
+ * what the stream left, as the fault it means (the game's thread). */
+static int direct_check(EmGsWorld *w, const void *gif, size_t bytes)
 {
     em_gs_world_begin(w);
     const int checked = gif_frame_check(w, gif, bytes);
@@ -2723,7 +2821,11 @@ static int gif_direct(EmGsWorld *w, const void *gif, size_t bytes, const char *w
     w->recording = 0;
     j->op_count = 0;
     j->gif_used = 0;
-    if (checked < 0) return -1;
+    return checked < 0 ? -1 : 0;
+}
+
+static void direct_stream(EmGsWorld *w, const void *gif, size_t bytes, DirectOut *o)
+{
     EmGs *gs = front(w);
     const uint32_t refusals = gs->refusals, refused = gs->refused_prims, span_faults = gs->span_faults;
     const uint64_t prims = gs->drawn_prims, pixels = gs->drawn_pixels;
@@ -2735,7 +2837,7 @@ static int gif_direct(EmGsWorld *w, const void *gif, size_t bytes, const char *w
         em_gs_memory_written(gs, 0, BLOCKS);
         gs->tc_off = 0;
     }
-    const size_t used = em_gs_gif(gs, gif, bytes);
+    o->used = em_gs_gif(gs, gif, bytes);
     em_gs_flush(gs);
     if (gs == &w->parser) {
         em_gs_memory_written(gs, 0, BLOCKS);
@@ -2743,21 +2845,83 @@ static int gif_direct(EmGsWorld *w, const void *gif, size_t bytes, const char *w
     }
     /* the other models' decoded textures over what this stream wrote */
     workers_memory_written(w, 0, BLOCKS);
-    checked_reset(w);
+    o->refusals = gs->refusals - refusals;
+    o->refused = gs->refused_prims - refused;
+    o->span_faults = gs->span_faults - span_faults;
+    o->prims = gs->drawn_prims - prims;
+    o->pixels = gs->drawn_pixels - pixels;
+    snprintf(o->reason, sizeof o->reason, "%s", gs->reason);
+}
+
+static int direct_outcome(EmGsWorld *w, const char *what, size_t bytes, const DirectOut *o, uint64_t *prims_out,
+                          uint64_t *pixels_out)
+{
     char what_why[192];
-    if (used != bytes) {
+    if (o->used != bytes) {
         snprintf(what_why, sizeof what_why, "a GIF packet of the %s is malformed", what);
-        return fail(w, what_why, used);
+        return fail(w, what_why, o->used);
     }
-    if (gs->refusals != refusals || gs->refused_prims != refused) {
-        snprintf(what_why, sizeof what_why, "%s: the GS model refused a primitive: %s", what, gs->reason);
-        return fail(w, what_why, gs->refusals - refusals);
+    if (o->refusals || o->refused) {
+        snprintf(what_why, sizeof what_why, "%s: the GS model refused a primitive: %s", what, o->reason);
+        return fail(w, what_why, o->refusals);
     }
-    if (gs->span_faults != span_faults)
-        return fail(w, "a span fault (an unmeasured span boundary decides the grid)", gs->span_faults - span_faults);
-    *prims_out += gs->drawn_prims - prims;
-    *pixels_out += gs->drawn_pixels - pixels;
+    if (o->span_faults)
+        return fail(w, "a span fault (an unmeasured span boundary decides the grid)", o->span_faults);
+    *prims_out += o->prims;
+    *pixels_out += o->pixels;
     return 0;
+}
+
+#if GSW_THREADS
+/* The running world frame's tail, on the worker that ends the frame
+ * (worker_main; docs/PERFORMANCE.md P21): the stream as gif_direct runs it,
+ * then the field read again with what the tail drew into it. A frame that
+ * failed draws no tail (em_gs_world_wait latches the frame's fault, as it
+ * did before the tail was run). The outcome is left for em_gs_world_wait. */
+static void run_tail(EmGsWorld *w)
+{
+    Job *j = w->run;
+    const double t0 = now_ns(), c0 = cpu_now_ns();
+    DirectOut o;
+    memset(&o, 0, sizeof o);
+    int failed = w->parse_once && j->p.failed;
+    for (uint32_t i = 0; i < w->workers; ++i) failed |= w->worker[i].failed;
+    if (failed) {
+        o.used = j->tail_bytes;        /* (not run: the frame's own fault is the outcome) */
+    } else {
+        direct_stream(w, j->tail, j->tail_bytes, &o);
+        if (o.used == j->tail_bytes && j->height) read_rows(w, j, 0, j->height - 1u);
+    }
+    j->tail_out.used = o.used;
+    j->tail_out.refusals = o.refusals;
+    j->tail_out.refused = o.refused;
+    j->tail_out.span_faults = o.span_faults;
+    j->tail_out.prims = o.prims;
+    j->tail_out.pixels = o.pixels;
+    memcpy(j->tail_out.reason, o.reason, sizeof j->tail_out.reason);
+    j->tail_out.ns = now_ns() - t0;
+    j->tail_out.cpu_ns = cpu_now_ns() - c0;
+}
+#endif
+
+/* A GIF stream run whole on the model that holds the GS registers (the
+ * parser, or the direct worker), on this thread while the workers wait, as
+ * the GS runs a list, transfers included; after the recorder's checks over
+ * a recording that is then dropped (the orderings it notes are the
+ * workers', and the workers take no part). The frame before must have been
+ * waited for. `what` names the stream in a refusal. Its primitive and pixel
+ * counts are added to *prims / *pixels. 0, or -1 (the fault latched). */
+static int gif_direct(EmGsWorld *w, const void *gif, size_t bytes, const char *what, int forget, uint64_t *prims_out,
+                      uint64_t *pixels_out)
+{
+    if (direct_check(w, gif, bytes) < 0) return -1;
+    DirectOut o;
+    direct_stream(w, gif, bytes, &o);
+    /* forget: the kept texture checks are made again (a world frame's tail
+     * keeps them: its transfers make blocks resident and mark none drawn,
+     * texture_walk) */
+    if (forget) checked_reset(w);
+    return direct_outcome(w, what, bytes, &o, prims_out, pixels_out);
 }
 
 int em_gs_world_gif_frame(EmGsWorld *w, const void *gif, size_t bytes, uint64_t display_frame,
@@ -2772,7 +2936,7 @@ int em_gs_world_gif_frame(EmGsWorld *w, const void *gif, size_t bytes, uint64_t 
     if (em_gs_world_wait(w) < 0) return -1;
     const double t0 = now_ns(), c0 = cpu_now_ns();
     uint64_t prims = 0, pixels = 0;
-    if (gif_direct(w, gif, bytes, "GIF frame", &prims, &pixels) < 0) return -1;
+    if (gif_direct(w, gif, bytes, "GIF frame", 1, &prims, &pixels) < 0) return -1;
     Job *j = &w->job[w->rec];
     EmGs *gs = front(w);
     j->list = 1;
@@ -2827,7 +2991,7 @@ int em_gs_world_gif_memory(EmGsWorld *w, const void *gif, size_t bytes, uint32_t
         memcpy(kept, w->mem + keep_at, keep_bytes);
     }
     uint64_t prims = 0, pixels = 0;
-    const int rc = gif_direct(w, gif, bytes, "frame without a picture", &prims, &pixels);
+    const int rc = gif_direct(w, gif, bytes, "frame without a picture", 1, &prims, &pixels);
     if (kept) {
         if (rc == 0) {
             memcpy(w->mem + keep_at, kept, keep_bytes);
@@ -2847,6 +3011,37 @@ int em_gs_world_tail(EmGsWorld *w, const void *gif, size_t bytes)
     if (!gif || !bytes || bytes % 16u) return fail(w, "a world frame's tail that is not whole quadwords", bytes);
     Job *j = w->run;
     if (!j || j->list || !w->busy) return fail(w, "a world frame's tail without the world frame kicked before it", bytes);
+#if GSW_THREADS
+    /* The frame's workers draw the tail (docs/PERFORMANCE.md P21): the game's
+     * thread makes the recorder's checks now, in the order it made them
+     * after the wait (they read the recorder's tables only), hands the
+     * stream to the running frame, and goes on to the next frame; the
+     * worker that ends the frame runs the stream on the model that holds
+     * the registers and reads the field again (run_tail), so the memory,
+     * the registers and the field are what the wait-then-draw order left.
+     * em_gs_world_wait takes the outcome. Not with the frame stream dump
+     * (its files hold the memory between the body and the tail), and not
+     * when the frame is already drawn: then the tail runs here, as before. */
+    if (w->threaded && w->parse_once && !w->stream_dir && !w->tail_wait) {
+        if (bytes > j->tail_cap) {
+            uint8_t *n = realloc(j->tail, bytes);
+            if (!n) return fail(w, "out of memory for a world frame's tail", bytes);
+            j->tail = n;
+            j->tail_cap = bytes;
+        }
+        memcpy(j->tail, gif, bytes);
+        pthread_mutex_lock(&w->lock);
+        const int handed = w->running != 0;
+        if (handed) j->tail_bytes = bytes;
+        pthread_mutex_unlock(&w->lock);
+        if (handed) {
+            w->tails_handed++;
+            /* (the kept texture checks stay: the tail's transfers make
+             * blocks resident and mark none drawn, texture_walk) */
+            return direct_check(w, gif, bytes);
+        }
+    }
+#endif
     /* the frame's body is drawn first (the workers and the memory are one) */
     if (em_gs_world_wait(w) < 0) return -1;
     if (w->stream_dir && w->stream_tail_seq && w->stream_tail_seq == w->stream_seq) {
@@ -2863,7 +3058,7 @@ int em_gs_world_tail(EmGsWorld *w, const void *gif, size_t bytes)
     }
     const double t0 = now_ns(), c0 = cpu_now_ns();
     uint64_t prims = 0, pixels = 0;
-    if (gif_direct(w, gif, bytes, "world frame's tail", &prims, &pixels) < 0) return -1;
+    if (gif_direct(w, gif, bytes, "world frame's tail", 0, &prims, &pixels) < 0) return -1;
     /* the field again, with what the tail drew into it */
     read_rows(w, j, 0, j->height - 1u);
     w->stats.prims += prims;
@@ -2874,6 +3069,8 @@ int em_gs_world_tail(EmGsWorld *w, const void *gif, size_t bytes)
     if (c > w->stats.cpu_max_ns) w->stats.cpu_max_ns = c;
     return 0;
 }
+
+uint64_t em_gs_world_tails_handed(const EmGsWorld *w) { return w ? w->tails_handed : 0; }
 
 uint64_t em_gs_world_field_xyoffset(const EmGsWorld *w) { return w ? w->field_xyoffset : 0; }
 int em_gs_world_field_xyoffset_known(const EmGsWorld *w) { return w && w->have_field && w->field_xyoffset_known; }
