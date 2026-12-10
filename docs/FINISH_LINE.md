@@ -2944,8 +2944,9 @@ which has no dump.
   positions. Next: replay the dump up to the copy sprite and compare the copy buffer with a fork stop
   taken right after the copy (a capture stop inside the frame), then the blend alone.
 - 8.1 (Z), 8.3, 8.4, 8.5, 8.7: no in-game pixel in the kept dumps; unchanged.
-- The GPU GS model (EM_GS_GPU) now sends STQ triangles to the CPU model (em_gs_gpu_pack.c) until its
-  kernel steps rows the same way: exact, slower on that optional path.
+- The GPU GS model (EM_GS_GPU) sent STQ triangles to the CPU model (em_gs_gpu_pack.c) until its
+  kernel stepped rows the same way: exact, slower on that optional path. Since 2026-12-10 (PERFORMANCE.md
+  P30) the packer steps the rows with the model's own code and the kernel takes them again.
 
 **Method, reusable:** a numpy harness over the conformance captures' batch.json (the A+D writes) and the
 decoded address readings, scoring a hypothesis family per test in seconds, then the same rule in the C

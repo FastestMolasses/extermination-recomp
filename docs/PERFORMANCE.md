@@ -2163,6 +2163,68 @@ thread 6.19), and the a01 beat from 9.69 [11.9] to 8.75 [9.3].
 With P21 the cinematic went from 10.0 ms (p95 17.9, 164 ticks over) on main
 to 5.6 ms (p95 7.6, none over) at 6 workers.
 
+### P30. The GPU model takes the textured triangles again (2026-12-10)
+
+Lane PERF-GPULIVE (section 8.4; P24-P29 are the CPU lane's). Section 8.2's
+figure for the live GPU path (20.5-23 ms a tick, 85.3 mJ) was not a pack or
+a pipelining cost. Since 2026-12-07 the CPU model steps a triangle's S, T, Q
+along the row in binary32 blocks and takes Q-equal and UV triangles through
+a 16.16 affine rule (GS_EXACT.md 4.5, 4.7), which the kernel's per-pixel
+exact chain did not reproduce, so the packer had sent every textured
+triangle back to the CPU model: on 73 frames dumped from this build, 157 to
+1,514 of a frame's spans (all its world geometry), 15.4 of the path's 16.6
+ms of host CPU, drawn by one thread.
+
+Now the kernel takes them, by the model's own rules (GS_GPU_DESIGN.md 18.8):
+
+- **Stepped S, T, Q.** The packer runs the model's `stq_row_init` and
+  `stq_row_at` over each drawn row and writes every block's binary32 lanes
+  into a per-frame buffer (12 bytes a pixel of the row); the kernel reads
+  its block and lane and divides (`fx_stq_div`, integers). The sequential
+  sum never reaches the GPU, so no GPU float behaviour can change it.
+- **The affine rule.** The row start (16.16), the group step and the seven
+  lane offsets are the model's (`stq_row_init_aff`); the kernel adds and
+  shifts in 64-bit integers.
+- **Z.** The row's Z was a per-pixel loop of soft binary64 additions in the
+  kernel, one for every block before the pixel. The packer now steps it with
+  the model's `z_row` / `z_pix` and hands the kernel the word (4 bytes a
+  pixel): GPU busy time fell from 6.0 to 4.9 ms a frame for 0.8 ms of pack.
+
+Replay of the 73 frames (the demo and the route to a01_00, every 120th and
+350th frame; M1 Pro, load average 5-7, best of 3, ms a frame):
+
+| | before | after |
+|---|---:|---:|
+| spans left to the CPU model | 157-1,514 a frame | 5 of the 52,389 in all (points and lines) |
+| host CPU (pack, upload, encode, driver, CPU spans) | 16.6 | 5.3 |
+| GPU busy | 3.4 | 4.9-5.0 |
+| wall, pack to completion | 20.7 | 10.6 (one pack thread; P31: 8.6) |
+| per-frame buffers | 0.2-2.5 MiB | 1.9-20.4 MiB |
+
+The same bytes: `python3 tools/test_gs_gpu.py` 73 of 73 frames identical
+(all 4 MiB of local memory against the CPU model, and the CPU model's replay
+against the memory the live game had); 432,235 triangles on the kernel
+(24,724 untextured, 135,496 by the affine rule, 272,015 stepped). Seven
+planted wrong rules (`--mutants`) are each reported; the three new ones are
+one bit of a stepped Q (72 of 73 frames differ), the affine rule one group
+on (29) and Z one too far (70).
+
+### P31. The pack's fill in parallel (2026-12-10)
+
+The pack was one thread. It is now two passes. The first, serial, is what
+order decides: the route of each span, the dispatches, each triangle's row
+spans (`tri_span`: a few binary32 operations a row) and with them the room
+its rows take in the buffers, and the tiles. The second fills each
+triangle's setup and rows (the colour and fog starts in 128-bit integers,
+the Z and S, T, Q stepping): every triangle writes only its own records, so
+a small pool of threads takes them in runs of 32 (`pack_fill`;
+`EM_GS_GPU_PACK_THREADS`, default 2, the same bytes for every count: the
+replay's `--threads`).
+
+Replay of the 73 frames, ms a frame: pack 4.86 with one thread, 3.08 with
+three (the fill 2.5 -> 0.8; the serial pass is 2.3); wall 10.6 -> 8.6.
+`tools/test_gs_gpu.py` passes with 1 and 3 threads.
+
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
 Skeptic review, with 5 new headless runs and a code re-read. The synthesis's mechanism holds up: the Original profile draws on the CPU, and the depth-of-field pass and the effects multiply the overdraw. But it does not explain the user's complaint on the Mac. Headless, at the default 7 workers, the hill slide runs at 98.9-100 % of real time, and the AREA01 fire at 91-96 %. The pacer drops the time a late tick loses, but those late ticks only lose 1-9 %. "Really slow" fits only (a) the 3-worker iPhone default, measured at 74-83 % speed in AREA11 and 50-57 % near the fire on M1 performance cores, or (b) the windowed path, which was not measured. Each frame takes a drawable from nextDrawable at frame start and holds the previous one for a tick. IOS.md already measured waits of about 15 ms per step there. This should be ranked first, not last.

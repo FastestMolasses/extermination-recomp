@@ -11,6 +11,7 @@
 #include "../em_gs_raster.c"
 #include "em_gs_gpu_pack.h"
 #include <limits.h>
+#include <time.h>
 
 typedef struct { uint64_t m[TC_PAGES / 64]; } Pm;
 
@@ -38,10 +39,13 @@ static int pm_meet(const uint64_t *a, const uint64_t *b)
         } \
     } while (0)
 
+static void fill_pool_free(EmGsGpuPack *k);
+
 void em_gs_gpu_pack_free(EmGsGpuPack *k)
 {
     free(k->src); free(k->prims); free(k->states); free(k->rows); free(k->tab); free(k->clut); free(k->tile_off);
-    free(k->tile_list); free(k->steps);
+    free(k->tile_list); free(k->steps); free(k->stq);
+    fill_pool_free(k);
     memset(k, 0, sizeof *k);
 }
 
@@ -184,22 +188,34 @@ static void sprite_texels(const EmGsGpuPack *k, const Draw *d, const GPrim *g, P
     if (pg_span(d->tpsm, d->tbp, d->tbw, lo[0], hi[0], lo[1], hi[1], &s)) pm_add(T, s);
 }
 
-/* A vertex S, T or Q value as (sign, 24-bit significand, exponent): 0 when
- * it has more significant bits (never, GS_GPU_DESIGN.md 4.3). */
-static int uf_of_double(double v, UF *u)
+/* A textured triangle's rule and its setup, as draw_triangle picks them:
+ * GT_AFFINE (pa: the U and V attributes in texels; the Q-equal STQ
+ * triangles in stq_texels' range, and every UV triangle), or GT_STEP (pl:
+ * S, T, Q; *B the block, 4 or 8). */
+static uint32_t tri_tex(const Draw *d, const EmGsVertex *V[3], const int X[3], const int Y[3], StqSetup *su,
+                        StqAttr pl[3], StqAttr pa[2], int *B)
 {
-    u->s = signbit(v) ? 1 : 0; u->m = 0; u->e = 0;
-    if (v == 0) { u->cls = 0; return 1; }
-    if (!isfinite(v)) { u->cls = 2; return 1; }
-    int ex;
-    double fr = frexp(fabs(v), &ex), m = ldexp(fr, 24);
-    if (m != floor(m)) return 0;
-    u->m = (u32)m; u->e = ex - 24; u->cls = 1;
-    return 1;
+    *B = 4;
+    if (!d->tme) return GT_NONE;
+    if (d->fst) {
+        uv_affine(su, pa, V, X, Y);
+        return GT_AFFINE;
+    }
+    double sv[3], tv[3], qv[3];
+    for (int i = 0; i < 3; i++) {
+        sv[i] = f32_of(V[i]->s); tv[i] = f32_of(V[i]->t); qv[i] = f32_of(V[i]->q);
+        if (d->stq_grid && qv[i] > 0.0 && isfinite(qv[i])) {
+            int E = q_exponent(qv[i]);
+            sv[i] = stq_trunc_st(sv[i], E); tv[i] = stq_trunc_st(tv[i], E); qv[i] = stq_trunc_q(qv[i], E);
+        }
+    }
+    *B = stq_planes(su, pl, sv, tv, qv, X, Y);
+    return stq_affine(su, pa, sv, tv, qv, d->tw, d->th) ? GT_AFFINE : GT_STEP;
 }
 
-/* A triangle (draw_triangle): its setup and every row's start, by the
- * model's expressions. 1: packed; 0: draws nothing; -2: not for the kernel. */
+/* A triangle (draw_triangle), first half: its rows' spans (tri_span, the
+ * scissor) and the room its rows take in the row and stq buffers. What a
+ * row holds besides is pack_fill's. 1: packed; 0: draws nothing. */
 static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, const EmGsVertex *v1,
                          const EmGsVertex *v2, GPrim *g)
 {
@@ -209,7 +225,6 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
     if (A == 0)
         return 0;
     const EmGsVertex *V[3] = {v0, v1, v2};
-    int iip = (int)((d->prim >> 3) & 1);
     /* the binary32 edges (tri_edges) */
     TriEdges te;
     tri_edges(&te, X, Y);
@@ -223,79 +238,17 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
     if (py1 > d->sy1) py1 = d->sy1;
     if (py0 > py1)
         return 0;
-    Plane pc[4], pf;
-    for (int q = 0; q < 4; q++)
-        pc[q] = plane(V[0]->rgba[q], V[1]->rgba[q], V[2]->rgba[q], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    ColSetup csu;
-    if (iip || d->fog)
-        col_setup(&csu, V, X, Y);
-    /* Z (z_setup): the setup's binary32 factors, the block step and the
-     * binary32 lane offsets per triangle, the row start per row */
-    StqSetup zsetup;
-    stq_setup(&zsetup, X, Y);
-    ZSetup zsu;
-    z_setup(&zsu, &zsetup, V);
+    StqSetup su;
+    StqAttr pl[3], pa[2];
+    int B;
     g->kind = 1;
-    memcpy(&g->zg4, &zsu.g4, 8);
-    for (int dl = 0; dl < 7; dl++) {
-        const float l = (float)zsu.lane[dl];
-        memcpy(&g->zl[dl], &l, 4);
-    }
-    g->rgba = (uint32_t)v2->rgba[0] | (uint32_t)v2->rgba[1] << 8 | (uint32_t)v2->rgba[2] << 16
-            | (uint32_t)v2->rgba[3] << 24;
-    for (int q = 0; q < 4; q++) {
-        g->cstep[q] = iip ? (i32)step512(&pc[q], A) : 0;
-        for (int dd = 1; dd <= 3; dd++)
-            g->cl[q * 3 + dd - 1] = iip ? (i32)lane128(&pc[q], A, dd) : 0;
-    }
-    g->fstep = d->fog ? (i32)step512(&pf, A) : 0;
-    for (int dd = 1; dd <= 3; dd++)
-        g->fl[dd - 1] = d->fog ? (i32)lane128(&pf, A, dd) : 0;
-    g->X0 = X[0]; g->Y0 = Y[0];
-    if (d->tme && d->fst) {
-        /* Since 2026-12-07 (GS_EXACT.md 4.7, lane GS-MODEL round 6) UV
-         * triangles take the affine rule (16.16 U, V in groups of four from
-         * a binary32 setup); the kernel's per-pixel exact plane does not
-         * reproduce it: UV triangles are the CPU model's, as STQ triangles. */
-        return -2;
-    } else if (d->tme) {
-        /* Since 2026-12-07 (GS_EXACT.md 4.5) the CPU model steps S, T, Q
-         * along each row in binary32 blocks, a sequential sum the kernel's
-         * per-pixel chain does not reproduce: STQ triangles are the CPU
-         * model's until the kernel steps rows the same way. */
-        return -2;
-        double sv[3], tv[3], qv[3];
-        for (int i = 0; i < 3; i++) {
-            sv[i] = f32_of(V[i]->s); tv[i] = f32_of(V[i]->t); qv[i] = f32_of(V[i]->q);
-            if (d->stq_grid && qv[i] > 0.0 && isfinite(qv[i])) {
-                int E = q_exponent(qv[i]);
-                sv[i] = stq_trunc_st(sv[i], E); tv[i] = stq_trunc_st(tv[i], E); qv[i] = stq_trunc_q(qv[i], E);
-            }
-        }
-        g->dY20 = Y[2] - Y[0]; g->dX20 = X[2] - X[0]; g->dX10 = X[1] - X[0]; g->dY10 = Y[1] - Y[0];
-        const uint64_t a = (uint64_t)(A < 0 ? -A : A);
-        if (a >> 37) return -2;
-        g->sA = A < 0; g->ra = a;
-        g->La = 64 - __builtin_clzll(a);
-        unsigned __int128 R = (((unsigned __int128)1) << (64 + g->La)) / a;
-        R -= ((unsigned __int128)1) << 64;
-        g->rv = R >> 64 ? ~(uint64_t)0 : (uint64_t)R;
-        const double *src[3] = {sv, tv, qv};
-        g->vsc = 0; g->nonfinite = 0;
-        for (int c = 0; c < 3; c++)
-            for (int i = 0; i < 3; i++) {
-                UF u;
-                if (!uf_of_double(src[c][i], &u)) return -2;
-                g->vm[c * 3 + i] = u.m; g->ve[c * 3 + i] = u.e;
-                g->vsc |= (u.s | u.cls << 1) << (3 * (c * 3 + i));
-                if (u.cls == 2) g->nonfinite |= 1u << c;
-            }
-    }
+    g->tmode = tri_tex(d, V, X, Y, &su, pl, pa, &B);
+    g->tshift = B == 8 ? 3 : 2;
     const uint32_t nr = (uint32_t)(py1 - py0 + 1);
     GROW(k, rows, nrows, crows, k->nrows + nr);
     GRow *rows = k->rows + k->nrows;
     int xmin = INT_MAX, xmax = INT_MIN, yfirst = INT_MAX, ylast = INT_MIN;
+    uint32_t nstq = k->nstq;
     for (int y = py0; y <= py1; y++) {
         GRow *rw = &rows[y - py0];
         memset(rw, 0, sizeof *rw);
@@ -307,27 +260,239 @@ static int pack_triangle(EmGsGpuPack *k, const Draw *d, const EmGsVertex *v0, co
         if (hi > d->sx1) hi = d->sx1;
         if (lo > hi)
             continue;
-        int xd = (int)lo;
-        rw->lo = xd; rw->hi = (int)hi;
-        if (iip)
-            for (int q = 0; q < 4; q++)
-                rw->cacc[q] = (i32)col_start128(&csu, q, xd, y);
-        if (d->fog)
-            rw->facc = (i32)col_start128(&csu, 4, xd, y);
-        const double zrow = z_start(&zsu, &zsetup, xd, y);
-        memcpy(&rw->zrow, &zrow, 8);
-        if (xd < xmin) xmin = xd;
+        rw->lo = (int)lo; rw->hi = (int)hi;
+        rw->zw = nstq;
+        nstq += (uint32_t)(hi - lo + 1);
+        if (g->tmode == GT_STEP) {
+            /* the row's blocks, from the one that holds its first pixel */
+            rw->stq = nstq;
+            nstq += (uint32_t)((((int)hi - ((int)lo & ~(B - 1))) >> g->tshift) + 1) * 3u * (uint32_t)B;
+        }
+        if ((int)lo < xmin) xmin = (int)lo;
         if ((int)hi > xmax) xmax = (int)hi;
         if (y < yfirst) yfirst = y;
         ylast = y;
     }
     if (xmin > xmax)
         return 0;
+    GROW(k, stq, nstq, cstq, nstq);
+    k->nstq = nstq;
     /* the rows from the first drawn one to the last */
     g->tab_u = k->nrows + (uint32_t)(yfirst - py0);
     k->nrows += (uint32_t)(ylast - py0 + 1);
     g->x0 = xmin; g->x1 = xmax; g->y0 = yfirst; g->y1 = ylast;
     return 1;
+}
+
+/* A triangle, second half: its setup and every drawn row's starts, by the
+ * model's expressions (draw_triangle), and for GT_STEP the row's S, T, Q
+ * block by block, stepped by the model's own stq_row_init / stq_row_at.
+ * It writes the packed primitive g and its own rows and stq words only, so
+ * triangles are filled side by side. */
+static void fill_triangle(EmGsGpuPack *k, const struct EmGsPending *p, GPrim *g)
+{
+    struct EmGsPending q = *p;
+    q.d.c = &q.c;
+    const Draw *d = &q.d;
+    const EmGsVertex *v0 = &q.v[0], *v1 = &q.v[1], *v2 = &q.v[2];
+    int X[3] = {wx(d->c, v0->x), wx(d->c, v1->x), wx(d->c, v2->x)};
+    int Y[3] = {wy(d->c, v0->y), wy(d->c, v1->y), wy(d->c, v2->y)};
+    int64_t A = (int64_t)(X[1] - X[0]) * (Y[2] - Y[0]) - (int64_t)(Y[1] - Y[0]) * (X[2] - X[0]);
+    const EmGsVertex *V[3] = {v0, v1, v2};
+    int iip = (int)((d->prim >> 3) & 1);
+    Plane pc[4], pf;
+    for (int c = 0; c < 4; c++)
+        pc[c] = plane(V[0]->rgba[c], V[1]->rgba[c], V[2]->rgba[c], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
+    pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
+    ColSetup csu;
+    if (iip || d->fog)
+        col_setup(&csu, V, X, Y);
+    /* Z (z_setup): the setup's binary32 factors, the block step and the
+     * binary32 lane offsets per triangle, the row start per row */
+    StqSetup zsetup;
+    stq_setup(&zsetup, X, Y);
+    ZSetup zsu;
+    z_setup(&zsu, &zsetup, V);
+    g->rgba = (uint32_t)v2->rgba[0] | (uint32_t)v2->rgba[1] << 8 | (uint32_t)v2->rgba[2] << 16
+            | (uint32_t)v2->rgba[3] << 24;
+    for (int c = 0; c < 4; c++) {
+        g->cstep[c] = iip ? (i32)step512(&pc[c], A) : 0;
+        for (int dd = 1; dd <= 3; dd++)
+            g->cl[c * 3 + dd - 1] = iip ? (i32)lane128(&pc[c], A, dd) : 0;
+    }
+    g->fstep = d->fog ? (i32)step512(&pf, A) : 0;
+    for (int dd = 1; dd <= 3; dd++)
+        g->fl[dd - 1] = d->fog ? (i32)lane128(&pf, A, dd) : 0;
+    StqSetup su;
+    StqAttr pl[3], pa[2];
+    int B;
+    const uint32_t tmode = tri_tex(d, V, X, Y, &su, pl, pa, &B);
+    StqRow sr;
+    sr.aff = 0;
+    GRow *rows = k->rows + g->tab_u;
+    int first = 1;
+    for (int y = g->y0; y <= g->y1; y++) {
+        GRow *rw = &rows[y - g->y0];
+        if (rw->lo > rw->hi)
+            continue;
+        const int xd = rw->lo;
+        if (iip)
+            for (int c = 0; c < 4; c++)
+                rw->cacc[c] = (i32)col_start128(&csu, c, xd, y);
+        if (d->fog)
+            rw->facc = (i32)col_start128(&csu, 4, xd, y);
+        /* Z along the row (z_row, z_pix), as draw_triangle steps it */
+        {
+            const int xr = xd & ~3;
+            ZRow zr;
+            z_row(&zr, &zsu, z_start(&zsu, &zsetup, xd, y), xd - xr);
+            uint32_t *zo = k->stq + rw->zw;
+            for (int x = xd; x <= rw->hi; x++) {
+                const uint64_t z = z_pix(&zr, &zsu, (x - xr) >> 2, (x - xr) & 3);
+                *zo++ = z > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)z;
+            }
+        }
+        if (tmode == GT_AFFINE) {
+            stq_row_init_aff(&sr, &su, pa, xd, y, d->mmag);
+            rw->aw[0] = sr.aw0[0]; rw->aw[1] = sr.aw0[1];
+            if (first) {
+                /* (the group steps and the lane offsets are the triangle's) */
+                first = 0;
+                for (int a = 0; a < 2; a++) {
+                    g->ag4[a] = sr.ag4[a];
+                    for (int j = 0; j < 7; j++) g->alane[a * 7 + j] = sr.alane[a][j];
+                }
+            }
+        } else if (tmode == GT_STEP) {
+            stq_row_init(&sr, B, &su, pl, xd, y);
+            uint32_t *o = k->stq + rw->stq;
+            for (int xb = sr.xr; xb <= rw->hi; xb += B) {
+                double S, T, Q;
+                stq_row_at(&sr, xb, &S, &T, &Q);         /* (steps the lanes to xb's block) */
+                for (int a = 0; a < 3; a++, o += B)
+                    memcpy(o, sr.cur[a], (size_t)B * 4u);
+            }
+        }
+    }
+}
+
+/* The fill's threads: each takes runs of FILL_RUN packed primitives until
+ * none is left. A pool of pthreads kept in the pack (k->pool); the caller's
+ * thread fills beside them. */
+#define FILL_RUN 32u
+#if !defined(_WIN32)
+#include <pthread.h>
+#include <stdatomic.h>
+#define FILL_MAX 8u
+typedef struct {
+    pthread_mutex_t lock;
+    pthread_cond_t go, done;
+    pthread_t thread[FILL_MAX];
+    uint32_t n, running;
+    uint64_t generation;
+    int quit;
+    EmGsGpuPack *k;
+    const EmGsList *l;
+    atomic_uint next;
+} FillPool;
+#endif
+
+static void fill_run(EmGsGpuPack *k, const EmGsList *l, uint32_t a, uint32_t b)
+{
+    for (uint32_t i = a; i < b; i++)
+        if (k->prims[i].kind == 1u) fill_triangle(k, ls_prim(l, k->src[i]), &k->prims[i]);
+}
+
+#if !defined(_WIN32)
+static void fill_take(FillPool *fp)
+{
+    EmGsGpuPack *k = fp->k;
+    for (;;) {
+        const uint32_t a = atomic_fetch_add(&fp->next, FILL_RUN);
+        if (a >= k->nprims) return;
+        fill_run(k, fp->l, a, a + FILL_RUN < k->nprims ? a + FILL_RUN : k->nprims);
+    }
+}
+
+static void *fill_main(void *arg)
+{
+    FillPool *fp = arg;
+    uint64_t seen = 0;
+    for (;;) {
+        pthread_mutex_lock(&fp->lock);
+        while (!fp->quit && fp->generation == seen) pthread_cond_wait(&fp->go, &fp->lock);
+        if (fp->quit) { pthread_mutex_unlock(&fp->lock); return NULL; }
+        seen = fp->generation;
+        pthread_mutex_unlock(&fp->lock);
+        fill_take(fp);
+        pthread_mutex_lock(&fp->lock);
+        if (--fp->running == 0) pthread_cond_signal(&fp->done);
+        pthread_mutex_unlock(&fp->lock);
+    }
+}
+
+static FillPool *fill_pool(EmGsGpuPack *k)
+{
+    if (k->pool) return k->pool;
+    FillPool *fp = calloc(1, sizeof *fp);
+    if (!fp) return NULL;
+    pthread_mutex_init(&fp->lock, NULL);
+    pthread_cond_init(&fp->go, NULL);
+    pthread_cond_init(&fp->done, NULL);
+    const uint32_t want = (k->threads > FILL_MAX + 1u ? FILL_MAX + 1u : k->threads) - 1u;
+    pthread_attr_t attr;
+    const int attr_ok = pthread_attr_init(&attr) == 0;
+#if defined(__APPLE__)
+    /* (the frame's critical path, as em_gs_world's workers: scheduling only) */
+    if (attr_ok) (void)pthread_attr_set_qos_class_np(&attr, QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
+    for (; fp->n < want; fp->n++)
+        if (pthread_create(&fp->thread[fp->n], attr_ok ? &attr : NULL, fill_main, fp) != 0) break;
+    if (attr_ok) pthread_attr_destroy(&attr);
+    k->pool = fp;
+    return fp;
+}
+
+static void fill_pool_free(EmGsGpuPack *k)
+{
+    FillPool *fp = k->pool;
+    if (!fp) return;
+    pthread_mutex_lock(&fp->lock);
+    fp->quit = 1;
+    pthread_cond_broadcast(&fp->go);
+    pthread_mutex_unlock(&fp->lock);
+    for (uint32_t i = 0; i < fp->n; i++) pthread_join(fp->thread[i], NULL);
+    pthread_mutex_destroy(&fp->lock);
+    pthread_cond_destroy(&fp->go);
+    pthread_cond_destroy(&fp->done);
+    free(fp);
+    k->pool = NULL;
+}
+#else
+static void fill_pool_free(EmGsGpuPack *k) { (void)k; }
+#endif
+
+/* Fills every packed triangle (fill_triangle). */
+static void pack_fill(EmGsGpuPack *k, const EmGsList *l)
+{
+#if !defined(_WIN32)
+    FillPool *fp = k->threads > 1u && k->nprims > 2u * FILL_RUN ? fill_pool(k) : NULL;
+    if (fp && fp->n) {
+        fp->k = k; fp->l = l;
+        atomic_store(&fp->next, 0u);
+        pthread_mutex_lock(&fp->lock);
+        fp->running = fp->n;
+        fp->generation++;
+        pthread_cond_broadcast(&fp->go);
+        pthread_mutex_unlock(&fp->lock);
+        fill_take(fp);
+        pthread_mutex_lock(&fp->lock);
+        while (fp->running) pthread_cond_wait(&fp->done, &fp->lock);
+        pthread_mutex_unlock(&fp->lock);
+        return;
+    }
+#endif
+    fill_run(k, l, 0, k->nprims);
 }
 
 /* The tile columns tx0..tx1 primitive g reaches in tile row ty. */
@@ -427,8 +592,11 @@ static int cpu_step(EmGsGpuPack *k, uint32_t s)
 int em_gs_gpu_pack(EmGsGpuPack *k, const EmGsList *l)
 {
     k->nprims = k->nstates = k->nrows = k->ntab = k->nclut = k->ntile_off = k->ntile_list = k->nsteps = 0;
+    k->nstq = 0;
+    k->fill_ns = 0;
     k->gpu_prims = k->gpu_spans = k->cpu_prims = k->cpu_spans = k->dispatches = 0;
     memset(k->why, 0, sizeof k->why);
+    memset(k->tri_mode, 0, sizeof k->tri_mode);
     k->failed = 0;
     GROW(k, tab, ntab, ctab, 1u);
     GROW(k, rows, nrows, crows, 1u);
@@ -479,6 +647,7 @@ int em_gs_gpu_pack(EmGsGpuPack *k, const EmGsList *l)
         }
         if (why < 0 && pm_meet(F.m, Z.m)) why = EM_GS_GPU_WHY_ALIAS;
         uint32_t span_p0 = k->nprims, span_rows = k->nrows, span_tab = k->ntab, span_states = k->nstates;
+        const uint32_t span_stq = k->nstq;
         if (why < 0) {
             Pm M;
             for (uint32_t i = 0; i < TC_PAGES / 64; i++) M.m[i] = sp->m[i] | F.m[i] | Z.m[i];
@@ -511,7 +680,6 @@ int em_gs_gpu_pack(EmGsGpuPack *k, const EmGsList *l)
                 const int r = q.kind == 6 ? pack_sprite(k, &q.d, &q.v[0], &q.v[1], g)
                                           : pack_triangle(k, &q.d, &q.v[0], &q.v[1], &q.v[2], g);
                 if (k->failed) return -1;
-                if (r == -2) { why = EM_GS_GPU_WHY_STQ; break; }
                 if (r == 0) continue;
                 if (q.kind == 6 && q.d.tme) sprite_texels(k, &q.d, g, &T);
                 GState st;
@@ -521,6 +689,7 @@ int em_gs_gpu_pack(EmGsGpuPack *k, const EmGsList *l)
                     k->states[k->nstates++] = st;
                 }
                 g->state = k->nstates - 1u;
+                if (g->kind == 1u) k->tri_mode[g->tmode]++;
                 k->nprims++;
             }
             /* a span that samples pages it writes itself is the CPU model's */
@@ -547,7 +716,7 @@ int em_gs_gpu_pack(EmGsGpuPack *k, const EmGsList *l)
                 continue;
             }
             /* (a primitive of the span is not the kernel's: the span goes to the CPU) */
-            k->nprims = span_p0; k->nrows = span_rows; k->ntab = span_tab;
+            k->nprims = span_p0; k->nrows = span_rows; k->ntab = span_tab; k->nstq = span_stq;
             if (k->nstates > span_states && span_states) k->nstates = span_states;
         }
         if (open) {
@@ -560,6 +729,11 @@ int em_gs_gpu_pack(EmGsGpuPack *k, const EmGsList *l)
         if (cpu_step(k, s) < 0) return -1;
     }
     if (open && close_dispatch(k, dp0, k->nprims, ds0, ns) < 0) return -1;
+    struct timespec f0, f1;
+    clock_gettime(CLOCK_MONOTONIC, &f0);
+    pack_fill(k, l);
+    clock_gettime(CLOCK_MONOTONIC, &f1);
+    k->fill_ns = (double)(f1.tv_sec - f0.tv_sec) * 1e9 + (double)(f1.tv_nsec - f0.tv_nsec);
     return 0;
 }
 

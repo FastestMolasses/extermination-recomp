@@ -5,7 +5,8 @@
  * had), then packed and drawn by the Metal tile kernel from the same
  * memory, and the two 4 MiB local memories are compared byte for byte.
  *
- *   build/gs_gpu_replay [--bisect] [--loops N] <metallib> <frame.gsstream>...
+ *   build/gs_gpu_replay [--bisect] [--loops N] [--threads N] <metallib> <frame.gsstream>...
+ * (--threads: the pack's fill threads, em_gs_gpu_pack.h; the same bytes for every count)
  *
  * Exit 0 when every frame is identical. Headless (no window). */
 #import <Foundation/Foundation.h>
@@ -55,16 +56,18 @@ static void parser_from(EmGs *gs, const uint8_t *blob, uint8_t *mem, EmGsList *l
 
 int main(int argc, char **argv)
 {
-    int bisect = 0, loops = 5, a = 1;
+    int bisect = 0, loops = 5, a = 1, threads = 1;
+    unsigned long long tri[3] = {0, 0, 0};
     for (; a < argc && argv[a][0] == '-'; a++) {
         if (!strcmp(argv[a], "--bisect")) bisect = 1;
         else if (!strcmp(argv[a], "--loops") && a + 1 < argc) loops = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "--threads") && a + 1 < argc) threads = atoi(argv[++a]);
     }
     if (argc - a < 2) {
-        fprintf(stderr, "usage: gs_gpu_replay [--bisect] [--loops N] <metallib> <frame.gsstream>...\n");
+        fprintf(stderr, "usage: gs_gpu_replay [--bisect] [--loops N] [--threads N] <metallib> <frame.gsstream>...\n");
         return 2;
     }
-    if (sizeof(GPrim) % 8 || sizeof(GRow) != 40 || sizeof(GState) % 8 || sizeof(GDisp) != 24) {
+    if (sizeof(GPrim) % 8 || sizeof(GRow) != 56 || sizeof(GState) % 8 || sizeof(GDisp) != 24) {
         fprintf(stderr, "record layout\n");
         return 2;
     }
@@ -74,6 +77,7 @@ int main(int argc, char **argv)
     uint8_t *mem_parse = malloc(EM_GS_MEM_BYTES), *mem_cpu = malloc(EM_GS_MEM_BYTES);
     EmGsGpuPack pk;
     memset(&pk, 0, sizeof pk);
+    pk.threads = (uint32_t)(threads > 0 ? threads : 1);
     EmGsList *l = em_gs_list_create();
     EmGs ref;                               /* the CPU model drawing whole frames (its decoded texture cache kept) */
     em_gs_init(&ref, mem_cpu);
@@ -157,6 +161,9 @@ int main(int argc, char **argv)
                    pk.dispatches, h.cpu_sum_ns / 1e6, cpu_draw / 1e6, parse / 1e6, pack / 1e6, best.upload_ns / 1e6,
                    best.encode_ns / 1e6, best.gpu_ns / 1e6, wall / 1e6, res);
             printf(" [tile entries %u in %u tiles]", pk.ntile_list, pk.ntile_off - pk.dispatches);
+            printf(" [fill %.2f ms; stq %.2f MiB; triangles untextured %u affine %u stepped %u]", pk.fill_ns / 1e6,
+                   (double)pk.nstq * 4.0 / 1048576.0, pk.tri_mode[0], pk.tri_mode[1], pk.tri_mode[2]);
+            tri[0] += pk.tri_mode[0]; tri[1] += pk.tri_mode[1]; tri[2] += pk.tri_mode[2];
             printf(" [cpu-spans %u/%u prims %u: kind %u frame %u z %u tex %u alias %u feedback %u stq %u; cmdbufs %u; "
                    "host-cpu %.2f ms; buffers %.2f MiB]\n", pk.cpu_spans, pk.cpu_spans + pk.gpu_spans, pk.cpu_prims,
                    pk.why[0], pk.why[1], pk.why[2], pk.why[3], pk.why[4], pk.why[5], pk.why[6], best.command_buffers,
@@ -223,6 +230,7 @@ int main(int argc, char **argv)
                sum[1] / frames / 1e6, sum[2] / frames / 1e6, sum[3] / frames / 1e6, sum[4] / frames / 1e6,
                sum[5] / frames / 1e6, sum[6] / frames / 1e6, sum[7] / frames / 1e6, (double)ru.ru_maxrss / 1048576.0);
     }
+    printf("triangles on the kernel: untextured %llu, affine rule %llu, stepped S, T, Q %llu\n", tri[0], tri[1], tri[2]);
     printf("%s: %d of %d frames not identical\n", bad ? "FAIL" : "PASS", bad, frames + (bad > frames ? bad - frames : 0));
     em_gs_release(&ref);
     em_gs_list_destroy(l);
