@@ -885,6 +885,11 @@ int player_pose_align(const float position[3])
         float delta = em_effect_float32((double)position[axis] - g.pos[axis]);
         g.pos[axis] = em_effect_float32((double)g.pos[axis] + delta);
         source.hip[axis] = em_effect_float32((double)source.hip[axis] + delta);
+        /* The record's own +B0 too (D_00810360: the camera prepass 0018D330
+         * probes the ceiling from it in the same tick; a04b's lift warp,
+         * FINISH_LINE.md section 84). */
+        em_live_set_f32(source.record.actor, 0xB0 + 4 * axis, em_effect_float32(
+            (double)em_live_f32(source.record.actor, 0xB0 + 4 * axis) + delta));
         for (unsigned bone = 0; bone < 22; ++bone)
             g.player_palette[bone * 16 + 12 + axis] = em_effect_float32(
                 (double)g.player_palette[bone * 16 + 12 + axis] + delta);
@@ -907,13 +912,18 @@ int player_pose_face(float yaw)
     g.yaw = yaw;
     if (source.acquired) {
         float hip[3];
+        uint8_t record_b0[16];
         int hip_valid = source.hip_valid;
         memcpy(hip, source.hip, sizeof hip);
+        memcpy(record_b0, source.record.actor->bytes + 0xB0, sizeof record_b0);
         int result = publish_current();
         /* 001B9C10/sub8 changes C4 and its dirty marker only. Keep the
          * displayed orientation current without prematurely changing the
-         * original B0/3B40 inputs used by a following camera command. */
+         * original B0/3B40 inputs used by a following camera command: the
+         * pose host's hip and the record's +B0 quadword (record_place put
+         * the feet there for the animate step). */
         memcpy(source.hip, hip, sizeof hip);
+        memcpy(source.record.actor->bytes + 0xB0, record_b0, sizeof record_b0);
         source.hip_valid = hip_valid;
         return result;
     }

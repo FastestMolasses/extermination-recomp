@@ -1714,12 +1714,14 @@ static int start_at_pad_stepped;
 
 /* The pad script's end: where the player is and the whole progress block,
  * for a beat's end-state comparison with its recording (tools/
- * mid_route_beats.py compares the block with the recording's end state). */
+ * mid_route_beats.py compares the block with the recording's end state;
+ * the engine frame places it in a card run's capture, tools/
+ * beat_card_proof.py). */
 static void start_at_pad_end(void)
 {
     const EmSceneState *sc = em_scene_state();
-    printf("%s: pad end at (%.3f,%.3f,%.3f) area %02X %02X %02X 3B8D %u\n", load_prefix(), g.pos[0], g.pos[1],
-           g.pos[2], sc->d810700, sc->d810701, sc->d810702, sc->spad3B8D);
+    printf("%s: pad end at (%.3f,%.3f,%.3f) area %02X %02X %02X 3B8D %u engine %u\n", load_prefix(), g.pos[0],
+           g.pos[1], g.pos[2], sc->d810700, sc->d810701, sc->d810702, sc->spad3B8D, em_frame_counter());
     /* The comparison-only drive replay's account (EM_PS2_DRIVE_REPLAY):
      * which recorded reads the run served, the stream lanes' and the module
      * loader's (tools/guided_chain.py stops the run at the block below). */
@@ -1738,9 +1740,9 @@ static void start_at_pad_mark(void)
     const EmSceneState *sc = em_scene_state();
     char when[48];
     snprintf(when, sizeof when, "at pad mark %d", em_start_at_pad_clock());
-    printf("%s: pad mark %d at (%.3f,%.3f,%.3f) area %02X %02X %02X 3B8D %u rand %08x\n", load_prefix(),
+    printf("%s: pad mark %d at (%.3f,%.3f,%.3f) area %02X %02X %02X 3B8D %u rand %08x engine %u\n", load_prefix(),
            em_start_at_pad_clock(), g.pos[0], g.pos[1], g.pos[2], sc->d810700, sc->d810701, sc->d810702,
-           sc->spad3B8D, (unsigned)em_random_peek());
+           sc->spad3B8D, (unsigned)em_random_peek(), em_frame_counter());
     load_test_block(when);
     fflush(stdout);
 }
@@ -1871,7 +1873,8 @@ static void menu_tick(void)
  * 0x70003B8D, the area bytes, the pad word D_00810E70 and the frame index
  * D_00810E80, the world clock 0x70003B68 and the frame counter D_00810750,
  * the camera block D_008101E0..4F and the eye / target D_008105D0..EF;
- * and the whole progress block at each control in a loaded area. */
+ * and the whole progress block at each control in a loaded area (and at
+ * EM_RELOAD_TRACE_BLOCKS' frames). */
 static void reload_trace_frame(void)
 {
     static FILE *tf;
@@ -1955,7 +1958,27 @@ static void reload_trace_frame(void)
         if (lt.phase >= 6 || (lt.phase == 5 && last_phase >= 5)) ++hold_after;
         em_input_set_test_buttons(lt.phase >= 3 && hold_after < 300 ? (uint16_t)hold_word : 0);
     }
-    if (lt.phase >= 5 && last_phase == 4) {
+    /* EM_RELOAD_TRACE_BLOCKS=<n>,... (comparison only, tools/beat_card_proof.py): the progress block also
+     * at the end of the n-th frame after the first control (+8 3, +B 1, 0x70003B8D clear, the player's +4
+     * 1): a card run's beat ends, against the original's capture. Counted in trace rows, so a game over's
+     * counter reset or a load's length does not move them. */
+    static unsigned at_rows[256], at_count, rows_after;
+    static int at_parsed, at_control;
+    if (!at_parsed) {
+        at_parsed = 1;
+        const char *v = getenv("EM_RELOAD_TRACE_BLOCKS");
+        for (char *end; v && *v && at_count < 256u; v = *end ? end + 1 : end) {
+            at_rows[at_count++] = (unsigned)strtoul(v, &end, 10);
+            if (end == v) break;
+        }
+    }
+    int at_frame = 0;
+    if (at_count) {
+        if (!at_control && is_control && em_live_u8(a, 4) == 1) at_control = 1;
+        else if (at_control) ++rows_after;
+        for (unsigned i = 0; at_control && i < at_count; ++i) at_frame |= at_rows[i] == rows_after;
+    }
+    if ((lt.phase >= 5 && last_phase == 4) || at_frame) {
         const uint8_t *b = em_scene_progress_at((EmSceneState *)sc, 0x00810700u, 0x640u);
         fprintf(tf, "{\"block_at\": %u, \"block\": \"", em_frame_counter());
         for (unsigned i = 0; b && i < 0x640u; ++i) fprintf(tf, "%02x", b[i]);

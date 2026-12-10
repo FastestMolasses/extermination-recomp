@@ -25,6 +25,12 @@ route), so these runs are not row-by-row comparisons. What each run checks:
   3. the end position is within END_RADIUS of the recording's last row
      (the steering keeps the route, not the exact float path).
 
+A run named in CARD_PROOF is checked against the original instead (FINISH_LINE.md section 84): the
+original LOADed the same card on the fork and played the port's effective pad (tools/beat_card_proof.py,
+decomp build/fork_refs/beatproof/bp_<run>/), and the port from the card with that pad must equal it at
+every beat's end (the progress block but OWNED, the position, the frame counter). EM_MID_ROUTE_RECORDING=1
+checks such a run against the recording as before.
+
 Usage (native arm64 macOS; build/extermination and make start-saves first):
 
   python3 tools/mid_route_beats.py --list
@@ -683,6 +689,58 @@ def run(name, card, beats, timeout):
     return results, seconds, log_path
 
 
+# Runs (a chain, or a beat from its own card) whose card LOAD the original was captured playing with the
+# port's effective pad (tools/beat_card_proof.py; FINISH_LINE.md section 84): the port from the card equals that
+# capture at every beat's end, and the original's own card run misses the recording's end as the port's does.
+# Such a run is checked against the capture (decomp build/fork_refs/beatproof/bp_<run>/), not the recording.
+CARD_PROOF = {
+    'a06_04': 'the original from this card is held under the cable 0x823B50 and dies at frame 2458 too (game over: '
+              'the proof ends there)',
+    'a06_05': "the original from this card also misses the recording's second hit (ends at health 72 / infection 90)",
+    # FINISH_LINE.md section 84: each the original's own card run misses the recording's end as the port's does
+    'a01u_s1': "the original from the card ends 7.1 units off, infection D_0081085E unlike the recording's",
+    'a01v': "a01v_01 / 02: the original from the card ends 66 / 555 units from the recording's end (health, "
+            'infection, D_00810707)',
+    'a02c': "the original from the card stays near (439, 85) in AREA02 (544 / 550 units off the recording's ends)",
+    'a03b': 'the original from the card dies at a03b_01 too (game over: a03b_02 .. 06 are not reached)',
+    'a03c': 'the original from the card ends a03c_01 / 02 118 / 212 units off and dies (a03c_03 is not reached)',
+    'a03d': "health / infection D_0081085A / 5E and D_00810707 end unlike the recording's in the original too",
+    'a04b': "health D_0081085E (the card's 0) in every beat; a04b_03 ends 7 units off; the same in the original",
+    'a04d': 'the original from the card stays at the AREA04 gate (a04d_01 / 02 end 121 / 548 units off)',
+    'a04e': "the original from the card ends a04e_00 120 units off and a04e_01 in another area, as the port's",
+    'a06': "a06_01 .. 05: health / infection and D_00810927 / 2E end unlike the recording's in the original too",
+    'a06b': "a06_01 .. a06b_01: the original from the card ends 148 / 197 units off at a06b, as the port's",
+    'a07': 'the original from the card dies at a07_00 too (game over)',
+    'a07b': 'the original from the card dies at a07b_00 too (game over: a07b_01 .. 07 are not reached)',
+    'a08': 'the original from the card dies at a08_01 too (game over: a08_02 .. 06 are not reached)',
+    'a13': "a13_00 .. 05: the original from the card stays near (628, 1242), 73 to 140 units off, as the port's",
+    'a13b': "a13b_04 / 05: the original from the card ends 4 units off, then dies (game over) in a13b_05",
+    'a13b_lift': 'the original from the card ends a13b_04 4 units off, then dies (game over) in a13b_05',
+    'a13b_s0': 'the original from the card ends 9.7 units off, as the port\'s',
+    'a13c': "a13c_03 .. 06: health and the end position differ from the recording's in the original too",
+    'a19b': "health D_0081085E (the card's 0) at both ends in the original too",
+    'a19c': "a19c_01 .. 07: health / infection and D_00810ACD end unlike the recording's in the original too",
+    'a19d': 'the original from the card ends a19d_01 70 units off and dies (a19d_02 .. 20 are not reached)',
+    'boss': "the original from the card ends a04b_03 14 units off and the fight's later steps far off, as the port's",
+    'bossg': 'a04b_g2 / g3 end unlike the recording in the original too; it dies there (a04b_g4 / g5 not reached)',
+    'g46': "the original from the card dies too (game over)",
+    'g47': "the original from the card dies too (game over)",
+    'g48': "the original from the card ends 5 units off, as the port's",
+    'g61': "health / infection and D_00810A6C end unlike the recording's in the original too",
+    'g62': "the original from the card dies too (game over)",
+    'g65': "the original from the card ends 60 units off, as the port's",
+    'g66': "the original from the card dies too (game over)",
+    'g67': "health / infection end unlike the recording's in the original too",
+    'g72': "the original from the card stays in AREA13 (709 units off), as the port's",
+    'g73': "the original from the card stays in AREA04 (510 units off; the recording reaches AREA20), as the port's",
+    'g74': "the original from the card dies too (game over)",
+    'g75': "the original from the card stays in AREA20 (76 units off; the recording reaches AREA21), as the port's",
+    'g76': "the original from the card ends 50 units off in another room (D_00810702), as the port's",
+    'g77': "the original from the card dies too (game over)",
+    'g78': "the original from the card ends 82 units off (D_0081080E, D_00810B0C), as the port's",
+    'g79': "the original from the card dies too (game over)",
+}
+
 # Beats whose run from their own card cannot reach the recording's end, with the evidence
 # (docs/FINISH_LINE.md section 83). They still FAIL; the note says why, so that a lane does not
 # chase them as a regression. The same beats are row-exact from New Game
@@ -691,11 +749,14 @@ CARD_LIMITS = {
     'a06_04': 'the card restarts the cable 0x823B50 at another phase (its +0x1F8 / +0x1F4 are 2 / 0x43 at script '
               'frame 0; the source state has 1 / 0xE2; RAM, not save data): from script frame 102 the player is '
               'held at (-353.7, -608.7) under it and its sparks take health 80 -> 0; the game over '
-              'returns to the title. Same result 2026-11-20 (aaa50ba1), 2026-12-06 (6f123884) and on main',
+              'returns to the title. Same result 2026-11-20 (aaa50ba1), 2026-12-06 (6f123884) and on main. '
+              'Proven 2026-12-08 (CARD_PROOF): the original LOADing this card with the same pad dies there on the '
+              'same frame, every row equal (bp_a06_04)',
     'a06_05': "the recording's second hit (row 570: health 72 -> 60, infection 90 -> 100, the turn byte "
               'D_00810707) does not come in the card run, whose room objects start at their load state, not '
               "a06_04's end; it ends at 72 / 90. Same result 2026-11-20 (aaa50ba1), 2026-12-06 (6f123884) and "
-              'on main',
+              'on main. Proven 2026-12-08 (CARD_PROOF): the original LOADing this card with the same pad ends the '
+              'same way, every row equal (bp_a06_05)',
 }
 
 # A chain: one run from its card through these beats in recorded order
@@ -775,8 +836,31 @@ def main(argv):
         else:
             print(f'mid_route_beats: unknown chain or beat {n!r}', file=sys.stderr)
             return 2
+    import beat_card_proof as bcp
     passed = total = 0
     for name, card, beats in runs:
+        if name in CARD_PROOF and os.environ.get('EM_MID_ROUTE_RECORDING') != '1' and \
+                not (bcp.capture_dir(name) / 'capture.json').exists():
+            print(f'{name}: no capture {bcp.capture_dir(name)} (disc-derived, never committed): checked against '
+                  'the recording')
+        elif name in CARD_PROOF and os.environ.get('EM_MID_ROUTE_RECORDING') != '1' and \
+                (card, tuple(beats)) == ((CHAINS[name][0], tuple(CHAINS[name][1])) if name in CHAINS
+                                         else (BEATS[name][0], (name,))):
+            start = time.time()
+            results = bcp.against_capture(name, timeout, OUT / 'card_proof' / name)
+            print(f'{name} (EM_START_AT={card}, {time.time() - start:.0f} s, against the original\'s card run '
+                  f'bp_{name}: {CARD_PROOF[name]}):')
+            for b, problems in results:
+                total += 1
+                passed += not problems
+                print(f'  {b}: {"PASS" if not problems else "FAIL"}')
+                for p in problems[:3]:
+                    print(f'    {p[:300]}')
+            for b in beats[len(results):]:
+                total += 1
+                print(f'  {b}: not reached')
+            sys.stdout.flush()
+            continue
         results, seconds, log_path = run(name, card, beats, timeout)
         print(f'{name} (EM_START_AT={card}, {seconds:.0f} s, {log_path.relative_to(ROOT)}):')
         for b, problems in results:

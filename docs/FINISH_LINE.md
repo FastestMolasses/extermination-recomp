@@ -5363,3 +5363,99 @@ the guided chain's first 20,000 ticks (`watch_takes.py --check --ticks 20000 --r
 g01_title_newgame`): 18,420 of 18,420 compared ticks on the recording, all 40 segments exact; every beat that passed
 on main passes with the changed tool (the 30 runs holding them, 117 results: 56 of 56 PASS, the rest unchanged FAIL); `check_no_disassembly.py --staged` clean; the staged index builds
 in isolation. No emulator was run.
+
+
+## 84. Lane FIN-CAPS round 18 (2026-12-08 .. 10): every failing mid-route beat proven against the original's own card run
+
+Section 83 left 120 of 179 mid-route beat results failing from their cards, with a06_04 / a06_05 explained by hand
+(the card restarts room state the save does not carry). This round asks the original instead of arguing: does the
+original, LOADing the same card and playing the same pad, end where the port ends?
+
+**Method (tools/beat_card_proof.py, new).**
+1. `pad <run>`: the port from the run's card with the beat's pad and path steering, but none of the comparison-only
+   state anchors (EM_START_AT_RAND / RANDS / RESTORE / CLOCK / LOADS / FADE). `EM_START_AT_PAD_OUT` (new, em_start_at.c)
+   logs the pad the game read, keyed on the trace row's place (it survives a game over's counter reset); that becomes
+   build/beat_proof/<run>/pad.ema, with marks.json (each beat's end frame, each area arrival, the game over).
+2. `creatures_capture.py bp_<run>`: the fork LOADs the same card and plays that pad (route step 'ema'). After each area
+   load the rows are re-anchored on the original's own arrival (it arrives 106 to 226 frames later than the port with
+   the drive switch); the progress block and the position are sampled at each beat's end frame, keyed on the port's
+   frame. Kept in decomp build/fork_refs/beatproof/bp_<run>/ with marks.json and port_pad.ema beside it.
+3. `find_compare.py bp_<run>`: the row-by-row comparison from control (rows up to the first area load).
+4. `check <run>`: the original's card run against the recording (mid_route_beats.check_end), and the port from the
+   card with the port's own effective pad (`EM_START_AT_FRAMES=2`: the script's clock counts every engine frame, a
+   load's too; `EM_RELOAD_TRACE_BLOCKS`: progress blocks on the rows after control) against the original's card run at
+   each beat's end: the progress block (OWNED aside), the position (0.01), and the frame counter D_00810750 as the
+   alignment check.
+A game over ends a proof: what follows runs on screen-module loads whose length the drive switch does not model.
+Every port run takes the comparison-only disc-drive switch (EM_PS2_DISC_DRIVE_TIMING=1). At host speed, voice and
+face timing parts: a19c parts at +10693 (a talking face's first draws follow a voice stream's start); with the switch
+all 19,432 rows are equal.
+
+**Results (45 runs captured; the end checks re-run on the rebuilt binary).** "EQUAL" means the port's card run equals
+the original's at every beat end the proof reaches.
+- EQUAL at every end, the original's card run also failing the recording (CARD_PROOF): a01u_s1, a01v, a03b, a03c,
+  a03d, a04b, a04d, a04e, a06, a06_04, a06_05, a06b, a07, a07b, a08, a13, a13b, a13b_lift, a13b_s0, a13c, a19b, a19c,
+  a19d, boss, bossg, g46, g47, g48, g61, g62, g65, g66, g67, g72, g73, g74, g75, g76, g77, g78, g79, a02c
+  (42 runs).
+  Where the original's own card run dies (a03b, a03c, a06_04, a07, a07b, a08, a13b, a13b_lift, a19d, bossg, g46,
+  g47, g62, g66, g74, g77, g79), the beats after the game over are not reached.
+- EQUAL, and the original passes the recording too: a15c (the run already passed; not in CARD_PROOF).
+- **a04c: a04c_00 EQUAL, a04c_01 / 02 differ.** The rand() stream parts at +9488 by one draw: the port's status
+  background (em_status_background_step, 0x20A810's pulse) draws on the status page's first frame, the original's does
+  not. That pulse runs only while the page is up and keeps its phase across visits; how many page frames have run
+  depends on how long each screen-module load took before the page came up, and the drive switch does not time those
+  loads. The streams never rejoin, and the creatures follow the values (the player's position parts at +10722). Same
+  class as the status-page transients in a13, a15c, k01 and boss (166 / 170 isolated rows that rejoin). Not code.
+- **k01: k01_01 .. 03 EQUAL, k01_04 differs** (0.12 units, D_00810A2C 00 / 10, at the game over frame). After the
+  AREA14 arrival (port +2998, the original 213 frames later) every row is equal until a scripted placement while
+  the player is held (+4 = 4, no pad change): the port moves the player at +4199, the original at +4200, and the
+  player's release (+4 4 -> 1) comes one frame early too (+4386). From there every event is one frame early (the
+  infection ticks every 240 frames, the death). rand() stays equal through the held stretch, so the frames are
+  aligned. Cause not found this round (open, below).
+- a02c: the port refused EM_START_AT=a02c_00 / a02c_01: tools/build_start_saves.py builds both cards but
+  em_start_at.c's table never listed them. Added (area byte 0x02). With them: a02c_00 and a02c_01 EQUAL; the original's
+  own card run stays near (439, 85), 544 / 550 units from the recording's ends, as the port's does (CARD_PROOF).
+
+**One-frame camera word at a04b +13369: a port bug, fixed.** At the lift's end the script places the player at
+(545, 55, 282.2), and for that one frame the overhead-ceiling word D_00810240 (0018D330's probe 0019A910, 200 units up
+from the hip +B0 = D_00810360) was 96.9485 in the port and 97.0026 in the original. The fork's write watch on +A0 / +B0
+from that frame (`CREATURES_MEMWATCH_AT`, new) shows the original's order: 00182F90 runs twice (the script's two
+placements), each adding target - A0 to +A0 and to +B0, so the hip reaches (535.4531, 66.2455, 282.7047) before
+0018D330 probes; the ceiling there is 97.00. In the port the hip at the probe was (545.4531, 55.1455, 284.8047): the
+first placement's feet. Two port defects: (1) player_pose_align (00182F90) moved the pose host's hip but not the
+record's own +B0, which 0018D330 reads; (2) player_pose_face (001B9C10 sub 8, which the script host's view store
+runs before the second placement) republishes the pose, and record_place puts the feet into the record's +B0 for the
+animate step; the face kept the pose host's hip but not the record's +B0. Both fixed in em_player_pose_host.c (the
+align adds the delta to the record's +B0; the face puts the record's +B0 quadword back). The a04b check stays EQUAL at
+all five ends, and the row comparison's first camera difference moved from +13369 to the AREA13 arrival (+16439, where
+the rows are not aligned).
+
+**Open.** k01's one-frame-early scripted placement in AREA14 (port +4199 against +4200, the player held, rand() equal;
+the same after the a04b fix): the next step is a write watch on the record's +A0 and +4 from +4190
+(`CREATURES_MEMWATCH_AT`) against the port's script trace, to name the stage that runs a frame early. a04c's status-page
+draw stays in the disc-timing class, where only a screen-module load model would move it.
+
+**Tool changes.**
+- em_start_at.c: `EM_START_AT_PAD_OUT=<file>` (the effective pad log), `EM_START_AT_FRAMES=2` (the script clock
+  counts every engine frame), the a02c_00 / a02c_01 start points.
+- em_frontend.c: "engine %u" on the pad end / pad mark report lines; `EM_RELOAD_TRACE_BLOCKS=<rows>` (progress
+  blocks keyed on the rows after control).
+- tools/creatures_capture.py: the 'ema' route step with arrival re-anchoring, end blocks keyed on the port's frame,
+  the bp_<run> jobs and the beatproof folder; scouting: `CREATURES_MEMWATCH_AT=<frame>` (arm the write watches at that
+  frame, not at control) and `CREATURES_MEMWATCH_FILE=1` (the fork's records to a file; the fork writes every watch's
+  records into the first watch's file and stops at 4 MiB, 43,690 records, so arm late and watch few words).
+- tools/beat_card_proof.py (new): `pad`, `check`, `against_capture`.
+- src/game/em_player_pose_host.c: the a04b fix above.
+- tools/mid_route_beats.py: `CARD_PROOF` (42 runs): a run named there is checked against its capture (the port from
+  the card with the same pad must equal the original at every beat end; beats after the original's game over count as
+  not reached). Without the capture (disc-derived, never committed) the run falls back to the recording, as does
+  `EM_MID_ROUTE_RECORDING=1`. CARD_LIMITS names the proof.
+
+**Gates.** `make` 0 warnings; test-newgame-control PASS (9.599849); test-level14-player-frame-reference PASS (1384 /
+1384); test-area11-return PASS; the guided chain's first 20,000 ticks (`watch_takes.py --check --ticks 20000 --root
+../extermination-decomp/build/guided_play g01_title_newgame`): 18,420 of 18,420 compared ticks on the recording, all
+segments exact (the same on the binary before the a04b fix). `mid_route_beats.py` on the 30 runs that hold the 56
+results passing on main, plus a04b: 94 of 119 results PASS and none FAIL; the other 25 are beats after the original's
+own game over (a03c_03, a08_02 .. 06, a19d_02 .. 20), not reached. `check_no_disassembly.py --staged` clean; the staged
+index builds in isolation. Captures kept in decomp build/fork_refs/beatproof (the runs redone after the rebuild: their
+earlier folders sit beside them as *_pre_rebuild).

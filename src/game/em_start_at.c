@@ -140,6 +140,8 @@ static const struct {
     {"a04d_02", 0x04},
     {"a04e_00", 0x04},   /* lane FIN-CAPS round 7: the built cards of route_a04e */
     {"a04e_01", 0x04},
+    {"a02c_00", 0x02},   /* lane FIN-CAPS round 18: route_a02c's built cards, missing here until now */
+    {"a02c_01", 0x02},
     /* AREA19 (lane J1; area byte 0x13) */
     {"area19", 0x13},
     {"a19_01", 0x13},
@@ -416,7 +418,10 @@ static struct {
      * falls two frames behind the recording at the open and is set again
      * only at a page load's anchor; and an end hook's pad (rows f <= t - 2)
      * reached the page a frame sooner than a head hook's does, so the
-     * page closed a frame early (g46 row 2278). */
+     * page closed a frame early (g46 row 2278). EM_START_AT_FRAMES=2 also
+     * counts a load's frames (every frame between two steps while the
+     * engine counter runs on): a pad indexed by engine frame from control,
+     * the effective pad tools/beat_card_proof.py replays. */
     int frames, frames_seen;
     unsigned frames_prev;
     /* What the frames since the last step held (em_start_at_frame_tail,
@@ -759,8 +764,8 @@ int em_start_at_check(void)
     if (!s.name) {
         s.name = "";
         return refuse("an unknown start point (area01, area00, area01-revisit, area02, a02_01 .. a02_05, "
-                             "a01_03, a01_05, a01_s7, a01_07, a00_01, a00_04, a01r_01, area22, a22_01, "
-                             "a22_02, a01u, a01u_01, a01u_02, a01u_s0, area06, a06_01 .. a06_05, a06b, "
+                             "a02c_00, a02c_01, a01_03, a01_05, a01_s7, a01_07, a00_01, a00_04, a01r_01, area22, "
+                             "a22_01, a22_02, a01u, a01u_01, a01u_02, a01u_s0, area06, a06_01 .. a06_05, a06b, "
                              "a06b_01, a01v, a01v_01, a01v_02, a22b, a22b_01, a04_00 .. a04_05, a04b_00 .. "
                              "a04b_04, boss, area13, a13_01 .. a13_05, a13b_01 .. a13b_05, "
                              "a13c_00 .. a13c_06, a13d_00 .. a13d_07, k01_01 .. k01_05, area14k, g40 .. g48, g49 .. g58, g59 .. g67, g72 .. g80, sight_zoom, sight_night, sight_delta, "
@@ -887,7 +892,7 @@ int em_start_at_check(void)
             if (g) fclose(g);
         }
         const char *frames = getenv("EM_START_AT_FRAMES");
-        pad.frames = frames && frames[0] == '1';
+        pad.frames = frames && (frames[0] == '1' || frames[0] == '2') ? frames[0] - '0' : 0;
         const char *sync = getenv("EM_START_AT_SYNC");
         if (sync && sync[0]) {
             if (sscanf(sync, "%x:%x:%d", &pad.sync_address, &pad.sync_value, &pad.sync_f) != 3)
@@ -968,6 +973,33 @@ static void pad_filter(EmPadState *out, void *user)
     (void)user;
     *out = pad.now;
     out->buttons |= em_input_test_buttons();
+    /* EM_START_AT_PAD_OUT=<file> (comparison only, tools/beat_card_proof.py):
+     * the pad the game reads, as the controller's bytes (em_pad_raw), one
+     * "<engine frame> <buttons hex> <lx> <ly>" line per change: a steered
+     * script's effective pad, for replaying it on the original from the
+     * same card. */
+    static FILE *out_file;
+    static int out_opened, have_last;
+    static unsigned last_buttons;
+    static uint8_t last_lx, last_ly;
+    if (!out_opened) {
+        const char *path = getenv("EM_START_AT_PAD_OUT");
+        out_opened = 1;
+        out_file = path && path[0] ? fopen(path, "w") : NULL;
+    }
+    if (out_file) {
+        uint8_t raw[8];
+        em_pad_raw(out, raw);
+        const unsigned buttons = (unsigned)(uint8_t)~raw[2] | ((unsigned)(uint8_t)~raw[3] << 8);
+        if (!have_last || buttons != last_buttons || raw[6] != last_lx || raw[7] != last_ly) {
+            fprintf(out_file, "%u %x %u %u\n", em_frame_counter(), buttons, raw[6], raw[7]);
+            fflush(out_file);
+        }
+        have_last = 1;
+        last_buttons = buttons;
+        last_lx = raw[6];
+        last_ly = raw[7];
+    }
 }
 
 /* The script frame a world frame's head hook traced (-1: none this frame):
@@ -1138,7 +1170,8 @@ int em_start_at_pad_frame(unsigned counter, const float pos[3], const float fwd[
          * page's open or close; a longer one is a load (EM_START_AT_PHASES
          * anchors it). */
         const unsigned frame = counter + (at_frame_end ? 1u : 0u);
-        if (pad.frames_seen && frame - pad.frames_prev >= 2u && frame - pad.frames_prev <= 8u)
+        if (pad.frames_seen && frame - pad.frames_prev >= 2u &&
+            (frame - pad.frames_prev <= 8u || (pad.frames == 2 && frame > pad.frames_prev)))
             pad.t += (int)(frame - pad.frames_prev - 1u);
         else if (pad.frames_seen && frame - pad.frames_prev > 8u && pad.gap_ending && !pad.gap_load) {
             printf("startup: EM_START_AT_FRAMES: %u frames of the ending with no step and no load before "
