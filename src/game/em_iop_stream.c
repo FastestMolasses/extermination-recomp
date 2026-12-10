@@ -1553,6 +1553,14 @@ void em_iop_stream_loader_read(EmIopStream *s, uint32_t lsn, uint32_t sectors, i
 }
 void em_iop_stream_set_ps2_drive_timing(EmIopStream *s, int on) { s->ps2_drive_timing = on != 0; }
 int em_iop_stream_ps2_drive_timing(const EmIopStream *s) { return s->ps2_drive_timing; }
+int em_iop_stream_drive_head(const EmIopStream *s, uint32_t *sector)
+{
+    if (!s || !s->head_known)
+        return 0;
+    if (sector)
+        *sector = s->head;
+    return 1;
+}
 
 /* ---- the lanes' worker adapters (ctx: first member is the stream) -------- */
 

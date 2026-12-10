@@ -1273,8 +1273,16 @@ the recorded 24.
   PCSX2 recordings. **VERIFIED against the original code** for the other
   page modules (since chain step PAGELOADS, 2026-09-30): no capture shows a
   status page open, so their load time is not compared with a recording,
-  and with the PS2 disc-drive timing switch they load at host speed (no
-  recorded drive time exists for them). The area load is the loader's
+  and with the PS2 disc-drive timing switch they loaded at host speed until
+  2026-12-10. Since lane FIN-A04C (FINISH_LINE.md section 86) the switch
+  times every screen-module load (modules 0x1E..0x31) from the fork recordings of the 79 guided
+  takes (MODULE_LOADER.md 1.7 "The screen-module rule": the header by the
+  drive head's distance, 247 of 248 recorded reads; the chunk by its sector
+  count, 254 of 254): **VERIFIED relative to the original's card run**
+  bp_a04c, whose four status-page loads (modules 0x22, 0x23, 0x1F, 0x23)
+  and the LOAD GAME card screen's module 0x2A load keep D_00275BD8 set on
+  the original's frames exactly (25 / 24 / 18 / 19 and 23 frames). Off (the
+  Original profile) they stay at host speed. The area load is the loader's
   since chain step H7 (see the load veil entry).
 
 **The player's texture after a status page, in a costume or infected**
@@ -1965,8 +1973,10 @@ so conversations keep the recording's pacing.
   longer reads, which only module loads issue; module loads go through the
   screen-module loader's own drive instead: host speed, and with the switch
   the busy fields recorded for module 0x21's two reads (the BATTERY page:
-  24 frames) and the New Game's; the other page modules' reads have no
-  recording and stay at host speed (counted as unmeasured). The switch lives in the one settings struct
+  24 frames) and the New Game's, and since 2026-12-10 every screen-module
+  load of modules 0x1E..0x31 by the rule the guided takes' fork recordings give (MODULE_LOADER.md
+  1.7; a chunk of an unrecorded size stays at host speed, counted as
+  unmeasured). The switch lives in the one settings struct
   (`src/em_settings.h`, `EM_PS2_DISC_DRIVE_TIMING=1` until the launcher
   exists).
 - Evidence: `LEVEL_SMOKE.md` "The stream drive's two modes". Host speed

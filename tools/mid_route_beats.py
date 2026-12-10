@@ -706,6 +706,9 @@ CARD_PROOF = {
     'a03c': 'the original from the card ends a03c_01 / 02 118 / 212 units off and dies (a03c_03 is not reached)',
     'a03d': "health / infection D_0081085A / 5E and D_00810707 end unlike the recording's in the original too",
     'a04b': "health D_0081085E (the card's 0) in every beat; a04b_03 ends 7 units off; the same in the original",
+    # FINISH_LINE.md section 86: equal since the drive switch times the status pages' module loads
+    'a04c': "a04c_00 .. 02: health D_0081085A ends unlike the recording's in the original too; a04c_01 ends 118 "
+            "units off and a04c_02 stays in AREA04 (569 units off; the recording reaches AREA07), as the port's",
     'a04d': 'the original from the card stays at the AREA04 gate (a04d_01 / 02 end 121 / 548 units off)',
     'a04e': "the original from the card ends a04e_00 120 units off and a04e_01 in another area, as the port's",
     'a06': "a06_01 .. 05: health / infection and D_00810927 / 2E end unlike the recording's in the original too",

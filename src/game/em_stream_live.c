@@ -1051,6 +1051,11 @@ void em_stream_live_loader_read(uint32_t lsn, uint32_t sectors, int measured)
         em_iop_stream_loader_read(S.ctx.iop, lsn, sectors, measured);
 }
 
+int em_stream_live_drive_head(uint32_t *sector)
+{
+    return S.booted && S.ctx.iop ? em_iop_stream_drive_head(S.ctx.iop, sector) : 0;
+}
+
 int8_t em_stream_live_active(int lane)
 {
     return S.booted && lane >= 0 && lane < EM_STREAM_LANES ? S.lanes.state.active[lane] : 0;
