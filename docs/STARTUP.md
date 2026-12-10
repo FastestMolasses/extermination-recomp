@@ -545,7 +545,8 @@ recording-derived and stay in the ignored `build/`.
   `EM_INPUT_TEST` (prints the pad's changes), the disc-drive timing `EM_PS2_DRIVE_REPLAY` (with `EM_START_AT_COUNTER0`) and
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
   `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`,
-  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_GPU`, `EM_GS_TAIL` (the same bytes), the frame stream dump
+  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_GPU`, `EM_GS_GPU_PACK_THREADS`, `EM_GS_GPU_STATS`,
+  `EM_GS_TAIL` (the same bytes), the frame stream dump
   `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`, `EM_GS_STREAM_ALL`
   (comparison only); the presentation's
   `EM_HUD_FORCE`, `EM_HUD_HOVER`, `EM_SLOT1_FIELD` (world frames' slot 1 left undrawn, an A/B
@@ -1216,6 +1217,16 @@ the GPU: the same bytes as the CPU model. Proof: `make test-gs-gpu`, and a
 run with this switch and `EM_GS_STREAM_DIR` dumps frames whose memory the
 replay compares with the CPU model's. Without the library or a Metal device
 the CPU workers draw and a line says so.
+
+Since 2026-12-10 (docs/PERFORMANCE.md P30-P32) the frame is pipelined under
+the switch: the game's thread parses the next frame and the model packs it
+while the GPU draws the frame before, and every read of local memory (a
+store image, a read-back, an upload, a CLUT load from a drawn page) still
+waits for the GPU frame first, as it waits for the CPU workers. Two
+diagnostics, neither changing a byte: `EM_GS_GPU_PACK_THREADS=<n>` (1..9,
+default 2) sets the threads that fill the packed triangles' rows, and
+`EM_GS_GPU_STATS=1` prints the model's mean times a frame (pack, upload,
+encode, wait, GPU busy) every 1,000 frames and at the end.
 
 ### EM_GS_STREAM_DIR=<dir>: whole GS frames dumped for the GPU model's replay
 

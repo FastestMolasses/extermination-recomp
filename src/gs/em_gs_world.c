@@ -79,6 +79,7 @@ typedef struct {
     uint32_t own_waits;              /* its CLUT loads from its own spans (own_drain) */
     gsw_au predrawn;                 /* segments [0, predrawn) drawn by own_drain's thread */
     uint64_t early_pixels;           /* pixels own_drain drew before the frame was handed over */
+    int prepared;                    /* EM_GS_GPU=1: the GPU model prepared its draw (gpu_prepare) */
     size_t op_next;                  /* the next op to parse */
     uint32_t k;                      /* the segment being parsed */
     double ns;                       /* the parse's CPU time */
@@ -578,6 +579,7 @@ static void parse_reset(Parse *p)
     p->own_waits = 0;
     AU_STORE(p->predrawn, 0u);
     p->early_pixels = 0;
+    p->prepared = 0;
 }
 
 /* The parse: the head and the ops from p->op_next through the parser, the
@@ -1287,7 +1289,7 @@ EmGsWorld *em_gs_world_create_raster(int raster)
      * early parse runs at every kick, also with no frame being drawn, and
      * parses at most n ops before the workers go on */
     const char *ear = getenv("EM_GS_EARLY_PARSE");
-    w->early = !(ear && ear[0] == '0') && !w->no_raster && !w->gpu;
+    w->early = !(ear && ear[0] == '0') && !w->no_raster;
     const char *tl = getenv("EM_GS_TAIL");
     w->tail_wait = tl && tl[0] == '0';
     const char *eops = getenv("EM_GS_EARLY_OPS");
@@ -2596,6 +2598,17 @@ int em_gs_world_wait(EmGsWorld *w)
 
 int em_gs_world_busy(const EmGsWorld *w) { return w && w->busy; }
 
+/* EM_GS_GPU=1, after an early parse: the frame's parse done while the frame
+ * before is still drawn, the GPU model prepares its draw of this one
+ * meanwhile (EmGsWorldGpu.prepare: it reads the list only). */
+static void gpu_prepare(EmGsWorld *w, Job *j)
+{
+    if (!w->gpu || !em_gs_world_gpu->prepare || j->p.prepared) return;
+    if (!w->busy || !AU_LOAD(w->live) || !AU_LOAD(j->p.done) || j->p.failed) return;
+    j->p.prepared = 1;
+    em_gs_world_gpu->prepare(w->gpu, j->p.list, j->p.seg[AU_LOAD(j->p.predrawn)].first);
+}
+
 int em_gs_world_kick(EmGsWorld *w, const void *env, size_t env_bytes, const void *clear, size_t clear_bytes)
 {
     if (!w) return -1;
@@ -2617,6 +2630,7 @@ int em_gs_world_kick(EmGsWorld *w, const void *env, size_t env_bytes, const void
     j->list = 0;
     /* while the previous job is drawn, this thread parses this one */
     early_parse(w, j);
+    gpu_prepare(w, j);
     /* the previous job finishes first (the workers and the field are one) */
     if (em_gs_world_wait(w) < 0) return -1;
     /* the field: the FRAME_1 and SCISSOR_1 of the kicked draw environment
@@ -2673,6 +2687,7 @@ int em_gs_world_preparse(EmGsWorld *w, const void *env, size_t env_bytes, const 
     j->clear_bytes = clear_bytes;
     j->list = 0;
     early_parse(w, j);
+    gpu_prepare(w, j);
     return 0;
 }
 

@@ -6,7 +6,7 @@
 committed) through build/gs_gpu_replay: each frame's 4 MiB of GS local memory
 drawn by the Metal tile kernel must equal the CPU model's, and the CPU
 model's replay must equal the memory the live game had. Skips (exit 0) when
-no stream is on this machine. Headless. `--mutants` also builds the kernel's four
+no stream is on this machine. Headless. `--mutants` also builds the kernel's seven
 planted wrong rules (EM_GS_GPU_MUTANT) and requires the replay to report each.
 """
 import subprocess
@@ -30,7 +30,7 @@ def main():
     out = ROOT / 'build/gs_gpu/mutants'
     out.mkdir(parents=True, exist_ok=True)
     missed = []
-    for m in (1, 2, 3, 4):
+    for m in (1, 2, 3, 4, 5, 6, 7):
         air, lib = out / f'm{m}.air', out / f'm{m}.metallib'
         subprocess.run(['xcrun', 'metal', '-std=metal3.0', '-fno-fast-math', '-ffp-contract=off', '-O2',
                         f'-DEM_GS_GPU_MUTANT={m}', '-Isrc/gs/gpu', '-c', 'src/gs/gpu/em_gs_gpu_kern.metal', '-o',
