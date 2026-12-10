@@ -454,7 +454,7 @@ Next, in order (none started):
    cannot hold the frame, and the only large energy lever besides item 5.
 3. **Asset size** (a lane, 8.6): 3.2 GiB, of which the world texture packs'
    1,534 MiB hold 794 MiB of distinct 4 KiB blocks. Done by lane
-   PERF-ASSETSIZE (P36-P39): 3,245 -> 1,605 MiB.
+   PERF-ASSETSIZE (P36-P39): 3,245 -> 1,570 MiB.
 4. **The energy-optimal worker count when paced** (hours; exact as item 1):
    the fewest workers that hold the period cost 4-5 % less than six. A
    rule that starts at 3 and adds workers when frames run long would get it;
@@ -551,7 +551,8 @@ processors less three, and one worker runs on the caller's thread:
   costume): a sweep comparing the old packs with the new store; then
   `make test-asset-parity` and the guided chain.
 - **Done when.** The size target holds, the sweep is equal, the area load
-  tick is no longer than today.
+  tick is no longer than today. Done (2026-12-10, P36-P39): 3,245 -> 1,570
+  MiB, the sweep equal, the catalog load faster.
 
 ### 8.7 Questions for the user
 
@@ -2278,6 +2279,56 @@ scratch folder) and native outputs identical, and identical to main's tree
 (`opening.emfx`, `opening_media.json`, `roger/media.json`); the pins
 re-recorded. `test_roger_media_reference.py` checked the two WAVs against
 its report: that check went with the files; the test passes.
+
+### P39. Asset size: the lane's totals (2026-12-10)
+
+Lane PERF-ASSETSIZE (8.6), commits 5ae0e2a9 (P36, P37) and 387885c8 (P38). A
+whole native build from the disc image into an empty folder (`build/em_assets
+--disc ... --out <new>`, 36.9 s, peak 3.67 GB resident: unchanged) against
+main's tree:
+
+| class | main (MiB) | after (MiB) |
+|---|---:|---:|
+| world texture catalogs (`.emot`, and the store) | 1,534.2 | 103.5 |
+| module packs (`.emml`) | 439.0 | 227.1 |
+| movies | 330.5 | 330.5 |
+| streamed audio (`streams.emst`) | 249.1 | 249.1 |
+| models (`.emdl`) | 185.2 | 185.2 |
+| sound registries (`sfx/`, the areas' `.emsr`) | 172.4 | 172.4 |
+| WAV | 31.6 | 0.2 |
+| JSON reports | 33.7 | 33.2 |
+| the rest | 268.9 | 268.9 |
+| **total** | **3,244.7 (1,396 files)** | **1,570.0 (1,390 files)** |
+
+Every file the game reads has the same bytes or, for a catalog, the same
+bytes through its store (P36's sweep); every other binary of the build is
+identical to main's tree. Area loads and memory: P36's table (a catalog
+load 0.9 -> 0.27 ms warm; start-to-control times within run-to-run noise;
+peak footprint -0 to -7 MiB, resident +3 to +5 MiB of clean mapped pages).
+
+To bring an installed tree to the new layout without a rebuild: `python3
+tools/emot_store.py` (in place; about 1 s), then `python3
+tools/asset_freshness.py orphans --move build/asset_orphans_<date>` (the old
+`levels/modules.emml` and its receipt, and the four WAVs, become untracked)
+and `python3 tools/asset_freshness.py stamp texture_store`. A tree the game
+ran on before still plays: the reader takes version-1 catalogs.
+
+What is left, measured, none started:
+- **The shadow proxies** (`player_shadow.emdl`, `roger_shadow.emdl` and nine
+  `npc*_shadow.emdl`): 57.9 MiB holding 21.1 MiB of distinct 4 KiB blocks;
+  the same store idea would need the EMDL reader's cooperation.
+- **Reports beside the packs**: 83 MiB of JSON (the 25 MiB
+  `sfx/sfx_registry.json` the largest) that no game code opens; some later
+  steps read earlier steps' reports, so a player build that skips them needs
+  a per-file list of which reports a later step reads.
+- **Files no recorded run opens** (`tools/asset_required.txt` does not list
+  them; 298 files, 359 MiB, among them per-area level meshes and static
+  banks): that list came from a no-render open() log, which misses every
+  world texture catalog, so it cannot prove a file unread. An open() log of
+  a rendered whole-game run comes first.
+- The store left out `scene_snow/object_textures.emot` and
+  `page_textures.emot` (6.4 MiB): tests and two GPU programs read them
+  directly.
 
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
