@@ -56,7 +56,8 @@ OUT = DECOMP / 'build/fork_refs/creatures'
 OUT2 = DECOMP / 'build/fork_refs/creatures2'   # lane CREATURES2's jobs (dir 'creatures2')
 OUTS = {'creatures': OUT, 'creatures2': OUT2, 'bosses': DECOMP / 'build/fork_refs/bosses',   # lane BOSSES: dir 'bosses'
         'laststates': DECOMP / 'build/fork_refs/laststates',                                   # lane LASTSTATES
-        'fincaps': DECOMP / 'build/fork_refs/fincaps'}                                         # lane FIN-CAPS
+        'fincaps': DECOMP / 'build/fork_refs/fincaps',                                         # lane FIN-CAPS
+        'beatproof': DECOMP / 'build/fork_refs/beatproof'}   # lane FIN-CAPS round 18 (tools/beat_card_proof.py)
 POOL, REC = fc.POOL, fc.REC
 P = 0x8102B0
 R1, CIRCLE, SQUARE = 0x0800, 0x2000, 0x8000
@@ -1135,6 +1136,19 @@ JOBS = {
                                 ('walk', 350.0, 330.0, 2.0), ('shoot', 21, 900), ('idle', 3000)]),
 }
 
+
+class _Jobs(dict):
+    """Lane FIN-CAPS round 18: bp_<beat> jobs are made on demand from the beat (tools/beat_card_proof.py): the
+    original LOADs the beat's own card and plays the pad the port's beat run sent."""
+    def __missing__(self, key):
+        if key.startswith('bp_'):
+            import beat_card_proof
+            return beat_card_proof.job_spec(key[3:])
+        raise KeyError(key)
+
+
+JOBS = _Jobs(JOBS)
+
 # lane FIN-CAPS round 4, K4 / K5: the sights. R2 (0x0200) held: the scope / the unit's sight (001999C0's arms: D_00810CA4
 # 0 the DELTA auto sight, 1 the interceptor unit, 2 the missile launcher, else D_00810CA7 8 the zoom scope, 9 the night
 # vision scope); L1 (0x0400) / L2 (0x0100) under it (the zoom word D_00810248); three shots; then R1 with L1 / L2 and two
@@ -1818,6 +1832,43 @@ class Route:
                     self.i, self.n, self.hanging = self.i + 1, 0, False
                     continue
                 return (0, 128, 128)
+            if st[0] == 'ema':           # lane FIN-CAPS round 18: ('ema', file[, arrivals]): an EMA1 pad, row f at the
+                if not hasattr(self, 'ema_rows'):   # policy's frame f from the step's start (tools/beat_card_proof.py's
+                    lines = Path(st[1]).read_text().split('\n')   # pads); arrivals: the port's frames of its control
+                    self.ema_last = int(lines[0].split()[2])      # after each area load, where the pad's rows re-anchor
+                    self.ema_rows = [(int(a), int(b, 16), int(c), int(d))
+                                     for a, b, c, d in (ln.split() for ln in lines[1:] if ln.strip())]
+                    self.ema_cur, self.ema_i = (0, 128, 128), 0
+                    self.ema_arr, self.ema_j, self.ema_off = list(st[2]) if len(st) > 2 else [], 0, 0
+                    self.ema_area, self.ema_left = None, False
+                # an area load: from the area bytes' change the rows stop at the port's arrival; at the original's own
+                # arrival (control again: +4 1, 0x70003B8D 0, in the new area) they go on from there (the port's
+                # host-speed disc arrives sooner; meta 'ema_offsets')
+                area = bytes(s.read(0x00810700, 4)[:3])
+                ctl = ph[4] == 1 and s.read(0x70003B8C, 4)[1] == 0
+                if self.ema_area is None:
+                    self.ema_area = area
+                if area != self.ema_area and not ctl:
+                    self.ema_left = True
+                if self.ema_left and ctl and area != self.ema_area:
+                    if self.ema_j < len(self.ema_arr):
+                        self.ema_off = self.n - self.ema_arr[self.ema_j]
+                        self.ema_j += 1
+                        self.events.append((k, 'ema_arrival', self.n, self.ema_off))
+                        print(f'  frame {k}: arrival in area {area.hex()}: the pad re-anchored, offset {self.ema_off}',
+                              flush=True)
+                    self.ema_area, self.ema_left = area, False
+                r = self.n - self.ema_off
+                if area != self.ema_area and self.ema_j < len(self.ema_arr):
+                    r = min(r, self.ema_arr[self.ema_j] - 1)
+                while self.ema_i < len(self.ema_rows) and self.ema_rows[self.ema_i][0] <= r:
+                    self.ema_cur = self.ema_rows[self.ema_i][1:]
+                    self.ema_i += 1
+                if r > self.ema_last:
+                    self.i, self.n = self.i + 1, 0
+                    continue
+                self.n += 1
+                return self.ema_cur
             if st[0] == 'takepad':       # lane FIN-CAPS round 17 (K7): ('takepad', route set, take, n): the kept take's own
                 if not hasattr(self, 'tp_rows'):   # pad (its route-set trace's inputs, the row each change reached the
                     t = json.loads((DECOMP / 'build/fork_refs' / st[1] / st[2] / 'trace.json').read_text())   # game at)
@@ -2126,6 +2177,17 @@ POLICIES['route'] = Route
 POLICIES['aside'] = Aside   # lane LASTSTATES
 
 
+def memwatch_add(c):
+    """Lane FIN-CAPS round 15 (scouting): CREATURES_MEMWATCH=<hex addr>:<hex len>,... logs every write that changes
+    those bytes (the fork's memwatch; memwatch.json: its records), from control or from CREATURES_MEMWATCH_AT=<frame>
+    (round 18). CREATURES_MEMWATCH_FILE=1 also writes the fork's 96-byte records to memwatch_<addr>.bin (the fork
+    writes them to the first watch's file, at most 4 MiB)."""
+    for w in filter(None, os.environ.get('CREATURES_MEMWATCH', '').split(',')):
+        a, n = (int(v, 16) for v in w.split(':'))
+        extra = dict(path=f'memwatch_{a:08x}.bin') if os.environ.get('CREATURES_MEMWATCH_FILE') else {}
+        c.call('memwatch_add', start=a, len=n, access='w', onchange=True, description=w, **extra)
+
+
 def run(job):
     spec = dict(JOBS[job])
     if os.environ.get('CREATURES_PLAY'):
@@ -2191,11 +2253,8 @@ def run(job):
                     r.note(f"rand log from tick {c.call('state').get('tick')}")
                 for pc in filter(None, os.environ.get('CREATURES_PROBES', '').split(',')):   # scouting: a call log per PC
                     c.call('probe_add', pc=int(pc, 16), action='log', path=f'probe_{int(pc, 16):08x}.bin')
-                for w in filter(None, os.environ.get('CREATURES_MEMWATCH', '').split(',')):
-                    # lane FIN-CAPS round 15 (scouting): CREATURES_MEMWATCH=<hex addr>:<hex len>,... logs every write
-                    # that changes those bytes from control (the fork's memwatch; memwatch.json: its records)
-                    a, n = (int(v, 16) for v in w.split(':'))
-                    c.call('memwatch_add', start=a, len=n, access='w', onchange=True, description=w)
+                if not os.environ.get('CREATURES_MEMWATCH_AT'):
+                    memwatch_add(c)
                 r.note('closed-loop pad from control')
                 control_n = r.n
                 gs_frames = spec.get('gs', ())
@@ -2230,6 +2289,17 @@ def run(job):
                                                            bytes=data))
                             r.note(f'frame {f}: [{li}] +5 {l5} +6 {l6}: +0xB4 / +0xA4 written {y:.3f}')
                             lifted = True
+                    fp = f - getattr(policy, 'ema_off', 0)   # the port's frame ('ema': after a load, its arrival's)
+                    if spec.get('endblock') is not None and any(-6 <= fp - e <= 12 for e in (
+                            spec['endblock'] if isinstance(spec['endblock'], (list, tuple)) else (spec['endblock'],))):
+                        # lane FIN-CAPS round 18: the progress block D_00810700..+0x640 and the position around each
+                        # of the frames the port reports its block at (a chained beat's mark, the script's end;
+                        # tools/beat_card_proof.py), 6 before to 12 after, keyed on the port's frame
+                        meta.setdefault('endblocks', {})[str(fp)] = s.read(0x00810700, 0x640).hex()
+                        meta.setdefault('endpos', {})[str(fp)] = list(struct.unpack('<3f', s.read(0x00810350, 12)))
+                        meta.setdefault('endframe', {})[str(fp)] = f
+                    if os.environ.get('CREATURES_MEMWATCH_AT') and f == int(os.environ['CREATURES_MEMWATCH_AT']):
+                        memwatch_add(c)   # lane FIN-CAPS round 18 (scouting): from this frame on, not from control
                     if 0 <= f < spec['play']:
                         rows.append(policy.row(s, f))
                         b, lx, ly = rows[-1]
@@ -2284,7 +2354,7 @@ def run(job):
                     shutil.copyfile(s.root / f'{t}{ext}', out / ('sound' if t in ('snd', 'xchg') else '.') / f'{t}{ext}')
             if (s.root / 'randlog.bin').exists():
                 shutil.copyfile(s.root / 'randlog.bin', out / 'randlog.bin')
-            for f in s.root.glob('probe_*.bin'):
+            for f in [*s.root.glob('probe_*.bin'), *s.root.glob('memwatch_*.bin')]:
                 shutil.copyfile(f, out / f.name)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

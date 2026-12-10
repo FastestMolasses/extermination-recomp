@@ -72,6 +72,7 @@ COMPATIBLE = {
     'EM_START_AT_DWELL',  # comparison only: the title's dwell before LOAD GAME (a chain's bank)
     'EM_START_AT_RELOAD', 'EM_START_AT_MENU',  # test aid: a forced death, the game over, LOAD GAME again (FINISH_LINE C01 / C02)
     'EM_START_AT_RELOAD_PLAY', 'EM_RELOAD_TRACE', 'EM_RELOAD_HOLD', 'EM_RELOAD_SEED2',  # FIN-A2's capture comparison aids
+    'EM_START_AT_PAD_OUT', 'EM_RELOAD_TRACE_BLOCKS',  # comparison only: tools/beat_card_proof.py (FINISH_LINE section 84)
     'EM_START_AT_SAVE', 'EM_SAVE_VERBOSE',  # test aid: the save-terminal finder (FINISH_LINE C03, tools/fina3_save_finder.py)
     'EM_START_AT_FIELD',  # comparison only: the field bit's relation (a chain's half line)
     'EM_GS_DUMP_AT', 'EM_GS_DUMP_DIR', 'EM_GS_DUMP_MEM',  # comparison only: the exact GS field / memory of chosen frames
