@@ -5,6 +5,10 @@ The stream is the music cue 001FD4C0 selects for the opening's line 0x66
 (the D_0026EC60 stream table row of area 11). The opening's text lines run
 on the message service (tools/export_message_data.py, WP-8). All output is
 locally generated and must remain in the ignored assets tree.
+
+The opening and resume streams are decoded for the report's hashes only: the
+game plays them from the stream pack (assets/streams), so opening.wav and
+opening_resume.wav are no longer written (docs/PERFORMANCE.md P38).
 """
 from __future__ import annotations
 import argparse
@@ -56,7 +60,6 @@ def export(args) -> dict:
         raise ValueError('unequal opening stream channels')
     pcm = audio.interleave_pcm(spu2_adpcm.decode_adpcm(left), spu2_adpcm.decode_adpcm(right))
     args.out.mkdir(parents=True, exist_ok=True)
-    audio.write_wav(args.out / 'opening.wav', pcm, 48000, 2)
     # 001FAE70(0): AREA11's D8106C8=20081910, no override, selects25.
     # Both isolated cold-boot snapshots confirm this route; playable RAM
     # D282178 changes from opening stream63 to ambient stream25.
@@ -69,7 +72,6 @@ def export(args) -> dict:
         raise ValueError('ambient resume stream outside source')
     resume_left, resume_right = audio.deinterleave(resume_compressed, 64)
     resume_pcm = audio.interleave_pcm(spu2_adpcm.decode_adpcm(resume_left), spu2_adpcm.decode_adpcm(resume_right))
-    audio.write_wav(args.out / 'opening_resume.wav', resume_pcm, 48000, 2)
 
     # Scene34 binds this fullscreen-fade track (0022EC30), not subtitles.
     fade_track = []

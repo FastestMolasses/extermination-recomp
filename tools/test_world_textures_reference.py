@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 
 import export_area01_world_textures as E
+import emot_store
 
 ROOT = E.A.ROOT
 OUT = ROOT/'build/level2/world_textures'
@@ -53,7 +54,7 @@ def main():
     caps = E.A.captures()
     if not os.getenv('EM_TEST_FULL'):caps = [caps[0],caps[-1]]
     data,refs,pixels = E.export(OUT/'area01_world_textures.emot',captures=caps)
-    assert data == (ROOT/'assets/area01_world_textures.emot').read_bytes()
+    assert data == emot_store.read_v1(ROOT/'assets/area01_world_textures.emot')
     assert 0x0006E305954234F8 in pixels, 'dynamic material missing'
     libpath = OUT/'textures.dylib'
     subprocess.run(['cc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC','-Isrc',

@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 
 import export_area00_world_textures as T
+import emot_store
 import export_area00_shadow_receivers as S
 import test_world_textures_reference as W
 
@@ -42,7 +43,7 @@ def main():
     reports = []
     for sub in T.A0.SUBS:
         textures, tex = T.export(sub, OUT/f'sub{sub}.emot', full=bool(os.getenv('EM_TEST_FULL')))
-        assert textures == (ROOT/f'assets/area00_sub{sub}_world_textures.emot').read_bytes(), 're-export textures'
+        assert textures == emot_store.read_v1(ROOT/f'assets/area00_sub{sub}_world_textures.emot'), 're-export textures'
         receivers, shadow = S.build(sub)
         source = ROOT/f'assets/area00_sub{sub}_shadow_receivers.emsr'
         assert receivers == source.read_bytes(), 're-export shadow receivers'

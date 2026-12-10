@@ -417,9 +417,7 @@
    ],
    "outputs": [
     "assets/scene_snow/opening.emfx",
-    "assets/scene_snow/opening.wav",
-    "assets/scene_snow/opening_media.json",
-    "assets/scene_snow/opening_resume.wav"
+    "assets/scene_snow/opening_media.json"
    ]
   },
   {

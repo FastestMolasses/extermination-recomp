@@ -14,6 +14,7 @@ import struct
 import subprocess
 import sys
 
+import emot_store
 import export_level_world_textures as X
 import level_asset_profiles as P
 
@@ -70,7 +71,7 @@ def check(profile, full):
         assert set(variants) == {(c.ram[0x810707], c.ram[0x810C60]) for c in caps}, 'mode variants'
         checked = mutants = 0
         for pair, variant in variants.items():
-            data = (out/variant['file']).read_bytes()
+            data = emot_store.read_v1(out/variant['file'])   # the version-1 bytes the receipt hashes
             assert hashlib.sha256(data).hexdigest() == variant['sha256'], 'receipt hash'
             pixels = decode(data)
             assert set(pixels) == fixed, 'no truncated fixed catalog'

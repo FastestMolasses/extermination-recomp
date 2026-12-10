@@ -208,9 +208,7 @@
    ],
    "outputs": [
     "assets/scene_snow/opening.emfx",
-    "assets/scene_snow/opening.wav",
-    "assets/scene_snow/opening_media.json",
-    "assets/scene_snow/opening_resume.wav"
+    "assets/scene_snow/opening_media.json"
    ]
   },
   "area11_roster": {
@@ -868,8 +866,6 @@
     "tools/export_roger_media.py"
    ],
    "outputs": [
-    "assets/scene_snow/roger/encounter.wav",
-    "assets/scene_snow/roger/encounter_resume.wav",
     "assets/scene_snow/roger/media.json"
    ]
   },
@@ -3095,16 +3091,6 @@
     "assets/levels/18/sub0/world_textures_mode1_costume1.emot",
     "assets/levels/18/sub0/world_textures_mode1_costume2.emot",
     "assets/levels/18/sub0/world_textures_mode2_costume0.emot"
-   ]
-  },
-  "level_module_pack_final": {
-   "cmd": [
-    "python3",
-    "tools/export_level_module_pack.py"
-   ],
-   "outputs": [
-    "assets/levels/modules.emml",
-    "assets/levels/modules.json"
    ]
   },
   "module_loader_final": {

@@ -81,7 +81,7 @@
   "tools/export_opening_camera.py": "d26a638e6eba0873"
  },
  "opening_media": {
-  "tools/export_opening_media.py": "9e7ef2c3ea88da01"
+  "tools/export_opening_media.py": "d7ae28e4313ae9de"
  },
  "area11_roster": {
   "tools/export_area11_roster.py": "2f106a412184729f"
@@ -276,7 +276,7 @@
   "tools/export_area11_player_variants.py": "6d1ca9eb966a0c8f"
  },
  "roger_media": {
-  "tools/export_roger_media.py": "e374152bbd315110"
+  "tools/export_roger_media.py": "bcb79f9722bb812e"
  },
  "credits": {
   "tools/export_credits.py": "a7f74ef28e906a70"
@@ -680,9 +680,6 @@
  "player_texture_variants@18": {
   "tools/export_player_texture_variants.py": "76a895602b521abc"
  },
- "level_module_pack_final": {
-  "tools/export_level_module_pack.py": "f1498bcd53b17777"
- },
  "movie_e006s1": {
   "tools/export_movie.py": "fef35f944026754a"
  },
@@ -730,5 +727,8 @@
  },
  "npc34_shadow": {
   "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
+ },
+ "texture_store": {
+  "tools/emot_store.py": "100bf69887730283"
  }
 }

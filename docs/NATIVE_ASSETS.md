@@ -247,7 +247,7 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 | 25, 87 | streams, streams_final | `steps/streams.c` | ref: 2/2 |
 | 26 | area11_opening | `steps/opening.c` | ref: 2/2 |
 | 27 | opening_camera | `steps/opening.c` | fresh: 2/2 (`source`, above) |
-| 28 | opening_media | `steps/opening.c` | fresh: 4/4 |
+| 28 | opening_media | `steps/opening.c` | fresh: 4/4; since 2026-12-10 2/2 (the two WAVs are no longer written, PERFORMANCE.md P38; the report and `opening.emfx` identical to the Python's and to main's tree) |
 | 29 | area11_roster | `steps/area11_media.c` | ref |
 | 30, 57 | spawn_table, camera_tables | `steps/elf_tables.c` | ref |
 | 32, 34 | elevator, sdk_math_tables | `steps/area11_small.c` | ref |
@@ -260,7 +260,7 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 | 83 | boot_constants | `steps/elf_tables.c` | ref |
 | 88, 89 | game_over, ending_screens | `steps/startup_screens.c` | ref: 3/3 emui; JSON `source` / `capture_check` (above) |
 | 91 | player_hull | `steps/elf_tables.c` | ref (address from the native resource table) |
-| 93 | roger_media | `steps/area11_media.c` | fresh: 3/3 |
+| 93 | roger_media | `steps/area11_media.c` | fresh: 3/3; since 2026-12-10 1/1 (`media.json`; the WAVs are no longer written, P38) |
 | 25 steps | level_world_textures@00 .. @18 (all 25 profiles) | `steps/level_textures.c`, `ab_level.c`, `ab_texsrc.c` | fresh (`EM_DISC_ONLY=1`): 70/70; against main's tree 62/70, the rest above |
 | 25 steps | level_shadow_receivers@00 .. @18 | `steps/level_shadows.c`, `ab_level.c` | fresh (`EM_DISC_ONLY=1`): 66/66 |
 | 23 steps | player_texture_variants@00 .. @18 | `steps/level_textures.c` | fresh (`EM_DISC_ONLY=1`): 217/217 (reads the step's base EMOT from the output tree, as the Python reads `assets/`) |
@@ -271,7 +271,8 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 | 48 | roger_banks | `steps/model_banks.c` | fresh: 1/1 |
 | 49-56 | coat_face, cable_scene, area00_library, area02_library, area04_library, mid_library, boss_library, later_library | `steps/library_cascade.c` | fresh, each prefix of the chain (`roger_banks` through each step) against the Python's own output, which ran its capture checks here: `resources.emrs` identical at every step, `cable_scene/camera.emcc` / `events.emfx` identical (`camera.json`: `source`, above); the chain's final `resources.emrs` is also identical to main's tree |
 | 59 | area00_runtime_tables | `steps/effect_tables.c` | ref and fresh: 1/1 (`effect_tables.emet`, the 164 ELF windows in the exporter's order) |
-| 65, 85, 228 | module_loader, module_loader_final, level_module_pack_final | `steps/module_loader.c`, `ab_restab.c` | ref and fresh: 6/6 (the two EMML packs, 238 MB and 222 MB, written straight from the image, and their receipts) |
+| 65, 85 | module_loader, module_loader_final | `steps/module_loader.c`, `ab_restab.c` | ref and fresh: 4/4 (the EMML pack, 238 MB, written straight from the image, and its receipt). `level_module_pack_final` (the second pack, `assets/levels/modules.emml`, 222 MB, which the game never opens) left the recipe on 2026-12-10 (docs/PERFORMANCE.md P37): `tools/test_level_module_pack_reference.py` makes it under `build/levels/` when it needs it |
+| 244 | texture_store | `steps/texture_store.c` | ref and fresh: 254/254 (`world_textures.emts` and the 253 catalog indexes, from main's version-1 tree, from a version-2 tree with `--ref`, and in place over one: identical to `tools/emot_store.py` each time; docs/PERFORMANCE.md P36) |
 | 42, 43, 236-244 | player_shadow, roger_shadow, npc2a_shadow .. npc34_shadow | `steps/model_banks.c`, `ab_anim.c` | ref and fresh: 11/11 |
 | 95 | spu2_effects | `steps/spu2_effects.c`, `ab_iop.c` | fresh (disc path): 2/2; against main's tree (exported 2026-12-07) `effects.emrv` identical, `effects.json` its `method` (below) |
 | 35 | status_models | `steps/disc_textures.c` (step 4's part alone) | ref: 23/23 |

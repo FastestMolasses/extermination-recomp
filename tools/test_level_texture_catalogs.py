@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import emot_store
 
 from level_asset_profiles import ROOT, SUBS, output
 from test_level_world_textures_reference import decode
@@ -32,7 +33,7 @@ def main():
             folder = output(profile, sub)
             catalog = json.loads((folder/'world_texture_catalog.json').read_text())
             for variant in catalog['variants']:
-                source = folder/variant['file']; data = source.read_bytes(); expected = decode(data)
+                source = folder/variant['file']; data = source.read_bytes(); expected = decode(emot_store.read_v1(source))
                 assert lib.level_texture_catalog_load(str(source).encode()) == 0
                 count = lib.level_texture_catalog_count()
                 assert count == len(expected) == catalog['fixed_textures']

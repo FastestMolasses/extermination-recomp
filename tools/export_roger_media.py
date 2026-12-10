@@ -2,8 +2,10 @@
 """Export Roger's original AREA11 streams and message timing report into ignored assets.
 
 Roger's text lines run on the message service (tools/export_message_data.py,
-WP-8); this exports the encounter and resume streams and a report of the
-encounter's message records. Only the user's extracted game data and
+WP-8); this decodes the encounter and resume streams for the report's hashes
+(the game plays them from the stream pack: encounter.wav and
+encounter_resume.wav are no longer written, docs/PERFORMANCE.md P38) and
+writes a report of the encounter's message records. Only the user's extracted game data and
 original cue/message tables are used.
 """
 from __future__ import annotations
@@ -95,7 +97,6 @@ def export(args):
         if len(left) != len(right):
             raise ValueError('unequal original stereo channels')
         pcm = audio.interleave_pcm(spu2_adpcm.decode_adpcm(left), spu2_adpcm.decode_adpcm(right))
-        audio.write_wav(args.out / f'{name}.wav', pcm, 48000, 2)
         streams.append(dict(name=name, cue=cue, loop=loop, source_start=start,
                             source_size=size, source_sector=sector, rate=48000,
                             channels=2, pcm_frames=len(pcm) // 4,

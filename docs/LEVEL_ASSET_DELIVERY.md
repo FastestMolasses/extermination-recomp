@@ -33,8 +33,10 @@ capacity 1024 (see "Texture catalogs and measured capacities" below).
 
 ## Complete module delivery
 
-`tools/export_level_module_pack.py` writes `assets/levels/modules.emml`,
-separate from the installed first-level pack. It includes the existing
+`tools/export_level_module_pack.py` writes `build/levels/modules.emml` (a
+developer asset since 2026-12-10, docs/PERFORMANCE.md P37: the game reads
+`assets/module_loader/modules.emml`, whose areas include these, and the test
+below makes the pack when it is missing), separate from the installed pack. It includes the existing
 screen modules and fifteen area/sub pairs: AREA11/0 plus every pair recorded
 by levels 2–15. Reload profiles use the same full disc sectors. The pack has
 109 ranges and 110,786,544 bytes.
@@ -177,7 +179,12 @@ Receipts: `build/levels/world-textures-all-1/results.json`,
 `build/levels/capacities/report.json`, and `build/levels/texture-registry/`.
 The production EMOT parser also accepts all seventeen variant files with
 exact keys and texel bytes and rejects truncation for each:
-`build/levels/texture-catalog-parser/full.json`.
+`build/levels/texture-catalog-parser/full.json`. Since 2026-12-10 the
+installed catalogs are indexes (EMOT version 2) over one store of distinct
+texels, `assets/world_textures.emts`, made by the recipe's last step
+(`tools/emot_store.py`, docs/PERFORMANCE.md P36); the parser reads both
+versions and `tools/test_texture_store.py` proves the store gives every
+catalog's version-1 bytes.
 The AREA03 quick texture check compares both freezes and rejects malformed
 layout, truncation and a changed texel; full mode repeats all profiles.
 
@@ -250,7 +257,7 @@ arrival now stops at `0022DCD0`'s read `00269400`); see LEVEL3_BINDING.md.
 
 ```sh
 python3 tools/level_asset_audit.py --run build/levels/assets-new-run
-python3 tools/export_level_module_pack.py
+python3 tools/export_level_module_pack.py      # build/levels/modules.emml (the test makes it too)
 EM_HEADLESS=1 EM_REFERENCE=fork EM_TEST_FULL=1 make test-level-module-pack-reference
 # Repeat this export for each profile in the table above (one call per profile).
 python3 tools/export_level_shadow_receivers.py --profile 03

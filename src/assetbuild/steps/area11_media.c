@@ -171,10 +171,8 @@ void step_roger_media(ab_ctx *c)
         ab_view comp = st.comp;
         const uint8_t *pcm = st.pcm.p;
         size_t n = st.pcm.n / 2;
-        ab_buf w;
-        ab_buf_init(&w, c);
-        ab_wav(c, &w, pcm, 2 * n, 48000, 2);
-        ab_write_buf(c, ab_fmt(c, "scene_snow/roger/%s.wav", names[s]), &w);
+        /* decoded for the report's hashes; the game plays the streams from the stream pack, and
+         * the WAVs are no longer written (docs/PERFORMANCE.md P38) */
         ab_json *o = ab_j_obj(c);
         ab_j_set(o, "name", ab_j_str(c, names[s]));
         ab_j_set(o, "cue", ab_j_int(c, cues[s]));

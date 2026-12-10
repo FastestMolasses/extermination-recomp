@@ -244,7 +244,6 @@ const char *const ab_step_names[] = {
     "level_world_textures@18",
     "level_shadow_receivers@18",
     "player_texture_variants@18",
-    "level_module_pack_final",
     "movie_e006s1",
     "movie_e007",
     "movie_e008s4",
@@ -261,6 +260,7 @@ const char *const ab_step_names[] = {
     "npc31_shadow",
     "npc33_shadow",
     "npc34_shadow",
+    "texture_store",
 };
 const int ab_nsteps = (int)(sizeof ab_step_names / sizeof ab_step_names[0]);
 

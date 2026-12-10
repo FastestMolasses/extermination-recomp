@@ -453,7 +453,8 @@ Next, in order (none started):
 2. **The live `EM_GS_GPU` path** (a lane, 8.4): the route to hosts whose CPU
    cannot hold the frame, and the only large energy lever besides item 5.
 3. **Asset size** (a lane, 8.6): 3.2 GiB, of which the world texture packs'
-   1,534 MiB hold 794 MiB of distinct 4 KiB blocks.
+   1,534 MiB hold 794 MiB of distinct 4 KiB blocks. Done by lane
+   PERF-ASSETSIZE (P36-P39): 3,245 -> 1,570 MiB.
 4. **The energy-optimal worker count when paced** (hours; exact as item 1):
    the fewest workers that hold the period cost 4-5 % less than six. A
    rule that starts at 3 and adds workers when frames run long would get it;
@@ -550,7 +551,8 @@ processors less three, and one worker runs on the caller's thread:
   costume): a sweep comparing the old packs with the new store; then
   `make test-asset-parity` and the guided chain.
 - **Done when.** The size target holds, the sweep is equal, the area load
-  tick is no longer than today.
+  tick is no longer than today. Done (2026-12-10, P36-P39): 3,245 -> 1,570
+  MiB, the sweep equal, the catalog load faster.
 
 ### 8.7 Questions for the user
 
@@ -570,7 +572,8 @@ processors less three, and one worker runs on the caller's thread:
    the same hosts is the GPU lane (8.4), which also covers Windows and
    Linux later; L1 does not.
 2. **The second module pack.** If `assets/levels/modules.emml` is confirmed
-   unread, may the asset builder stop writing it (212 MiB)?
+   unread, may the asset builder stop writing it (212 MiB)? Decided
+   (2026-12-10, the lane's brief): a developer asset made by its test (P37).
 
 ## Progress
 
@@ -2162,6 +2165,170 @@ thread 6.19), and the a01 beat from 9.69 [11.9] to 8.75 [9.3].
 
 With P21 the cinematic went from 10.0 ms (p95 17.9, 164 ticks over) on main
 to 5.6 ms (p95 7.6, none over) at 6 workers.
+
+### P36. The world texture catalogs over one store of distinct texels (2026-12-10)
+
+Lane PERF-ASSETSIZE (8.6). The 253 world texture catalogs (`.emot`: every
+(area, sub, mode, costume) delivery, `area0N_*` and AREA11's player variants)
+were 1,528 MiB, and held 4,858 distinct textures of 94 MiB: the seven
+mode-by-costume variants of a sub differ only in the player's textures, and
+subs share most of theirs. A texture-level store beats the 4 KiB block count
+the plan measured (794 MiB): no texture starts on a block boundary.
+
+- **The layout** (`tools/emot_store.py`'s docstring): one store,
+  `assets/world_textures.emts` (each distinct texture once, in first-use
+  order), and each catalog an index (EMOT version 2): its version-1 header
+  and table entries unchanged, each with its texels' offset in the store,
+  the version-1 file's size, the store's path from the catalog's folder and
+  the store's id (the first 8 bytes of the texels' SHA-256). Every byte of
+  the version-1 file is in the index and the store: the step refuses a
+  version-1 file it could not rebuild exactly (bytes outside the header, the
+  table and the entries' texels).
+- **Who writes it**: a new last recipe step, `texture_store`, in Python
+  (`tools/emot_store.py`) and natively (`src/assetbuild/steps/texture_store.c`),
+  byte for byte the same. The earlier steps still write version 1 (their
+  bytes, pins and proofs are unchanged); the store step reads either version,
+  so it can be run again after a single exporter. Left out:
+  `scene_snow/object_textures.emot` and `page_textures.emot` (6.4 MiB), which
+  tests and GPU programs read directly.
+- **Who reads it**: the game's one catalog reader,
+  `em_world_textures_live.c`, takes both versions with the same checks; a
+  version-2 catalog's texels point into the store, mapped once for the run
+  (P20's `em_file_map.h`; four stores at most, the id must match). Tools read
+  either version through `emot_store.read_v1`.
+
+| | before | after |
+|---|---:|---:|
+| world texture catalogs (253) | 1,528.1 MiB | store 93.7 MiB + indexes 3.7 MiB |
+| all `.emot` + the store | 1,534.2 MiB | 103.8 MiB |
+| catalog load, every catalog the game can request (246), warm cache, parse plus a copy of every texel | 0.89-0.92 ms mean (218-226 ms in all) | 0.26-0.29 ms mean (65-73 ms) |
+| disk read for one catalog load | the whole file (6.2 MiB mean) | the index (15 KiB mean) and the store pages of its textures, shared by the area's variants |
+| `EM_START_AT` to control, area22 / 13 / 19 / 02 (two runs each, interleaved) | 1.96-2.08 / 2.28-2.31 / 2.17-2.36 / 1.75-1.93 s | 2.02 / 2.29-2.33 / 2.16-2.17 / 1.74-1.76 s |
+| the same runs' peak footprint / resident size | 583-585 / 619 / 586 / 575-577 MiB; 434-436 / 475-476 / 442-443 / 433 MiB | 583-586 / 617 / 583 / 570-572 MiB; 439-441 / 480 / 446 / 431-432 MiB |
+
+The resident size rises 3-5 MiB in three of the four runs (the store's
+pages the area drew from are counted while mapped; they are clean file
+pages the system may drop), and the footprint falls up to 7 MiB (the
+catalog is no longer copied to the heap). Load average 6-11 through the
+runs (other lanes); the same binary both ways, its version-1 path being the
+old code.
+
+The proof:
+- `python3 tools/test_texture_store.py --old ../extermination-recomp/assets`
+  (main's version-1 tree): every catalog rebuilt from its index equals the
+  old file byte for byte (253 of 253, 1,599,479,808 texel bytes); every
+  (area 0-0x16, sub 0-3, mode 0-3, costume 0-3) the game can bind, through
+  the production rules (`player_packet`, `supported`, the path selection,
+  now `catalog_paths`), names catalogs that exist: 576 bindings, 246
+  catalogs; each of those and the 9 no binding requests (the four areas'
+  `mode0_costume0` bases the variants are made from, AREA13x and 19x) give
+  the same entries and texels through the production parser as the old
+  files (255 of 255, 1,605,857,280 texel bytes); a wrong store id, a missing
+  store and a truncated index are refused. Without `--old` the test runs on
+  any tree (the version-1 side rebuilt from the index), in under 2 s.
+- The native step against the Python one: identical from main's tree, from a
+  version-2 tree and in place over one (`compare_native.py --steps
+  texture_store --python`: 254/254); a whole native build from the disc
+  image into an empty folder (38.0 s, peak 3.7 GB as before) gives the same
+  store and indexes, and every other binary identical to main's tree.
+- The tests that read catalogs: test-world-textures-reference,
+  test_area00_resources_reference, test_level_texture_catalogs (quick; its
+  full mode stops at profile 03 sub 1 on main's version-1 tree too, before
+  this change), test_level_world_textures_reference.
+- Gates: `make -j8 INC=1` 0 warnings; newgame-control (9.599849);
+  test-start-at; the guided chain's first 20,000 ticks exact.
+
+Not stored: re-running one of the earlier texture steps by hand writes a
+version-1 catalog (the game reads it; `asset_freshness.py` then flags
+`texture_store`), and `player_texture_variants@*` needs its sub's
+`mode0_costume0` base as version 1, as the recipe's order gives it.
+
+### P37. The second module pack is a developer asset (2026-12-10)
+
+8.7's question 2, decided by the lane's brief: `assets/levels/modules.emml`
+(212 MiB, and its receipt) had no reader in the game, which reads
+`assets/module_loader/modules.emml`; that pack's 35 area/sub pairs include
+all 32 of the second's. Its only reader is
+`tools/test_level_module_pack_reference.py` (`make
+test-level-module-pack-reference`, not a default target). The recipe step
+`level_module_pack_final` is gone (asset_exporters.json, the native step
+table and `module_loader.c`'s branch, the exporter pin), so neither the app's
+first-launch build nor `setup_assets.py` writes it;
+`tools/export_level_module_pack.py` now writes `build/levels/modules.emml`,
+and the test makes it there when it is missing (about 1 s; byte-identical to
+the installed copy). The test passes on the made pack (32 complete sector
+deliveries, 3 original loads in quick mode).
+
+A tree made before this keeps the old file until `python3
+tools/asset_freshness.py orphans --move <folder>` moves it aside (it is now
+untracked).
+
+### P38. The four stream WAVs no longer written (2026-12-10)
+
+`scene_snow/opening.wav`, `opening_resume.wav`, `roger/encounter.wav` and
+`encounter_resume.wav` (31.4 MiB) were decoded copies of music cues 0x3F, 25
+and 29 that the game has not read since WP-8b: the stream lanes play those
+cues from the stream pack (`assets/streams`), and the game opens no WAV but
+the two startup samples (`em_startup_audio.c`; no other reader in `src/`, and
+none of the four is in `tools/asset_required.txt`). `export_opening_media.py`
+and `export_roger_media.py`, and their native steps (`steps/opening.c`,
+`steps/area11_media.c`), still decode both streams and record their hashes
+in the reports, which are unchanged; they no longer write the files. The
+recipe drops the four outputs. The proof: both steps' Python (fresh, into a
+scratch folder) and native outputs identical, and identical to main's tree
+(`opening.emfx`, `opening_media.json`, `roger/media.json`); the pins
+re-recorded. `test_roger_media_reference.py` checked the two WAVs against
+its report: that check went with the files; the test passes.
+
+### P39. Asset size: the lane's totals (2026-12-10)
+
+Lane PERF-ASSETSIZE (8.6), commits 5ae0e2a9 (P36, P37) and 387885c8 (P38). A
+whole native build from the disc image into an empty folder (`build/em_assets
+--disc ... --out <new>`, 36.9 s, peak 3.67 GB resident: unchanged) against
+main's tree:
+
+| class | main (MiB) | after (MiB) |
+|---|---:|---:|
+| world texture catalogs (`.emot`, and the store) | 1,534.2 | 103.5 |
+| module packs (`.emml`) | 439.0 | 227.1 |
+| movies | 330.5 | 330.5 |
+| streamed audio (`streams.emst`) | 249.1 | 249.1 |
+| models (`.emdl`) | 185.2 | 185.2 |
+| sound registries (`sfx/`, the areas' `.emsr`) | 172.4 | 172.4 |
+| WAV | 31.6 | 0.2 |
+| JSON reports | 33.7 | 33.2 |
+| the rest | 268.9 | 268.9 |
+| **total** | **3,244.7 (1,396 files)** | **1,570.0 (1,390 files)** |
+
+Every file the game reads has the same bytes or, for a catalog, the same
+bytes through its store (P36's sweep); every other binary of the build is
+identical to main's tree. Area loads and memory: P36's table (a catalog
+load 0.9 -> 0.27 ms warm; start-to-control times within run-to-run noise;
+peak footprint -0 to -7 MiB, resident +3 to +5 MiB of clean mapped pages).
+
+To bring an installed tree to the new layout without a rebuild: `python3
+tools/emot_store.py` (in place; about 1 s), then `python3
+tools/asset_freshness.py orphans --move build/asset_orphans_<date>` (the old
+`levels/modules.emml` and its receipt, and the four WAVs, become untracked)
+and `python3 tools/asset_freshness.py stamp texture_store`. A tree the game
+ran on before still plays: the reader takes version-1 catalogs.
+
+What is left, measured, none started:
+- **The shadow proxies** (`player_shadow.emdl`, `roger_shadow.emdl` and nine
+  `npc*_shadow.emdl`): 57.9 MiB holding 21.1 MiB of distinct 4 KiB blocks;
+  the same store idea would need the EMDL reader's cooperation.
+- **Reports beside the packs**: 83 MiB of JSON (the 25 MiB
+  `sfx/sfx_registry.json` the largest) that no game code opens; some later
+  steps read earlier steps' reports, so a player build that skips them needs
+  a per-file list of which reports a later step reads.
+- **Files no recorded run opens** (`tools/asset_required.txt` does not list
+  them; 298 files, 359 MiB, among them per-area level meshes and static
+  banks): that list came from a no-render open() log, which misses every
+  world texture catalog, so it cannot prove a file unread. An open() log of
+  a rendered whole-game run comes first.
+- The store left out `scene_snow/object_textures.emot` and
+  `page_textures.emot` (6.4 MiB): tests and two GPU programs read them
+  directly.
 
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 

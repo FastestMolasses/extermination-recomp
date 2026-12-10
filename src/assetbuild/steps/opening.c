@@ -85,14 +85,6 @@ void step_opening_camera(ab_ctx *c)
     ab_write_buf(c, "scene_snow/opening_camera.json", &j);
 }
 
-static void wav_out(ab_ctx *c, const char *rel, ab_view pcm)
-{
-    ab_buf w;
-    ab_buf_init(&w, c);
-    ab_wav(c, &w, pcm.p, pcm.n, 48000, 2);
-    ab_write_buf(c, rel, &w);
-}
-
 void step_opening_media(ab_ctx *c)
 {
     const int area = 11, message = 0x66;
@@ -116,14 +108,14 @@ void step_opening_media(ab_ctx *c)
         ab_fail(c, "unsupported opening stream boundaries");
     ab_stream st;
     ab_music_stream(c, cue, &st);
-    wav_out(c, "scene_snow/opening.wav", st.pcm);
+    /* The streams are decoded for the report's hashes only: the game plays them from the stream
+     * pack, and the WAVs are no longer written (docs/PERFORMANCE.md P38). */
     const int resume_cue = 25;
     ab_music_cue_row(c, resume_cue, row);
     if (row[3] != 1 || row[1] != row[0] * 2048 || row[2] % 2048)
         ab_fail(c, "unsupported ambient resume stream boundaries");
     ab_stream rs;
     ab_music_stream(c, resume_cue, &rs);
-    wav_out(c, "scene_snow/opening_resume.wav", rs.pcm);
     /* scene 34's fullscreen-fade track (0022EC30): floats up to the first 0.0 */
     float track[64];
     int n = 0;

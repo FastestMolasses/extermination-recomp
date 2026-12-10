@@ -1,5 +1,4 @@
-/* module_loader, module_loader_final (tools/export_module_loader.py) and level_module_pack_final
- * (tools/export_level_module_pack.py, the same exporter over every area the routes load): the EMML
+/* module_loader, module_loader_final (tools/export_module_loader.py): the EMML
  * v2 pack of the disc sectors the screen-module loader and the area streamer read, as 00200780
  * rounds each read to sectors (port docs/MODULE_LOADER.md), and its receipt modules.json.
  *
@@ -29,11 +28,6 @@ static const uint8_t DEFAULT_AREAS[][2] = {
     {0x0D, 0}, {0x0F, 0}, {0x0F, 1}, {0x03, 0}, {0x13, 0}, {0x13, 1}, {0x08, 0}, {0x08, 2}, {0x08, 3},
     {0x07, 0}, {0x07, 2}, {0x07, 3}, {0x03, 1}, {0x03, 2}, {0x04, 1}, {0x0E, 0}, {0x10, 0}, {0x10, 1},
     {0x11, 0}, {0x12, 0}, {0x14, 0}, {0x15, 0}, {0x00, 2}, {0x06, 1}, {0x01, 1}, {0x02, 2}};
-/* export_level_module_pack.AREAS */
-static const uint8_t LEVEL_AREAS[][2] = {
-    {0, 0},  {0, 1},  {1, 0},  {1, 1},  {2, 0},  {2, 1},  {2, 2},  {3, 0},  {4, 0},  {6, 0},  {6, 1},
-    {11, 0}, {13, 0}, {15, 0}, {15, 1}, {19, 0}, {19, 1}, {22, 0}, {8, 0},  {8, 2},  {8, 3},  {7, 0},
-    {7, 2},  {7, 3},  {14, 0}, {16, 0}, {16, 1}, {17, 0}, {18, 0}, {20, 0}, {21, 0}, {0, 2}};
 
 typedef struct { uint32_t lsn, sectors; } span;
 typedef struct { const char *what; uint32_t lsn, sectors; int area, room, module; } read_t;
@@ -172,10 +166,9 @@ static void dir_extent(ab_ctx *c, const char *path, uint32_t out[2])
 
 void step_module_loader(ab_ctx *c)
 {
-    int level = !strcmp(ab_step_name(c), "level_module_pack_final");
-    const uint8_t(*areas)[2] = level ? LEVEL_AREAS : DEFAULT_AREAS;
-    size_t nareas = level ? sizeof LEVEL_AREAS / sizeof *LEVEL_AREAS : sizeof DEFAULT_AREAS / sizeof *DEFAULT_AREAS;
-    const char *out = level ? "levels/modules" : "module_loader/modules";
+    const uint8_t(*areas)[2] = DEFAULT_AREAS;
+    size_t nareas = sizeof DEFAULT_AREAS / sizeof *DEFAULT_AREAS;
+    const char *out = "module_loader/modules";
     uint32_t index[2], data[2];
     dir_extent(c, "DATA/INDEX.IDX", index);
     dir_extent(c, "DATA/DATA.DAT", data);

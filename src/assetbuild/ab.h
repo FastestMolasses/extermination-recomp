@@ -87,6 +87,9 @@ void ab_write_buf(ab_ctx *c, const char *rel, const ab_buf *b);
 void ab_writev(ab_ctx *c, const char *rel, const ab_view *parts, int nparts);
 int ab_out_exists(ab_ctx *c, const char *rel);
 ab_view ab_read_out(ab_ctx *c, const char *rel);        /* a file an earlier step wrote */
+/* where ab_read_out would read rel (the output folder, else the reference tree), in the arena; NULL
+   when it is in neither (not for memory paths). For a step that maps large files itself. */
+const char *ab_out_find(ab_ctx *c, const char *rel);
 const char *ab_out_dir(ab_ctx *c);
 /* The memory folder: a path that starts with "mem:" ("mem:area03x/assets/tree/03_1/sub1/scene.txt")
    names a scratch file kept in the step's arena. ab_write stores it, ab_read_out / ab_out_exists

@@ -171,7 +171,7 @@ level: sixteen files, none equal to n0's. It is bound as a later area's sub.
 ```sh
 # port root, macOS arm64; the user's disc image, ELF, extract/ and the k01 recordings
 python3 tools/export_module_loader.py                 # the pack gains AREA00 sub 2
-python3 tools/export_level_module_pack.py
+python3 tools/export_level_module_pack.py           # build/levels/ since 2026-12-10 (PERFORMANCE.md P37)
 python3 tools/export_area00s2_assets.py               # assets/area00/sub2
 python3 tools/export_second_half_assets.py --only area14:0 --kind all
 python3 -c "import sys; sys.path.insert(0,'tools'); import export_level_world_textures as W, export_level_shadow_receivers as S, export_player_texture_variants as V, level_asset_profiles as P, json
