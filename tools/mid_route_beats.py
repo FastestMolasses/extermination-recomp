@@ -739,6 +739,11 @@ CARD_PROOF = {
     'g77': "the original from the card dies too (game over)",
     'g78': "the original from the card ends 82 units off (D_0081080E, D_00810B0C), as the port's",
     'g79': "the original from the card dies too (game over)",
+    # FINISH_LINE.md section 85: equal with the original's own drive timing (decomp
+    # build/fork_refs/beatproof_drive/bp_k01, served by tools/beat_card_proof.py's drive_table); on the model alone
+    # the AREA14 arrival scene's voice read takes 6 seek fields, not the original's 7, and k01_04 comes a frame early
+    'k01': "k01_01 .. 04: health D_0081085A and D_00810706 end unlike the recording's in the original too; k01_04 "
+           "ends 248 units off at the game over",
 }
 
 # Beats whose run from their own card cannot reach the recording's end, with the evidence

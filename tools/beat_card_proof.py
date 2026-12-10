@@ -25,6 +25,7 @@ import json
 import math
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -249,6 +250,69 @@ def capture(name):
     return json.loads((capture_dir(name) / 'capture.json').read_text())
 
 
+# Lane FIN-K01 (FINISH_LINE.md section 85): the original's own drive timing for a card run. The drive switch's model
+# serves each stream read one seek length per distance class; the original's one-field spread is not in it (k01: the
+# AREA14 arrival scene's voice read, +43,662 sectors from the abandoned music read, takes 7 seek fields on the
+# original, 6 in the model, and every later event of the run comes one frame early). A second capture of the same
+# job with the stream read sequencer sampled at every loop top (001FA0D0's phase D_00282157, lane D_00282158 and the
+# lane records D_00281FD0, as tools/record_drive_replay.py samples them) gives the original's reads; the port then
+# takes them through the comparison-only drive replay (EM_PS2_DRIVE_REPLAY, IOP_STREAM.md "Drive replay"):
+#   CREATURES_SCOUT=../extermination-decomp/build/fork_refs/beatproof_drive \
+#   CREATURES_XSPANS=seq:00282150:40,lanes:00281FD0:120 \
+#   ../extermination-decomp/.venv/bin/python tools/creatures_capture.py bp_k01
+# Without that capture the check runs on the model, as before. Disc-derived timing: decomp build/, never committed.
+DRIVE_SPANS = ('seq', 'lanes')
+
+
+def drive_capture_dir(name):
+    return DECOMP / 'build/fork_refs/beatproof_drive' / f'bp_{name}'
+
+
+def drive_table(name):
+    """(path, counter0) of the drive replay made from the run's drive capture, or None without one. Each read is
+    keyed on the port's frame: the capture's frame from control less the original's extra load frames before it (the
+    'ema_arrival' offsets), plus the original's counter at control; EM_START_AT_COUNTER0 maps the port's script frame
+    t (BLOCK_LEAD before its trace row) onto counter0 + t. A read the original issues during its extra load frames has
+    no port frame and is left out."""
+    d = drive_capture_dir(name)
+    if not (d / 'fa.tbl').exists():
+        return None
+    import record_drive_replay as rdr
+    meta = json.loads((d / 'fa.tbl.json').read_text())
+    spans = {s['name']: s for s in meta['spans']}
+    if any(n not in spans for n in DRIVE_SPANS):
+        sys.exit(f'{d}: no {"/".join(DRIVE_SPANS)} columns (CREATURES_XSPANS, see DRIVE_SPANS)')
+    raw = (d / 'fa.tbl').read_bytes()
+    size = meta['row_size']
+
+    def col(r, n):
+        s = spans[n]
+        return r[s['offset']:s['offset'] + s['len']]
+    rows = [raw[i:i + size] for i in range(meta['header_size'], len(raw) - size + 1, size)]
+    counters = [struct.unpack('<I', col(r, 'counter'))[0] for r in rows]
+    cap = json.loads((d / 'capture.json').read_text())
+    ctl = next(int(ln.split()[1].rstrip(':')) for ln in cap['log'] if 'control in the loaded area' in ln)
+    # (the original's frame of its arrival, the original's extra load frames up to it), in order
+    arrivals = sorted((e[2], e[3]) for e in cap['events'] if len(e) == 4 and e[1] == 'ema_arrival')
+    # record_drive_replay's extraction over the rows, each sample keyed on its row index
+    reads, _omitted = rdr.extract([(i, col(r, 'seq'), col(r, 'lanes')) for i, r in enumerate(rows)], ctl + 1)
+    starts = [0] + [total for _a, total in arrivals[:-1]]
+    keyed = []
+    for i, sector, count, fields in reads:
+        k = i - ctl                              # the read's sample row, in frames from control
+        # the original's extra load frames before arrival a: from the port's arrival (a - total + the earlier
+        # loads' frames) to a
+        if any(a - total + before <= k < a for (a, total), before in zip(arrivals, starts)):
+            continue
+        off = max([total for a, total in arrivals if a <= k], default=0)
+        keyed.append((counters[ctl] + k - off, sector, count, fields))
+    path = d / 'drive.reads'
+    path.write_text(f'# bp_{name}: the original\'s card run\'s stream reads keyed on the port\'s frames '
+                    '(counter sector count fields; tools/beat_card_proof.py drive_table; comparison only)\n'
+                    + ''.join('%d %d %d %d\n' % r for r in keyed))
+    return path, counters[ctl] + BLOCK_LEAD
+
+
 def against_capture(name, timeout=900, work=None):
     """The port from the card with the capture's own pad (no steering, no state anchors): its progress block and
     position at each beat's end frame against the original's on the same frame from control (the port's trace row
@@ -269,6 +333,9 @@ def against_capture(name, timeout=900, work=None):
     env = dict(EM_START_AT_PAD=str(pad), EM_START_AT_FRAMES='2',
                EM_RELOAD_TRACE_BLOCKS=','.join(str(f + BLOCK_LEAD) for _b, f in ends))
     env.update(DRIVE)
+    table = drive_table(name)    # the original's own drive timing, when its drive capture exists (section 85)
+    if table:
+        env.update(EM_PS2_DRIVE_REPLAY=str(table[0]), EM_START_AT_COUNTER0=str(table[1]))
     text, frames, blocks, i0, _reports = port_run(work, card, env, timeout)
     faults = [ln for ln in text.splitlines() if m.FAULT.search(ln) and 'block ' not in ln]
     if i0 is None:

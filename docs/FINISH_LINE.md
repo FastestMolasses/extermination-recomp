@@ -5411,7 +5411,8 @@ the original's at every beat end the proof reaches.
   the player is held (+4 = 4, no pad change): the port moves the player at +4199, the original at +4200, and the
   player's release (+4 4 -> 1) comes one frame early too (+4386). From there every event is one frame early (the
   infection ticks every 240 frames, the death). rand() stays equal through the held stretch, so the frames are
-  aligned. Cause not found this round (open, below).
+  aligned. Cause not found this round; found in section 85 (disc-drive timing: the arrival scene's voice read takes
+  7 seek fields on the original, 6 in the drive switch's model), and with the original's drive timing k01 is EQUAL.
 - a02c: the port refused EM_START_AT=a02c_00 / a02c_01: tools/build_start_saves.py builds both cards but
   em_start_at.c's table never listed them. Added (area byte 0x02). With them: a02c_00 and a02c_01 EQUAL; the original's
   own card run stays near (439, 85), 544 / 550 units from the recording's ends, as the port's does (CARD_PROOF).
@@ -5430,10 +5431,10 @@ align adds the delta to the record's +B0; the face puts the record's +B0 quadwor
 all five ends, and the row comparison's first camera difference moved from +13369 to the AREA13 arrival (+16439, where
 the rows are not aligned).
 
-**Open.** k01's one-frame-early scripted placement in AREA14 (port +4199 against +4200, the player held, rand() equal;
-the same after the a04b fix): the next step is a write watch on the record's +A0 and +4 from +4190
-(`CREATURES_MEMWATCH_AT`) against the port's script trace, to name the stage that runs a frame early. a04c's status-page
-draw stays in the disc-timing class, where only a screen-module load model would move it.
+**Open.** ~~k01's one-frame-early scripted placement in AREA14~~: closed in section 85 (not code: the drive switch's
+model serves the arrival scene's voice read one seek field fewer than the original's; with the original's own drive
+timing every row is equal and k01 is in CARD_PROOF). a04c's status-page draw stays in the disc-timing class, where
+only a screen-module load model would move it.
 
 **Tool changes.**
 - em_start_at.c: `EM_START_AT_PAD_OUT=<file>` (the effective pad log), `EM_START_AT_FRAMES=2` (the script clock
@@ -5459,3 +5460,56 @@ results passing on main, plus a04b: 94 of 119 results PASS and none FAIL; the ot
 own game over (a03c_03, a08_02 .. 06, a19d_02 .. 20), not reached. `check_no_disassembly.py --staged` clean; the staged
 index builds in isolation. Captures kept in decomp build/fork_refs/beatproof (the runs redone after the rebuild: their
 earlier folders sit beside them as *_pre_rebuild).
+
+## 85. Lane FIN-K01 (2026-12-10): k01's one-frame-early placement is the drive model's seek length, not code
+
+Section 84 left k01_04 differing: after the AREA14 arrival every row of the port's card run equals the original's
+until the port moves the held player at +4199 and the original at +4200; the release and every later event follow one
+frame early. The original answered it.
+
+**Where the frame comes from.** Write watches on the original from the arrival (`CREATURES_MEMWATCH_AT`, decomp
+build/fork_refs/scout_k01_r1 .. r3, scouting) and the port's owner trace (`EM_START_AT_TRACE_KINDS` with
+`EM_START_AT_TRACE_SPAN=1F0:10`) give the arrival scene's script (owner [5] 0x823760, pool slot 29, script 0x826800)
+step by step in both. The first record is 001B82D0 sub 0xC (em_interaction_cinematic_command module sub 12): phase 0
+requests the scene's voice stream (001FD4C0), phase 3 waits until the stream-ready byte D_008106F4 is 1, then starts
+the fade-in (16 a frame) and advances. Its phases 0..3 run on the same frames in both; the wait ends one frame sooner
+in the port (frame 3026, the original's 3027), and every later record of the script runs one frame early from there
+(the 370-frame countdown, the wait ending at 4198, the pose align 00182F90 placing the player, the release at the
+script's end). rand() stays equal because nothing in the scene draws on the script's clock.
+
+**Why the stream is ready a frame sooner.** The read sequencer's bytes sampled at every loop top on the original
+(001FA0D0's phase D_00282157, lane D_00282158, the lane records D_00281FD0; `CREATURES_XSPANS`) against the port's
+reads: the area music's read (sector 718677, the first stream read after the area load, 17 seek fields) is abandoned by
+the scene's stream stop, the voice read waits for the drive in both and is issued on the same frame (3017), 43,662
+sectors past the drive's position. That distance lies in the gap the model never measured (between the fast seek's
+1,604 and the full seek's 72,124 sectors, IOP_STREAM.md "Re-derived on the debugging fork"): the model serves the full
+seek's 6 fields; the original took 7 (8 polls in phase 2). The read completes one poll later, D_008106F4 becomes 1 one
+frame later, and the scene starts one frame later. Not code: the port's code waits on the same byte at the same place;
+the drive's seek length is PS2 hardware timing (port CLAUDE.md, "hardware timing is not reproduced"), which the
+comparison-only drive switch approximates with one value per distance class.
+
+**Proof.** The original's own drive timing served to the port through the comparison-only drive replay
+(`EM_PS2_DRIVE_REPLAY`, IOP_STREAM.md "Drive replay"): a second capture of the same job with the sequencer columns
+(decomp build/fork_refs/beatproof_drive/bp_k01, 13,133 rows, disc-derived, never committed) gives 340 reads after
+control; tools/beat_card_proof.py `drive_table` keys each on the port's frame (the capture's frame from control less the
+original's 213 extra load frames before the AREA14 arrival; reads during those frames are left out) and
+`EM_START_AT_COUNTER0` maps the port's script frame onto them. With it the port serves 330 of the 340 (2 other than the
+model: the voice read's 7, one more; 19 matched inside the ±2 window, the contiguous refills' known one-field issue
+spread; the 10 not reached and one of the 3 port reads with no entry follow the game over, whose screen load the
+switch does not time; the other 2 are music reads the scene abandons, which the extraction leaves out), and every row
+from the AREA14 arrival to the port run's end (+12004, past the game over at +11791) equals the original's: position, rand(), the
+player's +4, health. Without the replay the model's 6 fields put the scene a frame early as before.
+
+**Results.**
+- `beat_card_proof.py check k01`: k01_01 .. 04 EQUAL against the original's card run (k01_04 was 0.12 units off and
+  D_00810A2C 00 / 10). The original's own card run still fails the recording at all four ends (k01_04 248 units off at
+  its game over), as the port's does.
+- k01 joins `CARD_PROOF` (tools/mid_route_beats.py): `mid_route_beats.py k01` 4 PASS, k01_05 not reached (after the
+  original's game over). `against_capture` takes the run's drive capture whenever it exists (only k01 has one); a run
+  without it keeps the model, so the other CARD_PROOF units are unchanged.
+- No port code changed: the drive model stays as it is (changing it is the switch owner's decision; one more read in
+  the unmeasured gap, 43,662 sectors at 7 fields, joins the divergences IOP_STREAM.md lists).
+
+**Tool changes.** tools/beat_card_proof.py: `drive_table` (the original's reads from a `beatproof_drive` capture, keyed
+on the port's frames; the capture command in its comment) and its use in `against_capture`; tools/mid_route_beats.py:
+CARD_PROOF k01.
