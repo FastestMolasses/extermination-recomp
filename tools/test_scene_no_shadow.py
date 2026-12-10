@@ -164,6 +164,7 @@ REACHERS = {
         "game/em_options_original.c": "001AF2C0's reset (the new-game defaults, D_00810707 = 0) through the AREA01 UI byte view, which resolves onto canonical scene progress; no copy",
         "game/em_status_pages_live.c": "HEALING kind 2's hand-off (0015C750 with this page's byte): consume_at returns the canonical progress byte (em_scene_progress_canonical); no copy",
         "game/em_player_frame.c": "0015CF90 (em_player_0015BCF0): D_00810707 = +0x234 every player stage",
+        "game/em_player.c": "0015CF90 (em_glue_0015CF90) after the live skeleton stage: the record's vitals into D_00810706 / D_00810707 through em_scene_progress_at, the canonical scene progress; no copy",
         "game/em_scene_bindings.c": "001B07C0 (w_001B07C0): reads it into +0x234",
         "game/em_player_stage_live.c": "0021C270's store (=1): the stage workers' globals pointer, loaded "
                                        "before every player stage (w_load, L01)",
