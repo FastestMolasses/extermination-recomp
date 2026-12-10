@@ -13,6 +13,8 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import subprocess
+import sys
 
 import export_level_module_pack as E
 import export_module_loader as M
@@ -181,6 +183,11 @@ def main():
     parser.add_argument('--pack', type=Path, default=E.DEFAULT)
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    if not args.pack.exists():
+        # a developer asset, not installed (export_level_module_pack.py): made here when missing
+        print(f'level module pack: making {args.pack} (tools/export_level_module_pack.py)', flush=True)
+        subprocess.run([sys.executable, str(ROOT/'tools/export_level_module_pack.py'), '--out', str(args.pack)],
+                       cwd=ROOT, check=True)
     sectors = check_sectors(args.pack)
     caps = captures()
     cases = mode.select(E.AREAS, 3, 15, keep=lambda i, _: i in (0, 5, 13))

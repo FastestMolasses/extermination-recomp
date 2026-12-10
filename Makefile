@@ -2802,6 +2802,12 @@ test-level-shadow-receivers-reference:
 test-area03-assets-reference:
 	python3 tools/test_area03_assets_reference.py
 
+# The shared texture store gives every catalog's version-1 bytes (docs/PERFORMANCE.md P36);
+# --old DIR compares with a tree from before the store.
+.PHONY: test-texture-store
+test-texture-store:
+	python3 tools/test_texture_store.py
+
 .PHONY: test-level-world-textures-reference
 test-level-world-textures-reference:
 	python3 tools/test_level_texture_page_reference.py

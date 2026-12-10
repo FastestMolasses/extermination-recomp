@@ -3097,16 +3097,6 @@
     "assets/levels/18/sub0/world_textures_mode2_costume0.emot"
    ]
   },
-  "level_module_pack_final": {
-   "cmd": [
-    "python3",
-    "tools/export_level_module_pack.py"
-   ],
-   "outputs": [
-    "assets/levels/modules.emml",
-    "assets/levels/modules.json"
-   ]
-  },
   "module_loader_final": {
    "cmd": [
     "python3",

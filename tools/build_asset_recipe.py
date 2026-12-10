@@ -130,6 +130,13 @@ def compose() -> dict:
         del out[start:at + 1]
         out[[s['name'] for s in out].index(after) + 1:0] = block
     steps = first + out
+    # The last step: every world texture catalog an earlier step wrote becomes an index over one
+    # store of distinct texels (tools/emot_store.py, docs/PERFORMANCE.md P36)
+    import emot_store
+    catalogs = sorted({o for s in steps for o in s.get('outputs', [])
+                       if o.endswith('.emot') and o.removeprefix('assets/') not in emot_store.EXCLUDED})
+    steps.append({'name': 'texture_store', 'cwd': 'port', 'cmd': ['python3', 'tools/emot_store.py'],
+                  'outputs': [f'assets/{emot_store.STORE}'] + catalogs})
     seen = set()
     for s in steps:
         if s['name'] in seen:

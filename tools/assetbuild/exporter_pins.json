@@ -680,9 +680,6 @@
  "player_texture_variants@18": {
   "tools/export_player_texture_variants.py": "76a895602b521abc"
  },
- "level_module_pack_final": {
-  "tools/export_level_module_pack.py": "f1498bcd53b17777"
- },
  "movie_e006s1": {
   "tools/export_movie.py": "fef35f944026754a"
  },
@@ -730,5 +727,8 @@
  },
  "npc34_shadow": {
   "decomp:tools/export_shadow_proxy.py": "936a395e4ece6f54"
+ },
+ "texture_store": {
+  "tools/emot_store.py": "100bf69887730283"
  }
 }

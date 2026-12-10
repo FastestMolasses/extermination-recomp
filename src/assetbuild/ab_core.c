@@ -770,6 +770,14 @@ int ab_out_exists(ab_ctx *c, const char *rel)
     return in_path(c, rel, path, sizeof path);
 }
 
+const char *ab_out_find(ab_ctx *c, const char *rel)
+{
+    char path[4096];
+    if (ab_is_mem(rel) || !in_path(c, rel, path, sizeof path))
+        return NULL;
+    return ab_strdup(c, path);
+}
+
 ab_view ab_read_out(ab_ctx *c, const char *rel)
 {
     if (ab_is_mem(rel)) {
