@@ -208,9 +208,7 @@
    ],
    "outputs": [
     "assets/scene_snow/opening.emfx",
-    "assets/scene_snow/opening.wav",
-    "assets/scene_snow/opening_media.json",
-    "assets/scene_snow/opening_resume.wav"
+    "assets/scene_snow/opening_media.json"
    ]
   },
   "area11_roster": {
@@ -868,8 +866,6 @@
     "tools/export_roger_media.py"
    ],
    "outputs": [
-    "assets/scene_snow/roger/encounter.wav",
-    "assets/scene_snow/roger/encounter_resume.wav",
     "assets/scene_snow/roger/media.json"
    ]
   },

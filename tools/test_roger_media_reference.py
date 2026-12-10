@@ -15,7 +15,6 @@ import json
 from pathlib import Path
 import struct
 import subprocess
-import wave
 
 from export_opening_media import load_tool
 from export_roger_media import DECOMP, ROOT, TEXT_OFFSET, message_records
@@ -111,13 +110,8 @@ def message_oracle(elf):
 
 
 def resource_check(elf, records, report):
-    path = ROOT / 'assets/scene_snow/roger/media.json'
-    for stream in report['streams']:
-        with wave.open(str(path.with_name(stream['name'] + '.wav')), 'rb') as wav:
-            assert (wav.getnchannels(), wav.getframerate(), wav.getsampwidth(), wav.getnframes()) == (
-                2, 48000, 2, stream['pcm_frames'])
-            assert hashlib.sha256(wav.readframes(wav.getnframes())).hexdigest() == stream['pcm_sha256']
-
+    # The streams' WAVs are no longer exported (the game plays the streams from the stream pack;
+    # docs/PERFORMANCE.md P38): their check went with them.
     capture = (DECOMP / 'build/startup-reference/roger-encounter/eeMemory.bin').read_bytes()
     source = (DECOMP / 'extract/chunk15/f12_id44.bin').read_bytes()
     pointer = struct.unpack_from('<I', capture, 0x28A594)[0]

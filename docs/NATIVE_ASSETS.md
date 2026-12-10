@@ -247,7 +247,7 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 | 25, 87 | streams, streams_final | `steps/streams.c` | ref: 2/2 |
 | 26 | area11_opening | `steps/opening.c` | ref: 2/2 |
 | 27 | opening_camera | `steps/opening.c` | fresh: 2/2 (`source`, above) |
-| 28 | opening_media | `steps/opening.c` | fresh: 4/4 |
+| 28 | opening_media | `steps/opening.c` | fresh: 4/4; since 2026-12-10 2/2 (the two WAVs are no longer written, PERFORMANCE.md P38; the report and `opening.emfx` identical to the Python's and to main's tree) |
 | 29 | area11_roster | `steps/area11_media.c` | ref |
 | 30, 57 | spawn_table, camera_tables | `steps/elf_tables.c` | ref |
 | 32, 34 | elevator, sdk_math_tables | `steps/area11_small.c` | ref |
@@ -260,7 +260,7 @@ All 244 steps are native and proven (round 5, 2026-12-07); the final whole-build
 | 83 | boot_constants | `steps/elf_tables.c` | ref |
 | 88, 89 | game_over, ending_screens | `steps/startup_screens.c` | ref: 3/3 emui; JSON `source` / `capture_check` (above) |
 | 91 | player_hull | `steps/elf_tables.c` | ref (address from the native resource table) |
-| 93 | roger_media | `steps/area11_media.c` | fresh: 3/3 |
+| 93 | roger_media | `steps/area11_media.c` | fresh: 3/3; since 2026-12-10 1/1 (`media.json`; the WAVs are no longer written, P38) |
 | 25 steps | level_world_textures@00 .. @18 (all 25 profiles) | `steps/level_textures.c`, `ab_level.c`, `ab_texsrc.c` | fresh (`EM_DISC_ONLY=1`): 70/70; against main's tree 62/70, the rest above |
 | 25 steps | level_shadow_receivers@00 .. @18 | `steps/level_shadows.c`, `ab_level.c` | fresh (`EM_DISC_ONLY=1`): 66/66 |
 | 23 steps | player_texture_variants@00 .. @18 | `steps/level_textures.c` | fresh (`EM_DISC_ONLY=1`): 217/217 (reads the step's base EMOT from the output tree, as the Python reads `assets/`) |

@@ -113,7 +113,8 @@ workers. The worker is not yet installed in the live encounter.
 ## Roger encounter media
 
 `tools/export_roger_media.py` writes ignored `assets/scene_snow/roger/`
-`encounter.wav`, `encounter_resume.wav` and `media.json` from the user's
+`media.json` (the two streams' WAVs, unread since the stream lanes play them,
+are no longer written: PERFORMANCE.md P38) from the user's
 ELF, AREA11 overlay and `STREAM/MUSIC.DAT`. The 19 message records come from
 timing table `D_00264DD0[11 + 1]` (the index `001FD790` uses for area byte
 11); every record has voice -1 and the exporter rejects any other voice. The

@@ -2262,6 +2262,23 @@ A tree made before this keeps the old file until `python3
 tools/asset_freshness.py orphans --move <folder>` moves it aside (it is now
 untracked).
 
+### P38. The four stream WAVs no longer written (2026-12-10)
+
+`scene_snow/opening.wav`, `opening_resume.wav`, `roger/encounter.wav` and
+`encounter_resume.wav` (31.4 MiB) were decoded copies of music cues 0x3F, 25
+and 29 that the game has not read since WP-8b: the stream lanes play those
+cues from the stream pack (`assets/streams`), and the game opens no WAV but
+the two startup samples (`em_startup_audio.c`; no other reader in `src/`, and
+none of the four is in `tools/asset_required.txt`). `export_opening_media.py`
+and `export_roger_media.py`, and their native steps (`steps/opening.c`,
+`steps/area11_media.c`), still decode both streams and record their hashes
+in the reports, which are unchanged; they no longer write the files. The
+recipe drops the four outputs. The proof: both steps' Python (fresh, into a
+scratch folder) and native outputs identical, and identical to main's tree
+(`opening.emfx`, `opening_media.json`, `roger/media.json`); the pins
+re-recorded. `test_roger_media_reference.py` checked the two WAVs against
+its report: that check went with the files; the test passes.
+
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
 Skeptic review, with 5 new headless runs and a code re-read. The synthesis's mechanism holds up: the Original profile draws on the CPU, and the depth-of-field pass and the effects multiply the overdraw. But it does not explain the user's complaint on the Mac. Headless, at the default 7 workers, the hill slide runs at 98.9-100 % of real time, and the AREA01 fire at 91-96 %. The pacer drops the time a late tick loses, but those late ticks only lose 1-9 %. "Really slow" fits only (a) the 3-worker iPhone default, measured at 74-83 % speed in AREA11 and 50-57 % near the fire on M1 performance cores, or (b) the windowed path, which was not measured. Each frame takes a drawable from nextDrawable at frame start and holds the previous one for a tick. IOS.md already measured waits of about 15 ms per step there. This should be ranked first, not last.
