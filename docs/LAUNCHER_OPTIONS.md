@@ -249,6 +249,11 @@ its statuses are the ones that count.
     forced to hand over after n ops, and the parse-once counters, one line
     per frame (the same bytes; STARTUP.md "Developer switches"). Comparison
     and measurement aids, not launcher options.
+  - `EM_GS_TAIL=0` (2026-12-10, PERFORMANCE.md "Progress" P21): a world
+    frame's slot-1 stream with transfers (its tail) drawn on the game's
+    thread after a wait for the frame, as before P21, instead of by the
+    frame's workers (the same bytes; STARTUP.md "Developer switches"). A
+    comparison and measurement aid, not a launcher option.
   - `EM_IOP_TICK_PHASE=<half-lines>` (2026-10-17, the user's decision of
     that day, "Align it for the video", on the decision opened 2026-10-16:
     the sound driver's tick phase under the PS2 disc-drive timing switch):
@@ -383,6 +388,7 @@ Last updated: 2026-12-07 (lane macos-complete-2: "Rebuild Game Data…" and its 
 
 Newest first; each entry is the former "Last updated" text, unchanged.
 
+- 2026-12-10 (port lane PERF-PLAN: the developer switch `EM_GS_TAIL` recorded in "Not launcher options"; no option found or decided).
 - 2026-12-07 (lane SOUND-6: "A sound's key-on and key-off in one exchange" opened in "Decisions for the user to review": the original's outcome depends on sub-sample IOP timing; the port keeps the key-off lost; nothing changed).
 - 2026-12-07 (lane SOUND-6: "SPU2 core stage" recorded under "Timing and authenticity": the stage in the Original output, `EM_SOUND_DRY_MIX=1` the earlier dry mix as a comparison switch; "Core 1's reverb DIFF source pair" now heard as (b); still open).
 - 2026-12-07 (lane SOUND-6: "Core 1's reverb DIFF source pair" built behind one switch, (b) the Original default pending user review, (a) for the fork comparisons; still open).
