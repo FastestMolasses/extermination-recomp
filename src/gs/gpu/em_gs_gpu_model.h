@@ -30,5 +30,6 @@
 #define em_gs_list_pass emgp_list_pass
 #define em_gs_list_prior emgp_list_prior
 #define em_gs_list_drain emgp_list_drain
+#define em_gs_block_pixels emgp_block_pixels
 #include "../em_gs_raster.h"
 #endif

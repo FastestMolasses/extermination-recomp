@@ -333,13 +333,24 @@ static inline int em_gs_vif_direct(const uint8_t *p, size_t bytes, size_t word, 
 
 
 /* The number of workers drawing a frame (in bands of rows, EmGs.band_rows): EM_GS_THREADS,
- * else a host default (em_gs_world.c worker_count: on Apple hosts the
- * performance cores less two, or every core less two where that leaves fewer
- * than 4; elsewhere the online processors less three), at least one and at
- * most 8. Every count draws the same bytes (tools/test_gs_raster_reference.py
+ * else a host default (em_gs_world_worker_rule: 3 on Apple hosts with 4 or
+ * more performance cores, else every core less two, at most 4; elsewhere the
+ * online processors less two, at most 4), at least one. Every count draws
+ * the same bytes (tools/test_gs_raster_reference.py
  * part F, tests/gs_world_test.c), and so does every band setting
  * (EM_GS_BANDS=<n>: n bands a worker in each segment, 1..64; default 2). */
 uint32_t em_gs_world_workers(const EmGsWorld *w);
+
+/* The host default as a rule of the host's cores alone (perf, eff: Apple's
+ * performance and efficiency cores, 0 where the host names no core types;
+ * online: the online processors). *own_thread: the workers are threads; a
+ * single worker draws beside the game's thread wherever a second core
+ * exists (EM_GS_ONE_THREAD=1 / 0 forces either, also with EM_GS_THREADS=1,
+ * which alone keeps the frame on the caller's thread).
+ * tests/gs_world_test.c pins the host classes. em_gs_world_threaded: the
+ * world's workers are threads. */
+uint32_t em_gs_world_worker_rule(long perf, long eff, long online, int *own_thread);
+uint32_t em_gs_world_threaded(const EmGsWorld *w);
 
 /* Test hooks (tools/test_gs_memory_reference.py): the local memory after
  * waiting for the workers, and whether a 256-byte block is resident (an

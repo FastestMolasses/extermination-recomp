@@ -88,6 +88,8 @@ COMPATIBLE = {
     'EM_GS_GPU_PACK_THREADS',  # the GPU model's pack threads (the same bytes; PERFORMANCE.md P31)
     'EM_GS_GPU_STATS',  # the GPU model's mean times, printed (a diagnostic; PERFORMANCE.md P32)
     'EM_GS_TAIL',  # =0: a world frame's tail on the game's thread after the wait (the same bytes; PERFORMANCE.md P21)
+    'EM_GS_ONE_THREAD',  # a single GS worker on its own thread or the game's (the same bytes; PERFORMANCE.md P24)
+    'EM_GS_SIMD',  # =0: the span loops a pixel at a time, not four (the same bytes; PERFORMANCE.md P25)
     'EM_GS_STREAM_DIR', 'EM_GS_STREAM_EVERY', 'EM_GS_STREAM_FIRST', 'EM_GS_STREAM_MAX',  # comparison only: frame stream dumps
     'EM_GS_STREAM_ALL',  # comparison only: the stream dumps also write the frames with their own CLUT loads (version 2)
     'EM_GS_TEXCACHE', 'EM_GS_THREADS',                                    # the GS head (the same bytes)

@@ -200,8 +200,11 @@ typedef struct EmGs {
     /* The specialized span loops (em_gs_raster.c section 9b, docs/PERFORMANCE.md
      * M2): the states the first level draws most of its pixels in go through
      * loops that read the primitive's state once, the rest through the
-     * generic path; both give the same bytes. spec_off 1: every primitive
-     * through the generic path. spec_check 1 (a developer check, EM_GS_SPEC_CHECK=1):
+     * generic path; both give the same bytes. spec_off is a set of bits
+     * (0: everything on): EM_GS_SPEC_OFF_LOOPS, every primitive through the
+     * generic path; EM_GS_SPEC_OFF_BLOCKS (EM_GS_SIMD=0), the loops draw a
+     * pixel at a time through their scalar form, not four (section 9c,
+     * docs/PERFORMANCE.md L1; the same bytes either way). spec_check 1 (a developer check, EM_GS_SPEC_CHECK=1):
      * each primitive a specialized loop takes is drawn by the generic path
      * first, its frame and Z words put back, then drawn by the loop, and the
      * words and counters compared; a difference aborts. spec_log: heap,
@@ -213,6 +216,13 @@ typedef struct EmGs {
     void *spec_log;
     size_t spec_log_cap;
 } EmGs;
+
+#define EM_GS_SPEC_OFF_LOOPS 1
+#define EM_GS_SPEC_OFF_BLOCKS 2
+
+/* Pixels the calling thread's loops drew four at a time (section 9c), for
+ * the tests' coverage; counting changes nothing drawn. */
+uint64_t em_gs_block_pixels(void);
 
 /* mem must hold EM_GS_MEM_BYTES; it is not cleared. The registers start at
  * zero (PRMODECONT 1, as after a GS reset). */

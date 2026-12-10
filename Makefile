@@ -1583,6 +1583,29 @@ test-gs-world:
 	    tests/gs_world_test.c src/gs/em_gs_world.c src/gs/em_gs_raster.c src/gs/em_gs_frame.c -lm \
 	    -o build/gs_world_test/gs_world_test && TSAN_OPTIONS=halt_on_error=1 ./build/gs_world_test/gs_world_test
 
+# The CPU GS model's four-pixel blocks (em_gs_raster.c section 9c,
+# PERFORMANCE.md L1 / P25): a random sweep drawn by the scalar loops, by the
+# blocks and by the blocks under EM_GS_SPEC_CHECK must leave the same memory
+# and counters, with the layer's native forms and with its generic forms
+# (EM_TEST_FULL=1: 600 batches each).
+GS_SIMD_TEST_CC = $(CC) -std=c11 -O2 -g -Wall -Wextra -Werror -Wpedantic -ffp-contract=off \
+	    -fsanitize=address,undefined -fno-sanitize-recover=all -Isrc tests/gs_simd_test.c src/gs/em_gs_raster.c -lm
+.PHONY: test-gs-simd
+test-gs-simd:
+	mkdir -p build/gs_simd_test && $(GS_SIMD_TEST_CC) -o build/gs_simd_test/gs_simd_test && \
+	    $(GS_SIMD_TEST_CC) -DEM_GS_SIMD_GENERIC -o build/gs_simd_test/gs_simd_test_generic && \
+	    ./build/gs_simd_test/gs_simd_test && ./build/gs_simd_test/gs_simd_test_generic
+
+# The frames dumped on this machine (EM_GS_STREAM_DIR; build/gpugs/streams, none: skipped) replayed through the
+# CPU model three ways (the generic path, the loops a pixel at a time, the loops' blocks): each must leave the
+# memory the live frame left. Prints ms a frame and ns a pixel for each form (PERFORMANCE.md P25).
+.PHONY: gs-cpu-replay test-gs-cpu-replay
+gs-cpu-replay:
+	@mkdir -p build/gs_cpu_replay && $(CC) -std=c11 -O2 -ffp-contract=off -Wall -Wextra -Werror -Isrc \
+	    tests/gs_cpu_replay.c src/gs/gpu/em_gs_gpu_pack.c -lm -o build/gs_cpu_replay/gs_cpu_replay
+test-gs-cpu-replay: gs-cpu-replay
+	@python3 tools/test_gs_cpu_replay.py
+
 # The CPU GS model's separable address tables (em_gs_raster.c section 1b,
 # PERFORMANCE.md M1): the table sums the drawing path uses against
 # em_gs_addr32 / addr8 / addr4 at every position and width, and every base

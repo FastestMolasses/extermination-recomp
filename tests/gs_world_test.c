@@ -336,6 +336,7 @@ typedef struct {
     uint8_t buf[5][512 * 224 * 4];    /* fields A and B, the Z buffer (read as CT32), the target, the copy */
 } Result;
 
+static unsigned g_want_threaded;         /* EM_GS_ONE_THREAD=1 is set */
 static unsigned g_host_workers;          /* the host default's count (run(0)) */
 
 /* A list frame: sprites reading the field just drawn (FBP 0x38) into FBP 0. */
@@ -388,11 +389,13 @@ static void run(unsigned workers, Result *out)
         unsetenv("EM_GS_THREADS");
     EmGsWorld *w = em_gs_world_create();
     CHECK(w);
-    if (workers)
+    if (workers) {
         CHECK(em_gs_world_workers(w) == workers);
-    else {
+        /* EM_GS_THREADS=1 alone is the reference path: the caller draws */
+        CHECK(em_gs_world_threaded(w) == (workers > 1 || g_want_threaded));
+    } else {
         g_host_workers = em_gs_world_workers(w);
-        CHECK(g_host_workers >= 1 && g_host_workers <= 8);
+        CHECK(g_host_workers >= 1 && g_host_workers <= 4);
     }
     CHECK(em_gs_world_memory_load(w, image_path) == 0);
     uint8_t env[512], clr[512];
@@ -1776,6 +1779,49 @@ int main(void)
         if (i % 2 && !full) continue;
         for (unsigned f = 0; f < 3; ++f) CHECK(memcmp(rs[i].field[f], r[0].field[f], sizeof r[0].field[f]) == 0);
         for (unsigned b = 0; b < 5; ++b) CHECK(memcmp(rs[i].buf[b], r[0].buf[b], sizeof r[0].buf[b]) == 0);
+    }
+    /* the loops a pixel at a time (EM_GS_SIMD=0; docs/PERFORMANCE.md P25),
+     * and a single worker on its own thread (EM_GS_ONE_THREAD=1; P24: the
+     * frame parsed once and drawn beside the caller): the same fields and
+     * memory */
+    static Result rv[3];
+    setenv("EM_GS_SIMD", "0", 1);
+    run(1, &rv[0]);
+    if (full) run(3, &rv[1]);
+    unsetenv("EM_GS_SIMD");
+    setenv("EM_GS_ONE_THREAD", "1", 1);
+    g_want_threaded = 1;
+    run(1, &rv[2]);
+    g_want_threaded = 0;
+    unsetenv("EM_GS_ONE_THREAD");
+    for (unsigned i = 0; i < 3; ++i) {
+        if (i == 1 && !full) continue;
+        for (unsigned f = 0; f < 3; ++f) CHECK(memcmp(rv[i].field[f], r[0].field[f], sizeof r[0].field[f]) == 0);
+        for (unsigned b = 0; b < 5; ++b) CHECK(memcmp(rv[i].buf[b], r[0].buf[b], sizeof r[0].buf[b]) == 0);
+    }
+    /* the host default by host class (em_gs_world_worker_rule): perf, eff,
+     * online -> workers, threads */
+    static const struct { long perf, eff, online; unsigned n; int thr; } hc[] = {
+        { 8, 2, 10, 3, 1 },    /* M1 Pro / Max */
+        { 6, 6, 12, 3, 1 },    /* M3 Pro */
+        { 4, 4, 8, 3, 1 },     /* M1, M2 */
+        { 4, 6, 10, 3, 1 },    /* M4 */
+        { 2, 4, 6, 4, 1 },     /* A-series phones */
+        { 2, 2, 4, 2, 1 },
+        { 0, 0, 16, 4, 1 },    /* no core types: the processors less two, at most 4 */
+        { 0, 0, 8, 4, 1 },
+        { 0, 0, 6, 4, 1 },
+        { 0, 0, 5, 3, 1 },
+        { 0, 0, 4, 2, 1 },
+        { 0, 0, 3, 1, 1 },     /* one worker, on its own thread */
+        { 0, 0, 2, 1, 1 },
+        { 0, 0, 1, 1, 0 },     /* one core: the caller draws */
+        { 0, 0, 0, 1, 0 },     /* (the count unknown) */
+    };
+    for (unsigned i = 0; i < sizeof hc / sizeof hc[0]; ++i) {
+        int thr = -1;
+        CHECK(em_gs_world_worker_rule(hc[i].perf, hc[i].eff, hc[i].online, &thr) == hc[i].n && thr == hc[i].thr);
+        CHECK(em_gs_world_worker_rule(hc[i].perf, hc[i].eff, hc[i].online, NULL) == hc[i].n);
     }
     unsigned long long spc[8] = {0};
     {
