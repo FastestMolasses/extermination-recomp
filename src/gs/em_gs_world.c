@@ -309,6 +309,7 @@ struct EmGsWorld {
         uint64_t searches, probes, hits, misses, cliff, texels, resets;
         double hit_ns, miss_ns;
     } tc;
+    uint64_t selfchecked;            /* EM_GS_TEX_SELFCHECK builds: kept answers checked again */
     /* EM_GS_Z_COUNTERS=<file> (docs/PERFORMANCE.md P12): the workers' pixel
      * test counters (EmGs.pix), summed over the workers, one line per frame
      * waited for. A diagnostic: it changes nothing recorded or drawn. */
@@ -1428,6 +1429,10 @@ void em_gs_world_destroy(EmGsWorld *w)
     free(w->stream_before);
     free(w->stream_gs);
     free(w->stream_dir);
+#ifdef EM_GS_TEX_SELFCHECK
+    fprintf(stderr, "gs world: EM_GS_TEX_SELFCHECK: %llu kept texture checks equal to a fresh one\n",
+            (unsigned long long)w->selfchecked);
+#endif
     free(w->pool);
     if (w->gpu) {
         em_gs_world_gpu->destroy(w->gpu);
@@ -1893,6 +1898,8 @@ static uint32_t checked_hash(uint64_t key, uint64_t clamp)
 /* The blocks a TEX0 reads (the texels CLAMP_1 lets it reach, and its CLUT)
  * are all resident (uploaded) or in a buffer the model has drawn into; the
  * entry lists the drawn ones. 0, or -1 (not). */
+static int texture_walk(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *first, uint32_t *n);
+
 static int texture_entry(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *first, uint32_t *n)
 {
     const uint64_t key = tex0 & ~(UINT64_C(7) << 61);    /* CLD is not a read */
@@ -1906,10 +1913,48 @@ static int texture_entry(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *
             *first = w->checked[e - 1u].first;
             *n = w->checked[e - 1u].n;
             w->tc.hits++;
+#ifdef EM_GS_TEX_SELFCHECK
+            /* A proof build (docs/PERFORMANCE.md P23): every kept answer
+             * against the walk made again now; any difference stops the run. */
+            {
+                const uint32_t keep = w->pool_used;
+                uint32_t f2 = 0, n2 = 0;
+                const int r = texture_walk(w, tex0, clamp, &f2, &n2);
+                if (r != 0 || n2 != *n || (n2 && memcmp(w->pool + f2, w->pool + *first, n2 * sizeof *w->pool))) {
+                    fprintf(stderr, "gs world: EM_GS_TEX_SELFCHECK: a kept texture check differs from a fresh one "
+                                    "(TEX0 %#llx, CLAMP %#llx)\n", (unsigned long long)tex0, (unsigned long long)clamp);
+                    abort();
+                }
+                w->pool_used = keep;
+                w->selfchecked++;
+            }
+#endif
             return 0;
         }
     }
     w->tc.misses++;
+    if (texture_walk(w, tex0, clamp, first, n) < 0) return -1;
+    if (w->checked_count < CHECKED_MAX) {
+        w->checked[w->checked_count].tex0 = key;
+        w->checked[w->checked_count].clamp = clamp;
+        w->checked[w->checked_count].first = *first;
+        w->checked[w->checked_count].n = *n;
+        w->checked_count++;
+        w->checked_slot[slot] = (uint16_t)w->checked_count;   /* the empty slot the search ended at */
+    } else {
+        w->tc.cliff++;
+    }
+    return 0;
+}
+
+/* texture_entry's walk: the texture's reads over the recorder's tables as
+ * they are now. Every block it reads must be resident or drawn; the drawn
+ * ones are listed in the pool. The answer depends on the blocks' drawn
+ * flags alone once it is 0: a block that becomes resident later (a transfer)
+ * does not change it, and a resident block drawn over for the first time
+ * clears the kept answers (mark_drawn). */
+static int texture_walk(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *first, uint32_t *n)
+{
     const uint32_t tbp = (uint32_t)tex0 & 0x3FFFu, tbw = (uint32_t)(tex0 >> 14) & 0x3Fu;
     const uint32_t psm = (uint32_t)(tex0 >> 20) & 0x3Fu, tw = (uint32_t)(tex0 >> 26) & 15u;
     const uint32_t th = (uint32_t)(tex0 >> 30) & 15u, cbp = (uint32_t)(tex0 >> 37) & 0x3FFFu;
@@ -1955,16 +2000,6 @@ static int texture_entry(EmGsWorld *w, uint64_t tex0, uint64_t clamp, uint32_t *
     }
     *first = start;
     *n = w->pool_used - start;
-    if (w->checked_count < CHECKED_MAX) {
-        w->checked[w->checked_count].tex0 = key;
-        w->checked[w->checked_count].clamp = clamp;
-        w->checked[w->checked_count].first = *first;
-        w->checked[w->checked_count].n = *n;
-        w->checked_count++;
-        w->checked_slot[slot] = (uint16_t)w->checked_count;   /* the empty slot the search ended at */
-    } else {
-        w->tc.cliff++;
-    }
     return 0;
 }
 
@@ -2876,13 +2911,16 @@ static void run_tail(EmGsWorld *w)
  * workers', and the workers take no part). The frame before must have been
  * waited for. `what` names the stream in a refusal. Its primitive and pixel
  * counts are added to *prims / *pixels. 0, or -1 (the fault latched). */
-static int gif_direct(EmGsWorld *w, const void *gif, size_t bytes, const char *what, uint64_t *prims_out,
+static int gif_direct(EmGsWorld *w, const void *gif, size_t bytes, const char *what, int forget, uint64_t *prims_out,
                       uint64_t *pixels_out)
 {
     if (direct_check(w, gif, bytes) < 0) return -1;
     DirectOut o;
     direct_stream(w, gif, bytes, &o);
-    checked_reset(w);
+    /* forget: the kept texture checks are made again (a world frame's tail
+     * keeps them: its transfers make blocks resident and mark none drawn,
+     * texture_walk) */
+    if (forget) checked_reset(w);
     return direct_outcome(w, what, bytes, &o, prims_out, pixels_out);
 }
 
@@ -2898,7 +2936,7 @@ int em_gs_world_gif_frame(EmGsWorld *w, const void *gif, size_t bytes, uint64_t 
     if (em_gs_world_wait(w) < 0) return -1;
     const double t0 = now_ns(), c0 = cpu_now_ns();
     uint64_t prims = 0, pixels = 0;
-    if (gif_direct(w, gif, bytes, "GIF frame", &prims, &pixels) < 0) return -1;
+    if (gif_direct(w, gif, bytes, "GIF frame", 1, &prims, &pixels) < 0) return -1;
     Job *j = &w->job[w->rec];
     EmGs *gs = front(w);
     j->list = 1;
@@ -2953,7 +2991,7 @@ int em_gs_world_gif_memory(EmGsWorld *w, const void *gif, size_t bytes, uint32_t
         memcpy(kept, w->mem + keep_at, keep_bytes);
     }
     uint64_t prims = 0, pixels = 0;
-    const int rc = gif_direct(w, gif, bytes, "frame without a picture", &prims, &pixels);
+    const int rc = gif_direct(w, gif, bytes, "frame without a picture", 1, &prims, &pixels);
     if (kept) {
         if (rc == 0) {
             memcpy(w->mem + keep_at, kept, keep_bytes);
@@ -2998,9 +3036,9 @@ int em_gs_world_tail(EmGsWorld *w, const void *gif, size_t bytes)
         pthread_mutex_unlock(&w->lock);
         if (handed) {
             w->tails_handed++;
-            if (direct_check(w, gif, bytes) < 0) return -1;
-            checked_reset(w);
-            return 0;
+            /* (the kept texture checks stay: the tail's transfers make
+             * blocks resident and mark none drawn, texture_walk) */
+            return direct_check(w, gif, bytes);
         }
     }
 #endif
@@ -3020,7 +3058,7 @@ int em_gs_world_tail(EmGsWorld *w, const void *gif, size_t bytes)
     }
     const double t0 = now_ns(), c0 = cpu_now_ns();
     uint64_t prims = 0, pixels = 0;
-    if (gif_direct(w, gif, bytes, "world frame's tail", &prims, &pixels) < 0) return -1;
+    if (gif_direct(w, gif, bytes, "world frame's tail", 0, &prims, &pixels) < 0) return -1;
     /* the field again, with what the tail drew into it */
     read_rows(w, j, 0, j->height - 1u);
     w->stats.prims += prims;

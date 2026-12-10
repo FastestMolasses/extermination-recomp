@@ -1794,6 +1794,143 @@ Lane PORT-PERF, branch `perf`. Goal: faster fast-forward ("Watching Claude's run
 
 Paced play at 59.94 Hz with the raster drawn (test1 from 150 s to 210 s, headless with `EM_UNCAPPED=0 EM_HEADLESS_RASTER=1`, the closest headless stand-in for windowed play): 168 % of one core over all threads before (load 33), 158 % after (load 17). The GS raster workers are most of that; the main thread's game logic is the part that shrank.
 
+### P20. The module pack and the stream pack mapped, not read (2026-12-10)
+
+Commit 89bfd3e2 (round 2, section 8). The boot read two packs whole into the
+heap: the module loader's sectors (`assets/module_loader/modules.emml`, 227
+MiB) and the streamed audio (`assets/streams/streams.emst`, 249 MiB). Both
+are read-only and the game reads a few sectors of them at a time, so they
+are now mapped (`src/em_file_map.h`: `mmap` where the host has it, the heap
+copy otherwise or when the mapping fails). The bytes the game reads are the
+file's either way; the pages a run never touches are never read from the
+disk, and the pages it has touched are the system's to drop under memory
+pressure.
+
+| M1 Pro, headless | before | after |
+|---|---:|---:|
+| launch to the frame loop (median of 4, twice) | 181.8 / 182.4 ms | 130.3 / 131.0 ms |
+| resident size at the first frame | 574 MiB | 98 MiB |
+| peak resident size, the demo replay to counter 4700, 6 workers | 964-968 MiB | 503-505 MiB |
+| the same at 3 workers / at 1 | 942-944 / 898 MiB | 479-481 / 437 MiB |
+| peak resident size, the route to a01_00, 6 workers | 1,052 MiB | 600-602 MiB |
+
+Gates: `make -j8 INC=1` 0 warnings; newgame-control PASS (9.599849);
+test-iop-stream, test-module-loader-reference, test-module-loader-replay,
+test-stream-lanes PASS.
+
+### P21. A world frame's tail drawn by the frame's workers (2026-12-10)
+
+Commit 2899bc75. **The largest frame-time regression on main since P19.**
+Since 949d58f3 (2026-11-18, the subtitles, messages, letterbox and fade in
+the field) a world frame whose slot-1 packets hold transfers (the glyph
+uploads) went to `em_gs_world_tail`, which made the game's thread wait for
+the whole frame, run that stream itself and read the field again: the frame
+was no longer pipelined. On the recorded route to a01_00 that is 4,580 of
+the 15,869 in-level frames (29 %: every frame with text on the screen), and
+each took 14.9 ms against 5.6 ms for a frame without one; at 3 workers
+3,058 of 4,403 measured ones missed the 16.68 ms period.
+
+Now `em_gs_world_tail` runs the recorder's checks at the call (they read the
+recorder's tables only), hands the stream to the running frame under the
+lock and returns; the worker that ends the frame runs it on the model that
+holds the GS registers and reads the field again (`run_tail`), in the same
+order after the body, and `em_gs_world_wait` takes its outcome (refusals and
+faults latch with the same messages). The next frame's early parse waits for
+a pending tail, because the parser's model is the tail's. A frame already
+drawn, one worker on the caller's thread and `EM_GS_STREAM_DIR` keep the old
+order; the developer switch `EM_GS_TAIL=0` forces it.
+
+The same bytes: `make test-gs-world` (thread sanitizer) compares the memory
+and the field with 1, 2, 3 and 8 workers and again with `EM_GS_TAIL=0` (3
+of 3 threaded runs hand the tail); the demo's first 1,838 presented frames
+have the same picture hashes with and without the switch (`EM_PRESENT_LOG`);
+test-slot1-field PASS; the guided chain's first 20,000 ticks are 18,420 of
+18,420 on the recording.
+
+Measured (M1 Pro, headless, uncapped, the raster drawn; main c300477c
+against the three commits P20-P22, interleaved, load average 4-8; ms a
+tick, and ticks over the 16.68 ms period):
+
+| scene | workers | before | after |
+|---|---:|---:|---:|
+| AREA11 cinematic (1,297 ticks) | 6 | 10.00 / 9.88, p95 17.9, 164 / 163 over | 6.40 / 6.43, p95 10.8-11.1, 0 over |
+| AREA11 cinematic | 3 | 12.07 / 12.07, p95 19.9, 244 / 245 over | 7.78 / 7.78, p95 10.7, 0 over |
+| frames with a tail, the route to a01_00 (4,403) | 6 | 14.85, p95 18.6, 1,199 over | 8.95, p95 11.6, 0 over |
+| frames with a tail (EM_GS_TAIL=0 against the default) | 3 | 17.66, p95 22.0, 3,002 over | 9.46, p95 11.4, 0 over |
+| a01 beat (780 ticks) | 6 | 11.37, p95 17.3, 79 over | 9.74, p95 11.9, 0 over |
+| a01 fire / peak, AREA11 calm / slide | 6 | 8.75 / 8.52, 6.28 / 5.15 | 8.74 / 8.55, 6.31 / 4.93 (no tail: unchanged) |
+
+The tick-time deviation over the cinematic fell from 4.3 to 2.1 ms (6
+workers) and from 4.65 to 1.5 ms (3). One worker on the caller's thread is
+unchanged (24.3 against 24.6 ms a cinematic tick: there is nothing to
+pipeline).
+
+### P22. The sound registry parsed from memory (2026-12-10)
+
+Commit 5ceb0626. The longest tick of a run was the AREA11 load: 1.54-1.62 s
+in one tick, all of it the game thread's CPU (`sample`: 1,348 of its ms in
+`em_sfx_registry_load`, under `em_sfx_init`). The loader made one library
+read per record and per PCM halfword of the 74 MiB registry (37.8 million
+reads) and, for each of the 34,500 entries, scanned every earlier entry for
+a duplicate key. The file is now mapped (P20's `em_file_map.h`) and parsed
+from memory with the same checks in the same order, and the duplicate check
+looks the (id, area, sub) key up in a table of the entries read so far.
+
+The same registry: a scratch program loaded the installed registry with the
+old and the new loader (2,104 samples, 34,500 entries, 37,839,564 PCM
+halfwords: every field and every sample equal), and both refuse a truncated
+file, a file with a trailing byte and one with a planted duplicate entry.
+
+| | before | after |
+|---|---:|---:|
+| `em_sfx_registry_load` alone | 1,625-1,974 ms | 16-22 ms |
+| the longest tick of the demo replay | 1,547 / 1,536 ms (the load) | 70 ms (a wait at the title, 12 ms of CPU) |
+| the longest tick of the route to a01_00 | 1,538 ms | 138 ms (the first tick) |
+
+Gates: `make -j8 INC=1` 0 warnings; newgame-control PASS; test-start-at
+PASS; test-area11-sfx and test-area01-sfx-registry PASS; the guided chain's
+first 20,000 ticks 18,420 of 18,420.
+
+### P23. The kept texture checks stay over a tail (2026-12-10)
+
+P8's table of checked textures (`texture_entry`: for a TEX0 and CLAMP, the
+drawn blocks the texture reads, after checking that every block it reads is
+resident or drawn) was emptied after every tail, as after an upload: "the
+textures read earlier may have changed". So in every stretch with text on
+the screen each frame made its checks again: about 95 walks and 430,000
+texels a frame, about 1.2 ms of the game's thread, where P8 measured none.
+
+The walk's answer does not depend on the memory's contents. It reads two
+tables: `resident` (a transfer only ever sets it) and `drawn` (set by
+`mark_drawn` and the head's Z buffer, which already empty the table when
+they mark a resident block for the first time). A kept answer is a
+successful walk; a tail's transfers can turn no success into a failure and
+change no block's drawn flag, so every kept answer is still the walk's
+answer after the tail. The tail now keeps the table (`gif_direct`'s
+`forget` argument; a GIF frame and a frame without a picture still empty
+it, as do uploads). The workers' decoded-texture caches are still dropped
+by a tail, as before: those do hold the memory's contents.
+
+The proof beside the argument: a build with `-DEM_GS_TEX_SELFCHECK` makes
+the walk again at every hit and stops the run on any difference. Through
+New Game to first control (the opening's subtitles) 16,942,625 kept answers
+equalled a fresh walk, and the demo replay to counter 4,692 ran through
+with none differing. The demo's first 1,778 field hashes (`EM_PRESENT_LOG`,
+1,839 lines) are the same before and after; `make test-gs-world`,
+test-slot1-field, newgame-control (9.599849), test-start-at PASS; the
+guided chain's first 20,000 ticks 18,420 of 18,420.
+
+Measured against P22's binary (M1 Pro, headless, uncapped, load average
+6-8, interleaved), the AREA11 cinematic, ms a tick:
+
+| workers | before | after |
+|---:|---|---|
+| 6 | 6.65 / 6.36, p95 11.3 / 10.7, sd 2.2 / 2.1, game thread 6.55 / 6.23 | 5.69 / 5.57, p95 7.8 / 7.4, sd 1.2 / 1.1, game thread 5.14 / 4.88 |
+| 3 | 7.79, p95 10.7, game thread 6.63 | 7.68, p95 9.65, game thread 5.30 (the workers set this tick) |
+
+With P21 the cinematic went from 10.0 ms (p95 17.9, 164 ticks over) on main
+to 5.6 ms (p95 7.6, none over) at 6 workers.
+
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
 Skeptic review, with 5 new headless runs and a code re-read. The synthesis's mechanism holds up: the Original profile draws on the CPU, and the depth-of-field pass and the effects multiply the overdraw. But it does not explain the user's complaint on the Mac. Headless, at the default 7 workers, the hill slide runs at 98.9-100 % of real time, and the AREA01 fire at 91-96 %. The pacer drops the time a late tick loses, but those late ticks only lose 1-9 %. "Really slow" fits only (a) the 3-worker iPhone default, measured at 74-83 % speed in AREA11 and 50-57 % near the fire on M1 performance cores, or (b) the windowed path, which was not measured. Each frame takes a drawable from nextDrawable at frame start and holds the previous one for a tick. IOS.md already measured waits of about 15 ms per step there. This should be ranked first, not last.
