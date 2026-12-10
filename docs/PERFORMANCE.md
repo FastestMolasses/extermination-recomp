@@ -2236,6 +2236,22 @@ main's default the two levers together take 22-23 % off the energy of a
 tick (demo 82.7 -> 64.1, the a01 beat 112.9 -> 86.6) with no tick lost (2
 of the paced route's 14,652 over the period, 3 before; none in the demo).
 
+**Main's default against the new one** (2ebb7727 at its 6 workers, then
+P24 + P25 at the default 3; a quieter stretch, load 3.6-5.2 for the demo
+and 7-8 for the route, interleaved):
+
+| | main | now |
+|---|---|---|
+| AREA11 cinematic / calm / slide, ms a tick [p95] | 5.5-5.6 [7.3-7.4] / 6.2-6.5 [9.6-9.8] / 4.9-5.0 | 5.7-5.9 [7.7-7.8] / 6.0 [7.3] / 4.8-4.9 |
+| a01 beat / fire / peak | 8.82 [10.1] / 8.75 / 8.45 | 8.82 [9.5] / 8.77 / 8.54 |
+| the process's CPU, demo / route | 106-108 s / 411 s | 74 s / 284 s (-31 %) |
+| paced energy a tick, demo | 80.9 / 80.8 mJ (1.51-1.53 cores busy) | 62.3 / 62.3 mJ (1.08-1.09): -23 % |
+| paced energy a tick, a01 beat / peak | 112.2 / 129.1 mJ (2.04 / 2.27 cores) | 86.4 / 93.4 mJ (1.37 / 1.43): -23 % / -28 % |
+
+The one cost: the cinematic's tick is 0.2-0.3 ms longer at 3 workers than
+at 6 (its busiest worker 4.5 ms against 4.0, beside a game thread of 5),
+far inside the 16.7 ms period.
+
 **The other host classes** are the same measurements read for fewer cores;
 none was run on such a machine. A 4-core host gets 2 workers (the row
 above: the period held everywhere, on M1-class cores). A 2- or 3-core host
