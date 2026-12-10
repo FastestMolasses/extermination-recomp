@@ -419,7 +419,9 @@ audio 249 MiB; sound registry 242 MiB with its JSON; models 185 MiB.
   it cost 85.3 mJ a tick against 84.5 for 6 CPU workers, with the system
   GPU at 0.72 W against 0.3-0.6 W. GS_GPU_DESIGN 18's replay numbers (4.6
   ms of worker CPU a frame) are the kernel's; the live path's pack and its
-  wait are what is left (8.4 below).
+  wait are what is left (8.4 below). *Since P30 to P33 (2026-12-10):*
+  8.3-12.3 ms a tick and 43 mJ against 83; the 15-18 ms was the textured
+  triangles drawn on one CPU thread, not the pack.
 - **Energy by worker count (paced, the demo's level part):** 6 workers 84.5
   mJ a tick, 4 workers 82.1, 3 workers 81.1-81.2, 2 workers 80.2 (all at
   59.94 ticks a second), 1 worker 78.6 at 47 ticks a second. Fewer workers
@@ -485,9 +487,12 @@ path.
   the M1 with the same field hashes as the CPU model, at lower process
   energy than 6 CPU workers; then the same on a host that cannot hold the
   CPU path (2 workers forced).
-- **Where it stands** (this lane's runs): 20.5-23.2 ms a tick, 72-83 % of
-  full speed, 85.3 mJ a tick. The frame is not pipelined (the game's thread
-  waits for the GPU frame) and the pack is one thread's 15-18 ms.
+- **Where it stands** (2026-12-10, P30 to P33): 8.3-12.3 ms a tick
+  uncapped, 43 mJ a tick of process energy against 83 for 6 CPU workers,
+  0 ticks over in calm play and the slide, 4 to 6 paced ticks over in the
+  cinematic (frames with a tail are not pipelined yet). Before P30 it was
+  20.5-23.2 ms and 85.3 mJ: every textured triangle had gone back to one
+  CPU thread.
 - **Work, in GS_GPU_DESIGN 18.5's order**: pipelining (the game's thread
   records the next frame while the GPU draws: the two-job scheme the CPU
   path has), the pack in parallel bands, the texel fetch and the de-swizzle
@@ -571,6 +576,17 @@ processors less three, and one worker runs on the caller's thread:
    Linux later; L1 does not.
 2. **The second module pack.** If `assets/levels/modules.emml` is confirmed
    unread, may the asset builder stop writing it (212 MiB)?
+3. **When should Original pick the GPU model by itself?** (P33; nothing is
+   flipped, the default stays the CPU model.) Both draw the same bytes.
+   Proposed rule: the GPU model when its start-up self-test passes (a few
+   recorded frames compared with the CPU model on this host) and either
+   (a) the host would give the CPU model fewer than 3 workers, or (b) the
+   device is an iPhone or a Mac on battery, where a third less energy
+   matters more than 3 ms of headroom; otherwise the CPU model. Not before
+   the tail frames are pipelined (the cinematic still has ticks over), and
+   threshold (a) is from this M1 Pro with workers forced low, not from a
+   base M1 or an iPhone. Alternatives: never automatic (a launcher choice
+   only), or energy only (b).
 
 ## Progress
 
@@ -2274,6 +2290,76 @@ on the kernel). Gates: `make -j8 INC=1` 0 warnings, newgame-control PASS
 (9.599849), test-start-at PASS (the two new diagnostics
 `EM_GS_GPU_PACK_THREADS` and `EM_GS_GPU_STATS` are listed compatible), the
 guided chain's first 20,000 ticks on the default path 18,420 of 18,420.
+
+### P33. The live GPU path measured against the CPU path (2026-12-10)
+
+One interleaved batch on the M1 Pro (6 performance cores), the binary of
+P32, load average 4.3 to 7.9 throughout (other lanes were running; each
+row has its own load). Not a quiet-machine table: the ratios are the
+finding, and the batch should be redone when the machine is idle.
+
+Uncapped (`EM_UNCAPPED=1`), mean ms a tick [p95], ticks over the period:
+
+| Run | load | cinematic | calm | slide | process CPU | RSS |
+|---|---|---|---|---|---|---|
+| GPU model, a | 7.0-7.5 | 12.26 [17.97], 153 over | 9.28 [12.72], 0 | 8.61 [10.68], 0 | 59 s | 520 MiB |
+| GPU model, b | 6.8-6.5 | 11.84 [18.23], 145 over | 9.36 [12.53], 0 | 8.30 [10.70], 0 | 57 s | 517 MiB |
+| GPU model, `EM_GS_EARLY_PARSE=0` | 7.2-6.1 | 12.74 [18.70], 168 over | 12.23 [16.42], 4 | 12.24 [15.53], 1 | 58 s | 522 MiB |
+| CPU model, 6 workers, a | 7.5-7.2 | 6.08 [8.18], 0 | 6.57 [9.89], 0 | 5.31 [5.95], 0 | 120 s | 506 MiB |
+| CPU model, 6 workers, b | 6.5-6.4 | 5.58 [7.45], 0 | 6.37 [9.77], 0 | 4.95 [5.30], 0 | 107 s | 502 MiB |
+| CPU model, 3 workers | 6.1-6.2 | 7.63 [9.59], 0 | 7.53 [9.73], 0 | 6.22 [7.01], 0 | 99 s | 480 MiB |
+| CPU model, 2 workers | 6.2-6.8 | 10.28 [13.04], 0 | 9.48 [9.95], 0 | 8.57 [10.03], 0 | 98 s | 473 MiB |
+
+AREA01 (the route to the fire, uncapped):
+
+| Run | load | beat | fire | peak | process CPU | RSS |
+|---|---|---|---|---|---|---|
+| GPU model | 5.7-6.1 | 11.52 [15.84], 3 over | 10.51 [14.17], 1 | 10.46 [13.75], 0 | 214 s | 599 MiB |
+| CPU model, 6 workers | 6.1-7.8 | 8.82 [9.38], 0 | 8.75 [9.41], 0 | 8.51 [9.04], 0 | 417 s | 600 MiB |
+| CPU model, 2 workers | 7.5-6.2 | 10.50 [12.55], 0 | 10.98 [13.90], 0 | 12.20 [15.32], 0 | 374 s | 548 MiB |
+
+Paced (59.94 Hz, the demo's level part; process energy from
+`proc_pid_rusage`, the GPU's power from IOReport, system-wide):
+
+| Run | load | process mJ a tick | cores busy | system GPU | cinematic ticks over (of 1,310) |
+|---|---|---|---|---|---|
+| GPU model, a | 6.4-5.9 | 43.3 | 0.80 | 1.15 W | 6 |
+| GPU model, b | 6.0-4.3 | 42.6 | 0.81 | 0.92 W | 4 |
+| GPU model, 1 pack thread | 4.8-6.2 | 42.3 | 0.78 | 0.95 W | 94 |
+| CPU model, 6 workers, a | 5.9-5.8 | 82.9 | 1.56 | 0.30 W | 0 |
+| CPU model, 6 workers, b | 4.3-5.7 | 82.5 | 1.49 | 0.25 W | 0 |
+| CPU model, 3 workers | 5.7-7.9 | 79.7 | 1.37 | 0.25 W | 10 |
+| CPU model, 2 workers | 7.9-4.8 | 78.5 | 1.34 | 0.25 W | 0 |
+
+What the tables say:
+
+- **Energy: met.** The process draws about half the CPU energy (43 against
+  83 mJ a tick). The GPU's own power rises by 0.7 to 0.85 W over the CPU
+  path's runs, 11 to 14 mJ a tick, so the whole is about 54 to 57 mJ
+  against 83: about a third less. In AREA01 the process CPU time is also
+  half (214 against 417 s).
+- **0 ticks over: not met.** Calm, slide and the fire's peak hold the
+  period; the cinematic does not (4 to 6 paced ticks over under this load,
+  about 150 uncapped) and AREA01's beat has 3. The frames that go over are
+  the ones with a tail (text on screen): the tail's registers are the
+  parser's model, so those frames are not parsed early, not prepared, and
+  the game's thread waits for the whole GPU frame. That is the next piece
+  of work, not a limit of the kernel.
+- **Tick time: the CPU path is still faster on this machine** at 6 and 3
+  workers; at 2 workers the two are level in the demo (9.3 against 9.5 ms
+  calm, 8.5 against 8.6 slide) and the GPU path is ahead in AREA01's peak
+  (10.5 against 12.2 ms).
+- **The pipelining is worth 3 to 4 ms a tick** outside the cinematic
+  (`EM_GS_EARLY_PARSE=0` row), and the second pack thread is what keeps the
+  cinematic's paced ticks under the period (94 over with one).
+- **RAM**: 11 to 18 MiB more than 6 CPU workers in the demo (the packs and
+  the Metal buffers), level in AREA01.
+
+So the switch stays opt-in. The selection rule is question 3 of section
+8.7. Left, in order: tail frames pipelined (a third job, or the tail's
+register state taken at the record), the kernel's 5 to 6 ms of GPU time
+(the texel fetch is 1.5 ms of it), the pack written straight into the
+shared buffers, then this batch again on a quiet machine and on a base M1.
 
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
