@@ -544,7 +544,7 @@ recording-derived and stay in the ignored `build/`.
   `EM_ARSENAL_TRACE` (test logging: the arsenal's bytes per frame, tools/finc_arsenal.py),
   `EM_INPUT_TEST` (prints the pad's changes), the disc-drive timing `EM_PS2_DRIVE_REPLAY` (with `EM_START_AT_COUNTER0`) and
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
-  `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`,
+  `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`, `EM_GS_SIMD`,
   `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_GPU`, `EM_GS_TAIL` (the same bytes), the frame stream dump
   `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`, `EM_GS_STREAM_ALL`
   (comparison only); the presentation's
@@ -1257,6 +1257,18 @@ primitives checked, and all the pixels drawn (the columns are named in the
 file's first line). The counts are always kept (EmGs.spc); only the file
 needs the switch. The same bytes in every case (`make test-gs-world`
 compares them); comparison and measurement aids.
+
+### EM_GS_SIMD=0: the GS frame's span loops a pixel at a time
+
+Added 2026-12-10 (PERFORMANCE.md "Progress" P25). The specialized span loops
+draw four pixels at a time where the compiler has the vector layer
+(src/gs/em_gs_simd.h: clang or GCC on arm64 and x86-64; GS_EXACT.md 5.5).
+`EM_GS_SIMD=0` draws every pixel through the loops' scalar form, as before
+P25. The same bytes either way (`make test-gs-simd` draws a random sweep
+both ways and under `EM_GS_SPEC_CHECK=1`; `build/gs_cpu_replay` replays
+dumped frames in each form against the live memory); a comparison and
+measurement aid. `EM_GS_SPEC_CHECK=1` checks whichever form is on against
+the generic path.
 
 ### EM_GS_BANDS=<n>, EM_GS_LIST=1, EM_GS_EARLY_PARSE=0, EM_GS_EARLY_OPS=<n>, EM_GS_LIST_COUNTERS=<file>: the GS frame's parse once
 

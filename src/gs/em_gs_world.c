@@ -1248,6 +1248,10 @@ EmGsWorld *em_gs_world_create_raster(int raster)
     const int spec_off = spo && spo[0] == '0';
     const char *spk = getenv("EM_GS_SPEC_CHECK");
     const int spec_check = spk && spk[0] == '1';
+    /* EM_GS_SIMD=0: the loops draw a pixel at a time, not four (a developer
+     * switch for comparisons; the same bytes either way) */
+    const char *smd = getenv("EM_GS_SIMD");
+    const int simd_off = smd && smd[0] == '0';
     const char *spf = getenv("EM_GS_SPEC_COUNTERS");
     if (spf && spf[0]) {
         w->spc_file = fopen(spf, "w");
@@ -1358,7 +1362,7 @@ EmGsWorld *em_gs_world_create_raster(int raster)
         em_gs_init(&k->gs, w->mem);
         k->gs.strict = 1;
         k->gs.tc_off = tc_off;
-        k->gs.spec_off = spec_off;
+        k->gs.spec_off = (spec_off ? EM_GS_SPEC_OFF_LOOPS : 0) | (simd_off ? EM_GS_SPEC_OFF_BLOCKS : 0);
         k->gs.spec_check = spec_check;
     }
 #if GSW_THREADS

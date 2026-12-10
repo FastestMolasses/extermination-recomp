@@ -3,6 +3,7 @@
  * conformance measurements; no emulator source. Section numbers in the
  * comments refer to docs/GS_EXACT.md. */
 #include "gs/em_gs_raster.h"
+#include "gs/em_gs_simd.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -3229,6 +3230,246 @@ static void sp_count(EmGs *gs, int tex, unsigned loop, uint64_t zfail, uint64_t 
     gs->spc.pixels[loop] += drawn;
 }
 
+/* ------------------------------------------------------------------------
+ * 9c. The loops four pixels at a time (docs/PERFORMANCE.md L1, P25;
+ * em_gs_simd.h).
+ *
+ * Where EM_GS_SIMD is 1 the loops of 9b draw a row in blocks of four pixels:
+ * a sprite's from its first column on, a triangle's aligned to window x mod
+ * 4, which is the block its Z and S, T, Q lanes already step in (ZRow,
+ * StqRow). A block computes for its four pixels what the scalar loop
+ * computes for one, with the same operations lane by lane:
+ *  - the Z values (the row's four binary64 lanes, clamped to the format
+ *    before the conversion: for a positive value the truncation is the
+ *    floor, and a value past the format's maximum gives the maximum either
+ *    way), the Z test, the colours and the fog weight (the low 32 bits of
+ *    draw_triangle's 64-bit sums: the scalar loop converts the sum to int
+ *    before its clamp), the texel coordinates (the affine rule's 64-bit
+ *    sums, or stq_div's binary32 quotient: scaled by its power of two in
+ *    binary32, which is exact or overflows to an infinity the clamp at
+ *    2^40 takes as the binary64 product's value; clamped, then floored in
+ *    binary64), the wrap;
+ *  - sample()'s bilinear step in 16-bit lanes (sp_bilinear's form);
+ *  - sp_src: the texture function, fog, the alpha test, the blend, the
+ *    clamp, FBA, FBMSK and AFAIL's masks (spv_src4).
+ * The memory reads and writes stay scalar, a pixel at a time: the Z word of
+ * each of the block's pixels, then the frame word and the texels of the
+ * pixels that pass, then the frame and Z words written. That order differs
+ * from the scalar loop's (pixel by pixel) only if one pixel's write were
+ * another's read: the texels come from a decoded copy (no span samples
+ * memory it draws: section 4b), and a primitive whose frame and Z pages
+ * overlap keeps the scalar loop (sp_fz_alias). Lanes outside the row's span
+ * take the address of the span's nearest pixel (no word outside the
+ * primitive's pixels is read) and write nothing. A block with fewer than
+ * SPV_MIN pixels of the span, and every pixel with EM_GS_SPEC_OFF_BLOCKS, goes
+ * through the scalar loop, unchanged. tests/gs_simd_test.c draws random
+ * primitives both ways and compares all of local memory and the counters;
+ * EmGs.spec_check compares either with the generic path. */
+static _Thread_local uint64_t sp_block_pixels;
+uint64_t em_gs_block_pixels(void) { return sp_block_pixels; }
+
+#if EM_GS_SIMD
+#define SPV_MIN 2                      /* a block draws at least this many pixels of the span */
+
+typedef struct {
+    sv16s16 msel, mconst, addmask;     /* the texture function: the multiplier's choice, its constant, where A7 >> 7 is added */
+    sv16s16 fogc, rgb;                 /* FOGCOL in the colour lanes; the colour lanes' mask */
+    sv16s16 aref;
+    sv16s16 mAs, mAd, mBs, mBd, mDs, mDd, fix;   /* the blend's A, B, D from Cs / Cd (else 0), FIX */
+    sv4u32 fbmsk, f_keep;              /* the frame bits kept: a passing pixel's, a failing pixel's */
+    sv4u32 ka, ka_nwf, ka_nwz;         /* a pixel failing the alpha test: not drawn; no frame write; no Z write */
+    sv4u32 fba;
+} SpKV;
+
+#define SPV_RGBA(r, g, b, a) ((sv16s16){r, g, b, a, r, g, b, a, r, g, b, a, r, g, b, a})
+#define SPV_ALL16(v) SPV_RGBA(v, v, v, v)
+#define SPV_ALL32(v) ((sv4u32){v, v, v, v})
+
+static void sp_kv(const SpK *k, SpKV *v)
+{
+    const int16_t on = -1, off = 0;
+    /* sp_src's multipliers: the colour lanes 16384 for DECAL, else the
+     * colour; the alpha lane the colour's alpha for MODULATE with TCC, 16384
+     * for the other TFX with TCC, and 0 without TCC (the alpha is A7 >> 7) */
+    const int16_t csel = k->tfx == 1 ? off : on, asel = k->tcc && k->tfx == 0 ? on : off;
+    const int16_t acon = k->tcc ? 16384 : 0;
+    const int16_t cadd = k->tfx >= 2 ? on : off, aadd = k->tcc ? (k->tfx == 2 ? on : off) : on;
+    v->msel = SPV_RGBA(csel, csel, csel, asel);
+    v->mconst = SPV_RGBA(16384, 16384, 16384, acon);
+    v->addmask = SPV_RGBA(cadd, cadd, cadd, aadd);
+    v->fogc = SPV_RGBA((int16_t)k->fc0, (int16_t)k->fc1, (int16_t)k->fc2, 0);
+    v->rgb = SPV_RGBA(on, on, on, off);
+    v->aref = SPV_ALL16((int16_t)k->aref);
+    v->mAs = SPV_ALL16(k->ba == 0 ? on : off); v->mAd = SPV_ALL16(k->ba == 1 ? on : off);
+    v->mBs = SPV_ALL16(k->bb == 0 ? on : off); v->mBd = SPV_ALL16(k->bb == 1 ? on : off);
+    v->mDs = SPV_ALL16(k->bd == 0 ? on : off); v->mDd = SPV_ALL16(k->bd == 1 ? on : off);
+    v->fix = SPV_ALL16((int16_t)k->fix);
+    v->fbmsk = SPV_ALL32(k->fbmsk);
+    v->f_keep = SPV_ALL32(k->f_keep);
+    v->ka = SPV_ALL32(k->f_keep_all ? ~0u : 0u);
+    v->ka_nwf = SPV_ALL32(k->f_keep_all || !k->f_wframe ? ~0u : 0u);
+    v->ka_nwz = SPV_ALL32(k->f_keep_all || !k->f_wz ? ~0u : 0u);
+    v->fba = SPV_ALL32(k->fba ? 0x80000000u : 0u);
+}
+
+/* The primitive's frame and Z pages overlap over the rectangle it draws in
+ * (a Z word could be a frame word): the scalar loop draws it. */
+static int sp_fz_alias(const Draw *d, const SpK *k, int x0, int x1, int y0, int y1)
+{
+    PgSpan f, z;
+    if (!k->zacc)
+        return 0;
+    if (!pg_span(d->fpsm, d->fbp, d->fbw, x0, x1, y0, y1, &f) || !pg_span(d->zpsm, d->zbp, d->fbw, x0, x1, y0, y1, &z))
+        return 0;
+    return pg_overlap(f, z);
+}
+
+/* sp_bilinear for four pixels: the texels a channel a lane, the weights a
+ * pixel; the result in 16-bit lanes (0..255). */
+SV_INLINE sv16s16 spv_bilinear(sv4u32 t00, sv4u32 t10, sv4u32 t01, sv4u32 t11, sv4u32 fu, sv4u32 fv)
+{
+    const sv16u16 hu = SV_CONV(sv16u16, (sv16u8)(fu * 0x01010101u)), gu = 16 - hu;
+    const sv16u16 hv = SV_CONV(sv16u16, (sv16u8)(fv * 0x01010101u)), gv = 16 - hv;
+    const sv16u16 top = (SV_CONV(sv16u16, (sv16u8)t00) * gu + SV_CONV(sv16u16, (sv16u8)t10) * hu) >> 4;
+    const sv16u16 bot = (SV_CONV(sv16u16, (sv16u8)t01) * gu + SV_CONV(sv16u16, (sv16u8)t11) * hu) >> 4;
+    return (sv16s16)((top * gv + bot * hv) >> 4);
+}
+
+/* sp_src for four pixels. tt: the texels sampled (TEX), c: the 8.7 colours,
+ * f: the 8.7 fog weight in each pixel's lanes, fw: the frame words, pm: the
+ * pixels that reached sp_src (inside the span, past the Z test). out: the
+ * frame words to write where wf; wz: where the Z word is written (before
+ * ZMSK: the caller writes only with SpK.zw); dr: the pixels drawn. */
+SV_INLINE void spv_src4(const SpK *k, const SpKV *kv, const int TEX, const int BLEND, sv16s16 tt, sv16s16 c,
+                        sv16s16 f, sv4u32 fw, sv4u32 pm, sv4u32 *out, sv4u32 *wf, sv4u32 *wz, sv4u32 *dr)
+{
+    sv16s16 x;
+    const sv16s16 af = c >> 7;
+    if (TEX) {
+        /* (Ct * m >> 14) + add: at most 255 * 32767 >> 14 = 509, plus 255 */
+        const sv16s16 m = SV_SEL(kv->msel, c, kv->mconst);
+        x = SV_MULSHR14(tt, m) + (sv_alpha_lanes(af) & kv->addmask);
+        x = SV_SEL(x > 255, SPV_ALL16(255), x);
+    } else {
+        x = af;
+    }
+    if (k->fog) {
+        /* fc + ((C - fc) * f >> 15): the difference within +-255, f at most 0x7FFF */
+        const sv16s16 y = kv->fogc + SV_MULSHR15(x - kv->fogc, f);
+        x = SV_SEL(kv->rgb, y, x);
+    }
+    sv4u32 fail = SPV_ALL32(0u);
+    if (k->ate) {
+        sv16s16 p;
+        switch (k->atst) {
+        case 0: p = SPV_ALL16(0); break;
+        case 1: p = SPV_ALL16(-1); break;
+        case 2: p = x < kv->aref; break;
+        case 3: p = x <= kv->aref; break;
+        case 4: p = x == kv->aref; break;
+        case 5: p = x >= kv->aref; break;
+        case 6: p = x > kv->aref; break;
+        default: p = x != kv->aref; break;
+        }
+        fail = ~sv_alpha_mask(p);
+    }
+    if (BLEND) {
+        /* ((A - B) * C >> 7) + D: A - B within +-255, C at most 255 */
+        const sv16s16 cd = SV_CONV(sv16s16, (sv16u8)fw);
+        const sv16s16 cc = k->bc == 0 ? sv_alpha_lanes(x) : k->bc == 1 ? sv_alpha_lanes(cd) : kv->fix;
+        const sv16s16 amb = ((x & kv->mAs) | (cd & kv->mAd)) - ((x & kv->mBs) | (cd & kv->mBd));
+        const sv16s16 y = SV_MULSHR7(amb, cc) + ((x & kv->mDs) | (cd & kv->mDd));
+        sv16s16 bm = kv->rgb;
+        if (k->pabe)
+            bm &= sv_alpha_lanes((x & 0x80) != 0);
+        x = SV_SEL(bm, y, x);
+    }
+    if (k->colclamp) {
+        /* (the alpha lane is 0..255 already) */
+        x = SV_SEL(x < 0, SPV_ALL16(0), x);
+        x = SV_SEL(x > 255, SPV_ALL16(255), x);
+    }
+    /* the low byte of every lane: & 255 */
+    const sv4u32 src = (sv4u32)SV_CONV(sv16u8, x) | kv->fba;
+    const sv4u32 keep = SV_SEL(fail, kv->f_keep, kv->fbmsk);
+    *out = (fw & keep) | (src & ~keep);
+    *dr = pm & ~(fail & kv->ka);
+    *wf = pm & ~(fail & kv->ka_nwf);
+    *wz = pm & ~(fail & kv->ka_nwz);
+}
+
+/* The block's writes: the frame words where wf, then the Z words where wz
+ * (the pixel's Z, a Z24 word keeping its top byte). Returns the pixels
+ * drawn (dr). */
+SV_INLINE uint64_t spv_store(uint8_t *mem, const SpK *k, const uint32_t fa[4], const uint32_t za[4], sv4u32 out,
+                             sv4u32 zv, sv4u32 wf, sv4u32 wz, sv4u32 dr)
+{
+    const unsigned fb = sv_bits(wf);
+    uint32_t o[4];
+    memcpy(o, &out, sizeof o);
+    if (fb == 15u) {
+        sp_wr32(mem, fa[0], o[0]); sp_wr32(mem, fa[1], o[1]); sp_wr32(mem, fa[2], o[2]); sp_wr32(mem, fa[3], o[3]);
+    } else {
+        for (unsigned b = fb; b; b &= b - 1) {
+            const int j = __builtin_ctz(b);
+            sp_wr32(mem, fa[j], o[j]);
+        }
+    }
+    if (k->zw) {
+        uint32_t z[4];
+        memcpy(z, &zv, sizeof z);
+        for (unsigned b = sv_bits(wz); b; b &= b - 1) {
+            const int j = __builtin_ctz(b);
+            sp_wr32(mem, za[j], k->z24 ? (sp_rd32(mem, za[j]) & 0xFF000000u) | z[j] : z[j]);
+        }
+    }
+    return (uint64_t)__builtin_popcount(sv_bits(dr));
+}
+
+/* sp_wrap for four indices (clampi's order: below a first) */
+SV_INLINE sv4s32 spv_wrap(SpWrap w, sv4s32 u)
+{
+    const sv4s32 a = {w.a, w.a, w.a, w.a}, b = {w.b, w.b, w.b, w.b};
+    if (w.clamp) {
+        const sv4s32 r = SV_SEL(u > b, b, u);
+        return SV_SEL(u < a, a, r);
+    }
+    return (u & a) | b;
+}
+
+/* stq_div for four pixels: Q's test in qok */
+SV_INLINE sv4s64 spv_stq_div(sv4f32 S, sv4f32 Q, sv4s32 qok, int size_log2)
+{
+    const float inf = __builtin_inff();
+    const sv4s32 ok = qok & (S > -inf) & (S < inf);
+    const sv4f32 scale = {(float)(16u << (size_log2 & 15)), (float)(16u << (size_log2 & 15)),
+                          (float)(16u << (size_log2 & 15)), (float)(16u << (size_log2 & 15))};
+    sv4f64 r = SV_CONV(sv4f64, (S / Q) * scale);
+    const sv4f64 lo = {-0x1p40, -0x1p40, -0x1p40, -0x1p40}, hi = {0x1p40, 0x1p40, 0x1p40, 0x1p40};
+    r = (sv4f64)SV_SEL(r > lo, (sv4s64)r, (sv4s64)lo);
+    r = (sv4f64)SV_SEL(r < hi, (sv4s64)r, (sv4s64)hi);
+    sv4s64 i = SV_CONV(sv4s64, r);                 /* toward zero, within +-2^40 */
+    i += (sv4s64)(SV_CONV(sv4f64, i) > r);         /* the floor */
+    return i & SV_CONV(sv4s64, ok);
+}
+/* stq_div for four pixels when every quotient is within +-2^30 (1/16
+ * texels): the same values in 32-bit lanes. 0: some lane is not (the caller
+ * takes spv_stq_div). */
+SV_INLINE int spv_stq_div32(sv4f32 S, sv4f32 Q, sv4s32 qok, int size_log2, sv4s32 *out)
+{
+    const float inf = __builtin_inff(), sc = (float)(16u << (size_log2 & 15));
+    const sv4s32 ok = qok & (S > -inf) & (S < inf);
+    sv4f32 r = (S / Q) * (sv4f32){sc, sc, sc, sc};
+    r = (sv4f32)((sv4s32)r & ok);                  /* a refused lane: 0 */
+    if (sv_bits((sv4u32)((r > -0x1p30f) & (r < 0x1p30f))) != 15u)
+        return 0;
+    sv4s32 i = SV_CONV(sv4s32, r);                 /* toward zero, in range */
+    i += SV_CONV(sv4f32, i) > r;                   /* the floor */
+    *out = i;
+    return 1;
+}
+#endif /* EM_GS_SIMD */
+
 /* A textured sprite from its decoded copy, bilinear (draw_sprite). */
 static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw *d, const EmGsVertex *v0,
                                                             const EmGsVertex *v1, const int ZM, const int BLEND)
@@ -3277,15 +3518,23 @@ static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw
     const int ulo = tx.ulo;
     /* per column (sample()'s wrapped indices into the copy's row and the weight),
      * on the first row this band draws, as draw_sprite computes its U */
-    int32_t col_a[2048], col_b[2048];
-    uint8_t col_f[2048];
+    int32_t col_a[2048 + 4], col_b[2048 + 4];
+    uint8_t col_f[2048 + 4];
+#if EM_GS_SIMD
+    const int simd = !(gs->spec_off & EM_GS_SPEC_OFF_BLOCKS) && !sp_fz_alias(d, &k, px0, px1, py0, py1);
+    SpKV kv;
+    if (simd)
+        sp_kv(&k, &kv);
+    const sv16s16 cv = SPV_RGBA((int16_t)cr, (int16_t)cg, (int16_t)cb, (int16_t)ca), fgv = SPV_ALL16((int16_t)f);
+    const sv4u32 zvv = SPV_ALL32(zval);
+#endif
     UvCols ucols;
     if (d->fst)
         uv_cols_init(&ucols, uv_texels(v0->u), uv_texels(v1->u), X0, X1, px0, d->mmag);   /* px0: xs, the first column drawn */
     else
         uv_cols_init(&ucols, su0, su1, X0, X1, px0, d->mmag);
     int ready = 0;
-    uint64_t zfail = 0, samples = 0, drawn = 0;
+    uint64_t zfail = 0, samples = 0, drawn = 0, vd = 0;
     for (int y = py0; y <= py1; y++, vrow += vstep) {
         if (!own_row(gs, y))
             continue;
@@ -3315,6 +3564,12 @@ static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw
                 col_b[x - px0] = sp_wrap(wu, iu + 1) - ulo;
                 col_f[x - px0] = (uint8_t)(Ub & 15);
             }
+            /* (the last column again, for a block past the end) */
+            for (int i = px1 - px0 + 1, e = i + 3; px1 >= px0 && i < e; i++) {
+                col_a[i] = col_a[px1 - px0];
+                col_b[i] = col_b[px1 - px0];
+                col_f[i] = col_f[px1 - px0];
+            }
             ready = 1;
         }
         const int64_t Vb = V16 - 8;
@@ -3323,6 +3578,47 @@ static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw
         const uint32_t *r0 = NULL, *r1 = NULL;
         const uint32_t frb = fbase + ftab[y & 2047];
         const uint32_t zrb = k.zacc ? zbase + ztab[y & 2047] : 0;
+#if EM_GS_SIMD
+        if (simd) {
+            const sv4u32 fvv = SPV_ALL32((uint32_t)fv);
+            for (int x = px0; x <= px1; x += 4) {
+                const int n = px1 - x + 1 < 4 ? px1 - x + 1 : 4, i = x - px0;
+                const sv4u32 valid = (sv4u32)((sv4s32){0, 1, 2, 3} < (sv4s32){n, n, n, n});
+                uint32_t fa[4], za[4];
+                for (int j = 0; j < 4; j++) {
+                    const int xj = x + (j < n ? j : n - 1);
+                    fa[j] = frb + fcol[xj & 2047];
+                    za[j] = k.zacc ? zrb + zcol[xj & 2047] : 0;
+                }
+                sv4u32 pm = valid;
+                if (ZM != SP_ZNONE) {
+                    sv4u32 zb = {sp_rd32(mem, za[0]), sp_rd32(mem, za[1]), sp_rd32(mem, za[2]), sp_rd32(mem, za[3])};
+                    if (k.z24) zb &= 0xFFFFFFu;
+                    pm = valid & (sv4u32)(ZM == SP_ZGE ? zvv >= zb : zvv > zb);
+                    const unsigned pb = sv_bits(pm);
+                    zfail += (uint64_t)(n - __builtin_popcount(pb));
+                    if (!pb)
+                        continue;
+                }
+                const sv4u32 fw = {sp_rd32(mem, fa[0]), sp_rd32(mem, fa[1]), sp_rd32(mem, fa[2]), sp_rd32(mem, fa[3])};
+                if (!r0) {
+                    r0 = sp_row(gs, d, &tx, vw0);
+                    r1 = sp_row(gs, d, &tx, vw1);
+                }
+                const int32_t *const ca4 = col_a + i, *const cb4 = col_b + i;
+                const sv4u32 t00 = {r0[ca4[0]], r0[ca4[1]], r0[ca4[2]], r0[ca4[3]]};
+                const sv4u32 t10 = {r0[cb4[0]], r0[cb4[1]], r0[cb4[2]], r0[cb4[3]]};
+                const sv4u32 t01 = {r1[ca4[0]], r1[ca4[1]], r1[ca4[2]], r1[ca4[3]]};
+                const sv4u32 t11 = {r1[cb4[0]], r1[cb4[1]], r1[cb4[2]], r1[cb4[3]]};
+                const sv4u32 fuv = {col_f[i], col_f[i + 1], col_f[i + 2], col_f[i + 3]};
+                samples += (uint64_t)__builtin_popcount(sv_bits(pm));
+                sv4u32 out, wf, wz, dr;
+                spv_src4(&k, &kv, 1, BLEND, spv_bilinear(t00, t10, t01, t11, fuv, fvv), cv, fgv, fw, pm, &out, &wf, &wz, &dr);
+                vd += spv_store(mem, &k, fa, za, out, zvv, wf, wz, dr);
+            }
+            continue;
+        }
+#endif
         for (int x = px0; x <= px1; x++) {
             const uint32_t zaddr = k.zacc ? zrb + zcol[x & 2047] : 0;
             if (ZM != SP_ZNONE) {
@@ -3344,7 +3640,8 @@ static inline __attribute__((always_inline)) void sp_sprite(EmGs *gs, const Draw
             drawn += (uint64_t)sp_src(mem, &k, 1, BLEND, t, cr, cg, cb, ca, f, faddr, fword, zaddr, zval);
         }
     }
-    sp_count(gs, 1, 0, zfail, samples, drawn);
+    sp_count(gs, 1, 0, zfail, samples, drawn + vd);
+    sp_block_pixels += vd;
 }
 
 /* A triangle: textured (TEX: from its decoded copy, bilinear) or not
@@ -3431,7 +3728,16 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
     }
     const int ulo = tx.ulo;
     const int tw = (int)d->tw, th = (int)d->th;
-    uint64_t zfail = 0, samples = 0, drawn = 0;
+    uint64_t zfail = 0, samples = 0, drawn = 0, vd = 0;
+#if EM_GS_SIMD
+    const int simd = !(gs->spec_off & EM_GS_SPEC_OFF_BLOCKS) && !sp_fz_alias(d, &k, d->sx0, d->sx1, py0, py1);
+    SpKV kv;
+    if (simd)
+        sp_kv(&k, &kv);
+    const sv16s16 cflat = SPV_RGBA((int16_t)(flat->rgba[0] << 7), (int16_t)(flat->rgba[1] << 7),
+                                   (int16_t)(flat->rgba[2] << 7), (int16_t)(flat->rgba[3] << 7));
+    const double zmxd = (double)zmx;
+#endif
     for (int y = py0; y <= py1; y++) {
         if (!own_row(gs, y))
             continue;
@@ -3459,7 +3765,178 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
         fst = fstep;
         const uint32_t frb = fbase + ftab[y & 2047];
         const uint32_t zrb = k.zacc ? zbase + ztab[y & 2047] : 0;
+#if EM_GS_SIMD
+        /* The row's lanes for the blocks, beside the scalar loop's (zr,
+         * stq_row): the Z and S, T, Q lanes as z_row and stq_row_init left
+         * them, stepped a block at a time as z_pix and stq_row_at step
+         * theirs; the colour and fog lanes less the block step (the low 32
+         * bits of the sums). */
+        sv4u32 cbv[4] = {{0}, {0}, {0}, {0}}, fbv = {0};
+        sv4f64 vz = {0};
+        sv4f32 vq[3][2] = {{{0}, {0}}, {{0}, {0}}, {{0}, {0}}};
+        int64_t vzkb = 0;
+        int vblk = 0;
+        const int row_simd = simd && (int)hi - (int)lo + 1 >= SPV_MIN;
+        if (row_simd) {
+            memcpy(&vz, zr.v, sizeof vz);
+            if (TEX && !stq_row.aff)
+                for (int a = 0; a < 3; a++) {
+                    memcpy(&vq[a][0], &stq_row.cur[a][0], sizeof vq[a][0]);
+                    if (stq_row.B == 8)
+                        memcpy(&vq[a][1], &stq_row.cur[a][4], sizeof vq[a][1]);
+                }
+            if (iip)
+                for (int q = 0; q < 4; q++) {
+                    const int64_t *const l = &cl[q][3 - jd];
+                    cbv[q] = (sv4u32){(uint32_t)(cacc[q] + l[0]), (uint32_t)(cacc[q] + l[1]),
+                                      (uint32_t)(cacc[q] + l[2]), (uint32_t)(cacc[q] + l[3])};
+                }
+            if (k.fog) {
+                const int64_t *const l = &fl[3 - jd];
+                fbv = (sv4u32){(uint32_t)(facc + l[0]), (uint32_t)(facc + l[1]), (uint32_t)(facc + l[2]),
+                               (uint32_t)(facc + l[3])};
+            }
+        }
+#endif
         for (int x = (int)lo; x <= (int)hi; x++) {
+#if EM_GS_SIMD
+            if (row_simd && (x == (int)lo || (x & 3) == 0)) {
+                const int x4 = x & ~3, xe = (x4 | 3) < (int)hi ? (x4 | 3) : (int)hi;
+                if (xe - x + 1 >= SPV_MIN) {
+                    /* the block x4 .. x4 + 3, its pixels x .. xe in the span */
+                    const int nv = xe - x + 1;
+                    const int64_t kb = (x4 - xr) >> 2;
+                    /* z_pix's lanes */
+                    for (; vzkb < kb; vzkb++)
+                        vz = vz + (sv4f64){zsu.g4, zsu.g4, zsu.g4, zsu.g4};
+                    const sv4f64 zhi = {zmxd, zmxd, zmxd, zmxd};
+                    sv4f64 zz = (sv4f64)((sv4s64)vz & (sv4s64)(vz > (sv4f64){0.0, 0.0, 0.0, 0.0}));
+                    zz = (sv4f64)SV_SEL(zz < zhi, (sv4s64)zz, (sv4s64)zhi);
+                    const sv4u32 zv = SV_CONV(sv4u32, SV_CONV(sv4s64, zz));
+                    uint32_t fa[4], za[4];
+                    for (int j = 0; j < 4; j++) {
+                        const int xj = x4 + j < x ? x : x4 + j > xe ? xe : x4 + j;
+                        fa[j] = frb + fcol[xj & 2047];
+                        za[j] = k.zacc ? zrb + zcol[xj & 2047] : 0;
+                    }
+                    unsigned pb = (15u << (x - x4)) & (15u >> (x4 + 3 - xe));
+                    if (ZM != SP_ZNONE) {
+                        sv4u32 zb = {sp_rd32(mem, za[0]), sp_rd32(mem, za[1]), sp_rd32(mem, za[2]), sp_rd32(mem, za[3])};
+                        if (k.z24) zb &= 0xFFFFFFu;
+                        pb &= sv_bits((sv4u32)(ZM == SP_ZGE ? zv >= zb : zv > zb));
+                        zfail += (uint64_t)(nv - __builtin_popcount(pb));
+                    }
+                    if (pb) {
+                        const sv4u32 pm = (sv4u32)(((sv4u32){pb, pb, pb, pb} & (sv4u32){1u, 2u, 4u, 8u}) != 0u);
+                        const sv4u32 fw = {sp_rd32(mem, fa[0]), sp_rd32(mem, fa[1]), sp_rd32(mem, fa[2]), sp_rd32(mem, fa[3])};
+                        const uint32_t kb32 = (uint32_t)kb;
+                        const sv4s32 c0 = {0, 0, 0, 0}, c7 = {0x7FFF, 0x7FFF, 0x7FFF, 0x7FFF};
+                        sv16s16 c = cflat, fg = SPV_ALL16(0);
+                        if (iip) {
+                            sv4s16 ch[4];
+                            for (int q = 0; q < 4; q++) {
+                                sv4s32 v = (sv4s32)(cbv[q] + kb32 * (uint32_t)cst[q]);
+                                v = SV_SEL(v < c0, c0, v);
+                                v = SV_SEL(v > c7, c7, v);
+                                ch[q] = SV_CONV(sv4s16, v);
+                            }
+                            const sv8s16 rg = __builtin_shufflevector(ch[0], ch[1], 0, 4, 1, 5, 2, 6, 3, 7);
+                            const sv8s16 ba = __builtin_shufflevector(ch[2], ch[3], 0, 4, 1, 5, 2, 6, 3, 7);
+                            c = __builtin_shufflevector(rg, ba, 0, 1, 8, 9, 2, 3, 10, 11, 4, 5, 12, 13, 6, 7, 14, 15);
+                        }
+                        if (k.fog) {
+                            sv4s32 v = (sv4s32)(fbv + kb32 * (uint32_t)fst);
+                            v = SV_SEL(v < c0, c0, v);
+                            v = SV_SEL(v > c7, c7, v);
+                            fg = sv_pixel_lanes(SV_CONV(sv4s16, v));
+                        }
+                        sv16s16 tt = SPV_ALL16(0);
+                        if (TEX) {
+                            /* sample()'s texel indices and weights: Ub = U16 - 8, Ub >> 4, Ub & 15 */
+                            sv4s32 iu, iv;
+                            sv4u32 fu, fv;
+                            int wide = 1;
+                            sv4s64 U16 = {0}, V16 = {0};
+                            if (stq_row.aff) {
+                                /* stq_row_uv's affine rule */
+                                const int64_t g = (int64_t)((x4 - stq_row.axb) >> 2);
+                                const uint64_t add = stq_row.bil ? 8 : 0;
+                                sv4u64 lu, lv;
+                                memcpy(&lu, &stq_row.alane[0][3 - stq_row.ar], sizeof lu);
+                                memcpy(&lv, &stq_row.alane[1][3 - stq_row.ar], sizeof lv);
+                                const uint64_t wu0 = (uint64_t)stq_row.aw0[0] + (uint64_t)stq_row.ag4[0] * (uint64_t)g;
+                                const uint64_t wv0 = (uint64_t)stq_row.aw0[1] + (uint64_t)stq_row.ag4[1] * (uint64_t)g;
+                                U16 = (sv4s64)((sv4u64)((sv4s64)(lu + wu0) >> 12) + add);
+                                V16 = (sv4s64)((sv4u64)((sv4s64)(lv + wv0) >> 12) + add);
+                            } else {
+                                /* stq_row_at's lanes, stq_div */
+                                const int kbs = (x4 - stq_row.xr) >> stq_row.shift, o = ((x4 - stq_row.xr) & (stq_row.B - 1)) >> 2;
+                                for (; vblk < kbs; vblk++)
+                                    for (int a = 0; a < 3; a++) {
+                                        const sv4f32 st = {stq_row.step[a], stq_row.step[a], stq_row.step[a], stq_row.step[a]};
+                                        vq[a][0] = vq[a][0] + st;
+                                        vq[a][1] = vq[a][1] + st;
+                                    }
+                                const sv4f32 S = vq[0][o], T = vq[1][o], Q = vq[2][o];
+                                const float inf = __builtin_inff();
+                                const sv4s32 qok = (Q > 0.0f) & (Q < inf);
+                                sv4s32 u16, v16;
+                                if (spv_stq_div32(S, Q, qok, tw, &u16) && spv_stq_div32(T, Q, qok, th, &v16)) {
+                                    const sv4s32 ub = u16 - 8, vb = v16 - 8;
+                                    iu = ub >> 4; iv = vb >> 4;
+                                    fu = (sv4u32)ub & 15u; fv = (sv4u32)vb & 15u;
+                                    wide = 0;
+                                } else {
+                                    U16 = spv_stq_div(S, Q, qok, tw);
+                                    V16 = spv_stq_div(T, Q, qok, th);
+                                }
+                            }
+                            if (wide) {
+                                const sv4s64 Ub = (sv4s64)((sv4u64)U16 - 8u), Vb = (sv4s64)((sv4u64)V16 - 8u);
+                                iu = SV_CONV(sv4s32, Ub >> 4); iv = SV_CONV(sv4s32, Vb >> 4);
+                                fu = (sv4u32)SV_CONV(sv4s32, Ub) & 15u; fv = (sv4u32)SV_CONV(sv4s32, Vb) & 15u;
+                            }
+                            /* sample(), bilinear, from the decoded copy */
+                            const sv4s32 uloq = {ulo, ulo, ulo, ulo};
+                            int32_t u0[4], u1[4], w0[4], w1[4];
+                            {
+                                const sv4s32 a0 = spv_wrap(wu, iu) - uloq, a1 = spv_wrap(wu, (sv4s32)((sv4u32)iu + 1u)) - uloq;
+                                const sv4s32 b0 = spv_wrap(wv, iv), b1 = spv_wrap(wv, (sv4s32)((sv4u32)iv + 1u));
+                                memcpy(u0, &a0, sizeof u0); memcpy(u1, &a1, sizeof u1);
+                                memcpy(w0, &b0, sizeof w0); memcpy(w1, &b1, sizeof w1);
+                            }
+                            sv4u32 t00, t10, t01, t11;
+                            if (pb == 15u) {
+                                const uint32_t *const ra = sp_row(gs, d, &tx, w0[0]), *const rb = sp_row(gs, d, &tx, w1[0]);
+                                const uint32_t *const rc = sp_row(gs, d, &tx, w0[1]), *const rd = sp_row(gs, d, &tx, w1[1]);
+                                const uint32_t *const re = sp_row(gs, d, &tx, w0[2]), *const rf = sp_row(gs, d, &tx, w1[2]);
+                                const uint32_t *const rg = sp_row(gs, d, &tx, w0[3]), *const rh = sp_row(gs, d, &tx, w1[3]);
+                                t00 = (sv4u32){ra[u0[0]], rc[u0[1]], re[u0[2]], rg[u0[3]]};
+                                t10 = (sv4u32){ra[u1[0]], rc[u1[1]], re[u1[2]], rg[u1[3]]};
+                                t01 = (sv4u32){rb[u0[0]], rd[u0[1]], rf[u0[2]], rh[u0[3]]};
+                                t11 = (sv4u32){rb[u1[0]], rd[u1[1]], rf[u1[2]], rh[u1[3]]};
+                            } else {
+                                uint32_t ta[4] = {0, 0, 0, 0}, tb[4] = {0, 0, 0, 0}, tc[4] = {0, 0, 0, 0}, td[4] = {0, 0, 0, 0};
+                                for (unsigned b = pb; b; b &= b - 1) {
+                                    const int j = __builtin_ctz(b);
+                                    const uint32_t *const r0 = sp_row(gs, d, &tx, w0[j]), *const r1 = sp_row(gs, d, &tx, w1[j]);
+                                    ta[j] = r0[u0[j]]; tb[j] = r0[u1[j]]; tc[j] = r1[u0[j]]; td[j] = r1[u1[j]];
+                                }
+                                memcpy(&t00, ta, sizeof t00); memcpy(&t10, tb, sizeof t10);
+                                memcpy(&t01, tc, sizeof t01); memcpy(&t11, td, sizeof t11);
+                            }
+                            samples += (uint64_t)__builtin_popcount(pb);
+                            tt = spv_bilinear(t00, t10, t01, t11, fu, fv);
+                        }
+                        sv4u32 out, wf, wz, dr;
+                        spv_src4(&k, &kv, TEX, BLEND, tt, c, fg, fw, pm, &out, &wf, &wz, &dr);
+                        vd += spv_store(mem, &k, fa, za, out, zv, wf, wz, dr);
+                    }
+                    x = xe;
+                    continue;
+                }
+            }
+#endif
             const uint64_t z = z_pix(&zr, &zsu, (x - xr) >> 2, (x - xr) & 3);
             const uint32_t zval = (uint32_t)(z > zmx ? zmx : z);
             const uint32_t zaddr = k.zacc ? zrb + zcol[x & 2047] : 0;
@@ -3501,7 +3978,8 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
             drawn += (uint64_t)sp_src(mem, &k, TEX, BLEND, t, cr, cg, cb, ca, f, faddr, fword, zaddr, zval);
         }
     }
-    sp_count(gs, TEX, TEX ? 1 : 2, zfail, samples, drawn);
+    sp_count(gs, TEX, TEX ? 1 : 2, zfail, samples, drawn + vd);
+    sp_block_pixels += vd;
 }
 
 /* The loops, one per (kind, Z mode, blend): spec_select's number less 1. */
@@ -3804,6 +4282,14 @@ static void spec_check(EmGs *gs, struct EmGsPending *p, int spec)
     gs->spc.checked++;
 }
 
+#ifdef EM_GS_CLASS_TIMING
+/* A measurement build (tests/gs_cpu_replay.c, one thread): the CPU time, the
+ * drawn pixels and the primitives of each loop (spec_select's number; 0 the
+ * generic path). Each primitive pays two clock reads. */
+#include <time.h>
+uint64_t em_gs_class_ns[19], em_gs_class_px[19], em_gs_class_n[19];
+#endif
+
 static void draw_one(EmGs *gs, struct EmGsPending *p)
 {
     p->d.c = &p->c;
@@ -3822,7 +4308,10 @@ static void draw_one(EmGs *gs, struct EmGsPending *p)
     }
     const uint64_t s0 = gs->pix.samples, b0 = gs->pix.samples_bil;
     /* a specialized loop (section 9b) or the generic path */
-    const int spec = gs->spec_off ? 0 : spec_select(&p->d, p->kind);
+    const int spec = (gs->spec_off & EM_GS_SPEC_OFF_LOOPS) ? 0 : spec_select(&p->d, p->kind);
+#ifdef EM_GS_CLASS_TIMING
+    const uint64_t ct_t0 = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID), ct_p0 = gs->drawn_pixels;
+#endif
     if (!spec) {
         draw_generic(gs, p);
     } else {
@@ -3832,6 +4321,11 @@ static void draw_one(EmGs *gs, struct EmGsPending *p)
         else
             sp_loop[spec - 1](gs, &p->d, p->v);
     }
+#ifdef EM_GS_CLASS_TIMING
+    em_gs_class_ns[spec] += clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - ct_t0;
+    em_gs_class_px[spec] += gs->drawn_pixels - ct_p0;
+    em_gs_class_n[spec]++;
+#endif
     if (p->d.tc) {
         const Tc *t = gs->tc;
         gs->tcs.samples += gs->pix.samples - s0;

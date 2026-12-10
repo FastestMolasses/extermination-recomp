@@ -1419,6 +1419,65 @@ the rules of 3.1-3.4, 4.2-4.8 and 5.1-5.3 as `plot_dst`, `plot_src` and
   (1,048,576 cases) and for 204 million random texel quadruples;
   tests/gs_world_test.c compares the loops off with on and runs the check.
 
+### 5.5 The loops' four-pixel blocks (how the loops run; no rule of its own)
+
+Since PERFORMANCE.md P25 the specialized loops of 5.4 draw four pixels of a
+row at a time where the compiler has vector types (src/gs/em_gs_simd.h: the
+GCC / clang generic vectors on arm64 and x86-64, so one source serves NEON,
+SSE2 and AVX; three multiplies have a native NEON form). Every lane computes
+the scalar loop's expression for its pixel, so the bytes are 5.4's. What
+makes each step the same number:
+
+- **Which pixels.** A sprite row is cut into blocks of four columns from its
+  first; a triangle row into the blocks its Z and S, T, Q lanes already step
+  in (x mod 4, section 3). A block needs two or more of the row's pixels;
+  the others go through the scalar loop, as does every pixel with
+  `EM_GS_SIMD=0`. Lanes outside the span compute on the nearest pixel's
+  addresses (no word outside the primitive's pixels is read) and write
+  nothing.
+- **Memory order.** A block reads its Z words, then its frame words and
+  texels, then writes frame and Z; the scalar loop does that pixel by pixel.
+  The orders differ only if one pixel's write were another pixel's read. The
+  texels come from the decoded copy (4b: no span samples memory it draws),
+  and a primitive whose frame and Z pages overlap keeps the scalar loop.
+- **Z.** The lanes hold the binary64 values the scalar loop holds (the same
+  adds in the same order); the clamp to 0..max is done on the doubles before
+  the conversion, where truncation is the floor, so the integer is the
+  scalar's. Z24 compares and writes the low 24 bits and keeps the word's
+  top byte.
+- **Colour and fog lanes.** Sums of 32-bit integers in unsigned lanes (the
+  scalar's wraparound), then the same clamp to 0..0x7FFF.
+- **S, T, Q.** The binary32 products and the one division per pixel are
+  lane-wise IEEE operations with the scalar's rounding (no fused multiply:
+  -ffp-contract=off covers vector code too). The scale by 2^k is exact or
+  overflows to the value the clamp at 2^40 takes anyway; the floor is the
+  truncation less one where the truncated value is above the quotient. When
+  every lane is inside 2^30 the 64-bit steps run in 32-bit lanes (the same
+  numbers); otherwise in 64-bit ones.
+- **Wrap and clamp.** REPEAT is the mask; CLAMP and the region modes apply
+  the scalar's two tests in its order (below the low bound first), which
+  matters for a crossed region.
+- **Bilinear.** 5.4's rewrite, (a (16 - f) + b f) >> 4 in 16-bit lanes,
+  twice.
+- **Texture function, fog, blend.** The scalar's products are of the form
+  (x y) >> n with x within 16 signed bits. The native form computes them as
+  the high half of a doubled 16 x 16 multiply, floor(2 a b / 2^16), with the
+  operands pre-shifted so 2 a b / 2^16 is x y / 2^n exactly and no doubling
+  saturates (the only saturating input, -32768 x -32768, cannot occur: one
+  operand is a colour or weight of at most 15 bits). The generic form widens
+  to 32-bit lanes and shifts. Both are checked against each other
+  (`make test-gs-simd` runs each build).
+- **Alpha test, PABE, FBA, FBMSK, colour clamp.** Lane masks select between
+  the same values the scalar's branches choose.
+
+`EM_GS_SPEC_CHECK=1` checks a primitive's blocks against the generic path as
+it checks the loops; `EM_GS_SIMD=0` is the scalar form. Evidence: P25
+(tests/gs_simd_test.c: a random sweep drawn by the scalar loops, the blocks
+and the checked blocks at 1, 3 and 8 bands, all of local memory and the
+counters equal, in the native and the generic build; its negative controls;
+dumped frames replayed in each form against the live memory; the live
+check; the picture hashes of the demo and the route to a01_00).
+
 ## 6. Strict mode and refusals
 
 `EmGs.strict = 1` refuses every primitive that needs a feature no capture

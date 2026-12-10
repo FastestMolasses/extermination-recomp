@@ -251,6 +251,10 @@ its statuses are the ones that count.
     forced to hand over after n ops, and the parse-once counters, one line
     per frame (the same bytes; STARTUP.md "Developer switches"). Comparison
     and measurement aids, not launcher options.
+  - `EM_GS_SIMD=0` (2026-12-10, PERFORMANCE.md "Progress" P25): the GS
+    frame's span loops a pixel at a time instead of four (the same bytes;
+    STARTUP.md "Developer switches"). A comparison aid, not a launcher
+    option.
   - `EM_GS_TAIL=0` (2026-12-10, PERFORMANCE.md "Progress" P21): a world
     frame's slot-1 stream with transfers (its tail) drawn on the game's
     thread after a wait for the frame, as before P21, instead of by the

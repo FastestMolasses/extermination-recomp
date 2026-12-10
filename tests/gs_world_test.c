@@ -1777,6 +1777,18 @@ int main(void)
         for (unsigned f = 0; f < 3; ++f) CHECK(memcmp(rs[i].field[f], r[0].field[f], sizeof r[0].field[f]) == 0);
         for (unsigned b = 0; b < 5; ++b) CHECK(memcmp(rs[i].buf[b], r[0].buf[b], sizeof r[0].buf[b]) == 0);
     }
+    /* the loops a pixel at a time (EM_GS_SIMD=0; docs/PERFORMANCE.md P25):
+     * the same fields and memory */
+    static Result rv[3];
+    setenv("EM_GS_SIMD", "0", 1);
+    run(1, &rv[0]);
+    if (full) run(3, &rv[1]);
+    unsetenv("EM_GS_SIMD");
+    for (unsigned i = 0; i < 2; ++i) {
+        if (i == 1 && !full) continue;
+        for (unsigned f = 0; f < 3; ++f) CHECK(memcmp(rv[i].field[f], r[0].field[f], sizeof r[0].field[f]) == 0);
+        for (unsigned b = 0; b < 5; ++b) CHECK(memcmp(rv[i].buf[b], r[0].buf[b], sizeof r[0].buf[b]) == 0);
+    }
     unsigned long long spc[8] = {0};
     {
         FILE *sc = fopen("build/gs_world_test/spec_counters.txt", "r");

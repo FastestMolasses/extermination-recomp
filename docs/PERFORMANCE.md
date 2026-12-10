@@ -57,7 +57,7 @@ On the iPhone Air the port got only 3 drawing threads, and every tick measured t
 - *Against the emulator:* the port's single-core GS cost is now 2.0-2.4x the fork's software renderer (6-8x at the report).
 - *Not real time yet:* one worker, at 49-78 % speed with the frame drawn on the game's thread. That is the Windows path, which has no worker threads yet, and a Linux host with 4 or fewer cores.
 - *Not measured:* the phone itself.
-- *L1 (NEON) is not being done* (user decision 2026-10-15). It is not needed on this Mac; section 4's L1 entry and P16 record what it would have been for.
+- *L1 (SIMD in the span loops) is done* (Progress P25, 2026-12-10, after the user's decision of that day: "Simd is fine as long as we still get a faithful picture"): the loops draw four pixels at a time, the same bytes, and the GS workers' CPU fell by about 30 %. It had been declined on 2026-10-15.
 - *Next: L2* (user decision 2026-10-15): explore an exact GS model on the GPU, judged by energy and CPU time as well as by ticks over. A faster route that keeps the Original profile exact is always taken, so the port runs as efficiently as it can on battery (laptops, the phone), not just fast enough on this Mac.
 
 ## 2. Where the time goes, scene by scene
@@ -253,7 +253,7 @@ Run the proof set with EM_TEST_FULL=1 for each item.
 - *Gain:* estimated 2-4x on those loops.
 - *Effort:* weeks. *Risk:* medium to high.
 - *Proof:* the same set, plus the M2 differential check.
-- *Status:* not pursued (user decision 2026-10-15: no L1; after the medium items, explore L2).
+- *Status:* done (Progress P25, 2026-12-10; the user's decision of that day lifted the refusal of 2026-10-15). Measured: 1.6 times on the loops over dumped frames (13.8 -> 8.6 ms a frame on one core), 0.69 of the GS workers' CPU in play, not the 2-4x estimated: the loops' memory reads and writes stay scalar (the swizzled frame and Z words, the texel fetches), and the triangles' exact setup is untouched.
 - *What it would have been for (Progress P16):*
   - *This Mac:* not needed. The game thread sets every tick, and the busiest worker is 3.7-5.1 ms.
   - *The iPhone:* by throughput on the Mac's figures, the phone's two performance cores should hold AREA11's frame and nearly all of AREA01's, with the efficiency cores for the rest. L1 (estimated 0.36-0.58 of today's GS work) is the margin for the efficiency cores' speed and sustained clocks. Measure the device first (section 7, item 2).
@@ -281,7 +281,7 @@ Run the proof set with EM_TEST_FULL=1 for each item.
 - *Mac busiest worker:* 3-5 ms estimated for AREA11, measured 3.7-4.1 ms at 6 workers; 5-7 ms for the fire, measured 4.5-5.1 ms.
 - *iPhone proxy:* AREA11 fits, as estimated, and so does AREA01. The device itself is not measured.
 
-**Order:** Q1-Q5, then M1, M3, M2, M4: done (Progress P11-P15), measured together in P16. L1 is not pursued (user decision 2026-10-15); L2 is next to explore.
+**Order:** Q1-Q5, then M1, M3, M2, M4: done (Progress P11-P15), measured together in P16. L1 was declined on 2026-10-15 and done on 2026-12-10 (P25); L2 was explored after the medium items.
 
 ## 5. iPhone Air (A19 Pro)
 
@@ -459,7 +459,7 @@ Next, in order (none started):
    rule that starts at 3 and adds workers when frames run long would get it;
    it is small, and a wrong guess costs a missed period, so it waits for
    quiet-machine numbers.
-5. **NEON in the CPU span loops (L1)**: a question for the user (8.7).
+5. **NEON in the CPU span loops (L1)**: done (Progress P25; the user's answer of 2026-12-10 to 8.7's question).
 6. **The game thread's hot paths** (days; exact by the reference tests and
    the guided chain): the VU1 page programs and the parse are 5-10 ms a
    tick and set the floor at 3 and more workers. A short paced sample (2.8 s
@@ -554,7 +554,10 @@ processors less three, and one worker runs on the caller's thread:
 
 ### 8.7 Questions for the user
 
-1. **NEON in the CPU span loops (L1), declined 2026-10-15: ask again.** Its
+1. **NEON in the CPU span loops (L1), declined 2026-10-15: ask again.**
+   *Answered 2026-12-10* ("Simd is fine as long as we still get a faithful
+   picture"); done in Progress P25, with the worker rule that follows from
+   it in P24. The question as it was put: Its
    case now: the GS workers are about two thirds of the CPU energy at any
    worker count, and on one worker the GS frame alone is 16-24 ms (51-78 %
    of full speed), so a host without spare cores cannot hold 59.94 Hz on the
@@ -2162,6 +2165,127 @@ thread 6.19), and the a01 beat from 9.69 [11.9] to 8.75 [9.3].
 
 With P21 the cinematic went from 10.0 ms (p95 17.9, 164 ticks over) on main
 to 5.6 ms (p95 7.6, none over) at 6 workers.
+
+### P25. The span loops draw four pixels at a time (2026-12-10)
+
+L1, after the user's decision of 2026-12-10: "Simd is fine as long as we
+still get a faithful picture." The bar is the bytes of the scalar model in
+every scene, and that is what was kept: P14's 18 loops (textured sprites,
+textured triangles, untextured triangles; Z off, GEQUAL, GREATER; blend on
+or off) now draw a row in blocks of four pixels wherever two or more of the
+four belong to the span.
+
+**How.** `src/gs/em_gs_simd.h` is a small layer over the GCC / clang generic
+vector types, so the same source compiles to NEON on arm64 and to SSE2 or
+AVX on x86-64, and a compiler without them keeps the scalar loops
+(`EM_GS_SIMD` 0 at build time). Three multiplies have a native NEON form
+(the doubling multiply's high half, with the operands pre-shifted so the
+result is the scalar's shift exactly); `-DEM_GS_SIMD_GENERIC` builds the
+portable form, and the test runs both. Each lane computes the scalar loop's
+expression for its pixel: GS_EXACT.md 5.5 lists why each step gives the
+same number (the Z clamp before the conversion, the unfused binary32
+products and one division a pixel, the floor from the truncation, the
+clamp's order for a crossed region, the 16-bit bilinear lanes, the lane
+masks for the alpha test, PABE, FBA and FBMSK). The memory reads and writes
+stay scalar, a pixel at a time, in the block's order (Z read, frame and
+texel reads, frame and Z writes); a primitive whose frame and Z pages
+overlap keeps the scalar loop, and so does every pixel with `EM_GS_SIMD=0`
+(STARTUP.md "Developer switches"). `sizeof(EmGs)` is unchanged (the frame
+streams embed it): the switch is a bit of `spec_off`.
+
+**The same bytes.**
+- *`make test-gs-simd`* (tests/gs_simd_test.c, ASan + UBSan, the native and
+  the generic build): random primitives over random states (every state the
+  loops read; wild S, T, Q; crossed regions; frame and Z buffers sharing
+  pages; slivers; vertices on pixel centres; uploads and CLUT loads between
+  them) drawn at 1, 3 and 8 bands by the scalar loops, by the blocks, and by
+  the blocks under `EM_GS_SPEC_CHECK=1`: all 4 MiB of local memory and every
+  counter equal. `EM_TEST_FULL=1`: 600 batches, 64,618 primitives, 140.5
+  million pixels at one band, 99.1 of the loops' 160.2 million pixels drawn
+  in blocks, 259,776 primitives checked against the generic path; PASS in
+  both builds. The default run is 12 batches. The x86-64 builds (SSE2, and
+  AVX2) pass under Rosetta, and the build without the layer draws 0 pixels
+  in blocks.
+- *Negative controls.* 20 mistakes planted one at a time in the blocks
+  (GEQUAL as GREATER and the reverse, the Z24 mask on read and on write, fog
+  over alpha, the blend's shift, AFAIL's kept bits, swapped bilinear
+  weights, the quotient truncated instead of floored, lanes outside the span
+  drawn, PABE ignored, RGB_ONLY writing Z, HIGHLIGHT's alpha, the bilinear
+  half texel, the fog lane a block late, a sprite column's weight): 16 are
+  caught by a run of 16 or 24 batches, 15 by the default 12 (a sprite's
+  GREATER taken as GEQUAL needs an equal Z, which a later batch brings).
+  The other 4 remove a clamp (a colour or fog
+  lane at 0 or 0x7FFF, Z at 0) that no pixel of the sweep reaches in the
+  scalar loop either (counted: 0), so the sweep cannot tell; those four are
+  the scalar's two comparisons applied lane-wise.
+- *Dumped frames* (`make test-gs-cpu-replay`, tests/gs_cpu_replay.c): 43
+  demo frames (`EM_GS_STREAM_DIR`) replayed by the generic path, the scalar
+  loops and the blocks each leave the memory the live frame left.
+- *The live check* (`EM_GS_SPEC_CHECK=1`, the demo to counter 1800, 3
+  workers): 17.66 million primitives drawn both ways, 0 different.
+- *Picture hashes* (`EM_PRESENT_LOG`): the demo to counter 4700 at the
+  default count and at 3 workers, 4,669 frames (4,510 with a picture), and
+  the route to a01_00, 15,869 frames (14,652 with a picture): every line
+  equals the binary before P25.
+- *The gates:* 0 warnings; `make test-gs-world` (TSan; now also
+  `EM_GS_SIMD=0` against the blocks), the GS proof set
+  (test_gs_raster_reference 906 of 906, the DOF pass, fog, memory, texture,
+  swizzle), `tools/test_gs_gpu.py` (43 of 43 frames: the GPU model equals
+  this model), newgame-control (9.599849), test-start-at, the guided chain's
+  first 20,000 ticks exact.
+
+**Measured** (M1 Pro, headless; the machine was busy throughout, load
+average 4-10, runs interleaved before / after).
+
+Dumped frames on one core (43 demo frames, 37.8 million pixels drawn, 20.3
+million more failing the Z test; 30.7 million drawn in blocks):
+
+| ms a frame (ns a drawn pixel) | generic path | P14's loops | the blocks |
+|---|---|---|---|
+| all 43 | 23.0 (26.2) | 13.8 (15.8) | 8.6 (9.7) |
+
+By loop, ns a drawn pixel, loops -> blocks (a busier moment, so the
+absolute values are higher): textured sprites, Z off 8.0 -> 3.7; with
+GEQUAL and blend 17.2 -> 10.8; textured triangles, Z off 24.5 -> 15.4; Z
+off with blend 21.8 -> 11.0; GEQUAL 44.5 -> 30.8 (most of the time: 24
+pixels a triangle, so its setup, 1.4 ms of 4.6 a frame, now shows);
+untextured triangles with GEQUAL and blend 8.6 -> 4.0; untextured, Z off
+23.7 -> 25.4 (0.1 ms a frame: no gain, within the noise).
+
+In play, uncapped, ms a tick [p95] (the workers' CPU a frame from
+`EM_GS_LIST_COUNTERS`, demo to counter 1800 at 3 workers: 17.4-17.7 ->
+12.2 ms, the busiest worker 5.8-5.9 -> 4.15, 18.8-19.0 -> 13.2 ns a pixel):
+
+| workers | scene | before | after |
+|---:|---|---|---|
+| 6 | AREA11 cinematic / calm / slide | 5.76 [7.6] / 6.2-6.5 / 5.1-5.2; busiest worker 4.2 / 5.2-5.4 / 4.0 | 5.2 [7.5] / 5.8 / 5.1-6.0; busiest 3.3 / 4.4 / 3.1-3.7 |
+| 2 | AREA11 cinematic / calm / slide | 10.9 [14.0] / 10.2 / 8.6 | 7.3-7.8 [9.6-10.6] / 7.1 / 5.8-6.3 |
+| 1 (the game's thread) | AREA11 cinematic / calm / slide | 23.2-23.8 / 19.9-20.2 / 21.0-21.7 (70-77 % speed) | 17.1 / 15.4 / 15.9-16.2 |
+| 6 | a01 beat / fire / peak | 8.60 [9.2] / 8.53 / 8.27; busiest 4.2 / 4.5 / 4.9 | 8.98 [9.2] / 8.51 / 8.23; busiest 3.2 / 3.3 / 3.4 |
+| 2 | a01 beat / fire / peak | 10.4 [12.6] / 10.9 [13.8] / 12.2 [15.2]; 88 of the route's 14,652 ticks over the period | 8.64 [9.2] / 8.59 / 8.41 [8.9]; 1 over |
+| 1 (the game's thread) | a01 beat / fire / peak | 27.3 / 28.8 / 31.4 | 19.9 / 20.2 / 21.1 |
+
+At 6 workers the game's thread already set the tick, so the tick is
+unchanged there; the gain shows as CPU and energy, and as ticks wherever
+the workers set them (2 workers now equal 6 in AREA01: the game's thread
+sets both). The whole process's CPU time over the run: demo 111-113 ->
+88-90 s at 6 workers, 98-100 -> 72-75 s at 2; the route to a01_00 412 ->
+323 s at 6, 374 -> 277 s at 2.
+
+Paced at 59.94 Hz (the esample sampler, proc_pid_rusage energy, the whole
+process), 6 workers: the demo 82.7 / 83.2 -> 68.1 / 68.5 mJ a tick (-18 %;
+1.51-1.55 -> 1.22 cores busy); the a01 beat 112.9 -> 91.3 mJ a tick
+(-19 %; 2.01 -> 1.58 cores busy), its fire 117.9 -> 92.0, its peak 129.4 ->
+97.7.
+
+**What did not win, and what is left.** The untextured Z-off triangles gain
+nothing from blocks (they are 0.1 ms a frame; left in, one code path). A
+block threshold of 1, 3 or 4 pixels instead of 2 made no measurable
+difference. Left: the triangles' exact setup (about 150 ns a triangle, a
+fifth to a third of the small triangles' time now), the scalar gathers and
+scatters of the swizzled frame, and eight-pixel blocks where AVX2 or SVE
+would carry them. The x86-64 path is built and tested only under Rosetta,
+not measured.
 
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
