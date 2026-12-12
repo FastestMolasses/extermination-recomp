@@ -167,6 +167,15 @@ static uint sample(device const uint *mem, device const uint *clut, device const
 
 struct Frag { int r, g, b, a, f; uint z; long U16, V16; };
 
+/* The pixel's two words, held by its thread for the whole dispatch: read
+ * from memory at the first primitive that uses them, written back once at
+ * the end (k_tile). A dispatch has one target (FBP, FBW, and one ZBP for
+ * the primitives that read or write Z: em_gs_gpu_pack.c), so the addresses
+ * are the pixel's for every primitive of the tile's list; no other thread
+ * touches these words, and nothing a dispatch samples is a page it writes.
+ * So the values are the ones a read and a write per primitive gave. */
+struct Px { uint f, z, faddr, zaddr; bool fh, zh, fd, zd; };
+
 static inline long floordiv64(long a, long b)
 {
     long q = a / b, r = a % b;
@@ -175,8 +184,8 @@ static inline long floordiv64(long a, long b)
 
 /* plot (em_gs_raster.c plot_dst + plot_src) for the fragment at (x, y); the
  * attributes other than Z are computed after the tests that need none */
-static void shade(device uint *mem, device const uint *clut, device const long *tab, device const GRow *rows,
-                  device const uint *stq, device const GPrim &p, device const GState &s, int x, int y)
+static void shade(device const uint *mem, device const uint *clut, device const long *tab, device const GRow *rows,
+                  device const uint *stq, device const GPrim &p, device const GState &s, int x, int y, thread Px &px)
 {
     const uint fl = s.flags;
     const uint scan = (s.tests >> 9) & 3u;
@@ -197,12 +206,16 @@ static void shade(device uint *mem, device const uint *clut, device const long *
     const bool zte = (fl & GF_ZTE) != 0u, z24 = (fl & GF_Z24) != 0u, f24 = (fl & GF_F24) != 0u;
     const uint ztst = s.tests & 3u;
     uint zval = z24 ? min(fr.z, 0xFFFFFFu) : fr.z;
-    uint zaddr = 0u;
     if (zte) {
         if (ztst == 0u) return;
-        zaddr = addr32(s.zbp, s.fbw, (uint)x, (uint)y, true) & MEMW;
+        /* (ZTST ALWAYS with ZMSK 1 neither reads nor writes Z) */
+        if ((ztst >= 2u || (fl & GF_ZMSK) == 0u) && !px.zh) {
+            px.zaddr = addr32(s.zbp, s.fbw, (uint)x, (uint)y, true) & MEMW;
+            px.z = mem[px.zaddr];
+            px.zh = true;
+        }
         if (ztst >= 2u) {
-            uint zb = mem[zaddr];
+            uint zb = px.z;
             if (z24) zb &= 0xFFFFFFu;
 #if EM_GS_GPU_MUTANT == 3
             if (zval <= zb) return;                  /* (GEQUAL as GREATER) */
@@ -212,8 +225,12 @@ static void shade(device uint *mem, device const uint *clut, device const long *
         }
     }
     if (EM_GS_GPU_PROBE == 4) return;
-    const uint faddr = addr32(s.fbp, s.fbw, (uint)x, (uint)y, false) & MEMW;
-    const uint fword = mem[faddr];
+    if (!px.fh) {
+        px.faddr = addr32(s.fbp, s.fbw, (uint)x, (uint)y, false) & MEMW;
+        px.f = mem[px.faddr];
+        px.fh = true;
+    }
+    const uint fword = px.f;
     if ((fl & GF_DATE) != 0u) {
         uint dbit = f24 ? 0u : fword >> 31;
         if (dbit != ((fl & GF_DATM) != 0u ? 1u : 0u)) return;
@@ -362,10 +379,13 @@ static void shade(device uint *mem, device const uint *clut, device const long *
         if (!write_a) keep |= 0xFF000000u;
         if (!write_rgb) keep |= 0x00FFFFFFu;
         if (f24) keep |= 0xFF000000u;
-        mem[faddr] = (fword & keep) | (src & ~keep);
+        px.f = (fword & keep) | (src & ~keep);
+        px.fd = true;
     }
-    if (zte && write_z)
-        mem[zaddr] = z24 ? (mem[zaddr] & 0xFF000000u) | zval : zval;
+    if (zte && write_z) {
+        px.z = z24 ? (px.z & 0xFF000000u) | zval : zval;
+        px.zd = true;
+    }
 }
 
 kernel void k_tile(device uint *mem [[buffer(0)]], device const GPrim *prims [[buffer(1)]],
@@ -378,6 +398,9 @@ kernel void k_tile(device uint *mem [[buffer(0)]], device const GPrim *prims [[b
     const uint t = dp.tile_base + (gid.y >> GS_TILE_SHIFT) * dp.tiles_w + (gid.x >> GS_TILE_SHIFT);
     const int x = dp.ox + (int)gid.x, y = dp.oy + (int)gid.y;
     const uint i1 = tile_off[t + 1u];
+    Px px;
+    px.f = 0u; px.z = 0u; px.faddr = 0u; px.zaddr = 0u;
+    px.fh = false; px.zh = false; px.fd = false; px.zd = false;
     for (uint i = tile_off[t]; i < i1; i++) {
 #if EM_GS_GPU_MUTANT == 4
         const uint pi = tile_list[tile_off[t] + (i1 - 1u - i)];              /* (the tile's list backwards) */
@@ -388,6 +411,8 @@ kernel void k_tile(device uint *mem [[buffer(0)]], device const GPrim *prims [[b
         device const GPrim &p = prims[pi];
         if (y < p.y0 || y > p.y1 || x < p.x0 || x > p.x1) continue;
         if (EM_GS_GPU_PROBE == 3) continue;
-        shade(mem, clut, tab, rows, stq, p, states[p.state], x, y);
+        shade(mem, clut, tab, rows, stq, p, states[p.state], x, y, px);
     }
+    if (px.fd) mem[px.faddr] = px.f;
+    if (px.zd) mem[px.zaddr] = px.z;
 }
