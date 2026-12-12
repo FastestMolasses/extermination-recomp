@@ -602,6 +602,192 @@ The table above is P23's binary; P24 has today's.
    base M1 or an iPhone. Alternatives: never automatic (a launcher choice
    only), or energy only (b).
 
+## 9. Performance round 3: every avenue
+
+Lane PERF-SURVEY, 2026-12-12, on main 61ae64aa (after P24 and P25: 3 GS
+workers, the span loops four pixels at a time). The user's ask of that day:
+every avenue of performance, the GPU above all, to reach more computers.
+Lanes PERF-TRI (the CPU rasterizer's small triangles) and PERF-GPU2 (the
+exact Metal GS path) own the GS model; this section maps everything else
+and orders the next round. The rule is unchanged: nothing below changes a
+byte of the Original profile's picture, sound or game state, and every lever
+names its proof. Nothing was committed to the code: no lever here is both
+small and already proven (9.5).
+
+**How it was measured.** M1 Pro (8 + 2), headless, `EM_HEADLESS_RASTER=1`,
+the demo replay (counters 345-4620) and the route to a01_00, runs
+interleaved under the lanes' shared measurement lock. Beside each run a
+sampler read `proc_pid_rusage` four times a second: the process's energy
+(`ri_energy_nj`), CPU time, instructions and cycles, its wakeups and
+footprint, and each thread's CPU time; `sample` gave the call graphs.
+`powermetrics` needs the user's sudo and was not used; `xctrace` was not
+needed. Receipts: `build/perf_survey/` (`tstat.c`, `tsum.py`, `demo.sh`,
+`a01.sh`, `runs/`).
+
+**The machine slept during this work.** From 09:46 the Mac went through
+maintenance-sleep cycles (about 15 minutes asleep, 1 to 5 awake; `pmset -g
+log`), and awake it clocked its performance cores down (1.5-1.75 GHz
+effective in some runs against 3.0). A tick that spans a sleep reads as
+minutes of wall time, and CPU milliseconds stretch with the clock. So this
+section ranks by **instructions and cycles a tick**, which did not move
+(the same binary: 257.6-258.8 M instructions a demo tick in four runs
+across two hours), and quotes milliseconds and energy only from the three
+windows that were clean (09:30, 10:59-11:05 and 11:52-11:56, the last two
+held awake with `caffeinate -i -s`; load average 2.4-5 and 5-12). The
+measurement lock was held 41 minutes once because of a sleep. Other lanes'
+wall-clock tables from this morning deserve the same check
+(`sysctl kern.sleeptime kern.waketime` before and after a window).
+
+### 9.1 Where a tick goes now
+
+Paced at 59.94 Hz, the default 3 workers (two runs each; load 5-12):
+
+| scene | energy a tick | CPU a tick | game thread | 3 GS workers | everything else | instructions / cycles a tick |
+|---|---|---|---|---|---|---|
+| title and logos | 22.5 mJ | 6.1 ms | 2.5 ms | 3.3 ms | 0.3 ms | 90 M / 19 M |
+| AREA11 cinematic | 72.4 / 73.5 mJ | 18.4 ms | 4.8-4.9 ms | 13.5 ms | 0.1 ms | 303 M / 56 M |
+| AREA11 play (1800-4400) | 57.0 / 56.8 mJ | 14.9 ms | 4.9 ms | 9.9 ms | 0.1 ms | 235 M / 45 M |
+| AREA11 slide | 66.9 mJ | 17.2 ms | 5.0 ms | 12.0 ms | 0.1 ms | 274 M / 51 M |
+| AREA01 beat (uncapped, a slowed clock) | 88 mJ | (23.5 ms) | (9.0 ms, 38 %) | (14.3 ms) | 0.1 ms | 360 M / 71 M |
+| attract movie | not trusted | 3.1 ms | 2.2 ms | 0 | 0.9 ms (the system's decoder) | - |
+
+- **Drawing pixels is 60 % of the process** (the other lanes' ground): a
+  run with the raster skipped costs 104 M instructions and 19.5 M cycles a
+  demo tick against 258 M and 48 M.
+- **Of the remaining 40 %, the game's thread is three quarters** (14.2 M
+  cycles, 4.6-4.9 ms) **and the GS parse on its worker one quarter**
+  (4.9 M cycles, 2.0 ms a tick with no pixel drawn). The parse is neither
+  lane's stated target; it is the largest GS cost outside the pixels.
+- **Waiting costs nothing measurable.** A paced tick and an uncapped tick
+  cost the same energy (73.2 against 73.2 mJ in the cinematic). The pacer's
+  `nanosleep` wakes the process 61-67 times a second (one a tick) with
+  under one package-idle wakeup a second; no thread spins. All the port's
+  threads run in the user-interactive band (priority 46-47), 99-100 % of
+  their time on performance cores.
+- **Sound is about 2 %.** With the mixer run on the game's thread
+  (`EM_REPLAY_AUDIO`, the offline path, both SPU2 cores and the reverb) a
+  demo tick costs 5.3 M instructions more (+2.1 %), about 0.3 ms. The
+  stream and effect drivers are 1.5-2 % of the game thread's samples. In
+  these headless runs the muted device's own thread was never called (0.15
+  ms of CPU in 80 s), so the device path was not measured.
+- **Movies are cheap.** The pictures are decoded by the system's MPEG-2
+  decoder (AVFoundation); the process uses 0.19 of a core through the
+  attract movie, 2.2 ms a tick of it the game's thread taking the picture.
+- **No load hitch is left.** The longest ticks by CPU on the route to
+  a01_00: 73-91 ms once (the cinematic's first frame), the boot tick 47-59
+  ms, a handful of 20-45 ms; 7 of 16,265 ticks over the period by CPU
+  (the run that had a full-speed clock).
+- **Memory.** Footprint 85-98 MiB at the title, 435-460 MiB in AREA11,
+  486-535 MiB in AREA01; in AREA11, 206 MiB in 31 large heap blocks, 150
+  MiB in the small-block zone, 23 MiB of Metal buffers. The owners were not
+  attributed (9.3, lane MEM).
+
+**The game's thread** (`sample`, share of its busy samples):
+
+| | AREA11 cinematic (4.9 ms) | AREA01 beat (9.0 ms) |
+|---|---|---|
+| building the frame's packets (the chain pages, the object units, the static world) | about 61 % | about 45 % |
+| - the VU1 kernels and page programs (object, face, level, sprite, snow, floor) | about 32 % | about 18 % |
+| - the VIF walk of the chain pages | 9 % | 5.5 % |
+| - the GS recorder (the primitive pushes) | 7.5 % | 6 % |
+| the actor pool's walk (the game's logic) | 10 % | 41 % |
+| - the overlay memory map (`em_area01_live_bytes` and its region lookups) | - | 19 % (about 1.7 ms a tick) |
+| - 001E7D20's water grid (mostly through that map) | - | 18 % |
+| 001D5370's clip test | 11 % | 7 % |
+| VU0 lane slow paths (`vu_row`, the add and multiply models) | 7 % | 7 % |
+| sound drivers | 2 % | 1.5 % |
+
+### 9.2 The ranked map
+
+Cost is the share of the whole process's cycles in play (demo / a01 beat)
+unless said otherwise; gain is of the process's energy.
+
+| # | item | cost now | lever | exact? how proven | effort | expected gain |
+|---|---|---|---|---|---|---|
+| 1 | the pixels (GS span loops, triangle setup) | 60 % | lanes PERF-TRI and PERF-GPU2 | their proofs | running | theirs (P33: about a third with the GPU model) |
+| 2 | the compiler: profile-guided build | the whole binary | `-fprofile-instr-use` from a recorded route, with LTO | yes: the same source, contraction still pinned off; picture hashes equal (4,697 demo lines, both builds), the a01 smoke passes; then the full sweep and the guided chain | 2-4 days (a `make` recipe, the app and iOS builds) | **measured: -5 % energy uncapped and -9 % paced with the profile alone (instructions -6.7 %, cycles -4.3 %; the a01 beat's cycles -7 %); with LTO instructions -10.3 %, cycles -6.5 %, energy -8.6 % uncapped, the game thread -7.5 %** |
+| 3 | the overlay memory map (every area after the first level) | 7 % (19 % of the game thread in AREA01) | a per-frame window cache in front of the chain: the answer for a (address page, size class) kept while no region table or view changed | yes, if the cache is dropped at every writer of the chain's inputs; a proof build asks both and compares (P23's method), then the guided chain | 1-2 weeks | 1-1.5 ms of the game thread a tick in AREA01-class areas: 4-6 % |
+| 4 | the VU1 kernels on the game thread | 10 % (demo), 7 % (a01) | four lanes at a time on the host's vector unit inside the same rounding environment (the vector operations obey the same control register as the scalar ones) | yes by em_vu_host_lanes.h's argument, lane for lane; test_vu_host_lanes extended to vectors, the kernel reference tests, the frame streams | 2-3 weeks | 1.5-2x on the kernels: 3-5 % |
+| 5 | the GS parse (one worker, also under the GPU model) | 10 % | belongs to the GS lanes: a leaner span list, the register replay per state change and not per primitive | test-gs-world, the frame streams | 1-2 weeks | 3-5 % |
+| 6 | the VIF walk and the recorder | 5 % | whole unpack runs copied at once instead of word by word; primitive pushes batched per strip | test_chain_page_reference, the frame streams | 1 week | 1-2 % |
+| 7 | where the threads run | 0 % of cycles, up to 11 % of energy | workers on a lower QoS tier or efficiency cores while the frame has slack | exact (scheduling only), but the period is at risk | 1 week with a governor | **measured: the whole process at the utility tier costs 11 % less energy for the same instructions (64.1 against 72.4 mJ, 50.7 against 57.0), and loses the pace (24-26 ticks a second: the pacer's sleep is coalesced at that tier, though a tick's work took only 6.4-8.0 ms)**; so workers only, never the pacer, with a fallback when a frame runs long |
+| 8 | static screens (title, menus, the status pages) | 22.5 mJ a tick at the title | a frame whose packets and GS memory inputs equal the last frame's keeps its picture | exact only with a full input compare; frames that read their own output must be refused | 1 week | a third of an in-level tick, only on those screens |
+| 9 | the windowed presentation | not measurable headless (the system GPU 0.25-0.3 W in P33's runs) | draw the scaled field into the drawable directly (today: an offscreen target at the window's size, then a full-size copy); or hand the 512x448 field to the layer and let the compositor scale it | the GS frame is untouched; the scaled picture needs a pixel compare at each window size if the compositor scales | 2-4 days, needs a visible window (the user's permission) | unknown: measure first |
+| 10 | memory | 435-535 MiB in play | attribute the heap (malloc stack logging), then the registry's 74 MiB of PCM into the mapping (8.3 item 7) and per-worker texture caches | bytes read are the file's | 2-4 days | footprint, not time; matters on iOS |
+| 11 | sound | 2 % | nothing worth it | - | - | under 1 % |
+| 12 | movies, loading, start-up, pacing, idle | under 1 % each | nothing | - | - | none |
+| 13 | stack protector off | - | `-fno-stack-protector` | - | - | **measured: none (-0.4 % instructions, cycles equal); not proposed** |
+
+### 9.3 The GPU beyond the GS
+
+Asked directly: what other specialized work could the GPU do exactly?
+
+- **The VU1 transform as a GPU kernel: possible, not worth it alone.** It
+  is the natural candidate (vertex transform, clip tests, lighting, about
+  1.7 ms a tick). Two facts decide it. Exactness: the kernels' arithmetic
+  is binary32 rounded toward zero with flush-to-zero, and a GPU's float
+  unit offers neither a rounding mode nor a subnormal guarantee
+  (GS_GPU_DESIGN: hardware binary32 is not trusted), so the kernel would be
+  the integer model, as the GS kernel's exact steps are. That is
+  affordable on a GPU. Plumbing: the kernels' output is consumed at once by
+  the CPU (the recorder, the parse, the triangle setup), so a GPU kernel
+  means a synchronous round trip a batch or a frame, which costs more than
+  the 1.7 ms it removes. It pays only when the consumer is on the GPU too:
+  the game's thread records "this unit's vertices come from that VU1 batch"
+  and the exact GS model transforms, sets up and draws them without the
+  values returning. That is a late stage of PERF-GPU2 (after the GPU model
+  is the default and its triangle setup is on the GPU), worth about 10 % of
+  what is left then. Until then item 4 (the host's vector unit) takes most
+  of the same gain on every host.
+- **The GS front end** (parse, triangle setup, texture decode): the part of
+  the GS still on the CPU under the GPU model; PERF-GPU2's own list.
+- **Movies**: already the system's decoder. **Sound**: a few thousand
+  samples a tick with strict order; nothing for a GPU. **Scaling to the
+  window**: already the GPU (item 9 is about doing less of it).
+- So the honest answer: outside the GS, the GPU has no second large job in
+  this game. The reach the user wants comes from the exact GPU GS model
+  (the pixels are 60 % of the CPU work and the model already draws them
+  for half the process energy, P33) and from making the game's thread
+  cheap enough that two cores hold the period (items 2-4 and 6).
+
+### 9.4 Proposed lanes, in order
+
+1. **BUILD-PGO** (item 2). A `make pgo` recipe: an instrumented build runs
+   the newgame-level route to a01_00 and a guided stretch with the raster
+   drawn, `llvm-profdata merge`, then the release build with the profile
+   and LTO; the app and iOS builds take the same profile. The profile is a
+   local build product (never committed; a build without one is today's).
+   Proof: the full reference sweep (`EM_TEST_FULL=1`), `test-vu-host-lanes`,
+   the picture hashes of the demo and the route, the guided chain. Done
+   when the paced demo's energy is at least 7 % lower on a quiet machine.
+   Watch: the reference tests build their own libraries at -O2 without the
+   profile, so they keep testing the source, not the shipped binary; one
+   differential run of the shipped binary's state trace against the plain
+   build closes that.
+2. **A01-MEMMAP** (item 3). Files: em_area01_live.c, em_area01_state.c,
+   em_area01_collision_view.c, em_module_loader.c. P19 left this because a
+   cache needs every earlier branch's claims known; the brief is a proof
+   build first (cache beside chain, compare every answer over the guided
+   chain), then the switch.
+3. **VU1-VECTOR** (item 4), then **VIF-RUNS** (item 6): the game thread's
+   packet building, kernel by kernel, each against its reference test and
+   the dumped frame streams.
+4. **GS-PARSE** (item 5): hand to whichever GS lane lands first.
+5. **THREAD-GOVERNOR** (item 7): worker QoS by measured slack; needs a
+   quiet, awake machine and the iPhone, and src/gs.
+6. **PRESENT** (item 9) and **MEM** (item 10): measurements first, both
+   short.
+7. **VU1 on the GPU** (9.3): only as a stage of the GPU model, later.
+
+### 9.5 Quick wins
+
+None committed. Every candidate was either measured as worth nothing (the
+stack protector; `-O3`, `-mcpu` and LTO alone were P9's), not small (the
+profile-guided build is a build-system change with a recipe to maintain),
+or in files another lane owns (worker QoS in src/gs). The pacer, the
+thread classes and the idle path were checked for a cheap fix and need
+none.
+
 ## Progress
 
 Each step of section 4's plan, with its measured before / after. Receipts: build/perf_investigation/ (runs/fpc_*, fpcontract/; runs/pres_*, present/; runs/q5_*, runs/q5w_*, qos/; runs/q1_*, q1/; runs/q2_*, q2/; runs/q3_*, q3/; runs/q4_*, runs/q4r2_*, runs/q4c_*, q4/; runs/q7_*, runs/q7c_*, runs/q7k_*, q7/; runs/q6_*, runs/q6r2_*, q6/; runs/sum_*, summary/; runs/m1*, m1/; runs/zt_*, runs/zc_*, zt/; runs/m3_*, runs/m3c_*, runs/m3p_*, m3/; runs/m2_*, runs/m2c_*, runs/m2s_*, m2/).
