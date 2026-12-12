@@ -8,7 +8,12 @@ drawn by the Metal tile kernel must equal the CPU model's, and the CPU
 model's replay must equal the memory the live game had. Skips (exit 0) when
 no stream is on this machine. Headless. `--mutants` also builds the kernel's seven
 planted wrong rules (EM_GS_GPU_MUTANT) and requires the replay to report each.
+`--tails` also plays the guided chain's first ticks live with EM_GS_GPU=1 and
+EM_GS_GPU_TAIL_CHECK=1 (every tail run both ways, parsed ahead and on the old
+path, on copies of GS memory): tails must be checked and none may differ. It
+skips when the guided takes are not on this machine.
 """
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +21,39 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def tails(ticks=4000):
+    """The tails parsed ahead against the old path, live (docs/GS_GPU_DESIGN.md 18.9)."""
+    root = ROOT.parent / 'extermination-decomp/build/guided_play'
+    if not (root / 'g01_title_newgame').exists():
+        print('test-gs-gpu --tails: SKIP (no guided takes)')
+        return 0
+    p = subprocess.run([sys.executable, str(ROOT / 'tools/watch_takes.py'), '--check', '--render', '--root', str(root),
+                        '--ticks', str(ticks), '--env', 'EM_GS_GPU=1', '--env', 'EM_GS_GPU_STATS=1', '--env',
+                        'EM_GS_GPU_TAIL_CHECK=1', 'g01_title_newgame'], cwd=ROOT, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True)
+    log = ROOT / 'build/guided_takes/g01_title_newgame/run.log'    # the port's own output of that run
+    text = log.read_text(errors='replace') if log.exists() else ''
+    m = re.search(r'TAIL_CHECK\D*(\d+)\D+(\d+)', text)
+    if p.returncode or not m:
+        print('\n'.join(p.stdout.splitlines()[-3:]))
+        print('FAIL: the tail check did not run')
+        return 1
+    checked, bad = int(m.group(1)), int(m.group(2))
+    print(f'tails: {checked} checked, {bad} different')
+    if not checked or bad:
+        print('FAIL: tails parsed ahead differ from the old path' if bad else 'FAIL: no tail was checked')
+        return 1
+    return 0
+
+
 def main():
+    rc = replay()
+    if rc == 0 and '--tails' in sys.argv:
+        rc = tails()
+    return rc
+
+
+def replay():
     streams = sorted(str(p) for p in (ROOT / 'build/gpugs/streams').glob('**/*.gsstream'))
     if not streams:
         print('test-gs-gpu: SKIP (no dumped frame streams under build/gpugs/streams)')

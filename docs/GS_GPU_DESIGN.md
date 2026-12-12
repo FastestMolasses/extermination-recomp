@@ -1642,6 +1642,64 @@ Left, in the order the measurements ask for it:
    proof set (conformance tests, random sweep, a per-frame dual-run), the
    spans left on the CPU, failure handling, and the other platforms.
 
+### 18.9 Tails parsed ahead, and the pixel's words held (2026-12-12, lane PERF-GPU2)
+
+PERFORMANCE.md P50 to P52 have the measurements.
+
+- **A frame's tail no longer holds the parser** (`em_gs_world.c`
+  `tail_ahead`; under the switch only, the CPU path is as it was). A tail
+  is the slot-1 stream of a frame with text: glyph uploads (host-to-local
+  transfers) between draws. Run whole on the parser after the frame, it
+  kept the next frame from being parsed or packed until this one was drawn,
+  which is why the frames with text were the ones over the period (18.8,
+  "Not pipelined"). Now the game's thread runs the tail through the parser
+  at once, as a parsed list: its draws become spans of the frame's own list
+  after the body's (the pack is told where the body ends,
+  `EmGsGpuPack.end_span`), and each transfer is kept with the count of
+  spans that ended before it. The worker that ends the frame applies the
+  transfers (the model's own transfer code, on a model of its own) and
+  draws the spans, in that order, with the CPU model: a tail is a few
+  hundred glyph sprites, and a second command buffer would cost more than
+  it draws.
+- **What had to hold for the same bytes**, and how each is met:
+  1. *The parser's registers after the tail.* The same writes go through
+     the same model. A parsing model refuses a transfer (it writes no
+     memory) after `trx_start`'s own work; that one refusal is taken back,
+     and only tails whose transfers are whole (so the direct run ends them
+     inactive too) take this path. Anything else runs as before.
+  2. *A transfer into memory the queued span uses ends that span.* A
+     parsing model keeps no memory ranges, so it never ends one. A second
+     model (a copy of the parser, running the same stream directly on
+     scratch memory) makes the decision with the model's own code, and the
+     parser's span is ended where that one's was. Found by the proof
+     switch: a line of subtitles that reuses glyph slots uploads over
+     texels the queued glyphs still need.
+  3. *CLUT loads* (the parse's one read of memory). From a page the list's
+     spans write: the list's drain hook, which waits for the body's GPU
+     draw and applies the tail so far on the game's thread. From blocks the
+     tail's own transfers write: the same drain, asked for by the world
+     before that piece of the stream. In the next frame's early parse, from
+     blocks the running frame's tail is still to write: that parse waits
+     for the frame (the list's prior hook covers the tail's spans, since
+     they are in the frame's list; the world's scan covers the transfers).
+  4. *Worker 0's decoded texture copies.* The CPU model that draws the
+     tail's spans (and the spans of `own_drain`) must read memory, not
+     copies the GPU or a transfer wrote under. The line that turned the
+     copies off under the switch was overwritten by the workers' set-up; it
+     is one assignment now. Before this lane only `own_drain` used that
+     model under the switch, and the frames checked never showed it.
+- **The proof switch**, `EM_GS_GPU_TAIL_CHECK=1`: every tail parsed ahead
+  is also run whole on a copy of the parser over a copy of the memory the
+  body left, as the direct path runs it, and the two memories, CLUT buffers
+  and contexts are compared. It found item 2 and item 4.
+- **The kernel holds the pixel's frame word and Z word** for the dispatch
+  (`Px` in `em_gs_gpu_kern.metal`): read at the first primitive that uses
+  them, written once at the end, instead of a read and a write a
+  primitive. Exact because a dispatch has one target, one thread owns the
+  pixel, and nothing a dispatch samples is a page it writes (the packer's
+  dispatch rule). The shape carries to D3D12 and Vulkan compute unchanged:
+  it is two locals.
+
 ---
 
 ## Review notes (adversarial review, 2026-10-17)

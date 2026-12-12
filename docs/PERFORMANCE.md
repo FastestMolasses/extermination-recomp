@@ -496,6 +496,11 @@ path.
   cinematic (frames with a tail are not pipelined yet). Before P30 it was
   20.5-23.2 ms and 85.3 mJ: every textured triangle had gone back to one
   CPU thread.
+- **After the tails are parsed ahead** (2026-12-12, P50 to P52): the
+  uncapped cinematic 12.1 -> 9.5 ms a tick and 155 -> 11 ticks over; paced,
+  1 tick over and 52 mJ a tick (process and GPU) against 63 for the CPU
+  default of that day (3 workers, SIMD). The GPU's 5.5 ms a frame is the
+  floor now.
 - **Work, in GS_GPU_DESIGN 18.5's order**: pipelining (the game's thread
   records the next frame while the GPU draws: the two-job scheme the CPU
   path has), the pack in parallel bands, the texel fetch and the de-swizzle
@@ -597,7 +602,8 @@ The table above is P23's binary; P24 has today's.
    (a) the host would give the CPU model fewer than 3 workers, or (b) the
    device is an iPhone or a Mac on battery, where a third less energy
    matters more than 3 ms of headroom; otherwise the CPU model. Not before
-   the tail frames are pipelined (the cinematic still has ticks over), and
+   the tail frames are pipelined (done 2026-12-12, P50: 1 paced tick over
+   in the cinematic on a busy machine, the same as before at that load), and
    threshold (a) is from this M1 Pro with workers forced low, not from a
    base M1 or an iPhone. Alternatives: never automatic (a launcher choice
    only), or energy only (b).
@@ -3090,6 +3096,123 @@ ticks (the game's thread sets them, P24).
 5. Vector reads of the swizzled frame and Z words: in a CT32 or Z32 page
    four aligned pixels are two pairs of adjacent words, but lanes outside
    the span would read words the primitive does not own; not tried.
+
+### P50. Tails parsed ahead on the GPU path (2026-12-12, lane PERF-GPU2)
+
+P33 left the frames with a tail (text on screen) as the ones that go over:
+the tail ran whole on the parser after the frame, so the next frame was
+neither parsed early nor prepared, and the game's thread waited for the
+whole GPU frame. With `EM_GS_GPU=1` the game's thread now parses the tail
+into the frame's own list as soon as the body's parse is done: the tail's
+spans follow the body's, and each glyph upload is kept as a record that
+says how many spans close before it. The worker draws the body on the GPU
+(the pack stops at the body's last span), then applies the uploads and
+draws the tail's spans in order with the CPU model, and reads the rows
+back once. The parser is free again at the record, so the next frame is
+parsed early and its pack prepared like any other. Details and the three
+hazards (a transfer over pixels a queued span reads, a CLUT the tail
+uploads and the next frame reads, the decoded texture cache) are in
+docs/GS_GPU_DESIGN.md section 18.9.
+
+Only tails of the shape the game sends are taken (host-to-local uploads of
+CT32, T8 or T4, each set by one A+D packet and followed by its whole
+image); any other tail runs as before. `EM_GS_GPU_TAIL=0` puts every tail
+back on the old path; `EM_GS_GPU_TAIL_CHECK=1` runs each tail both ways on
+copies and counts the ones whose memory differs (a proof switch, slow).
+Two defects were found by that switch while this was built and fixed: the
+list-mode model keeps no pending ranges, so a shadow model now decides
+where a transfer ends the queued span; and worker 0's decoded texture
+cache was on under the GPU path (a line that turned it off was overwritten
+by the workers' start-up loop), which was latent before because worker 0
+drew almost nothing there.
+
+The CPU path does not take this branch: its tails run as before.
+
+### P51. The pixel's two words held for the dispatch (2026-12-12, lane PERF-GPU2)
+
+The kernel read the frame word and the Z word from device memory for every
+primitive that covers a pixel and wrote them back each time. Each pixel
+thread now holds both words for the whole dispatch: read at the first
+primitive that needs them (the Z word only when the test or the write
+needs it), written once at the end if changed. Replay of 45 dumped demo
+frames, best of 4, under the measurement lock at load 5: GPU busy 2.75
+and 2.78 ms a frame before, 2.58 and 2.67 after, about 5 % less. All 45
+frames byte-identical. The shape is plain compute (no Apple-only feature),
+so it carries to a D3D12 or Vulkan kernel unchanged.
+
+### P52. The GPU path after P50 and P51, against both baselines (2026-12-12, lane PERF-GPU2)
+
+One interleaved batch on the M1 Pro, method of P33, baselines from the
+binary of main 61ae64aa: its GPU path, and its CPU default (3 workers,
+SIMD). The machine was busy: load average 3.5 to 10.2 during the uncapped
+runs, 7.5 falling to 2.7 during the paced ones (other lanes). The ratios
+are the finding.
+
+Uncapped demo, mean ms a tick [p95], ticks over the period:
+
+| Run | load | cinematic | calm | slide | demo | process CPU |
+|---|---|---|---|---|---|---|
+| GPU, this lane | 10.2-6.4 | 9.48 [14.66], 11 over | 8.57 [13.48], 0 | 7.95 [10.26], 0 | 8.32 [13.02], 11 over | 50 s |
+| GPU, main | 8.7-9.6 | 12.12 [18.12], 155 over | 8.41 [12.28], 1 | 8.59 [11.17], 0 | 9.64 [16.66], 206 over | 52 s |
+| CPU default, main | 6.4-7.5 | 5.67 [7.66], 0 | 5.96 [7.35], 0 | 4.78 [5.10], 0 | 5.13 [7.34], 0 | 71 s |
+
+Paced demo (59.94 Hz; process energy from `proc_pid_rusage`, the GPU's
+power from IOReport, system-wide):
+
+| Run | load | process mJ a tick | cores busy | GPU mJ a tick | sum | ticks over |
+|---|---|---|---|---|---|---|
+| GPU, this lane | 7.5-4.6 | 39.5 | 0.70 | 12.9 | 52.4 | 1 |
+| GPU, main | 4.6-2.7 | 39.1 | 0.69 | 13.3 | 52.4 | 1 |
+| CPU default, main | 2.7-3.1 | 60.9 | 0.97 | 1.7 | 62.6 | 0 |
+
+What the tables say:
+
+- **The cinematic's stall is gone uncapped**: 12.1 to 9.5 ms a tick, 155
+  ticks over to 11, the whole demo 206 to 11 and 9.64 to 8.32 ms. About
+  7 in 10 of the demo's packs are prepared ahead (2,932 of 4,000).
+- **Paced, nothing measurable changed**: 1 tick over in both GPU runs at
+  this load (P33 saw 4 to 6 under a heavier one), and the same energy.
+  The paced tick has the slack the uncapped one does not.
+- **Energy against the CPU default**: 52 against 63 mJ a tick, about a
+  sixth less. The gap is smaller than P33's because the CPU default
+  itself got cheaper since (83 to 61 mJ a tick).
+- **Tick time against the CPU default**: the CPU path is still 3 ms a tick
+  faster uncapped on this machine. The GPU frame costs 5.5 ms of GPU time
+  and the game's thread waits for it; that, not the CPU side, is now the
+  floor.
+- Each of the first GPU run and the first CPU baseline run of the batch
+  had one tick of several minutes (the wall clock stopped for both
+  binaries, the baseline's included); those two runs are left out and the
+  second of each is in the table. Not explained; it was not seen in the
+  correctness runs.
+
+Proofs (2026-12-12): `tools/test_gs_gpu.py` 0 of 45 dumped frames not
+identical, and its new `--tails` stage 870 tails checked, 0 different; the
+guided chain's first 20,000 ticks exact with `EM_GS_GPU=1`, its 29,656
+present-log lines equal to the CPU path's; over the chain's first 8,000
+ticks `EM_GS_GPU_TAIL_CHECK=1` checked 1,159 tails, 0 different (all 1,159
+parsed ahead, 0 drains); `make test-gs-world`, the raster, fog, memory,
+texture and swizzle references, `make test-newgame-control` (9.599849)
+and `make test-start-at` pass. Not run: the kernel's mutants after P51,
+and the picture hashes of the route to a01_00 (the chain check covers the
+title, New Game and the start of AREA11 instead).
+
+Not measured in this lane: AREA01 (no window left), a quiet machine, a
+base M1.
+
+Left, in order of expected gain:
+
+1. The kernel's GPU time (5.5 ms a live frame, 10.4 dispatches): texels
+   fetched once per pixel and primitive is the largest part; fewer, larger
+   dispatches, a tile list per threadgroup instead of a scan of the bin,
+   and the read-back done by a blit of the display rows only. Estimate:
+   5.5 to about 3 ms, which would put the uncapped tick level with the
+   CPU default at 3 workers.
+2. The pack written straight into the shared buffers (0.3 ms of upload a
+   frame, 10.7 MiB copied), and the pack's fill (1.5 ms over two threads).
+3. The tail's spans on the GPU as a second, small dispatch (they are drawn
+   by the CPU model now; a few hundred spans a frame, small).
+4. One command buffer a frame in every case (1.1 now).
 
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
