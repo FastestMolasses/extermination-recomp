@@ -545,7 +545,7 @@ recording-derived and stay in the ignored `build/`.
   `EM_INPUT_TEST` (prints the pad's changes), the disc-drive timing `EM_PS2_DRIVE_REPLAY` (with `EM_START_AT_COUNTER0`) and
   `EM_IOP_TICK_PHASE`, `EM_IOP_TICK_ALIGN`, the GS head's `EM_GS_BANDS`, `EM_GS_EARLY_OPS`,
   `EM_GS_EARLY_PARSE`, `EM_GS_LIST`, `EM_GS_SPEC`, `EM_GS_SPEC_CHECK`, `EM_GS_SIMD`,
-  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_ONE_THREAD`, `EM_GS_GPU`, `EM_GS_GPU_PACK_THREADS`, `EM_GS_GPU_STATS`,
+  `EM_GS_TEXCACHE`, `EM_GS_THREADS`, `EM_GS_ONE_THREAD`, `EM_GS_GPU`, `EM_GS_GPU_PACK_THREADS`, `EM_GS_GPU_STATS`, `EM_GS_GPU_TAIL`, `EM_GS_GPU_TAIL_CHECK`,
   `EM_GS_TAIL` (the same bytes), the frame stream dump
   `EM_GS_STREAM_DIR`, `EM_GS_STREAM_EVERY`, `EM_GS_STREAM_FIRST`, `EM_GS_STREAM_MAX`, `EM_GS_STREAM_ALL`
   (comparison only); the presentation's
@@ -1227,6 +1227,19 @@ diagnostics, neither changing a byte: `EM_GS_GPU_PACK_THREADS=<n>` (1..9,
 default 2) sets the threads that fill the packed triangles' rows, and
 `EM_GS_GPU_STATS=1` prints the model's mean times a frame (pack, upload,
 encode, wait, GPU busy) every 1,000 frames and at the end.
+
+Since 2026-12-12 (docs/PERFORMANCE.md P50) a frame's tail (a slot-1 stream
+with glyph uploads: text on the screen) is parsed ahead under the switch:
+the game's thread runs it through the parser as a parsed list at once, so
+the next frame is parsed and packed while this one is drawn, and the worker
+that ends the frame applies the tail's transfers and draws its spans in the
+stream's order. Two developer switches, neither changing a byte:
+`EM_GS_GPU_TAIL=0` runs every tail whole after its frame, as before, and
+`EM_GS_GPU_TAIL_CHECK=1` (a proof switch, slow) also runs every tail parsed
+ahead whole on a copy of the parser over a copy of the memory and compares
+the two memories, CLUT buffers and contexts; it prints the count checked and
+the count different at exit. With `EM_GS_GPU_STATS=1` the world prints the
+tails handed, parsed ahead and drained.
 
 ### EM_GS_STREAM_DIR=<dir>: whole GS frames dumped for the GPU model's replay
 

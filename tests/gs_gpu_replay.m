@@ -78,6 +78,7 @@ int main(int argc, char **argv)
     EmGsGpuPack pk;
     memset(&pk, 0, sizeof pk);
     pk.threads = (uint32_t)(threads > 0 ? threads : 1);
+    pk.end_span = UINT32_MAX;
     EmGsList *l = em_gs_list_create();
     EmGs ref;                               /* the CPU model drawing whole frames (its decoded texture cache kept) */
     em_gs_init(&ref, mem_cpu);

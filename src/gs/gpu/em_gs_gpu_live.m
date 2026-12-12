@@ -25,7 +25,7 @@ typedef struct {
     pthread_mutex_t lock;
     int cur, prep, preparing;
     const EmGsList *ready;
-    uint32_t ready_s0;
+    uint32_t ready_s0, ready_s1;
     uint64_t prepared;
     EmGs cpu;                          /* the CPU model for the spans the kernel does not take */
     /* EM_GS_GPU_STATS=1: sums over the frames drawn, printed at the end (a
@@ -83,12 +83,12 @@ static void *live_create(uint8_t **mem)
     return v;
 }
 
-static int live_draw(void *ctx, const EmGsList *l, uint32_t s0)
+static int live_draw(void *ctx, const EmGsList *l, uint32_t s0, uint32_t s1)
 {
     Live *v = ctx;
     EmGsGpuTimes t;
     pthread_mutex_lock(&v->lock);
-    const int taken = !v->preparing && v->ready == l && v->ready_s0 == s0;
+    const int taken = !v->preparing && v->ready == l && v->ready_s0 == s0 && v->ready_s1 == s1;
     const int slot = taken ? v->prep : (v->preparing || v->ready) ? v->prep ^ 1 : v->cur ^ 1;
     if (taken) v->ready = NULL;
     v->cur = slot;
@@ -97,6 +97,7 @@ static int live_draw(void *ctx, const EmGsList *l, uint32_t s0)
     const double t0 = v->stats ? live_now() : 0;
     if (!taken) {
         pk->first_span = s0;
+        pk->end_span = s1;
         if (em_gs_gpu_pack(pk, l) < 0) return -1;
     } else if (pk->failed) {
         return -1;
@@ -117,7 +118,7 @@ static int live_draw(void *ctx, const EmGsList *l, uint32_t s0)
 /* The next frame's pack, made while the frame before is drawn (the game's
  * thread; em_gs_world calls it before it waits for that frame and hands
  * this one over, so the draw that takes it comes after). */
-static void live_prepare(void *ctx, const EmGsList *l, uint32_t s0)
+static void live_prepare(void *ctx, const EmGsList *l, uint32_t s0, uint32_t s1)
 {
     Live *v = ctx;
     pthread_mutex_lock(&v->lock);
@@ -127,11 +128,13 @@ static void live_prepare(void *ctx, const EmGsList *l, uint32_t s0)
     pthread_mutex_unlock(&v->lock);
     EmGsGpuPack *pk = &v->pk[v->prep];
     pk->first_span = s0;
+    pk->end_span = s1;
     (void)em_gs_gpu_pack(pk, l);       /* (a failure is the draw's to report) */
     pthread_mutex_lock(&v->lock);
     v->preparing = 0;
     v->ready = l;
     v->ready_s0 = s0;
+    v->ready_s1 = s1;
     v->prepared++;
     pthread_mutex_unlock(&v->lock);
 }

@@ -87,6 +87,8 @@ COMPATIBLE = {
     'EM_GS_GPU',  # an experiment: the GPU GS model draws the frames (the same bytes)
     'EM_GS_GPU_PACK_THREADS',  # the GPU model's pack threads (the same bytes; PERFORMANCE.md P31)
     'EM_GS_GPU_STATS',  # the GPU model's mean times, printed (a diagnostic; PERFORMANCE.md P32)
+    'EM_GS_GPU_TAIL',  # =0: a world frame's tail is not parsed ahead under EM_GS_GPU (the same bytes; PERFORMANCE.md P50)
+    'EM_GS_GPU_TAIL_CHECK',  # every tail parsed ahead also run whole on copies and compared (a proof switch; P50)
     'EM_GS_TAIL',  # =0: a world frame's tail on the game's thread after the wait (the same bytes; PERFORMANCE.md P21)
     'EM_GS_ONE_THREAD',  # a single GS worker on its own thread or the game's (the same bytes; PERFORMANCE.md P24)
     'EM_GS_SIMD',  # =0: the span loops a pixel at a time, not four (the same bytes; PERFORMANCE.md P25)

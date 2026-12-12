@@ -613,7 +613,7 @@ int em_gs_gpu_pack(EmGsGpuPack *k, const EmGsList *l)
     Pm W, R;
     uint64_t clut_serial = 0;
     uint32_t clut_at = 0;
-    const uint32_t ns = em_gs_list_spans(l);
+    const uint32_t all = em_gs_list_spans(l), ns = k->end_span < all ? k->end_span : all;
     for (uint32_t s = k->first_span; s < ns; s++) {
         const LsSpan *sp = ls_span(l, s);
         if (!sp->n) continue;

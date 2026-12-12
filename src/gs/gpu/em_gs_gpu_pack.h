@@ -30,6 +30,7 @@ typedef struct {
     uint32_t tri_mode[3];              /* packed triangles by texel rule (GT_NONE, GT_AFFINE, GT_STEP) */
     int failed;                        /* no memory */
     uint32_t first_span;               /* the spans before it are drawn already (set by the caller; 0) */
+    uint32_t end_span;                 /* the spans from it on are not this pack's (set by the caller; UINT32_MAX: none) */
     /* The triangles' rows are filled after the frame's route and tiles are
      * known, each triangle on its own (pack_fill): by `threads` threads
      * (set by the caller; 0 or 1: the caller's alone). The same bytes for
