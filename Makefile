@@ -1584,7 +1584,7 @@ test-gs-world:
 	    -o build/gs_world_test/gs_world_test && TSAN_OPTIONS=halt_on_error=1 ./build/gs_world_test/gs_world_test
 
 # The CPU GS model's four-pixel blocks (em_gs_raster.c section 9c,
-# PERFORMANCE.md L1 / P25): a random sweep drawn by the scalar loops, by the
+# PERFORMANCE.md L1 / P25, P40): a random sweep drawn by the scalar loops, by the
 # blocks and by the blocks under EM_GS_SPEC_CHECK must leave the same memory
 # and counters, with the layer's native forms and with its generic forms
 # (EM_TEST_FULL=1: 600 batches each).

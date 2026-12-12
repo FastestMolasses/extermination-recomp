@@ -50,6 +50,36 @@ static int q_exponent(double Q)
 }
 static double stq_trunc_st(double S, int E) { return ldexp(floor(ldexp(S, 14 - E)), E - 14); }
 static double stq_trunc_q(double Q, int E) { return ldexp(floor(ldexp(Q, 15 - E)), E - 15); }
+/* The same three values for a vertex of a specialized triangle
+ * (docs/PERFORMANCE.md P40), without the library calls. S, T and Q are
+ * binary32 values held in binary64 and Q is positive and finite, so Q is a
+ * normal binary64 number and its biased exponent field less 1023 is
+ * q_exponent's E (-149 .. 127). Scaling a finite binary64 value by 2^n is
+ * exact while the result stays normal, and here it does (S and T are 0 or
+ * of magnitude 2^-149 .. 2^128, n within +-164), so the product by the
+ * power of two is ldexp's value, sign of zero included; the floor is the
+ * same call. A non-finite S or T takes the functions above. */
+static inline double stq_pow2(int n)
+{
+    const uint64_t b = (uint64_t)(1023 + n) << 52;
+    double v;
+    memcpy(&v, &b, 8);
+    return v;
+}
+static inline void stq_grid_vertex(double *S, double *T, double *Q)
+{
+    uint64_t qb;
+    memcpy(&qb, Q, 8);
+    const int E = (int)((qb >> 52) & 0x7FF) - 1023;
+    if (!isfinite(*S) || !isfinite(*T)) {
+        *S = stq_trunc_st(*S, E); *T = stq_trunc_st(*T, E); *Q = stq_trunc_q(*Q, E);
+        return;
+    }
+    const double up = stq_pow2(14 - E), dn = stq_pow2(E - 14);
+    *S = floor(*S * up) * dn;
+    *T = floor(*T * up) * dn;
+    *Q = floor(*Q * (up * 2.0)) * (dn * 0.5);
+}
 
 /* floor(f32(S / Q) * 2^size * 16): the texel coordinate in 1/16 texel. The
  * quotient is rounded to binary32 (p8_class: sprites whose exact S/Q lies
@@ -101,15 +131,19 @@ typedef struct {
     double v[3];                /* the vertex values (binary32 values)  */
     float gx, gy;               /* d/dx, d/dy (stq_grad)                */
 } StqAttr;
-static void stq_setup(StqSetup *s, const int X[3], const int Y[3])
+/* sorted by Y, stable: of two vertices at one Y the first sent is the
+ * setup's (probe 21, all six orders of top-flat triangles) */
+static inline void tri_order(int o[3], const int Y[3])
 {
-    /* sorted by Y, stable: of two vertices at one Y the first sent is the
-     * setup's (probe 21, all six orders of top-flat triangles) */
-    int o[3] = {0, 1, 2};
+    o[0] = 0; o[1] = 1; o[2] = 2;
     for (int i = 1; i < 3; i++)
         for (int k = i; k > 0 && Y[o[k]] < Y[o[k - 1]]; k--) {
             const int tmp = o[k]; o[k] = o[k - 1]; o[k - 1] = tmp;
         }
+}
+/* the setup over the order o (tri_order) */
+static inline void stq_setup_o(StqSetup *s, const int X[3], const int Y[3], const int o[3])
+{
     for (int i = 0; i < 3; i++) { s->X[i] = X[i]; s->Y[i] = Y[i]; }
     s->t = o[0]; s->m = s->p = o[1]; s->q = o[2];
     /* the rows from the middle vertex's on start from it; when the top two
@@ -125,6 +159,12 @@ static void stq_setup(StqSetup *s, const int X[3], const int Y[3])
         return;
     }
     s->fa = e2y / det; s->fb = -e1y / det; s->fc = -e2x / det; s->fd = e1x / det;
+}
+static void stq_setup(StqSetup *s, const int X[3], const int Y[3])
+{
+    int o[3];
+    tri_order(o, Y);
+    stq_setup_o(s, X, Y, o);
 }
 static void stq_grad(const StqSetup *s, StqAttr *a, const double v[3])
 {
@@ -210,6 +250,20 @@ static inline void z_row(ZRow *r, const ZSetup *zs, double z0, int jd)
     for (int j = 0; j < 4; j++) r->v[j] = z0 + zs->lane[j - jd + 3];
     r->kb = 0;
 }
+/* z_row for the specialized loops (PERFORMANCE.md P40): the same four sums
+ * a lane, stored as the blocks load them */
+static inline void z_row_v(ZRow *r, const ZSetup *zs, double z0, int jd)
+{
+#if EM_GS_SIMD
+    sv4f64 l;
+    memcpy(&l, &zs->lane[3 - jd], sizeof l);
+    l = (sv4f64){z0, z0, z0, z0} + l;
+    memcpy(r->v, &l, sizeof l);
+    r->kb = 0;
+#else
+    z_row(r, zs, z0, jd);
+#endif
+}
 /* pixel x's Z: kb blocks after the start block, lane j */
 static inline uint64_t z_pix(ZRow *r, const ZSetup *zs, int64_t kb, int j)
 {
@@ -242,6 +296,33 @@ static void stq_row_init(StqRow *r, int B, const StqSetup *su, const StqAttr pl[
     }
     r->blk = 0;
 }
+/* stq_row_init for the specialized loops (PERFORMANCE.md P40): the same
+ * product and sum a lane ((float)(j - jd) is the lane's number less jd, both
+ * exact), stored as the blocks load them */
+#if EM_GS_SIMD
+static void stq_row_init_v(StqRow *r, int B, const StqSetup *su, const StqAttr pl[3], int xd, int y)
+{
+    r->B = B;
+    r->aff = 0;
+    r->shift = B == 8 ? 3 : 2;
+    r->xr = xd & ~(B - 1);
+    const int jd = xd - r->xr;
+    for (int a = 0; a < 3; a++) {
+        const float st = stq_start(su, &pl[a], xd, y), dd = pl[a].gx;
+        r->step[a] = (float)B * dd;
+        const sv4f32 jf = (sv4f32){0.0f, 1.0f, 2.0f, 3.0f} - (float)jd, dv = {dd, dd, dd, dd}, sv = {st, st, st, st};
+        const sv4f32 o0 = jf * dv, c0 = sv + o0;
+        memcpy(&r->cur[a][0], &c0, sizeof c0);
+        if (B == 8) {
+            const sv4f32 o1 = (jf + 4.0f) * dv, c1 = sv + o1;
+            memcpy(&r->cur[a][4], &c1, sizeof c1);
+        }
+    }
+    r->blk = 0;
+}
+#else
+#define stq_row_init_v stq_row_init
+#endif
 /* The affine rule (section 4.5, measured 2026-12-07, lane GS-MODEL round 4):
  * when Q is equal at the three vertices the reference does not divide per
  * pixel. Each vertex's coordinate in texels is f32(S / Q) * 2^TW (T and
@@ -2795,13 +2876,9 @@ typedef struct {
     int Yt, Ym, Yb, longleft;
     float xt, yt, xm, ym, dl, d1, d2, xlm, x2m;
 } TriEdges;
-static void tri_edges(TriEdges *c, const int X[3], const int Y[3])
+/* the edges over the order o (tri_order: stq_setup's) */
+static inline void tri_edges_o(TriEdges *c, const int X[3], const int Y[3], const int o[3])
 {
-    int o[3] = {0, 1, 2};
-    for (int i = 1; i < 3; i++)
-        for (int k = i; k > 0 && Y[o[k]] < Y[o[k - 1]]; k--) {
-            const int tmp = o[k]; o[k] = o[k - 1]; o[k - 1] = tmp;
-        }
     const int t = o[0], m = o[1], b = o[2];
     c->Yt = Y[t]; c->Ym = Y[m]; c->Yb = Y[b];
     /* window coordinates in 1/16 pixel below 2^20: exact in binary32 */
@@ -2825,6 +2902,12 @@ static void tri_edges(TriEdges *c, const int X[3], const int Y[3])
     }
     /* the long edge is the left one when m lies right of it (exact) */
     c->longleft = (int64_t)(X[b] - X[t]) * (Y[m] - Y[t]) - (int64_t)(Y[b] - Y[t]) * (X[m] - X[t]) < 0;
+}
+static void tri_edges(TriEdges *c, const int X[3], const int Y[3])
+{
+    int o[3];
+    tri_order(o, Y);
+    tri_edges_o(c, X, Y, o);
 }
 /* row y's pixels lo .. hi before the scissor; 0 when the row is outside */
 static inline int tri_span(const TriEdges *c, int y, int64_t *lo, int64_t *hi)
@@ -3076,11 +3159,16 @@ static inline void sp_tex_of(const Draw *d, SpTex *x)
     x->ulo = x->e->ulo;
 }
 
+/* (a row's first read, out of the loops' way) */
+static __attribute__((noinline, cold)) void sp_row_decode(const EmGs *gs, const Draw *d, TcEntry *e, int v)
+{
+    tc_decode_row(gs, d, e, v);
+}
 static inline __attribute__((always_inline)) const uint32_t *sp_row(const EmGs *gs, const Draw *d, const SpTex *x, int v)
 {
     const uint32_t r = (uint32_t)(v - x->vlo);
-    if (!x->rowok[r])
-        tc_decode_row(gs, d, x->e, v);
+    if (__builtin_expect(!x->rowok[r], 0))
+        sp_row_decode(gs, d, x->e, v);
     return x->dec + (size_t)r * x->w;
 }
 
@@ -3658,9 +3746,11 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
         return;
     const EmGsVertex *V[3] = {v0, v1, v2};
     int iip = (int)((d->prim >> 3) & 1);
-    /* the binary32 edges (tri_edges) */
+    /* the binary32 edges (tri_edges), over the one sort the setup shares */
+    int ord[3];
+    tri_order(ord, Y);
     TriEdges te;
-    tri_edges(&te, X, Y);
+    tri_edges_o(&te, X, Y, ord);
     int ymin = Y[0], ymax = Y[0];
     for (int i = 1; i < 3; i++) {
         if (Y[i] < ymin) ymin = Y[i];
@@ -3671,50 +3761,92 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
     if (py1 > d->sy1) py1 = d->sy1;
     if ((gs->band_rows || gs->band_count > 1) && band_misses(gs, py0, py1))
         return;
-    Plane pc[4], pf;
+    /* The first row of this band with a pixel in its span (PERFORMANCE.md
+     * P40): a triangle with none draws and counts nothing, and nothing
+     * below is set up for it. The rows before that one have no pixel. */
+    int yfirst = py0;
+    for (; yfirst <= py1; yfirst++) {
+        int64_t lo, hi;
+        if (!own_row(gs, yfirst) || !tri_span(&te, yfirst, &lo, &hi))
+            continue;
+        if (lo < d->sx0) lo = d->sx0;
+        if (hi > d->sx1) hi = d->sx1;
+        if (lo <= hi)
+            break;
+    }
+    if (yfirst > py1)
+        return;
+    SpK k;
+    sp_k(d, &k);
+    /* The colour and fog attributes (col_setup, plane, step512, lane128),
+     * only those the pixels read: the colours with IIP, the fog weight with
+     * FGE. An attribute equal at the three vertices (PERFORMANCE.md P40) has
+     * a zero plane, so its step and lane offsets are 0, and its binary32
+     * gradients are zeros of either sign (the differences are +0, the
+     * factors finite), so every row start is the vertex value v itself and
+     * col_start128 is 128 v: the constant is taken without the sums. */
     const EmGsVertex *flat = v2;
-    for (int q = 0; q < 4; q++)
-        pc[q] = plane(V[0]->rgba[q], V[1]->rgba[q], V[2]->rgba[q], X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    pf = plane(V[0]->f, V[1]->f, V[2]->f, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
-    int64_t cstep[4], fstep = step512(&pf, A);
     ColSetup csu;
-    col_setup(&csu, V, X, Y);
+    stq_setup_o(&csu.su, X, Y, ord);
+    int64_t cstep[4] = {0, 0, 0, 0}, fstep = 0, cconst[4] = {0, 0, 0, 0}, fconst = 0;
+    int64_t cl[4][7] = {{0}}, fl[7] = {0};
+    int cvar[4] = {0, 0, 0, 0}, fvar = 0;
+    for (int q = 0; q < 5; q++) {
+        if (q < 4 ? !iip : !k.fog)
+            continue;
+        const int64_t a0 = q < 4 ? V[0]->rgba[q] : V[0]->f, a1 = q < 4 ? V[1]->rgba[q] : V[1]->f;
+        const int64_t a2 = q < 4 ? V[2]->rgba[q] : V[2]->f;
+        if (a0 == a1 && a1 == a2 && a0 <= 255) {
+            if (q < 4) cconst[q] = a0 << 7; else fconst = a0 << 7;
+            continue;
+        }
+        const Plane pl = plane(a0, a1, a2, X[0], Y[0], X[1], Y[1], X[2], Y[2]);
+        const int64_t st = step512(&pl, A);
+        int64_t *const ln = q < 4 ? cl[q] : fl;
+        for (int dd = 0; dd <= 3; dd++) {
+            ln[dd + 3] = lane128(&pl, A, dd);
+            ln[3 - dd] = -ln[dd + 3];
+        }
+        const double av[3] = {(double)a0, (double)a1, (double)a2};
+        stq_grad(&csu.su, &csu.a[q], av);
+        if (q < 4) { cstep[q] = st; cvar[q] = 1; } else { fstep = st; fvar = 1; }
+    }
     ZSetup zsu;
     z_setup(&zsu, &csu.su, V);
-    for (int q = 0; q < 4; q++)
-        cstep[q] = step512(&pc[q], A);
-    double sv[3], tv[3], qv[3];
-    for (int i = 0; i < 3; i++) {
-        sv[i] = f32_of(V[i]->s); tv[i] = f32_of(V[i]->t); qv[i] = f32_of(V[i]->q);
-        if (d->stq_grid && qv[i] > 0.0 && isfinite(qv[i])) {
-            int E = q_exponent(qv[i]);
-            sv[i] = stq_trunc_st(sv[i], E); tv[i] = stq_trunc_st(tv[i], E); qv[i] = stq_trunc_q(qv[i], E);
-        }
-    }
-    /* the row stepping of S, T, Q (stq_row_init) */
-    StqSetup stq_su;
+    /* the row stepping of S, T, Q (stq_row_init) over the same setup
+     * (stq_planes and uv_affine run stq_setup on these X, Y) */
+    const StqSetup *const ssu = &csu.su;
     StqAttr stq_pl[3], stq_pa[2];
-    const int stq_on = d->tme && !d->fst;
-    const int stq_B = stq_on ? stq_planes(&stq_su, stq_pl, sv, tv, qv, X, Y) : 4;
-    int stq_aff = stq_on && stq_affine(&stq_su, stq_pa, sv, tv, qv, d->tw, d->th);
-    if (d->tme && d->fst) {
+    const int stq_on = TEX && !d->fst;
+    int stq_B = 4, stq_aff = 0;
+    if (stq_on) {
+        double sv[3], tv[3], qv[3];
+        for (int i = 0; i < 3; i++) {
+            sv[i] = f32_of(V[i]->s); tv[i] = f32_of(V[i]->t); qv[i] = f32_of(V[i]->q);
+            if (d->stq_grid && qv[i] > 0.0 && isfinite(qv[i]))
+                stq_grid_vertex(&sv[i], &tv[i], &qv[i]);
+        }
+        stq_aff = stq_affine(ssu, stq_pa, sv, tv, qv, d->tw, d->th);
+        if (!stq_aff) {
+            /* (the affine rule's rows read only stq_pa) */
+            stq_grad(ssu, &stq_pl[0], sv);
+            stq_grad(ssu, &stq_pl[1], tv);
+            stq_grad(ssu, &stq_pl[2], qv);
+            stq_B = (qv[0] == qv[1] && qv[1] == qv[2]) ? 8 : 4;
+        }
+    } else if (TEX) {
         /* UV triangles: the affine rule over U / 16, V / 16 (uv_affine) */
-        uv_affine(&stq_su, stq_pa, V, X, Y);
+        double u[3], v[3];
+        for (int i = 0; i < 3; i++) {
+            u[i] = (double)V[i]->u * 0.0625;
+            v[i] = (double)V[i]->v * 0.0625;
+        }
+        stq_grad(ssu, &stq_pa[0], u);
+        stq_grad(ssu, &stq_pa[1], v);
         stq_aff = 1;
     }
     StqRow stq_row;
     stq_row.aff = 0;
-    int64_t cl[4][7], fl[7];
-    for (int dd = 0; dd <= 3; dd++) {
-        for (int q = 0; q < 4; q++) {
-            cl[q][dd + 3] = lane128(&pc[q], A, dd);
-            cl[q][3 - dd] = -cl[q][dd + 3];
-        }
-        fl[dd + 3] = lane128(&pf, A, dd);
-        fl[3 - dd] = -fl[dd + 3];
-    }
-    SpK k;
-    sp_k(d, &k);
     const uint64_t zmx = k.z24 ? 0xFFFFFFull : 0xFFFFFFFFull;
     uint8_t *const mem = gs->mem;
     const uint32_t *const ftab = d->frow, *const fcol = d->fcol, *const ztab = d->zrow, *const zcol = d->zcol;
@@ -3738,7 +3870,7 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
                                    (int16_t)(flat->rgba[2] << 7), (int16_t)(flat->rgba[3] << 7));
     const double zmxd = (double)zmx;
 #endif
-    for (int y = py0; y <= py1; y++) {
+    for (int y = yfirst; y <= py1; y++) {
         if (!own_row(gs, y))
             continue;
         int64_t lo, hi;
@@ -3751,17 +3883,17 @@ static inline __attribute__((always_inline)) void sp_tri(EmGs *gs, const Draw *d
         int xd = (int)lo;
         int xr = xd & ~3, jd = xd - xr;
         if (stq_aff)
-            stq_row_init_aff(&stq_row, &stq_su, stq_pa, xd, y, d->mmag);
+            stq_row_init_aff(&stq_row, ssu, stq_pa, xd, y, d->mmag);
         else if (stq_on)
-            stq_row_init(&stq_row, stq_B, &stq_su, stq_pl, xd, y);
+            stq_row_init_v(&stq_row, stq_B, ssu, stq_pl, xd, y);
         int64_t cacc[4], cst[4], facc, fst;
         for (int q = 0; q < 4; q++) {
-            cacc[q] = iip ? col_start128(&csu, q, xd, y) : 0;
+            cacc[q] = cvar[q] ? col_start128(&csu, q, xd, y) : cconst[q];
             cst[q] = cstep[q];
         }
-        facc = col_start128(&csu, 4, xd, y);
+        facc = fvar ? col_start128(&csu, 4, xd, y) : fconst;
         ZRow zr;
-        z_row(&zr, &zsu, z_start(&zsu, &csu.su, xd, y), jd);
+        z_row_v(&zr, &zsu, z_start(&zsu, &csu.su, xd, y), jd);
         fst = fstep;
         const uint32_t frb = fbase + ftab[y & 2047];
         const uint32_t zrb = k.zacc ? zbase + ztab[y & 2047] : 0;

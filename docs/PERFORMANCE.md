@@ -2758,6 +2758,153 @@ What is left, measured, none started:
   `page_textures.emot` (6.4 MiB): tests and two GPU programs read them
   directly.
 
+### P40. The specialized triangles' setup (2026-12-12)
+
+Lane PERF-TRI, after P25's note that the small GEQUAL textured triangles
+(24 drawn pixels each in the demo) were the largest item left and that
+their setup cost about 150 ns a triangle.
+
+**Where the time is.** That 150 ns was mostly the timer. The per-loop
+timing build (`EM_GS_CLASS_TIMING`) reads the thread's CPU clock twice a
+primitive, and a triangle loop that returns at its first line still shows
+126 ns a triangle there. Measured again by returning at staged points of
+`sp_tri` in one build (the values so far copied to a global, so the
+compiler keeps the work) and subtracting the stage before, over 40 dumped
+demo frames on one core (9,200 triangles a frame; main 61ae64aa):
+
+| GEQUAL textured triangles (6,669 a frame, 31,000 rows, 160,000 drawn pixels) | ms a frame | |
+|---|---:|---|
+| the triangle's setup | 0.65 | about 100 ns a triangle |
+| the rows' setup | 0.7 | about 22 ns a row |
+| the blocks' Z values, Z reads and test | 0.5 | |
+| the blocks' pixels past the Z test | 1.9 | about 12 ns a drawn pixel |
+
+All textured and untextured triangles together: setup a tenth of the
+frame's 8.5 ms, the rows' setup another tenth, the pixels past the Z test a
+third. Inside that third nothing stands out: with the texel reads taken out
+it loses 0.4-0.6 ms, with the pixel stage (`spv_src4`) taken out 0.4 ms; a
+PC-sampling profile is flat over the block's 500 instructions, a quarter of
+which move values to and from the stack.
+
+**What changed** (src/gs/em_gs_raster.c, `sp_tri` and its helpers; the
+reasons each gives the same numbers are GS_EXACT.md 5.6):
+
+1. The vertices are sorted once and the binary32 setup runs once (it ran
+   for the colours and again for S, T, Q).
+2. A triangle with no pixel in this band's rows inside the scissor returns
+   before any attribute is set up (8 % of the demo's triangles have no row
+   at all; more have rows without a pixel).
+3. The colours are set up only with IIP, the fog weight only with FGE, and
+   an attribute equal at the three vertices is taken as its constant: no
+   plane, no divisions, no row starts (alpha in every demo triangle, red in
+   45 %, the fog weight in 70 % of the fogged ones).
+4. The STQ grid of a vertex without `frexp` / `ldexp` (exact scalings by
+   powers of two); the S, T, Q attributes are not set up for a triangle the
+   affine rule takes.
+5. The Z row's four lanes and the S, T, Q rows' lanes are computed and
+   stored as vectors (the blocks load them as vectors; four scalar stores
+   read back by one vector load wait for the stores).
+6. A decoded texture row's first read is a call out of line, marked cold,
+   so the block keeps fewer values on the stack around it.
+
+No switch: `EM_GS_SPEC=0` (the generic path) and `EM_GS_SIMD=0` work as
+before, and `sizeof(EmGs)` is unchanged.
+
+**The same bytes.**
+- *`make test-gs-simd`*, extended: attributes shared by the three vertices
+  (any subset of R, G, B, A and the fog weight), triangles of a row or two
+  or with no pixel, and one Q with texel coordinates past the affine rule's
+  range (the eight-lane rows). `draw_triangle` keeps its scalar setup, so
+  the checked run (`EM_GS_SPEC_CHECK`) compares every shortcut with it.
+  Default 12 batches PASS in both builds (ASan + UBSan); `EM_TEST_FULL=1`:
+  600 batches, 64,568 primitives, 138.6 million pixels at one band, 259,788
+  primitives checked against the generic path, PASS in the native and the
+  generic build.
+- *Negative controls:* 16 mistakes planted one at a time (an equal
+  attribute's constant one unit or 1/128 off, the fog constant, two equal
+  vertices taken as three, the grid's Q at S's scale, its exponent one off,
+  S truncated instead of floored, the first-row search a row late, the
+  search blind to the scissor, the fog skipped with flat colours, the edges
+  over the unsorted order, the S, T, Q planes skipped when the affine rule
+  refuses, the row lanes offset the wrong way, the second four lanes one
+  off, the Z lanes shifted, four lanes for an equal Q): every one is
+  caught, 10 by the default 12 batches, 4 by 24, one by 48 and one (the
+  constant 1/128 off, which changes a pixel in a hundred) by 120, so by the
+  full run's 600. The first version of item 5 changed the helper the generic path
+  shares, and three of its mistakes survived (both sides wrong together):
+  the vector form is now the loops' own.
+- *Dumped frames* (`make test-gs-cpu-replay`): 40 demo frames dumped by
+  main's binary, replayed by the generic path, the scalar loops and the
+  blocks: each leaves the memory main's live frame left.
+- *The live check* (`EM_GS_SPEC_CHECK=1`, the demo to counter 1800): 17.68
+  million primitives drawn both ways, 0 different.
+- *Picture hashes* (`EM_PRESENT_LOG`) against main 61ae64aa's binary: the
+  demo to counter 4700 (4,698 lines), and the route to a01_00 (16,265
+  lines, 14,652 with a picture): equal line for line.
+- *The gates:* 0 warnings; `make test-gs-world` (TSan), the GS proof set
+  (test_gs_raster_reference 906 of 906, fog, memory, texture, swizzle,
+  blocks, replay residue, display), `tools/test_gs_gpu.py` (0 of 40 frames
+  not identical), newgame-control (9.599849), test-start-at, the guided
+  chain's first 20,000 ticks exact.
+
+**Measured** (M1 Pro; the machine was busy all day with two other
+performance lanes).
+
+Dumped frames on one core, the blocks form, ms a frame, the least of four
+interleaved runs (load average 3-4, inside this lane's turn of the shared
+measurement lock):
+
+| | ms a frame | |
+|---|---:|---:|
+| main 61ae64aa | 8.50 | |
+| items 1-4 (the setup) | 8.32 | -2.1 % |
+| + item 5 (the rows' lanes) | 8.23 | -3.2 % |
+| + item 6 (the cold decode call) | 8.06 | -5.2 % |
+
+By loop, with the timer's 126 ns a triangle taken off: GEQUAL textured
+triangles 3.66 -> 3.37 ms a frame (-8 %), Z-off textured triangles 1.48 ->
+1.31 (-11 %). The last table row is the source before the row helpers
+were split from the generic path's (the committed form); the split was not
+timed again on a quiet machine.
+
+The whole process over the route to a01_00 (the two picture-hash runs,
+3 workers, `/usr/bin/time -l`; not inside the lock, load average 10, so the
+counts are the evidence and the times are not): 4.482 -> 4.353 x 10^12
+instructions retired (-2.9 %), 857.7 -> 836.6 x 10^9 cycles (-2.5 %).
+
+**Not measured:** ticks, the workers' CPU a frame and the paced energy at
+the default worker count. The shared measurement lock was held by another
+lane for an hour when this lane reached them, and a gain of 2-3 % of the
+process would not have shown above that load. From the counts above:
+about 5 % of the workers' CPU, 2.5-3 % of the process's, and no change in
+ticks (the game's thread sets them, P24).
+
+**What did not win.**
+- The block's writes without a branch a pixel (every lane stores, a pixel
+  not written storing the word read) and its texel reads through a lane map
+  instead of a full-block / partial-block branch: 8.33 -> 8.32 ms. Not
+  kept.
+- Skipping the block's four frame reads where no written word depends on
+  them (no blend, FBMSK 0): 8.06 -> 8.08 ms. Not kept.
+
+**What is left, by cost.**
+1. The block past the Z test (a third of the frame): 500 instructions, a
+   quarter of them stack traffic, because one function holds the scalar
+   loop, the block and the setup with 256-bit values as pairs of
+   registers. A block body out of line (its own function per loop, the
+   row's state behind one pointer) is the next thing to try; it is a
+   rewrite of P25's block, with its sweep as the proof.
+2. The rows' setup (a tenth): eight binary32 row starts a row, then the
+   lanes built from scalars for the colours.
+3. The per-primitive overhead outside the loop: the 560-byte primitive copy
+   in `em_gs_list_draw`, `swz_bind`, `tc_bind`, and `sp_kv`'s 13 vector
+   constants, none of which change within a span.
+4. The generic path (0.8 ms a frame in the demo, 58 large primitives) and
+   the texture row decode (4 %), untouched here.
+5. Vector reads of the swizzled frame and Z words: in a CT32 or Z32 page
+   four aligned pixels are two pairs of adjacent words, but lanes outside
+   the span would read words the primitive does not own; not tried.
+
 ## Appendix: the skeptic's corrections (adversarial review, 2026-10-10)
 
 Skeptic review, with 5 new headless runs and a code re-read. The synthesis's mechanism holds up: the Original profile draws on the CPU, and the depth-of-field pass and the effects multiply the overdraw. But it does not explain the user's complaint on the Mac. Headless, at the default 7 workers, the hill slide runs at 98.9-100 % of real time, and the AREA01 fire at 91-96 %. The pacer drops the time a late tick loses, but those late ticks only lose 1-9 %. "Really slow" fits only (a) the 3-worker iPhone default, measured at 74-83 % speed in AREA11 and 50-57 % near the fire on M1 performance cores, or (b) the windowed path, which was not measured. Each frame takes a drawable from nextDrawable at frame start and holds the previous one for a tick. IOS.md already measured waits of about 15 ms per step there. This should be ranked first, not last.

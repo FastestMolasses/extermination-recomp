@@ -1478,6 +1478,50 @@ counters equal, in the native and the generic build; its negative controls;
 dumped frames replayed in each form against the live memory; the live
 check; the picture hashes of the demo and the route to a01_00).
 
+### 5.6 The loops' triangle setup (how the loops start a triangle; no rule of its own)
+
+Since 2026-12-12 (docs/PERFORMANCE.md P40) a specialized triangle
+(`sp_tri`) reaches the same numbers as `draw_triangle` with less work. Each
+shortcut and why it gives the same value:
+
+- **One sort, one setup.** The edges (3.1) and the binary32 setup (4.5)
+  sort the vertices by the same stable rule, and the colour, Z and S, T, Q
+  attributes all run that setup over the same window coordinates: the loop
+  sorts once and runs the setup once.
+- **No pixel, no setup.** The rows are searched for the first one of this
+  band whose span holds a pixel inside the scissor; a triangle with none
+  returns before any attribute is set up. It would have drawn and counted
+  nothing.
+- **Only the attributes the pixels read.** The colours without IIP and the
+  fog weight without FGE are not set up (the pixel stage takes the flat
+  colour, and no fog).
+- **An attribute equal at the three vertices is a constant.** Its exact
+  plane is zero, so the block step and the lane offsets (3.2) are 0. Its
+  binary32 differences are +0 and the setup's factors are finite, so both
+  gradients are zeros of either sign and every row start is the vertex value
+  v plus zeros: v, and floor(128 v) = 128 v. The loop takes 128 v without the
+  sums.
+- **The grid (4.5) without the library.** For a positive finite Q (a
+  binary32 value held in binary64, so a normal binary64 number) the
+  exponent E is the biased exponent field less 1023. S, T and Q are scaled
+  by 2^(14 - E) (Q: 2^(15 - E)), floored, and scaled back; a finite
+  binary64 value times a power of two is exact while the result stays
+  normal, which it does for binary32 inputs and |n| <= 164, so the products
+  equal `ldexp`'s results, the sign of zero included. A non-finite S or T
+  takes the library calls.
+- **The affine rule alone.** When the affine rule (4.5) takes the triangle,
+  the rows read only its two texel attributes; the S, T, Q attributes are
+  not set up.
+- **The row starts in lanes.** The Z row's four sums (3.3) and the S, T, Q
+  rows' four or eight lane values (4.5) are computed a lane each by the same
+  binary64 sum and the same binary32 product and sum (-ffp-contract=off, no
+  fused form), then stored where the blocks load them. `draw_triangle` keeps
+  its scalar form, so `EM_GS_SPEC_CHECK=1` compares the two.
+
+Evidence: P40 (the sweep of tests/gs_simd_test.c with shared attributes,
+triangles of a row or two and none, and the eight-lane rows; 16 planted
+mistakes; the dumped frames; the live check; the picture hashes).
+
 ## 6. Strict mode and refusals
 
 `EmGs.strict = 1` refuses every primitive that needs a feature no capture

@@ -1,5 +1,5 @@
 /* The CPU GS model's four-pixel blocks against its scalar loops
- * (em_gs_raster.c section 9c, docs/PERFORMANCE.md L1 / P25).
+ * (em_gs_raster.c section 9c, docs/PERFORMANCE.md L1 / P25; the triangles' setup, P40).
  *
  * A seeded random sweep of primitives, biased to the states the specialized
  * span loops take (CT32 frames, Z24 / Z32, bilinear decoded textures, every
@@ -156,9 +156,18 @@ static void batch(uint8_t *mem, unsigned bands, uint64_t seed, int nprim, int mo
         em_gs_write(G, EM_GS_PRIM, kind | (iip << 3) | (tex << 4) | (fge << 5) | (abe << 6) | (fst << 8));
         const unsigned nv = kind == 6 ? 2 : kind == 0 ? 1 : kind == 1 ? 2 : kind <= 3 ? 3 : 4;
         const int cx = (int)(sx0 + rr(sx1 - sx0 + 1)), cy = (int)(sy0 + rr(sy1 - sy0 + 1));
-        const int span = rr(5) == 0 ? 500 : rr(3) == 0 ? 6 : 120;
+        /* (span 1: triangles with a row or two, or no pixel at all) */
+        const int span = rr(5) == 0 ? 500 : rr(3) == 0 ? (rr(3) == 0 ? 1 : 6) : 120;
+        /* colour channels and the fog weight the three vertices share (bits
+         * 0..3 R, G, B, A, bit 4 the fog): the loops take such an attribute
+         * as a constant (PERFORMANCE.md P40) */
+        const unsigned csame = rr(3) == 0 ? rr(32) : rr(8) == 0 ? 31u : 0u;
+        uint64_t rgba0 = 0, fog0 = 0;
         const uint32_t z = rnd() | (uint32_t)rr(4) << 30;
         const unsigned wild = rr(30) == 0, qsame = rr(3) == 0;
+        /* one Q with texel coordinates past the affine rule's range: the
+         * eight-lane S, T, Q rows */
+        const unsigned qbig = qsame && rr(6) == 0;
         /* a sliver with extreme colours, fog and Z: the attributes run past
          * their ranges at the pixels its edges cover (the clamps) */
         const unsigned sliver = kind >= 3 && kind <= 5 && rr(5) == 0;
@@ -171,6 +180,7 @@ static void batch(uint8_t *mem, unsigned bands, uint64_t seed, int nprim, int mo
         for (unsigned v = 0; v < nv; ++v) {
             float q = qsame ? q0 : rr(3) ? 1.0f : 0.01f + (float)rr(400) / 100.0f;
             float s = ((float)rr(4000) - 1000.0f) / 1000.0f * q, t = ((float)rr(4000) - 1000.0f) / 1000.0f * q;
+            if (qbig) { s *= 2e6f; t *= 2e6f; }
             if (wild) {
                 /* S, T, Q the divide's tests refuse or clamp */
                 switch (rr(8)) {
@@ -187,7 +197,12 @@ static void batch(uint8_t *mem, unsigned bands, uint64_t seed, int nprim, int mo
             const uint64_t rgba = sliver || snap ? (rr(2) ? 255u : 0u) | (rr(2) ? 255u : 0u) << 8 | (rr(2) ? 255u : 0u) << 16
                                            | (uint64_t)(rr(2) ? 255u : 0u) << 24
                                          : rr(256) | (rr(256) << 8) | (rr(256) << 16) | ((uint64_t)rr(256) << 24);
-            em_gs_write(G, EM_GS_RGBAQ, rgba | ((uint64_t)f32w(q) << 32));
+            if (v == 0) rgba0 = rgba;
+            uint64_t rgbav = rgba;
+            for (unsigned ch = 0; ch < 4; ++ch)
+                if (csame >> ch & 1)
+                    rgbav = (rgbav & ~(0xFFull << (8 * ch))) | (rgba0 & (0xFFull << (8 * ch)));
+            em_gs_write(G, EM_GS_RGBAQ, rgbav | ((uint64_t)f32w(q) << 32));
             if (tex) {
                 if (fst) em_gs_write(G, EM_GS_UV, rr(1 << 14) | ((uint64_t)rr(1 << 14) << 16));
                 else em_gs_write(G, EM_GS_ST, f32w(s) | ((uint64_t)f32w(t) << 32));
@@ -210,7 +225,9 @@ static void batch(uint8_t *mem, unsigned bands, uint64_t seed, int nprim, int mo
             px[v] = x; py[v] = y;
             const uint32_t zz = sliver || snap ? (rr(3) ? (rr(2) ? 0u : 0xFFFFFFFFu) : rnd())
                                        : rr(3) ? z : rr(4) ? rnd() : rr(2) ? 0u : 0xFFFFFFFFu;
-            const uint64_t fogv = sliver || snap ? (rr(2) ? 255u : 0u) : rr(256);
+            uint64_t fogv = sliver || snap ? (rr(2) ? 255u : 0u) : rr(256);
+            if (v == 0) fog0 = fogv;
+            if (csame >> 4 & 1) fogv = fog0;
             if (rr(2)) {
                 em_gs_write(G, EM_GS_XYZF2, (uint64_t)(x & 0xFFFF) | ((uint64_t)(y & 0xFFFF) << 16) | ((uint64_t)(zz & 0xFFFFFF) << 32)
                             | (fogv << 56));
